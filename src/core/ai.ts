@@ -1,4 +1,4 @@
-import type { Coord, GameState, ResolvedSkill, SkillDef, Unit } from './types.ts';
+import type { Coord, GameState, HeroAIRole, ResolvedSkill, SkillDef, Unit } from './types.ts';
 import {
   distM,
   getElev,
@@ -15,6 +15,98 @@ export interface AIDecision {
   targetCoord?: Coord;
 }
 
+interface RoleWeights {
+  elevWeight: number;
+  distPull: number;          // > 0 closes distance; negative or ranged band prefers distance
+  preferRangeBand?: [number, number];
+  allyProximity: number;     // bonus per close ally
+  dmgMult: number;
+  killBonus: number;
+  backstabBonus: number;
+  highGroundDmgBonus: number;
+  ringoutBonus: number;
+  barrelBonus: number;
+  healThreshold: number;
+  healMult: number;
+  healCritBonus: number;
+  buffHpThreshold: number;
+  buffScore: number;
+  peelKbBonus: number;
+}
+
+const ROLE_WEIGHTS: Record<HeroAIRole, RoleWeights> = {
+  aggressive: {
+    elevWeight: 2.0,
+    distPull: 3.8,
+    allyProximity: 0,
+    dmgMult: 1.55,
+    killBonus: 78,
+    backstabBonus: 20,
+    highGroundDmgBonus: 12,
+    ringoutBonus: 190,
+    barrelBonus: 42,
+    healThreshold: 0.35,
+    healMult: 0.95,
+    healCritBonus: 20,
+    buffHpThreshold: 0.4,
+    buffScore: 16,
+    peelKbBonus: 0,
+  },
+  tactical: {
+    elevWeight: 6.5,
+    distPull: 2.2,
+    preferRangeBand: [2, 4],
+    allyProximity: 1.0,
+    dmgMult: 1.2,
+    killBonus: 60,
+    backstabBonus: 26,
+    highGroundDmgBonus: 22,
+    ringoutBonus: 185,
+    barrelBonus: 44,
+    healThreshold: 0.72,
+    healMult: 1.5,
+    healCritBonus: 35,
+    buffHpThreshold: 0.65,
+    buffScore: 26,
+    peelKbBonus: 8,
+  },
+  guardian: {
+    elevWeight: 2.5,
+    distPull: 2.8,
+    allyProximity: 4.5,
+    dmgMult: 1.05,
+    killBonus: 50,
+    backstabBonus: 12,
+    highGroundDmgBonus: 10,
+    ringoutBonus: 165,
+    barrelBonus: 26,
+    healThreshold: 0.7,
+    healMult: 1.4,
+    healCritBonus: 30,
+    buffHpThreshold: 0.98,
+    buffScore: 58,
+    peelKbBonus: 22,
+  },
+  support: {
+    elevWeight: 4.2,
+    distPull: 0.4,
+    preferRangeBand: [3, 5],
+    allyProximity: 3.6,
+    dmgMult: 0.85,
+    killBonus: 40,
+    backstabBonus: 10,
+    highGroundDmgBonus: 10,
+    ringoutBonus: 145,
+    barrelBonus: 22,
+    healThreshold: 0.92,
+    healMult: 2.35,
+    healCritBonus: 72,
+    buffHpThreshold: 0.95,
+    buffScore: 48,
+    peelKbBonus: 14,
+  },
+};
+
 export function chooseBestAction(
   state: GameState,
   u: Unit,
@@ -22,6 +114,9 @@ export function chooseBestAction(
 ): AIDecision {
   const foes = state.units.filter((f) => f.team !== u.team && f.alive && !f.falling);
   if (foes.length === 0) return {};
+  const allies = state.units.filter((a) => a.team === u.team && a.id !== u.id && a.alive && !a.falling);
+  const role: HeroAIRole = u.team === 'hero' ? (u.aiRole ?? 'tactical') : 'aggressive';
+  const w = ROLE_WEIGHTS[role];
 
   const moveCandidates: Array<Coord | null> = [
     null,
@@ -32,6 +127,9 @@ export function chooseBestAction(
     .map((id) => getUnitSkill(u, id, skillsMap))
     .filter((s): s is ResolvedSkill => s !== null)
     .filter((s) => !s.isPassive && s.pa <= u.pa && s.kind !== 'leap');
+
+  const isRangedUnit = skillList.some((s) => s.kind === 'damage' && s.maxRange >= 3);
+  const woundedAllyNearby = allies.some((a) => a.hp < a.maxHp * 0.65);
 
   let bestScore = -99999;
   let best: AIDecision = {};
@@ -46,7 +144,26 @@ export function chooseBestAction(
 
     const myElev = getElev(state, u.x, u.y);
     const nearestFoeDist = Math.min(...foes.map((f) => distM(u.x, u.y, f.x, f.y)));
-    const basePosScore = myElev * 2.5 - nearestFoeDist * 2.2;
+    let distScore = -nearestFoeDist * w.distPull;
+    if (w.preferRangeBand && (isRangedUnit || role === 'support')) {
+      const [minD, maxD] = w.preferRangeBand;
+      if (nearestFoeDist < minD) distScore = -(minD - nearestFoeDist) * 5.2;
+      else if (nearestFoeDist > maxD) distScore = -(nearestFoeDist - maxD) * 2.4;
+      else distScore = 6;
+    }
+
+    let allyScore = 0;
+    if (allies.length > 0 && w.allyProximity > 0) {
+      const nearestAllyDist = Math.min(...allies.map((a) => distM(u.x, u.y, a.x, a.y)));
+      allyScore = nearestAllyDist <= 2 ? w.allyProximity * 2.2 : nearestAllyDist <= 3 ? w.allyProximity : 0;
+      if (role === 'guardian' && woundedAllyNearby) {
+        const wounded = allies.filter((a) => a.hp < a.maxHp * 0.65);
+        const wDist = Math.min(...wounded.map((a) => distM(u.x, u.y, a.x, a.y)));
+        allyScore += Math.max(0, 4 - wDist) * 3.5;
+      }
+    }
+
+    const basePosScore = myElev * w.elevWeight + distScore + allyScore;
 
     if (basePosScore > bestScore) {
       bestScore = basePosScore;
@@ -63,14 +180,22 @@ export function chooseBestAction(
 
         if (sk.kind === 'heal') {
           const ally = getUnitAt(state, tc.x, tc.y);
-          if (ally && ally.team === u.team && ally.hp < ally.maxHp * 0.72) {
+          if (ally && ally.team === u.team && ally.hp < ally.maxHp * w.healThreshold) {
             const missing = ally.maxHp - ally.hp;
-            score += Math.min(missing, sk.heal ?? 0) * 1.45 + (ally.hp < ally.maxHp * 0.45 ? 35 : 0);
+            score += Math.min(missing, sk.heal ?? 0) * w.healMult + (ally.hp < ally.maxHp * 0.5 ? w.healCritBonus : 0);
           } else {
             continue;
           }
         } else if (sk.kind === 'buff') {
-          if (u.hp < u.maxHp * 0.65 && sk.shield) score += 22;
+          const hasAllyTarget = pv.affectedTiles.some((t) => {
+            const a = getUnitAt(state, t.x, t.y);
+            return a && a.team === u.team && a.id !== u.id;
+          });
+          const wantShield =
+            u.hp < u.maxHp * w.buffHpThreshold ||
+            (role === 'guardian' && u.statuses.shield < 12) ||
+            (role === 'support' && hasAllyTarget);
+          if (wantShield && sk.shield) score += w.buffScore + (hasAllyTarget ? 18 : 0);
           else continue;
         } else {
           let hitAnyFoe = false;
@@ -80,21 +205,22 @@ export function chooseBestAction(
             if (occ.team !== u.team) {
               hitAnyFoe = true;
               const estDmg = pv.dmg ?? sk.dmg ?? 0;
-              score += estDmg * 1.15;
-              if (estDmg >= occ.hp) score += 55;
-              if (pv.facingTag === 'backstab') score += 16;
-              if (pv.elevModPct > 0) score += 12;
+              score += estDmg * w.dmgMult;
+              if (estDmg >= occ.hp) score += w.killBonus;
+              if (pv.facingTag === 'backstab') score += w.backstabBonus;
+              if (pv.elevModPct > 0) score += w.highGroundDmgBonus;
               if (pv.lightBonus) score += 14;
             } else {
-              score -= 48;
+              score -= 55;
             }
           }
-          if (pv.triggersBarrel) score += 28;
+          if (pv.triggersBarrel) score += w.barrelBonus;
           for (const kb of pv.knockbacks) {
-            if (kb.outcome === 'ringout') score += 165;
-            else if (kb.outcome === 'barrel-boom') score += 75;
-            else if (kb.outcome === 'collision-unit' || kb.outcome === 'collision-prop') score += 26;
-            else if (kb.outcome === 'fall-drop') score += 28;
+            if (kb.outcome === 'ringout') score += w.ringoutBonus;
+            else if (kb.outcome === 'barrel-boom') score += 78;
+            else if (kb.outcome === 'collision-unit' || kb.outcome === 'collision-prop') score += 26 + w.peelKbBonus;
+            else if (kb.outcome === 'fall-drop') score += 28 + w.peelKbBonus;
+            else if (kb.outcome === 'slide' && woundedAllyNearby) score += w.peelKbBonus;
           }
           if (!hitAnyFoe && !pv.triggersBarrel) continue;
         }

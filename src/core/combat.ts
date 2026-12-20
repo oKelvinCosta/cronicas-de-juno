@@ -27,9 +27,13 @@ import {
   predictKnockback,
   vecToDir,
 } from './rules.ts';
-import { awardHeroXp, persistSave } from './progression.ts';
+import { awardHeroXp, DEFAULT_HERO_AI_ROLES, persistSave } from './progression.ts';
+import { syncElevMapFromLayers } from './customStages.ts';
 
 export function createInitialState(stage: StageDef, save?: SaveData): GameState {
+  if (stage.layers && stage.layers.length > 0) {
+    syncElevMapFromLayers(stage);
+  }
   const units: Unit[] = stage.spawns.map((s) => {
     const heroProg = s.team === 'hero' ? save?.heroes[s.id] : undefined;
     const level = heroProg?.level ?? s.lvl;
@@ -71,6 +75,7 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
       jump: s.jump,
       flying: s.flying,
       isBoss: s.isBoss,
+      aiRole: s.team === 'hero' ? (heroProg?.aiRole ?? DEFAULT_HERO_AI_ROLES[s.id] ?? 'tactical') : undefined,
       skills: activeSkills,
       passiveId: s.passiveId,
       skillLevels,

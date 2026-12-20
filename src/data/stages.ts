@@ -43,7 +43,7 @@ function makeHeroes(
       maxPa: 3,
       maxPm: 4,
       spd: 16,
-      jump: 1,
+      jump: 2,
       flying: false,
       skills: ['flecha_alta', 'tiro_repulsor', 'chuva_flechas', 'salto_acrobatico'],
       passiveId: 'olho_altitude',

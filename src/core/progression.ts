@@ -1,8 +1,16 @@
-import type { HeroProgress, SaveData } from './types.ts';
+import type { HeroAIRole, HeroProgress, SaveData } from './types.ts';
 import { INITIAL_HERO_SKILLS } from '../data/skills.ts';
 
 export const SAVE_KEY = 'cronicas-de-juno-save-v1';
 export const MAX_SKILL_LEVEL = 3;
+
+export const DEFAULT_HERO_AI_ROLES: Record<string, HeroAIRole> = {
+  h1: 'guardian',
+  h2: 'tactical',
+  h3: 'support',
+};
+
+const VALID_AI_ROLES = new Set<HeroAIRole>(['aggressive', 'tactical', 'guardian', 'support']);
 
 export function xpForNextLevel(level: number): number {
   return 100 + Math.max(0, level - 1) * 40;
@@ -16,6 +24,7 @@ export function createDefaultSave(): SaveData {
       xp: 0,
       skillPoints: 2, // 2 core skills at Lv 1 + 2 free points to customize right away!
       skills: { ...INITIAL_HERO_SKILLS[heroId] },
+      aiRole: DEFAULT_HERO_AI_ROLES[heroId] ?? 'tactical',
     };
   }
   return {
@@ -33,6 +42,7 @@ export function cloneSave(save: SaveData): SaveData {
       xp: hp.xp,
       skillPoints: hp.skillPoints,
       skills: { ...hp.skills },
+      aiRole: hp.aiRole ?? DEFAULT_HERO_AI_ROLES[id] ?? 'tactical',
     };
   }
   return {
@@ -58,6 +68,9 @@ export function loadSave(): SaveData {
         xp: Math.max(0, Math.floor(saved.xp || 0)),
         skillPoints: Math.max(0, Math.floor(saved.skillPoints || 0)),
         skills: { ...base.heroes[heroId].skills },
+        aiRole: saved.aiRole && VALID_AI_ROLES.has(saved.aiRole)
+          ? saved.aiRole
+          : (DEFAULT_HERO_AI_ROLES[heroId] ?? 'tactical'),
       };
       for (const skId of Object.keys(base.heroes[heroId].skills)) {
         const lvl = saved.skills?.[skId];
@@ -86,6 +99,14 @@ export function resetSave(): SaveData {
   const fresh = createDefaultSave();
   persistSave(fresh);
   return fresh;
+}
+
+export function setHeroAIRole(save: SaveData, heroId: string, role: HeroAIRole): boolean {
+  const hp = save.heroes[heroId];
+  if (!hp || !VALID_AI_ROLES.has(role)) return false;
+  hp.aiRole = role;
+  persistSave(save);
+  return true;
 }
 
 export function upgradeHeroSkill(save: SaveData, heroId: string, skillId: string): boolean {

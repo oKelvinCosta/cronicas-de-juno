@@ -243,16 +243,26 @@
     }
     .layer-item {
       display: grid;
-      grid-template-columns: 12px 1fr auto;
+      grid-template-columns: 14px 10px 1fr auto;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       padding: 6px 7px;
       border-radius: 8px;
       border: 1px solid var(--border-soft);
       background: #121b2b;
       cursor: pointer;
-      transition: border-color 0.12s, background 0.12s;
+      position: relative;
+      transition: border-color 0.12s, background 0.12s, opacity 0.12s;
     }
+    .layer-item.dragging { opacity: 0.42; border-style: dashed; border-color: var(--gold-bright); }
+    .layer-item.drop-above { box-shadow: 0 -2px 0 0 #fef08a; }
+    .layer-item.drop-below { box-shadow: 0 2px 0 0 #fef08a; }
+    .drag-grip {
+      cursor: grab; color: rgba(236, 201, 116, 0.65); font-size: 12px;
+      line-height: 1; text-align: center; user-select: none; letter-spacing: -1px;
+    }
+    .drag-grip:hover { color: #fef08a; }
+    .drag-grip:active { cursor: grabbing; }
     .layer-item:hover { border-color: rgba(223, 195, 125, 0.45); }
     .layer-item.active {
       background: linear-gradient(90deg, rgba(236, 201, 116, 0.18), rgba(28, 40, 62, 0.96));
@@ -656,7 +666,7 @@
               <button id="clearActiveFloorBtn" type="button" class="btn btn-xs btn-danger" style="flex:1">Limpar Layer</button>
             </div>
           </div>
-          <div class="hint">Cada layer é 100% independente: você pode elevar tiles de uma layer por cima de outra sem apagar nada.</div>
+          <div class="hint">Arraste pelo ícone <b>⋮⋮</b> para reordenar os andares (Z0 na base → topo). A altura afeta diretamente o bônus e alcance do Arqueiro!</div>
         </div>
 
         <div id="tileInspectorCard" class="card">
@@ -738,6 +748,20 @@
 
       <!-- TAB 5: ENTIDADES (PROPS & UNIDADES) -->
       <div id="panel-entities" class="tab-scroll tab-panel hidden">
+        <div class="card highlight">
+          <h3>Alvo de Posicionamento</h3>
+          <div class="row">
+            <div class="field">
+              <label>Modo de Clique no Mapa</label>
+              <select id="entPlacementMode" class="sel-inp">
+                <option value="exact">Exato sob o mouse (Qualquer andar)</option>
+                <option value="active-layer">Somente na Layer Ativa</option>
+              </select>
+            </div>
+          </div>
+          <div id="entActiveLayerInfo" class="hint">Layer ativa: — • Passe o mouse para ver o fantasma do tile exato antes de clicar.</div>
+        </div>
+
         <div class="card">
           <h3>Objetos / Props</h3>
           <div class="tool-grid">
@@ -776,8 +800,10 @@
               </select>
             </div>
             <div class="field"><label>Nível</label><input id="spawnLvl" type="number" min="1" max="20" value="2" class="num-inp" /></div>
+            <div class="field"><label>Salto</label><input id="spawnJump" type="number" min="1" max="6" value="2" class="num-inp" title="Altura máxima de salto ao subir/descer andares" /></div>
             <label class="toggle-inline" style="margin-top:15px"><input id="spawnBoss" type="checkbox" />Boss</label>
           </div>
+          <div class="hint">Padrão heróis: Cavaleiro (Salto 1), Arqueiro (Salto 2), Sacerdotisa (Salto 1).</div>
         </div>
 
         <div class="card">

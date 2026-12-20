@@ -1,8 +1,15 @@
-import type { Coord, ResolvedSkill, Unit } from '../core/types.ts';
+import type { Coord, HeroAIRole, ResolvedSkill, Unit } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
 import { HERO_SKILL_TREES } from '../data/skills.ts';
-import { MAX_SKILL_LEVEL, xpForNextLevel } from '../core/progression.ts';
+import { DEFAULT_HERO_AI_ROLES, MAX_SKILL_LEVEL, xpForNextLevel } from '../core/progression.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
+
+const AI_ROLE_META: Array<{ id: HeroAIRole; icon: string; label: string }> = [
+  { id: 'aggressive', icon: '⚔', label: 'Agressivo — foco total em dano e finalizações' },
+  { id: 'tactical', icon: '🎯', label: 'Tático — busca altitude, flanqueamento e abismo' },
+  { id: 'guardian', icon: '🛡', label: 'Guardião — protege aliados e usa escudos' },
+  { id: 'support', icon: '✚', label: 'Suporte — prioriza cura, buffs e distância segura' },
+];
 
 export interface HudCallbacks {
   onSelectStage: (idx: number) => void;
@@ -15,6 +22,8 @@ export interface HudCallbacks {
   onUpgradeSkill: (heroId: string, skillId: string) => void;
   onResetSave: () => void;
   onToggleAuto: () => void;
+  onToggleRolePanel: () => void;
+  onSetHeroAIRole: (heroId: string, role: HeroAIRole) => void;
   onToggleMute: () => void;
   onRotate: (dir: -1 | 1) => void;
   onToggleSkills: () => void;
@@ -28,6 +37,7 @@ export interface HudState {
   started: boolean;
   busy: boolean;
   autoMode: boolean;
+  showRolePanel: boolean;
   muted: boolean;
   mode: 'move' | 'skill';
   showSkills: boolean;
@@ -87,6 +97,8 @@ export class GameHUD {
     el('nextStageBtn').onclick = () => this.cb.onNextStage();
     el('menuResetBtn').onclick = () => this.cb.onResetStage();
     el('autoBtn').onclick = () => this.cb.onToggleAuto();
+    el('autoRolesBtn').onclick = () => this.cb.onToggleRolePanel();
+    el('autoRoleCloseBtn').onclick = () => this.cb.onToggleRolePanel();
     el('muteBtn').onclick = () => this.cb.onToggleMute();
     el('rotLeftBtn').onclick = () => this.cb.onRotate(-1);
     el('rotRightBtn').onclick = () => this.cb.onRotate(1);
@@ -181,6 +193,44 @@ export class GameHUD {
     if (!visible) {
       el('skillMenu').classList.add('hidden');
       el('targetHud').classList.add('hidden');
+      el('autoRolePanel').classList.add('hidden');
+    }
+  }
+
+  renderAutoRolePanel(engine: TacticalEngine, ui: HudState): void {
+    const panel = el('autoRolePanel');
+    if (!ui.started || !ui.showRolePanel) {
+      panel.classList.add('hidden');
+      return;
+    }
+    panel.classList.remove('hidden');
+    const box = el('autoRoleRows');
+    box.innerHTML = '';
+    for (const hid of ['h1', 'h2', 'h3']) {
+      const meta = HERO_META[hid];
+      const curRole: HeroAIRole =
+        engine.save.heroes[hid]?.aiRole ?? DEFAULT_HERO_AI_ROLES[hid] ?? 'tactical';
+      const row = document.createElement('div');
+      row.className = 'ar-row';
+      const shortName = meta.name.split(' ')[0];
+      row.innerHTML = `
+        <div class="ar-hero">
+          <img src="${PORTRAIT_URLS[meta.sprite]}" alt="${meta.name}" />
+          <span>${shortName}</span>
+        </div>
+        <div class="ar-roles"></div>
+      `;
+      const rolesBox = row.querySelector('.ar-roles') as HTMLElement;
+      for (const r of AI_ROLE_META) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `ar-chip ${curRole === r.id ? 'active' : ''}`;
+        btn.textContent = r.icon;
+        btn.title = r.label;
+        btn.onclick = () => this.cb.onSetHeroAIRole(hid, r.id);
+        rolesBox.appendChild(btn);
+      }
+      box.appendChild(row);
     }
   }
 
@@ -326,6 +376,7 @@ export class GameHUD {
       engine.state.stage.number === 99 ? `★ ${engine.state.stage.name}` : `Fase ${ui.stageIndex + 1}`;
     el('autoLabel').textContent = ui.autoMode ? 'Auto' : 'Manual';
     el('autoBtn').classList.toggle('auto-on', ui.autoMode);
+    this.renderAutoRolePanel(engine, ui);
     el('muteBtn').textContent = ui.muted ? '🔇' : '🔊';
     const isPainted = Boolean(engine.state.stage.paintedBackdrop);
     el<HTMLButtonElement>('rotLeftBtn').disabled = isPainted;
@@ -358,7 +409,7 @@ export class GameHUD {
     el('cardLvl').textContent = `Nvl ${act.lvl}`;
     el('cardHpText').textContent = `${act.hp}/${act.maxHp}`;
     el('cardShieldText').textContent = act.statuses.shield > 0 ? `+${act.statuses.shield}` : '';
-    el('cardPmText').textContent = `PM ${act.pm}`;
+    el('cardPmText').textContent = `PM ${act.pm} • Salto ${act.jump}`;
     el('cardHpBar').style.width = `${Math.max(0, (act.hp / act.maxHp) * 100)}%`;
     el('cardShieldBar').style.width = `${Math.min(100, (act.statuses.shield / act.maxHp) * 100)}%`;
 
@@ -490,7 +541,7 @@ export class GameHUD {
     el('targetName').textContent = target.name;
     el('targetHpText').textContent = `${target.hp}/${target.maxHp} HP`;
     el('targetHpBar').style.width = `${Math.max(0, (target.hp / target.maxHp) * 100)}%`;
-    el('targetType').textContent = target.role;
+    el('targetType').textContent = `${target.role} • Salto ${target.jump}`;
     el<HTMLImageElement>('targetPortrait').src = PORTRAIT_URLS[target.sprite];
 
     let prevText = '';

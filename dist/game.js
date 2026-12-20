@@ -797,6 +797,12 @@
   // src/core/progression.ts
   var SAVE_KEY = "cronicas-de-juno-save-v1";
   var MAX_SKILL_LEVEL = 3;
+  var DEFAULT_HERO_AI_ROLES = {
+    h1: "guardian",
+    h2: "tactical",
+    h3: "support"
+  };
+  var VALID_AI_ROLES = /* @__PURE__ */ new Set(["aggressive", "tactical", "guardian", "support"]);
   function xpForNextLevel(level) {
     return 100 + Math.max(0, level - 1) * 40;
   }
@@ -808,7 +814,8 @@
         xp: 0,
         skillPoints: 2,
         // 2 core skills at Lv 1 + 2 free points to customize right away!
-        skills: { ...INITIAL_HERO_SKILLS[heroId] }
+        skills: { ...INITIAL_HERO_SKILLS[heroId] },
+        aiRole: DEFAULT_HERO_AI_ROLES[heroId] ?? "tactical"
       };
     }
     return {
@@ -832,7 +839,8 @@
           level: Math.max(1, Math.floor(saved.level || 1)),
           xp: Math.max(0, Math.floor(saved.xp || 0)),
           skillPoints: Math.max(0, Math.floor(saved.skillPoints || 0)),
-          skills: { ...base.heroes[heroId].skills }
+          skills: { ...base.heroes[heroId].skills },
+          aiRole: saved.aiRole && VALID_AI_ROLES.has(saved.aiRole) ? saved.aiRole : DEFAULT_HERO_AI_ROLES[heroId] ?? "tactical"
         };
         for (const skId of Object.keys(base.heroes[heroId].skills)) {
           const lvl = saved.skills?.[skId];
@@ -859,6 +867,13 @@
     persistSave(fresh);
     return fresh;
   }
+  function setHeroAIRole(save, heroId, role) {
+    const hp = save.heroes[heroId];
+    if (!hp || !VALID_AI_ROLES.has(role)) return false;
+    hp.aiRole = role;
+    persistSave(save);
+    return true;
+  }
   function upgradeHeroSkill(save, heroId, skillId) {
     const hp = save.heroes[heroId];
     if (!hp || hp.skillPoints <= 0) return false;
@@ -881,8 +896,292 @@
     return { levelsGained, newLevel: hp.level };
   }
 
+  // src/core/customStages.ts
+  var DRAFT_STAGE_KEY = "cronicas-de-juno-editor-draft-v1";
+  var CUSTOM_STAGES_KEY = "cronicas-de-juno-custom-stages-v1";
+  function getLayerTileElev(layer, tile) {
+    return tile.elev ?? layer.elev;
+  }
+  function getLayerTileOffsetZ(layer, tile) {
+    return (layer.offsetZ ?? 0) + (tile.offsetZ ?? 0);
+  }
+  function ensureStageLayers(stage) {
+    if (Array.isArray(stage.layers) && stage.layers.length > 0) {
+      for (const l of stage.layers) {
+        if (!l.tiles || typeof l.tiles !== "object") l.tiles = {};
+        if (l.visible === void 0) l.visible = true;
+        if (l.locked === void 0) l.locked = false;
+      }
+      return stage.layers;
+    }
+    const size = stage.gridSize;
+    const byElev = /* @__PURE__ */ new Map();
+    byElev.set(0, {});
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const e = stage.elevMap[y]?.[x] ?? -1;
+        if (e < 0) continue;
+        if (!byElev.has(e)) byElev.set(e, {});
+        const k = `${x},${y}`;
+        const tileOff = stage.paintedBackdrop?.tileHeightOffsets?.[k];
+        byElev.get(e)[k] = {
+          x,
+          y,
+          ...tileOff ? { offsetZ: tileOff } : {}
+        };
+      }
+    }
+    const layers = Array.from(byElev.entries()).sort(([a], [b]) => a - b).map(([elev, tiles]) => {
+      const offZ = stage.paintedBackdrop?.elevOffsets?.[elev];
+      return {
+        id: `layer-${elev}`,
+        name: stage.floorNames?.[elev]?.trim() || `Layer ${elev}`,
+        elev,
+        ...offZ ? { offsetZ: offZ } : {},
+        visible: true,
+        locked: false,
+        tiles
+      };
+    });
+    stage.layers = layers;
+    return layers;
+  }
+  function syncElevMapFromLayers(stage) {
+    const layers = ensureStageLayers(stage);
+    const size = stage.gridSize;
+    const nextMap = [];
+    const nextTopOffsets = {};
+    const nextTopElev = [];
+    const nextTopScore = [];
+    const nextTopBlocked = [];
+    for (let y = 0; y < size; y++) {
+      nextMap.push(Array(size).fill(-1));
+      nextTopElev.push(Array(size).fill(-1));
+      nextTopScore.push(Array(size).fill(-Infinity));
+      nextTopBlocked.push(Array(size).fill(false));
+    }
+    const dzScale = Math.abs(stage.paintedBackdrop?.dzV ?? -0.075) || 0.075;
+    layers.forEach((layer, layerIdx) => {
+      for (const tile of Object.values(layer.tiles)) {
+        const { x, y } = tile;
+        if (x < 0 || y < 0 || x >= size || y >= size) continue;
+        const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
+        const offZ = getLayerTileOffsetZ(layer, tile);
+        const score = effElev - offZ / dzScale + layerIdx * 1e-4;
+        if (score >= nextTopScore[y][x]) {
+          nextTopScore[y][x] = score;
+          nextTopElev[y][x] = effElev;
+          nextMap[y][x] = effElev;
+          nextTopBlocked[y][x] = Boolean(tile.blocked);
+          const k = `${x},${y}`;
+          if (Math.abs(offZ) >= 1e-4) nextTopOffsets[k] = offZ;
+          else delete nextTopOffsets[k];
+        }
+      }
+    });
+    stage.elevMap = nextMap;
+    if (stage.paintedBackdrop) {
+      stage.paintedBackdrop.elevOffsets = {};
+      stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
+    }
+    const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
+    const mergedBlocked = [];
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (nextMap[y][x] < 0) continue;
+        const k = `${x},${y}`;
+        if (nextTopBlocked[y][x] || legacyBlocked.has(k)) {
+          mergedBlocked.push({ x, y });
+        }
+      }
+    }
+    stage.blockedTiles = mergedBlocked;
+  }
+  function validateStage(stage) {
+    const errors = [];
+    const warnings = [];
+    const size = stage.gridSize;
+    const blockedSet = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
+    const waterSet = new Set((stage.waterTiles ?? []).map((w) => `${w.x},${w.y}`));
+    const bridgeSet = new Set((stage.bridges ?? []).map((b) => `${b.x},${b.y}`));
+    let walkableTiles = 0;
+    let ringoutEdgeTiles = 0;
+    const getE = (x, y) => {
+      if (x < 0 || y < 0 || x >= size || y >= size) return -1;
+      return stage.elevMap[y]?.[x] ?? -1;
+    };
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const e = getE(x, y);
+        if (e < 0) continue;
+        if (!blockedSet.has(`${x},${y}`)) {
+          walkableTiles++;
+          if (getE(x + 1, y) < 0 || getE(x - 1, y) < 0 || getE(x, y + 1) < 0 || getE(x, y - 1) < 0) {
+            ringoutEdgeTiles++;
+          }
+        }
+      }
+    }
+    const seenSpawns = /* @__PURE__ */ new Set();
+    const heroes = stage.spawns.filter((s) => s.team === "hero");
+    const enemies = stage.spawns.filter((s) => s.team === "enemy");
+    if (heroes.length === 0) errors.push("Adicione pelo menos 1 her\xF3i.");
+    if (enemies.length === 0) errors.push("Adicione pelo menos 1 inimigo.");
+    if (walkableTiles === 0) errors.push("Nenhum tile caminh\xE1vel (elev >= 0) definido.");
+    for (const s of stage.spawns) {
+      const k = `${s.x},${s.y}`;
+      if (seenSpawns.has(k)) errors.push(`Spawn duplicado em (${s.x},${s.y}) [${s.name}].`);
+      seenSpawns.add(k);
+      const e = getE(s.x, s.y);
+      if (e < 0) errors.push(`${s.name} est\xE1 em abismo (${s.x},${s.y}).`);
+      else if (blockedSet.has(k)) errors.push(`${s.name} est\xE1 em tile bloqueado (${s.x},${s.y}).`);
+      else if (waterSet.has(k) && !bridgeSet.has(k) && !s.flying) {
+        warnings.push(`${s.name} inicia dentro da \xE1gua (${s.x},${s.y}).`);
+      }
+      const p = stage.props[k];
+      if (p && ["pillar", "pillar-broken", "crate", "barrel", "barrel-explosive", "boulder"].includes(p)) {
+        errors.push(`${s.name} est\xE1 sobre o prop "${p}" (${s.x},${s.y}).`);
+      }
+    }
+    if (heroes.length > 0 && enemies.length > 0) {
+      const start = heroes[0];
+      if (getE(start.x, start.y) >= 0) {
+        const visited = /* @__PURE__ */ new Set([`${start.x},${start.y}`]);
+        const q = [{ x: start.x, y: start.y }];
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        while (q.length > 0) {
+          const cur = q.shift();
+          const ce = getE(cur.x, cur.y);
+          for (const [dx, dy] of dirs) {
+            const nx = cur.x + dx;
+            const ny = cur.y + dy;
+            const nk = `${nx},${ny}`;
+            if (visited.has(nk)) continue;
+            const ne = getE(nx, ny);
+            if (ne < 0 || blockedSet.has(nk)) continue;
+            if (Math.abs(ne - ce) > 1) continue;
+            visited.add(nk);
+            q.push({ x: nx, y: ny });
+          }
+        }
+        const reachableEnemies = enemies.filter((e) => visited.has(`${e.x},${e.y}`));
+        if (reachableEnemies.length === 0) {
+          warnings.push("Nenhum inimigo \xE9 alcan\xE7\xE1vel a p\xE9 (\u0394\u22641) pelo 1\xBA her\xF3i (verifique escadas/desn\xEDveis).");
+        }
+      }
+    }
+    const barrelCount = Object.values(stage.props).filter((p) => p === "barrel-explosive").length;
+    return {
+      walkableTiles,
+      ringoutEdgeTiles,
+      heroCount: heroes.length,
+      enemyCount: enemies.length,
+      barrelCount,
+      errors,
+      warnings
+    };
+  }
+  function parseStageJson(raw) {
+    try {
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object") return { error: "JSON inv\xE1lido." };
+      if (typeof data.gridSize !== "number" || data.gridSize < 4 || data.gridSize > 24) {
+        return { error: 'Campo "gridSize" ausente ou fora do intervalo (4\u201324).' };
+      }
+      if (!Array.isArray(data.elevMap) || data.elevMap.length !== data.gridSize) {
+        return { error: 'Campo "elevMap" precisa ser uma matriz gridSize \xD7 gridSize.' };
+      }
+      if (!Array.isArray(data.spawns)) {
+        return { error: 'Campo "spawns" precisa ser uma lista de unidades.' };
+      }
+      const stage = {
+        id: typeof data.id === "string" && data.id.trim() ? data.id.trim() : `import-${Date.now().toString(36)}`,
+        number: typeof data.number === "number" ? data.number : 99,
+        name: typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Fase Importada",
+        subtitle: typeof data.subtitle === "string" ? data.subtitle : "Importada via JSON",
+        theme: data.theme === "breezy" || data.theme === "sunset" ? data.theme : "morning",
+        turnLimit: typeof data.turnLimit === "number" ? Math.max(5, Math.floor(data.turnLimit)) : 15,
+        gridSize: Math.floor(data.gridSize),
+        skyBackgroundUrl: typeof data.skyBackgroundUrl === "string" ? data.skyBackgroundUrl : "./assets/bg/sky-clouds-juno.jpg",
+        paintedBackdrop: data.paintedBackdrop ? { ...data.paintedBackdrop } : void 0,
+        blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
+        floorNames: data.floorNames && typeof data.floorNames === "object" ? { ...data.floorNames } : {},
+        layers: Array.isArray(data.layers) ? data.layers.map((l) => ({
+          ...l,
+          tiles: l.tiles && typeof l.tiles === "object" ? { ...l.tiles } : {}
+        })) : void 0,
+        elevMap: data.elevMap.map((r) => Array.isArray(r) ? r.map((v) => typeof v === "number" ? Math.floor(v) : -1) : []),
+        waterTiles: Array.isArray(data.waterTiles) ? data.waterTiles : [],
+        stoneTiles: Array.isArray(data.stoneTiles) ? data.stoneTiles : [],
+        grassTiles: Array.isArray(data.grassTiles) ? data.grassTiles : [],
+        sandTiles: Array.isArray(data.sandTiles) ? data.sandTiles : [],
+        stairs: Array.isArray(data.stairs) ? data.stairs : [],
+        bridges: Array.isArray(data.bridges) ? data.bridges : [],
+        walls: Array.isArray(data.walls) ? data.walls : [],
+        vines: Array.isArray(data.vines) ? data.vines : [],
+        waterfallEdges: Array.isArray(data.waterfallEdges) ? data.waterfallEdges : [],
+        props: data.props && typeof data.props === "object" ? { ...data.props } : {},
+        spawns: data.spawns.map((s) => ({ ...s }))
+      };
+      return { stage };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Erro ao interpretar JSON." };
+    }
+  }
+  function loadDraftStage() {
+    try {
+      if (typeof localStorage === "undefined") return null;
+      const raw = localStorage.getItem(DRAFT_STAGE_KEY);
+      if (!raw) return null;
+      return parseStageJson(raw).stage ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function clearDraftStage() {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.removeItem(DRAFT_STAGE_KEY);
+    } catch {
+    }
+  }
+  function loadCustomStages() {
+    try {
+      if (typeof localStorage === "undefined") return [];
+      const raw = localStorage.getItem(CUSTOM_STAGES_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr.map((item) => parseStageJson(JSON.stringify(item)).stage).filter((s) => Boolean(s));
+    } catch {
+      return [];
+    }
+  }
+  function upsertCustomStage(stage) {
+    try {
+      if (typeof localStorage === "undefined") return { ok: false, error: "localStorage indispon\xEDvel." };
+      const list = loadCustomStages().filter((s) => s.id !== stage.id);
+      list.push(stage);
+      localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(list));
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: "Limite do localStorage atingido (~5 MB). Exporte o JSON ou reduza a imagem."
+      };
+    }
+  }
+  function clearCustomStages() {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.removeItem(CUSTOM_STAGES_KEY);
+    } catch {
+    }
+  }
+
   // src/core/combat.ts
   function createInitialState(stage, save) {
+    if (stage.layers && stage.layers.length > 0) {
+      syncElevMapFromLayers(stage);
+    }
     const units = stage.spawns.map((s) => {
       const heroProg = s.team === "hero" ? save?.heroes[s.id] : void 0;
       const level = heroProg?.level ?? s.lvl;
@@ -920,6 +1219,7 @@
         jump: s.jump,
         flying: s.flying,
         isBoss: s.isBoss,
+        aiRole: s.team === "hero" ? heroProg?.aiRole ?? DEFAULT_HERO_AI_ROLES[s.id] ?? "tactical" : void 0,
         skills: activeSkills,
         passiveId: s.passiveId,
         skillLevels,
@@ -1404,14 +1704,91 @@
   }
 
   // src/core/ai.ts
+  var ROLE_WEIGHTS = {
+    aggressive: {
+      elevWeight: 2,
+      distPull: 3.8,
+      allyProximity: 0,
+      dmgMult: 1.55,
+      killBonus: 78,
+      backstabBonus: 20,
+      highGroundDmgBonus: 12,
+      ringoutBonus: 190,
+      barrelBonus: 42,
+      healThreshold: 0.35,
+      healMult: 0.95,
+      healCritBonus: 20,
+      buffHpThreshold: 0.4,
+      buffScore: 16,
+      peelKbBonus: 0
+    },
+    tactical: {
+      elevWeight: 6.5,
+      distPull: 2.2,
+      preferRangeBand: [2, 4],
+      allyProximity: 1,
+      dmgMult: 1.2,
+      killBonus: 60,
+      backstabBonus: 26,
+      highGroundDmgBonus: 22,
+      ringoutBonus: 185,
+      barrelBonus: 44,
+      healThreshold: 0.72,
+      healMult: 1.5,
+      healCritBonus: 35,
+      buffHpThreshold: 0.65,
+      buffScore: 26,
+      peelKbBonus: 8
+    },
+    guardian: {
+      elevWeight: 2.5,
+      distPull: 2.8,
+      allyProximity: 4.5,
+      dmgMult: 1.05,
+      killBonus: 50,
+      backstabBonus: 12,
+      highGroundDmgBonus: 10,
+      ringoutBonus: 165,
+      barrelBonus: 26,
+      healThreshold: 0.7,
+      healMult: 1.4,
+      healCritBonus: 30,
+      buffHpThreshold: 0.98,
+      buffScore: 58,
+      peelKbBonus: 22
+    },
+    support: {
+      elevWeight: 4.2,
+      distPull: 0.4,
+      preferRangeBand: [3, 5],
+      allyProximity: 3.6,
+      dmgMult: 0.85,
+      killBonus: 40,
+      backstabBonus: 10,
+      highGroundDmgBonus: 10,
+      ringoutBonus: 145,
+      barrelBonus: 22,
+      healThreshold: 0.92,
+      healMult: 2.35,
+      healCritBonus: 72,
+      buffHpThreshold: 0.95,
+      buffScore: 48,
+      peelKbBonus: 14
+    }
+  };
   function chooseBestAction(state, u, skillsMap) {
     const foes = state.units.filter((f) => f.team !== u.team && f.alive && !f.falling);
     if (foes.length === 0) return {};
+    const allies = state.units.filter((a) => a.team === u.team && a.id !== u.id && a.alive && !a.falling);
+    const role = u.team === "hero" ? u.aiRole ?? "tactical" : "aggressive";
+    const w = ROLE_WEIGHTS[role];
     const moveCandidates = [
       null,
       ...getReachable(state, u).map((n) => ({ x: n.x, y: n.y }))
     ];
     const skillList = u.skills.map((id) => getUnitSkill(u, id, skillsMap)).filter((s) => s !== null).filter((s) => !s.isPassive && s.pa <= u.pa && s.kind !== "leap");
+    const isRangedUnit = skillList.some((s) => s.kind === "damage" && s.maxRange >= 3);
+    const woundedAllyNearby = allies.some((a) => a.hp < a.maxHp * 0.65);
     let bestScore = -99999;
     let best = {};
     for (const pos of moveCandidates) {
@@ -1423,7 +1800,24 @@
       }
       const myElev = getElev(state, u.x, u.y);
       const nearestFoeDist = Math.min(...foes.map((f) => distM(u.x, u.y, f.x, f.y)));
-      const basePosScore = myElev * 2.5 - nearestFoeDist * 2.2;
+      let distScore = -nearestFoeDist * w.distPull;
+      if (w.preferRangeBand && (isRangedUnit || role === "support")) {
+        const [minD, maxD] = w.preferRangeBand;
+        if (nearestFoeDist < minD) distScore = -(minD - nearestFoeDist) * 5.2;
+        else if (nearestFoeDist > maxD) distScore = -(nearestFoeDist - maxD) * 2.4;
+        else distScore = 6;
+      }
+      let allyScore = 0;
+      if (allies.length > 0 && w.allyProximity > 0) {
+        const nearestAllyDist = Math.min(...allies.map((a) => distM(u.x, u.y, a.x, a.y)));
+        allyScore = nearestAllyDist <= 2 ? w.allyProximity * 2.2 : nearestAllyDist <= 3 ? w.allyProximity : 0;
+        if (role === "guardian" && woundedAllyNearby) {
+          const wounded = allies.filter((a) => a.hp < a.maxHp * 0.65);
+          const wDist = Math.min(...wounded.map((a) => distM(u.x, u.y, a.x, a.y)));
+          allyScore += Math.max(0, 4 - wDist) * 3.5;
+        }
+      }
+      const basePosScore = myElev * w.elevWeight + distScore + allyScore;
       if (basePosScore > bestScore) {
         bestScore = basePosScore;
         best = pos ? { moveTo: pos } : {};
@@ -1436,14 +1830,19 @@
           let score = basePosScore;
           if (sk.kind === "heal") {
             const ally = getUnitAt(state, tc.x, tc.y);
-            if (ally && ally.team === u.team && ally.hp < ally.maxHp * 0.72) {
+            if (ally && ally.team === u.team && ally.hp < ally.maxHp * w.healThreshold) {
               const missing = ally.maxHp - ally.hp;
-              score += Math.min(missing, sk.heal ?? 0) * 1.45 + (ally.hp < ally.maxHp * 0.45 ? 35 : 0);
+              score += Math.min(missing, sk.heal ?? 0) * w.healMult + (ally.hp < ally.maxHp * 0.5 ? w.healCritBonus : 0);
             } else {
               continue;
             }
           } else if (sk.kind === "buff") {
-            if (u.hp < u.maxHp * 0.65 && sk.shield) score += 22;
+            const hasAllyTarget = pv.affectedTiles.some((t) => {
+              const a = getUnitAt(state, t.x, t.y);
+              return a && a.team === u.team && a.id !== u.id;
+            });
+            const wantShield = u.hp < u.maxHp * w.buffHpThreshold || role === "guardian" && u.statuses.shield < 12 || role === "support" && hasAllyTarget;
+            if (wantShield && sk.shield) score += w.buffScore + (hasAllyTarget ? 18 : 0);
             else continue;
           } else {
             let hitAnyFoe = false;
@@ -1453,21 +1852,22 @@
               if (occ.team !== u.team) {
                 hitAnyFoe = true;
                 const estDmg = pv.dmg ?? sk.dmg ?? 0;
-                score += estDmg * 1.15;
-                if (estDmg >= occ.hp) score += 55;
-                if (pv.facingTag === "backstab") score += 16;
-                if (pv.elevModPct > 0) score += 12;
+                score += estDmg * w.dmgMult;
+                if (estDmg >= occ.hp) score += w.killBonus;
+                if (pv.facingTag === "backstab") score += w.backstabBonus;
+                if (pv.elevModPct > 0) score += w.highGroundDmgBonus;
                 if (pv.lightBonus) score += 14;
               } else {
-                score -= 48;
+                score -= 55;
               }
             }
-            if (pv.triggersBarrel) score += 28;
+            if (pv.triggersBarrel) score += w.barrelBonus;
             for (const kb of pv.knockbacks) {
-              if (kb.outcome === "ringout") score += 165;
-              else if (kb.outcome === "barrel-boom") score += 75;
-              else if (kb.outcome === "collision-unit" || kb.outcome === "collision-prop") score += 26;
-              else if (kb.outcome === "fall-drop") score += 28;
+              if (kb.outcome === "ringout") score += w.ringoutBonus;
+              else if (kb.outcome === "barrel-boom") score += 78;
+              else if (kb.outcome === "collision-unit" || kb.outcome === "collision-prop") score += 26 + w.peelKbBonus;
+              else if (kb.outcome === "fall-drop") score += 28 + w.peelKbBonus;
+              else if (kb.outcome === "slide" && woundedAllyNearby) score += w.peelKbBonus;
             }
             if (!hitAnyFoe && !pv.triggersBarrel) continue;
           }
@@ -1506,6 +1906,14 @@
     }
     upgradeSkill(heroId, skillId) {
       return upgradeHeroSkill(this.save, heroId, skillId);
+    }
+    setAIRole(heroId, role) {
+      const ok = setHeroAIRole(this.save, heroId, role);
+      if (ok) {
+        const unit = this.state.units.find((u) => u.id === heroId);
+        if (unit) unit.aiRole = role;
+      }
+      return ok;
     }
     getActive() {
       return getActiveUnit(this.state);
@@ -1598,272 +2006,6 @@
     }
   };
 
-  // src/core/customStages.ts
-  var DRAFT_STAGE_KEY = "cronicas-de-juno-editor-draft-v1";
-  var CUSTOM_STAGES_KEY = "cronicas-de-juno-custom-stages-v1";
-  function getLayerTileElev(layer, tile) {
-    return tile.elev ?? layer.elev;
-  }
-  function getLayerTileOffsetZ(layer, tile) {
-    return (layer.offsetZ ?? 0) + (tile.offsetZ ?? 0);
-  }
-  function ensureStageLayers(stage) {
-    if (Array.isArray(stage.layers) && stage.layers.length > 0) {
-      for (const l of stage.layers) {
-        if (!l.tiles || typeof l.tiles !== "object") l.tiles = {};
-        if (l.visible === void 0) l.visible = true;
-        if (l.locked === void 0) l.locked = false;
-      }
-      return stage.layers;
-    }
-    const size = stage.gridSize;
-    const byElev = /* @__PURE__ */ new Map();
-    byElev.set(0, {});
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const e = stage.elevMap[y]?.[x] ?? -1;
-        if (e < 0) continue;
-        if (!byElev.has(e)) byElev.set(e, {});
-        const k = `${x},${y}`;
-        const tileOff = stage.paintedBackdrop?.tileHeightOffsets?.[k];
-        byElev.get(e)[k] = {
-          x,
-          y,
-          ...tileOff ? { offsetZ: tileOff } : {}
-        };
-      }
-    }
-    const layers = Array.from(byElev.entries()).sort(([a], [b]) => a - b).map(([elev, tiles]) => {
-      const offZ = stage.paintedBackdrop?.elevOffsets?.[elev];
-      return {
-        id: `layer-${elev}`,
-        name: stage.floorNames?.[elev]?.trim() || `Layer ${elev}`,
-        elev,
-        ...offZ ? { offsetZ: offZ } : {},
-        visible: true,
-        locked: false,
-        tiles
-      };
-    });
-    stage.layers = layers;
-    return layers;
-  }
-  function syncElevMapFromLayers(stage) {
-    const layers = ensureStageLayers(stage);
-    const size = stage.gridSize;
-    const nextMap = [];
-    const nextTopOffsets = {};
-    const nextTopElev = [];
-    const nextTopScore = [];
-    for (let y = 0; y < size; y++) {
-      nextMap.push(Array(size).fill(-1));
-      nextTopElev.push(Array(size).fill(-1));
-      nextTopScore.push(Array(size).fill(-Infinity));
-    }
-    const dzScale = Math.abs(stage.paintedBackdrop?.dzV ?? -0.075) || 0.075;
-    layers.forEach((layer, layerIdx) => {
-      for (const tile of Object.values(layer.tiles)) {
-        const { x, y } = tile;
-        if (x < 0 || y < 0 || x >= size || y >= size) continue;
-        const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
-        const offZ = getLayerTileOffsetZ(layer, tile);
-        const score = effElev - offZ / dzScale + layerIdx * 1e-4;
-        if (score >= nextTopScore[y][x]) {
-          nextTopScore[y][x] = score;
-          nextTopElev[y][x] = effElev;
-          nextMap[y][x] = effElev;
-          const k = `${x},${y}`;
-          if (Math.abs(offZ) >= 1e-4) nextTopOffsets[k] = offZ;
-          else delete nextTopOffsets[k];
-        }
-      }
-    });
-    stage.elevMap = nextMap;
-    if (stage.paintedBackdrop) {
-      stage.paintedBackdrop.elevOffsets = {};
-      stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
-    }
-  }
-  function validateStage(stage) {
-    const errors = [];
-    const warnings = [];
-    const size = stage.gridSize;
-    const blockedSet = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
-    const waterSet = new Set((stage.waterTiles ?? []).map((w) => `${w.x},${w.y}`));
-    const bridgeSet = new Set((stage.bridges ?? []).map((b) => `${b.x},${b.y}`));
-    let walkableTiles = 0;
-    let ringoutEdgeTiles = 0;
-    const getE = (x, y) => {
-      if (x < 0 || y < 0 || x >= size || y >= size) return -1;
-      return stage.elevMap[y]?.[x] ?? -1;
-    };
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const e = getE(x, y);
-        if (e < 0) continue;
-        if (!blockedSet.has(`${x},${y}`)) {
-          walkableTiles++;
-          if (getE(x + 1, y) < 0 || getE(x - 1, y) < 0 || getE(x, y + 1) < 0 || getE(x, y - 1) < 0) {
-            ringoutEdgeTiles++;
-          }
-        }
-      }
-    }
-    const seenSpawns = /* @__PURE__ */ new Set();
-    const heroes = stage.spawns.filter((s) => s.team === "hero");
-    const enemies = stage.spawns.filter((s) => s.team === "enemy");
-    if (heroes.length === 0) errors.push("Adicione pelo menos 1 her\xF3i.");
-    if (enemies.length === 0) errors.push("Adicione pelo menos 1 inimigo.");
-    if (walkableTiles === 0) errors.push("Nenhum tile caminh\xE1vel (elev >= 0) definido.");
-    for (const s of stage.spawns) {
-      const k = `${s.x},${s.y}`;
-      if (seenSpawns.has(k)) errors.push(`Spawn duplicado em (${s.x},${s.y}) [${s.name}].`);
-      seenSpawns.add(k);
-      const e = getE(s.x, s.y);
-      if (e < 0) errors.push(`${s.name} est\xE1 em abismo (${s.x},${s.y}).`);
-      else if (blockedSet.has(k)) errors.push(`${s.name} est\xE1 em tile bloqueado (${s.x},${s.y}).`);
-      else if (waterSet.has(k) && !bridgeSet.has(k) && !s.flying) {
-        warnings.push(`${s.name} inicia dentro da \xE1gua (${s.x},${s.y}).`);
-      }
-      const p = stage.props[k];
-      if (p && ["pillar", "pillar-broken", "crate", "barrel", "barrel-explosive", "boulder"].includes(p)) {
-        errors.push(`${s.name} est\xE1 sobre o prop "${p}" (${s.x},${s.y}).`);
-      }
-    }
-    if (heroes.length > 0 && enemies.length > 0) {
-      const start = heroes[0];
-      if (getE(start.x, start.y) >= 0) {
-        const visited = /* @__PURE__ */ new Set([`${start.x},${start.y}`]);
-        const q = [{ x: start.x, y: start.y }];
-        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-        while (q.length > 0) {
-          const cur = q.shift();
-          const ce = getE(cur.x, cur.y);
-          for (const [dx, dy] of dirs) {
-            const nx = cur.x + dx;
-            const ny = cur.y + dy;
-            const nk = `${nx},${ny}`;
-            if (visited.has(nk)) continue;
-            const ne = getE(nx, ny);
-            if (ne < 0 || blockedSet.has(nk)) continue;
-            if (Math.abs(ne - ce) > 1) continue;
-            visited.add(nk);
-            q.push({ x: nx, y: ny });
-          }
-        }
-        const reachableEnemies = enemies.filter((e) => visited.has(`${e.x},${e.y}`));
-        if (reachableEnemies.length === 0) {
-          warnings.push("Nenhum inimigo \xE9 alcan\xE7\xE1vel a p\xE9 (\u0394\u22641) pelo 1\xBA her\xF3i (verifique escadas/desn\xEDveis).");
-        }
-      }
-    }
-    const barrelCount = Object.values(stage.props).filter((p) => p === "barrel-explosive").length;
-    return {
-      walkableTiles,
-      ringoutEdgeTiles,
-      heroCount: heroes.length,
-      enemyCount: enemies.length,
-      barrelCount,
-      errors,
-      warnings
-    };
-  }
-  function parseStageJson(raw) {
-    try {
-      const data = JSON.parse(raw);
-      if (!data || typeof data !== "object") return { error: "JSON inv\xE1lido." };
-      if (typeof data.gridSize !== "number" || data.gridSize < 4 || data.gridSize > 24) {
-        return { error: 'Campo "gridSize" ausente ou fora do intervalo (4\u201324).' };
-      }
-      if (!Array.isArray(data.elevMap) || data.elevMap.length !== data.gridSize) {
-        return { error: 'Campo "elevMap" precisa ser uma matriz gridSize \xD7 gridSize.' };
-      }
-      if (!Array.isArray(data.spawns)) {
-        return { error: 'Campo "spawns" precisa ser uma lista de unidades.' };
-      }
-      const stage = {
-        id: typeof data.id === "string" && data.id.trim() ? data.id.trim() : `import-${Date.now().toString(36)}`,
-        number: typeof data.number === "number" ? data.number : 99,
-        name: typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Fase Importada",
-        subtitle: typeof data.subtitle === "string" ? data.subtitle : "Importada via JSON",
-        theme: data.theme === "breezy" || data.theme === "sunset" ? data.theme : "morning",
-        turnLimit: typeof data.turnLimit === "number" ? Math.max(5, Math.floor(data.turnLimit)) : 15,
-        gridSize: Math.floor(data.gridSize),
-        skyBackgroundUrl: typeof data.skyBackgroundUrl === "string" ? data.skyBackgroundUrl : "./assets/bg/sky-clouds-juno.jpg",
-        paintedBackdrop: data.paintedBackdrop ? { ...data.paintedBackdrop } : void 0,
-        blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
-        floorNames: data.floorNames && typeof data.floorNames === "object" ? { ...data.floorNames } : {},
-        layers: Array.isArray(data.layers) ? data.layers.map((l) => ({
-          ...l,
-          tiles: l.tiles && typeof l.tiles === "object" ? { ...l.tiles } : {}
-        })) : void 0,
-        elevMap: data.elevMap.map((r) => Array.isArray(r) ? r.map((v) => typeof v === "number" ? Math.floor(v) : -1) : []),
-        waterTiles: Array.isArray(data.waterTiles) ? data.waterTiles : [],
-        stoneTiles: Array.isArray(data.stoneTiles) ? data.stoneTiles : [],
-        grassTiles: Array.isArray(data.grassTiles) ? data.grassTiles : [],
-        sandTiles: Array.isArray(data.sandTiles) ? data.sandTiles : [],
-        stairs: Array.isArray(data.stairs) ? data.stairs : [],
-        bridges: Array.isArray(data.bridges) ? data.bridges : [],
-        walls: Array.isArray(data.walls) ? data.walls : [],
-        vines: Array.isArray(data.vines) ? data.vines : [],
-        waterfallEdges: Array.isArray(data.waterfallEdges) ? data.waterfallEdges : [],
-        props: data.props && typeof data.props === "object" ? { ...data.props } : {},
-        spawns: data.spawns.map((s) => ({ ...s }))
-      };
-      return { stage };
-    } catch (err) {
-      return { error: err instanceof Error ? err.message : "Erro ao interpretar JSON." };
-    }
-  }
-  function loadDraftStage() {
-    try {
-      if (typeof localStorage === "undefined") return null;
-      const raw = localStorage.getItem(DRAFT_STAGE_KEY);
-      if (!raw) return null;
-      return parseStageJson(raw).stage ?? null;
-    } catch {
-      return null;
-    }
-  }
-  function clearDraftStage() {
-    try {
-      if (typeof localStorage !== "undefined") localStorage.removeItem(DRAFT_STAGE_KEY);
-    } catch {
-    }
-  }
-  function loadCustomStages() {
-    try {
-      if (typeof localStorage === "undefined") return [];
-      const raw = localStorage.getItem(CUSTOM_STAGES_KEY);
-      if (!raw) return [];
-      const arr = JSON.parse(raw);
-      if (!Array.isArray(arr)) return [];
-      return arr.map((item) => parseStageJson(JSON.stringify(item)).stage).filter((s) => Boolean(s));
-    } catch {
-      return [];
-    }
-  }
-  function upsertCustomStage(stage) {
-    try {
-      if (typeof localStorage === "undefined") return { ok: false, error: "localStorage indispon\xEDvel." };
-      const list = loadCustomStages().filter((s) => s.id !== stage.id);
-      list.push(stage);
-      localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(list));
-      return { ok: true };
-    } catch {
-      return {
-        ok: false,
-        error: "Limite do localStorage atingido (~5 MB). Exporte o JSON ou reduza a imagem."
-      };
-    }
-  }
-  function clearCustomStages() {
-    try {
-      if (typeof localStorage !== "undefined") localStorage.removeItem(CUSTOM_STAGES_KEY);
-    } catch {
-    }
-  }
-
   // src/core/stageStorage.ts
   function isHttpContext() {
     return typeof window !== "undefined" && (window.location.protocol === "http:" || window.location.protocol === "https:");
@@ -1944,7 +2086,7 @@
         maxPa: 3,
         maxPm: 4,
         spd: 16,
-        jump: 1,
+        jump: 2,
         flying: false,
         skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
         passiveId: "olho_altitude"
@@ -3881,13 +4023,16 @@
         ctx.restore();
       }
       ctx.strokeStyle = "rgba(62, 50, 38, 0.24)";
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy - hh);
-      ctx.lineTo(sx + hw, sy);
-      ctx.lineTo(sx, sy + hh);
-      ctx.lineTo(sx - hw, sy);
-      ctx.closePath();
+      ctx.lineWidth = 0.95;
+      this.traceRoundedPoly(
+        [
+          { x: sx, y: sy - hh * 0.94 },
+          { x: sx + hw * 0.94, y: sy },
+          { x: sx, y: sy + hh * 0.94 },
+          { x: sx - hw * 0.94, y: sy }
+        ],
+        0.14
+      );
       ctx.stroke();
       if (elev >= 1) {
         ctx.strokeStyle = "rgba(255, 245, 206, 0.34)";
@@ -3989,6 +4134,24 @@
       ctx.lineTo(x2, sy + hh);
       ctx.stroke();
     }
+    traceRoundedPoly(pts, radiusRatio = 0.14) {
+      const ctx = this.ctx;
+      const n = pts.length;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const prev = pts[(i + n - 1) % n];
+        const curr = pts[i];
+        const next = pts[(i + 1) % n];
+        const sx = curr.x + (prev.x - curr.x) * radiusRatio;
+        const sy = curr.y + (prev.y - curr.y) * radiusRatio;
+        const ex = curr.x + (next.x - curr.x) * radiusRatio;
+        const ey = curr.y + (next.y - curr.y) * radiusRatio;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+        ctx.quadraticCurveTo(curr.x, curr.y, ex, ey);
+      }
+      ctx.closePath();
+    }
     drawPaintedTileQuad(engine, x, y, elev, fill, stroke, lw = 1.4, inset = 1, extrude3D = false, extraOffsetZ) {
       const cfg = engine.state.stage.paintedBackdrop;
       if (!cfg) return;
@@ -4016,12 +4179,7 @@
         if (engine.getElev(x, y + 1) < elev) drawSkirt(q[3], q[2], "rgba(220, 195, 130, 0.24)");
         if (engine.getElev(x + 1, y) < elev) drawSkirt(q[2], q[1], "rgba(54, 62, 82, 0.34)");
       }
-      ctx.beginPath();
-      ctx.moveTo(q[0].x, q[0].y);
-      ctx.lineTo(q[1].x, q[1].y);
-      ctx.lineTo(q[2].x, q[2].y);
-      ctx.lineTo(q[3].x, q[3].y);
-      ctx.closePath();
+      this.traceRoundedPoly(q, 0.15);
       if (fill) {
         ctx.fillStyle = fill;
         ctx.fill();
@@ -4035,20 +4193,23 @@
     }
     drawTileHighlight(sx, sy, tw, th, fill, stroke, pulse = 0) {
       const ctx = this.ctx;
-      const sc = 0.84 + pulse * 0.025;
+      const sc = 0.85 + pulse * 0.025;
       const hw = tw / 2 * sc;
       const hh = th / 2 * sc;
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(sx, sy - hh);
-      ctx.lineTo(sx + hw, sy);
-      ctx.lineTo(sx, sy + hh);
-      ctx.lineTo(sx - hw, sy);
-      ctx.closePath();
+      this.traceRoundedPoly(
+        [
+          { x: sx, y: sy - hh },
+          { x: sx + hw, y: sy },
+          { x: sx, y: sy + hh },
+          { x: sx - hw, y: sy }
+        ],
+        0.16
+      );
       ctx.fillStyle = fill;
       ctx.fill();
       ctx.strokeStyle = stroke;
-      ctx.lineWidth = 2 * this.cam.zoom;
+      ctx.lineWidth = 2.1 * this.cam.zoom;
       ctx.stroke();
       ctx.restore();
     }
@@ -4165,12 +4326,33 @@
       ctx.ellipse(p.sx + 4 * this.cam.zoom, p.sy + 3 * this.cam.zoom, p.tw * shScale, p.th * 0.27, 0.16, 0, Math.PI * 2);
       ctx.fill();
       const act = engine.getActive();
-      if (act && act.id === u.id) {
-        const rp = 0.5 + Math.sin(time * 5.2) * 0.5;
-        ctx.strokeStyle = `rgba(254, 232, 128, ${0.75 + rp * 0.25})`;
-        ctx.lineWidth = 2.6 * this.cam.zoom;
+      const isActiveUnit = Boolean(act && act.id === u.id);
+      if (isActiveUnit) {
+        const rp = 0.5 + Math.sin(time * 4.8) * 0.5;
+        const isHeroAct = u.team === "hero";
+        const glowRgb = isHeroAct ? "254, 224, 102" : "251, 130, 102";
+        const spot = ctx.createRadialGradient(p.sx, p.sy, 2, p.sx, p.sy, p.tw * 0.58);
+        spot.addColorStop(0, `rgba(${glowRgb}, ${0.38 + rp * 0.16})`);
+        spot.addColorStop(1, `rgba(${glowRgb}, 0)`);
+        ctx.fillStyle = spot;
         ctx.beginPath();
-        ctx.ellipse(p.sx, p.sy + 1, p.tw * (0.38 + rp * 0.03), p.th * (0.34 + rp * 0.03), 0, 0, Math.PI * 2);
+        ctx.ellipse(p.sx, p.sy + 1, p.tw * 0.56, p.th * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const beam = ctx.createLinearGradient(p.sx, p.sy - size * 1.15, p.sx, p.sy + 6);
+        beam.addColorStop(0, `rgba(${glowRgb}, 0)`);
+        beam.addColorStop(0.65, `rgba(${glowRgb}, ${0.14 + rp * 0.08})`);
+        beam.addColorStop(1, `rgba(${glowRgb}, 0.24)`);
+        ctx.fillStyle = beam;
+        ctx.fillRect(p.sx - p.tw * 0.3, p.sy - size * 1.15, p.tw * 0.6, size * 1.15 + 6);
+        ctx.strokeStyle = `rgba(${glowRgb}, ${0.42 + rp * 0.28})`;
+        ctx.lineWidth = 1.6 * this.cam.zoom;
+        ctx.beginPath();
+        ctx.ellipse(p.sx, p.sy + 1, p.tw * (0.48 + rp * 0.06), p.th * (0.43 + rp * 0.05), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(${glowRgb}, ${0.88 + rp * 0.12})`;
+        ctx.lineWidth = 3 * this.cam.zoom;
+        ctx.beginPath();
+        ctx.ellipse(p.sx, p.sy + 1, p.tw * (0.37 + rp * 0.025), p.th * (0.33 + rp * 0.025), 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       const fOff = facingToScreenOffset(u.facing, this.cam.rotation);
@@ -4228,6 +4410,26 @@
       if (u.statuses.vulnerable > 0) {
         ctx.font = `bold ${Math.round(10 * this.cam.zoom)}px sans-serif`;
         ctx.fillText("\u26A0", sxBadge, by - 3 * this.cam.zoom);
+      }
+      if (isActiveUnit) {
+        const chevBob = Math.sin(time * 5.8) * 3.5 * this.cam.zoom;
+        const cy = by - 12 * this.cam.zoom + chevBob;
+        const cw = 7.5 * this.cam.zoom;
+        const ch = 8.5 * this.cam.zoom;
+        ctx.save();
+        ctx.shadowColor = u.team === "hero" ? "#facc15" : "#f87171";
+        ctx.shadowBlur = 10 * this.cam.zoom;
+        ctx.fillStyle = u.team === "hero" ? "#fef08a" : "#fca5a5";
+        ctx.strokeStyle = "#1e1b24";
+        ctx.lineWidth = 1.6 * this.cam.zoom;
+        ctx.beginPath();
+        ctx.moveTo(sx, cy + ch);
+        ctx.lineTo(sx - cw, cy);
+        ctx.lineTo(sx + cw, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -4766,6 +4968,12 @@
   };
 
   // src/ui/hud.ts
+  var AI_ROLE_META = [
+    { id: "aggressive", icon: "\u2694", label: "Agressivo \u2014 foco total em dano e finaliza\xE7\xF5es" },
+    { id: "tactical", icon: "\u{1F3AF}", label: "T\xE1tico \u2014 busca altitude, flanqueamento e abismo" },
+    { id: "guardian", icon: "\u{1F6E1}", label: "Guardi\xE3o \u2014 protege aliados e usa escudos" },
+    { id: "support", icon: "\u271A", label: "Suporte \u2014 prioriza cura, buffs e dist\xE2ncia segura" }
+  ];
   var HERO_META = {
     h1: { name: "Cavaleiro Sagrado", role: "Guardi\xE3o \u2022 Luz", sprite: "knight" },
     h2: { name: "Arqueiro Real", role: "Atirador \u2022 Vento", sprite: "archer" },
@@ -4810,6 +5018,8 @@
       el("nextStageBtn").onclick = () => this.cb.onNextStage();
       el("menuResetBtn").onclick = () => this.cb.onResetStage();
       el("autoBtn").onclick = () => this.cb.onToggleAuto();
+      el("autoRolesBtn").onclick = () => this.cb.onToggleRolePanel();
+      el("autoRoleCloseBtn").onclick = () => this.cb.onToggleRolePanel();
       el("muteBtn").onclick = () => this.cb.onToggleMute();
       el("rotLeftBtn").onclick = () => this.cb.onRotate(-1);
       el("rotRightBtn").onclick = () => this.cb.onRotate(1);
@@ -4893,6 +5103,42 @@
       if (!visible) {
         el("skillMenu").classList.add("hidden");
         el("targetHud").classList.add("hidden");
+        el("autoRolePanel").classList.add("hidden");
+      }
+    }
+    renderAutoRolePanel(engine, ui) {
+      const panel = el("autoRolePanel");
+      if (!ui.started || !ui.showRolePanel) {
+        panel.classList.add("hidden");
+        return;
+      }
+      panel.classList.remove("hidden");
+      const box = el("autoRoleRows");
+      box.innerHTML = "";
+      for (const hid of ["h1", "h2", "h3"]) {
+        const meta = HERO_META[hid];
+        const curRole = engine.save.heroes[hid]?.aiRole ?? DEFAULT_HERO_AI_ROLES[hid] ?? "tactical";
+        const row = document.createElement("div");
+        row.className = "ar-row";
+        const shortName = meta.name.split(" ")[0];
+        row.innerHTML = `
+        <div class="ar-hero">
+          <img src="${PORTRAIT_URLS[meta.sprite]}" alt="${meta.name}" />
+          <span>${shortName}</span>
+        </div>
+        <div class="ar-roles"></div>
+      `;
+        const rolesBox = row.querySelector(".ar-roles");
+        for (const r of AI_ROLE_META) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `ar-chip ${curRole === r.id ? "active" : ""}`;
+          btn.textContent = r.icon;
+          btn.title = r.label;
+          btn.onclick = () => this.cb.onSetHeroAIRole(hid, r.id);
+          rolesBox.appendChild(btn);
+        }
+        box.appendChild(row);
       }
     }
     hideEndModal() {
@@ -5012,6 +5258,7 @@
       el("stageBadge").textContent = engine.state.stage.number === 99 ? `\u2605 ${engine.state.stage.name}` : `Fase ${ui.stageIndex + 1}`;
       el("autoLabel").textContent = ui.autoMode ? "Auto" : "Manual";
       el("autoBtn").classList.toggle("auto-on", ui.autoMode);
+      this.renderAutoRolePanel(engine, ui);
       el("muteBtn").textContent = ui.muted ? "\u{1F507}" : "\u{1F50A}";
       const isPainted = Boolean(engine.state.stage.paintedBackdrop);
       el("rotLeftBtn").disabled = isPainted;
@@ -5039,7 +5286,7 @@
       el("cardLvl").textContent = `Nvl ${act.lvl}`;
       el("cardHpText").textContent = `${act.hp}/${act.maxHp}`;
       el("cardShieldText").textContent = act.statuses.shield > 0 ? `+${act.statuses.shield}` : "";
-      el("cardPmText").textContent = `PM ${act.pm}`;
+      el("cardPmText").textContent = `PM ${act.pm} \u2022 Salto ${act.jump}`;
       el("cardHpBar").style.width = `${Math.max(0, act.hp / act.maxHp * 100)}%`;
       el("cardShieldBar").style.width = `${Math.min(100, act.statuses.shield / act.maxHp * 100)}%`;
       const xpWrap = el("cardXpTrack");
@@ -5150,7 +5397,7 @@
       el("targetName").textContent = target.name;
       el("targetHpText").textContent = `${target.hp}/${target.maxHp} HP`;
       el("targetHpBar").style.width = `${Math.max(0, target.hp / target.maxHp * 100)}%`;
-      el("targetType").textContent = target.role;
+      el("targetType").textContent = `${target.role} \u2022 Salto ${target.jump}`;
       el("targetPortrait").src = PORTRAIT_URLS[target.sprite];
       let prevText = "";
       const act = engine.getActive();
@@ -5206,6 +5453,7 @@
       started: false,
       busy: false,
       autoMode: false,
+      showRolePanel: false,
       muted: false,
       mode: "move",
       showSkills: false,
@@ -5460,6 +5708,7 @@
         sfx.unlock();
         sfx.click();
         ui.autoMode = !ui.autoMode;
+        if (ui.autoMode) ui.showRolePanel = true;
         const act = engine.getActive();
         if (ui.autoMode && act && act.team === "hero" && !ui.busy && !engine.state.ended) {
           ui.busy = true;
@@ -5467,6 +5716,26 @@
           runAI(token);
         }
         hud.update(engine, ui);
+      },
+      onToggleRolePanel: () => {
+        sfx.unlock();
+        sfx.click();
+        ui.showRolePanel = !ui.showRolePanel;
+        hud.renderAutoRolePanel(engine, ui);
+      },
+      onSetHeroAIRole: (heroId, role) => {
+        sfx.unlock();
+        sfx.click();
+        engine.setAIRole(heroId, role);
+        const labels = {
+          aggressive: "Agressivo",
+          tactical: "T\xE1tico",
+          guardian: "Guardi\xE3o",
+          support: "Suporte"
+        };
+        const heroNames = { h1: "Cavaleiro", h2: "Arqueiro", h3: "Sacerdotisa" };
+        hud.toast(`${heroNames[heroId] ?? "Her\xF3i"}: modo ${labels[role] ?? role}`);
+        hud.renderAutoRolePanel(engine, ui);
       },
       onToggleMute: () => {
         sfx.unlock();

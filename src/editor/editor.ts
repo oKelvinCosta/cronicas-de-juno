@@ -21,6 +21,7 @@ import {
   loadDraftStage,
   loadSelectedStageRef,
   parseStageJson,
+  reindexLayersAsFloors,
   saveDraftStage,
   saveSelectedStageRef,
   serializeStageToTS,
@@ -119,6 +120,23 @@ function pointInQuad(px: number, py: number, q: [Coord, Coord, Coord, Coord]): b
     if (cross <= 0) neg++;
   }
   return pos === 4 || neg === 4;
+}
+
+function traceRoundedQuad(ctx: CanvasRenderingContext2D, q: [Coord, Coord, Coord, Coord], radiusRatio = 0.14): void {
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const prev = q[(i + 3) % 4];
+    const curr = q[i];
+    const next = q[(i + 1) % 4];
+    const sx = curr.x + (prev.x - curr.x) * radiusRatio;
+    const sy = curr.y + (prev.y - curr.y) * radiusRatio;
+    const ex = curr.x + (next.x - curr.x) * radiusRatio;
+    const ey = curr.y + (next.y - curr.y) * radiusRatio;
+    if (i === 0) ctx.moveTo(sx, sy);
+    else ctx.lineTo(sx, sy);
+    ctx.quadraticCurveTo(curr.x, curr.y, ex, ey);
+  }
+  ctx.closePath();
 }
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -292,9 +310,13 @@ async function runEditor(): Promise<void> {
   let stairDir: Direction = 'N';
   let spawnFacing: Direction = 'W';
   let spawnLvl = 2;
+  let spawnJump = 2;
   let spawnBoss = false;
+  let entPlacementMode: 'exact' | 'active-layer' = 'exact';
   let selectedTile: SelectedTileRef | null = null;
   let hoverTile: Coord | null = null;
+  let hoverRef: SelectedTileRef | null = null;
+  let dragLayerId: string | null = null;
   let lockToastAt = 0;
   let clipboardCal: string | null = null;
   let deleteArmedLayerId: string | null = null;
@@ -485,44 +507,56 @@ async function runEditor(): Promise<void> {
     return out;
   }
 
-  /** Finds the topmost visible tile under screen coordinates across ALL independent layers. */
-  function pickTopmostLayerTile(px: number, py: number): SelectedTileRef | null {
+  /**
+   * Pixel-accurate painter's-order hit testing matching the EXACT draw order of render()!
+   * Iterates front-to-back diagonal slices (highest x+y first) and within each slice
+   * highest visual height first — fixing the bug where aiming at Z3 selected a Z4 tile behind it!
+   */
+  function pickRenderedTile(px: number, py: number, restrictLayerId?: string): SelectedTileRef | null {
     const cfg = stage.paintedBackdrop!;
     const rect = getPaintedRect(cfg, cam, viewW, viewH);
     const layers = getLayers();
-    let best: { ref: SelectedTileRef; score: number } | null = null;
+    const size = stage.gridSize;
+    interface Cand { layer: StageLayerDef; tile: StageLayerTile; score: number }
+    const buckets = new Map<number, Cand[]>();
 
     layers.forEach((layer, layerIdx) => {
-      if (!isLayerVisible(layer)) return;
+      if (restrictLayerId) {
+        if (layer.id !== restrictLayerId) return;
+      } else if (!isLayerVisible(layer)) {
+        return;
+      }
       for (const tile of Object.values(layer.tiles)) {
-        const effElev = getLayerTileElev(layer, tile);
-        const offZ = getLayerTileOffsetZ(layer, tile);
-        const quad = paintedTileCorners(tile.x, tile.y, effElev, cfg, rect, offZ);
-        if (!pointInQuad(px, py, quad)) continue;
-        const score = getVisualScore(layer, tile, layerIdx) + (tile.x + tile.y) * 0.01;
-        if (!best || score > best.score) {
-          best = { ref: { layerId: layer.id, x: tile.x, y: tile.y }, score };
-        }
+        const s = tile.x + tile.y;
+        if (!buckets.has(s)) buckets.set(s, []);
+        buckets.get(s)!.push({ layer, tile, score: getVisualScore(layer, tile, layerIdx) });
       }
     });
-    return best ? (best as { ref: SelectedTileRef }).ref : null;
+
+    for (let sum = (size - 1) * 2; sum >= 0; sum--) {
+      const slice = buckets.get(sum);
+      if (!slice) continue;
+      slice.sort((a, b) => b.score - a.score);
+      for (const item of slice) {
+        const effElev = getLayerTileElev(item.layer, item.tile);
+        const offZ = getLayerTileOffsetZ(item.layer, item.tile);
+        const quad = paintedTileCorners(item.tile.x, item.tile.y, effElev, cfg, rect, offZ);
+        if (pointInQuad(px, py, quad)) {
+          return { layerId: item.layer.id, x: item.tile.x, y: item.tile.y };
+        }
+      }
+    }
+    return null;
   }
 
   /** Picks a grid coord strictly on the ACTIVE layer when editing tiles (so layers stay independent!). */
   function pickActiveLayerCoord(px: number, py: number): Coord | null {
-    const cfg = stage.paintedBackdrop!;
-    const rect = getPaintedRect(cfg, cam, viewW, viewH);
     const active = getActiveLayer();
-
-    // First check existing tiles inside the active layer (respecting individual elev/offsetZ!)
-    const hitActive = Object.values(active.tiles).find((tile) => {
-      const effElev = getLayerTileElev(active, tile);
-      const offZ = getLayerTileOffsetZ(active, tile);
-      return pointInQuad(px, py, paintedTileCorners(tile.x, tile.y, effElev, cfg, rect, offZ));
-    });
+    const hitActive = pickRenderedTile(px, py, active.id);
     if (hitActive) return { x: hitActive.x, y: hitActive.y };
 
-    // Then project onto the active layer's base plane (including layer.offsetZ!)
+    const cfg = stage.paintedBackdrop!;
+    const rect = getPaintedRect(cfg, cam, viewW, viewH);
     const planeOff = active.offsetZ ?? 0;
     const size = stage.gridSize;
     for (let sum = (size - 1) * 2; sum >= 0; sum--) {
@@ -536,15 +570,28 @@ async function runEditor(): Promise<void> {
     return null;
   }
 
-  function pickEditorCoord(px: number, py: number): Coord | null {
-    if (activeTab === 'tiles' && tool !== 'tile-select') {
-      return pickActiveLayerCoord(px, py);
+  function pickEditorRef(px: number, py: number): { coord: Coord | null; ref: SelectedTileRef | null } {
+    const isEntityTool = activeTab === 'entities' && (tool.startsWith('prop-') || tool.startsWith('spawn-'));
+    if (isEntityTool) {
+      if (entPlacementMode === 'active-layer') {
+        const ref = pickRenderedTile(px, py, getActiveLayer().id);
+        return { coord: ref ? { x: ref.x, y: ref.y } : null, ref };
+      }
+      const ref = pickRenderedTile(px, py);
+      return { coord: ref ? { x: ref.x, y: ref.y } : null, ref };
     }
-    const top = pickTopmostLayerTile(px, py);
-    if (top) return { x: top.x, y: top.y };
+    if (activeTab === 'tiles' && tool !== 'tile-select') {
+      const coord = pickActiveLayerCoord(px, py);
+      const active = getActiveLayer();
+      const ref = coord && active.tiles[`${coord.x},${coord.y}`] ? { layerId: active.id, x: coord.x, y: coord.y } : null;
+      return { coord, ref };
+    }
+    const ref = pickRenderedTile(px, py);
+    if (ref) return { coord: { x: ref.x, y: ref.y }, ref };
     const cfg = stage.paintedBackdrop!;
     const rect = getPaintedRect(cfg, cam, viewW, viewH);
-    return paintedScreenToTile(px, py, stage.gridSize, cfg, rect, getElev);
+    const fallback = paintedScreenToTile(px, py, stage.gridSize, cfg, rect, getElev);
+    return { coord: fallback, ref: null };
   }
 
   // ── CALIBRATION NUMERIC CONTROLS ─────────────────────────────────────
@@ -654,8 +701,9 @@ async function runEditor(): Promise<void> {
       for (const k of Object.keys(l.tiles)) coordCount.set(k, (coordCount.get(k) ?? 0) + 1);
     }
 
-    // Display highest layer first (Photoshop/Tiled style)
-    const sorted = [...layers].sort((a, b) => b.elev - a.elev || layers.indexOf(b) - layers.indexOf(a));
+    // Display highest floor at top (array index N-1 down to 0)
+    // Drag-and-drop reorders the array and calls reindexLayersAsFloors so layer order = floor level!
+    const sorted = [...layers].reverse();
     for (const layer of sorted) {
       const rgb = getLayerColor(layer);
       const count = Object.keys(layer.tiles).length;
@@ -666,7 +714,10 @@ async function runEditor(): Promise<void> {
 
       const item = document.createElement('div');
       item.className = `layer-item ${isActive ? 'active' : ''} ${isLocked ? 'locked' : ''} ${isHidden ? 'hidden-layer' : ''} ${overlaps > 0 ? 'overlapping-hint' : ''}`;
+      item.draggable = true;
+      item.dataset.layerId = layer.id;
       item.innerHTML = `
+        <span class="drag-grip" title="Arraste para reordenar andar">⋮⋮</span>
         <div class="layer-color" style="background:${rgbCss(rgb)}"></div>
         <div class="layer-mid">
           <div class="layer-top">
@@ -681,6 +732,63 @@ async function runEditor(): Promise<void> {
           <button type="button" class="icon-btn del del-btn" title="Excluir layer">${deleteArmedLayerId === layer.id ? '?' : '🗑'}</button>
         </div>
       `;
+
+      // Drag-and-drop reorder handlers
+      item.addEventListener('dragstart', (e) => {
+        dragLayerId = layer.id;
+        item.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', layer.id);
+        }
+      });
+      item.addEventListener('dragend', () => {
+        dragLayerId = null;
+        list.querySelectorAll('.layer-item').forEach((elItem) => {
+          elItem.classList.remove('dragging', 'drop-above', 'drop-below');
+        });
+      });
+      item.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (!dragLayerId || dragLayerId === layer.id) return;
+        const rect = item.getBoundingClientRect();
+        const isAbove = e.clientY < rect.top + rect.height / 2;
+        item.classList.toggle('drop-above', isAbove);
+        item.classList.toggle('drop-below', !isAbove);
+      });
+      item.addEventListener('dragleave', () => {
+        item.classList.remove('drop-above', 'drop-below');
+      });
+      item.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const sourceId = dragLayerId || e.dataTransfer?.getData('text/plain');
+        item.classList.remove('drop-above', 'drop-below');
+        if (!sourceId || sourceId === layer.id) return;
+
+        const rect = item.getBoundingClientRect();
+        const dropAbove = e.clientY < rect.top + rect.height / 2;
+
+        pushUndo();
+        const curLayers = getLayers();
+        const fromIdx = curLayers.findIndex((l) => l.id === sourceId);
+        const targetIdx = curLayers.findIndex((l) => l.id === layer.id);
+        if (fromIdx < 0 || targetIdx < 0) return;
+
+        const [moved] = curLayers.splice(fromIdx, 1);
+        const adjTarget = curLayers.findIndex((l) => l.id === layer.id);
+        // Remember UI displays REVERSED (top card = highest index!), so dropAbove -> higher index (adjTarget + 1)!
+        const insertIdx = dropAbove ? adjTarget + 1 : adjTarget;
+        curLayers.splice(insertIdx, 0, moved);
+        reindexLayersAsFloors(stage);
+        activeLayerId = moved.id;
+        renderLayersPanel();
+        renderElevOffsetsList();
+        syncSelectedTilePanel();
+        syncSpawnsList();
+        updateValidationBar();
+        autoSave();
+        toast(`"${moved.name}" movida para o Andar Z${moved.elev}!`);
+      });
 
       const nameInp = item.querySelector('.layer-name-inp') as HTMLInputElement;
       nameInp.onclick = (e) => e.stopPropagation();
@@ -723,15 +831,16 @@ async function runEditor(): Promise<void> {
         deleteArmedLayerId = null;
         pushUndo();
         stage.layers = layers.filter((l) => l.id !== layer.id);
+        reindexLayersAsFloors(stage);
         if (selectedTile?.layerId === layer.id) selectedTile = null;
         if (activeLayerId === layer.id) activeLayerId = stage.layers[0].id;
-        syncElevMapFromLayers(stage);
         renderLayersPanel();
         renderElevOffsetsList();
         syncSelectedTilePanel();
+        syncSpawnsList();
         updateValidationBar();
         autoSave();
-        toast(`Layer "${layer.name}" removida.`);
+        toast(`Layer "${layer.name}" removida — andares reindexados.`);
       };
 
       item.onclick = () => {
@@ -743,6 +852,12 @@ async function runEditor(): Promise<void> {
     }
 
     el('activeLayerTitle').textContent = `${active.name} ativa`;
+    const entInfo = document.getElementById('entActiveLayerInfo');
+    if (entInfo) {
+      entInfo.textContent = entPlacementMode === 'active-layer'
+        ? `Colocando exclusivamente em "${active.name}" (Z${active.elev}).`
+        : 'Colocando no tile exato sob o mouse (qualquer andar visível).';
+    }
     syncNumInput(el<HTMLInputElement>('activeLayerElevNum'), active.elev, 0);
     syncNumInput(el<HTMLInputElement>('activeLayerZNum'), active.offsetZ ?? 0, 3);
     el('valFloors').textContent = `${layers.length} layer${layers.length === 1 ? '' : 's'}`;
@@ -842,13 +957,17 @@ async function runEditor(): Promise<void> {
     const box = el('spawnsList');
     box.innerHTML = '';
     for (const s of stage.spawns) {
+      const layerRef = s.layerId ? getLayerById(s.layerId) : undefined;
+      const effZ = layerRef?.tiles[`${s.x},${s.y}`]
+        ? getLayerTileElev(layerRef, layerRef.tiles[`${s.x},${s.y}`])
+        : getElev(s.x, s.y);
       const row = document.createElement('div');
       row.className = `spawn-row ${s.team}`;
       row.innerHTML = `
         <img src="./assets/portraits/${s.sprite}.png" alt="${s.name}" />
         <div class="sr-meta">
           <strong>${s.name}${s.isBoss ? ' 👑' : ''}</strong>
-          <span>(${s.x}, ${s.y}) • Topo Z${getElev(s.x, s.y)} • ${s.facing}</span>
+          <span>(${s.x}, ${s.y}) • Z${effZ} • Salto ${s.jump} • ${s.facing}</span>
         </div>
         <button type="button" class="sr-del" title="Remover">✕</button>
       `;
@@ -910,9 +1029,9 @@ async function runEditor(): Promise<void> {
   }
 
   // ── INDEPENDENT LAYER PAINTING ──────────────────────────────────────
-  function applySingleCell(x: number, y: number): boolean {
+  function applySingleCell(x: number, y: number, targetLayerId?: string): boolean {
     const k = `${x},${y}`;
-    const layer = getActiveLayer();
+    const layer = (targetLayerId ? getLayerById(targetLayerId) : undefined) ?? getActiveLayer();
 
     if (tool === 'tile-add') {
       if (layer.locked) { warnLocked(layer.name); return false; }
@@ -1007,6 +1126,7 @@ async function runEditor(): Promise<void> {
     }
 
     if (tool.startsWith('prop-')) {
+      if (layer.locked && entPlacementMode === 'active-layer') { warnLocked(layer.name); return false; }
       if (tool === 'prop-erase') delete stage.props[k];
       else {
         if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
@@ -1022,8 +1142,9 @@ async function runEditor(): Promise<void> {
     }
 
     if (tool.startsWith('spawn-')) {
+      if (layer.locked && entPlacementMode === 'active-layer') { warnLocked(layer.name); return false; }
       if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
-      placeSpawn(tool, x, y);
+      placeSpawn(tool, x, y, layer.id);
       syncSpawnsList();
       return true;
     }
@@ -1061,7 +1182,7 @@ async function runEditor(): Promise<void> {
 
   function applyToolAt(cx: number, cy: number, px?: number, py?: number): void {
     if (tool === 'tile-select') {
-      const top = px !== undefined && py !== undefined ? pickTopmostLayerTile(px, py) : null;
+      const top = px !== undefined && py !== undefined ? pickRenderedTile(px, py) : null;
       if (top) selectedTile = top;
       else {
         const active = getActiveLayer();
@@ -1077,6 +1198,13 @@ async function runEditor(): Promise<void> {
       autoSave();
       return;
     }
+    const isEntTool = tool.startsWith('prop-') || tool.startsWith('spawn-');
+    let targetLayerId: string | undefined;
+    if (isEntTool && px !== undefined && py !== undefined) {
+      const picked = pickEditorRef(px, py);
+      targetLayerId = picked.ref?.layerId ?? getActiveLayer().id;
+      if (picked.ref) { cx = picked.ref.x; cy = picked.ref.y; }
+    }
     const usesBrush =
       tool === 'tile-add' ||
       tool === 'tile-erase' ||
@@ -1090,37 +1218,39 @@ async function runEditor(): Promise<void> {
     const cells = usesBrush ? getBrushCells(cx, cy) : [{ x: cx, y: cy }];
     let changed = false;
     for (const c of cells) {
-      if (applySingleCell(c.x, c.y)) changed = true;
+      if (applySingleCell(c.x, c.y, targetLayerId)) changed = true;
     }
     if (changed) {
       syncElevMapFromLayers(stage);
       renderLayersPanel();
       syncSelectedTilePanel();
       updateValidationBar();
-      const hv = getElev(cx, cy);
+      const targetLayer = targetLayerId ? getLayerById(targetLayerId) : getActiveLayer();
+      const lt = targetLayer?.tiles[`${cx},${cy}`];
+      const hv = lt && targetLayer ? getLayerTileElev(targetLayer, lt) : getElev(cx, cy);
       el('cursorCoord').textContent = `(${cx}, ${cy}) • ${hv < 0 ? 'Vazio' : `Z${hv}`}`;
       autoSave();
     }
   }
 
-  function placeSpawn(toolId: string, x: number, y: number): void {
+  function placeSpawn(toolId: string, x: number, y: number, layerId?: string): void {
     const heroDefs: Record<string, StageUnitSpawn> = {
       'spawn-h1': {
         id: 'h1', name: 'Cavaleiro Sagrado', lvl: 1, team: 'hero', role: 'Guardião • Luz',
         emblem: '🛡', emblemBg: '#0369a1', sprite: 'knight', x, y, facing: spawnFacing,
-        maxHp: 145, maxPa: 3, maxPm: 4, spd: 13, jump: 1, flying: false,
+        maxHp: 145, maxPa: 3, maxPm: 4, spd: 13, jump: Math.max(1, spawnJump), flying: false, layerId,
         skills: ['estocada', 'impacto', 'investida_solar', 'bastiao'], passiveId: 'baluarte_juno',
       },
       'spawn-h2': {
         id: 'h2', name: 'Arqueiro Real', lvl: 1, team: 'hero', role: 'Atirador • Vento',
         emblem: '🏹', emblemBg: '#15803d', sprite: 'archer', x, y, facing: spawnFacing,
-        maxHp: 105, maxPa: 3, maxPm: 4, spd: 16, jump: 1, flying: false,
+        maxHp: 105, maxPa: 3, maxPm: 4, spd: 16, jump: Math.max(1, spawnJump), flying: false, layerId,
         skills: ['flecha_alta', 'tiro_repulsor', 'chuva_flechas', 'salto_acrobatico'], passiveId: 'olho_altitude',
       },
       'spawn-h3': {
         id: 'h3', name: 'Sacerdotisa', lvl: 1, team: 'hero', role: 'Celeste • Luz',
         emblem: '✚', emblemBg: '#a16207', sprite: 'priestess', x, y, facing: spawnFacing,
-        maxHp: 100, maxPa: 3, maxPm: 4, spd: 14, jump: 1, flying: false,
+        maxHp: 100, maxPa: 3, maxPm: 4, spd: 14, jump: Math.max(1, spawnJump), flying: false, layerId,
         skills: ['onda_solar', 'luz_curativa', 'julgamento_juno', 'bencao_celeste'], passiveId: 'aura_celestial',
       },
     };
@@ -1145,7 +1275,7 @@ async function runEditor(): Promise<void> {
       id: `e${n}`, name: e.name, lvl: spawnLvl, team: 'enemy', role: e.role,
       emblem: spawnBoss || e.boss ? '👑' : '🪶', emblemBg: e.bg, sprite: e.sprite,
       x, y, facing: spawnFacing, maxHp: e.hp, maxPa: 2, maxPm: 3, spd: e.spd,
-      jump: 2, flying: true, isBoss: spawnBoss || e.boss, skills: [...e.skills],
+      jump: Math.max(1, spawnJump), flying: true, isBoss: spawnBoss || e.boss, layerId, skills: [...e.skills],
     });
   }
 
@@ -1340,9 +1470,7 @@ async function runEditor(): Promise<void> {
             drawSk(q[2], q[1], `rgba(${Math.round(rgb[0] * 0.34)}, ${Math.round(rgb[1] * 0.34)}, ${Math.round(rgb[2] * 0.34)}, ${0.50 * view.gridOpacity * opMult})`);
           }
 
-          ctx.beginPath();
-          ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y); ctx.lineTo(q[2].x, q[2].y); ctx.lineTo(q[3].x, q[3].y);
-          ctx.closePath();
+          traceRoundedQuad(ctx, q, 0.14);
 
           if (view.elevColors) {
             let fillA = 0.32 * view.gridOpacity * opMult;
@@ -1374,17 +1502,19 @@ async function runEditor(): Promise<void> {
             ctx.restore();
           }
 
+          const isExactHoverRef = hoverRef?.layerId === layer.id && hoverRef.x === x && hoverRef.y === y;
           if (brushPreviewSet.has(k) && layer.id === active.id) {
             ctx.fillStyle = isLocked ? 'rgba(239, 68, 68, 0.34)' : 'rgba(255, 250, 200, 0.30)';
             ctx.fill();
             ctx.strokeStyle = isLocked ? '#fca5a5' : '#ffffff';
             ctx.lineWidth = 2.0;
             ctx.stroke();
-          } else if (hoverTile?.x === x && hoverTile?.y === y && layer.id === active.id) {
-            ctx.fillStyle = 'rgba(255, 255, 220, 0.22)';
+          } else if (isExactHoverRef || (hoverTile?.x === x && hoverTile?.y === y && activeTab === 'tiles' && layer.id === active.id)) {
+            const isEnt = activeTab === 'entities';
+            ctx.fillStyle = isEnt ? 'rgba(52, 211, 153, 0.34)' : 'rgba(255, 255, 220, 0.24)';
             ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = isEnt ? '#6ee7b7' : '#fef08a';
+            ctx.lineWidth = 2.6;
             ctx.stroke();
           }
 
@@ -1428,8 +1558,11 @@ async function runEditor(): Promise<void> {
 
         for (const u of stage.spawns) {
           if (u.x + u.y !== sum) continue;
-          const topE = Math.max(0, getElev(u.x, u.y));
-          const c = paintedProject(u.x, u.y, topE, cfg, rect, true);
+          const uLayer = u.layerId ? getLayerById(u.layerId) : undefined;
+          const uTile = uLayer?.tiles[`${u.x},${u.y}`];
+          const c = uLayer && uTile
+            ? paintedProject(u.x, u.y, getLayerTileElev(uLayer, uTile), cfg, rect, false, getLayerTileOffsetZ(uLayer, uTile))
+            : paintedProject(u.x, u.y, Math.max(0, getElev(u.x, u.y)), cfg, rect, true);
           const spr = bank.sprites[u.sprite];
           if (!spr) continue;
           const s = c.tw * (u.isBoss ? 1.15 : u.flying ? 1.06 : 0.95);
@@ -1439,6 +1572,39 @@ async function runEditor(): Promise<void> {
           ctx.fill();
           ctx.drawImage(spr, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.12 - (u.flying ? 8 * cam.zoom : 0), s, s);
         }
+      }
+    }
+
+    // Translucent Ghost Preview when placing a Prop or Unit in the Entities tab!
+    if (activeTab === 'entities' && hoverRef && (tool.startsWith('prop-') || tool.startsWith('spawn-')) && tool !== 'prop-erase' && tool !== 'spawn-erase') {
+      const hLayer = getLayerById(hoverRef.layerId);
+      const hTile = hLayer?.tiles[`${hoverRef.x},${hoverRef.y}`];
+      if (hLayer && hTile) {
+        const he = getLayerTileElev(hLayer, hTile);
+        const ho = getLayerTileOffsetZ(hLayer, hTile);
+        const c = paintedProject(hTile.x, hTile.y, he, cfg, rect, false, ho);
+        ctx.save();
+        ctx.globalAlpha = 0.62;
+        if (tool.startsWith('prop-')) {
+          const pName = tool.replace('prop-', '') as PropType;
+          const pImg = bank.props[pName];
+          if (pImg) {
+            const s = c.tw * (pName === 'pillar' ? 1.0 : pName === 'pillar-broken' ? 0.9 : 0.72);
+            ctx.drawImage(pImg, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.14, s, s);
+          }
+        } else {
+          const spriteKey: Record<string, SpriteId> = {
+            'spawn-h1': 'knight', 'spawn-h2': 'archer', 'spawn-h3': 'priestess',
+            'spawn-harpy-wind': 'harpy-wind', 'spawn-harpy-claw': 'harpy-claw',
+            'spawn-harpy-storm': 'harpy-storm', 'spawn-harpy-queen': 'harpy-queen',
+          };
+          const spr = bank.sprites[spriteKey[tool]];
+          if (spr) {
+            const s = c.tw * 1.0;
+            ctx.drawImage(spr, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.12, s, s);
+          }
+        }
+        ctx.restore();
       }
     }
 
@@ -1490,6 +1656,21 @@ async function runEditor(): Promise<void> {
     document.querySelectorAll<HTMLButtonElement>('.tool-btn').forEach((x) => {
       x.classList.toggle('active', x.dataset.tool === t);
     });
+    // Preset sensible jump attribute when switching hero/enemy spawn tool
+    const defaultJump: Record<string, number> = {
+      'spawn-h1': 1,
+      'spawn-h2': 2,
+      'spawn-h3': 1,
+      'spawn-harpy-wind': 2,
+      'spawn-harpy-claw': 2,
+      'spawn-harpy-storm': 2,
+      'spawn-harpy-queen': 2,
+    };
+    if (defaultJump[t] !== undefined) {
+      spawnJump = defaultJump[t];
+      const ji = document.getElementById('spawnJump') as HTMLInputElement | null;
+      if (ji) ji.value = String(spawnJump);
+    }
   }
 
   function setBrushSize(sz: number): void {
@@ -1934,16 +2115,18 @@ async function runEditor(): Promise<void> {
 
   el('addFloorBtn').onclick = () => {
     const layers = getLayers();
-    const maxElev = layers.reduce((m, l) => Math.max(m, l.elev), -1);
-    const nextElev = Math.min(MAX_FLOOR_LIMIT, maxElev + 1);
+    if (layers.length > MAX_FLOOR_LIMIT) { toast(`Limite máximo de ${MAX_FLOOR_LIMIT + 1} andares.`, true); return; }
     pushUndo();
-    const nl = createLayer(nextElev, layers, `Layer ${layers.length} (Z${nextElev})`);
+    const nextIdx = layers.length;
+    const nl = createLayer(nextIdx, layers, `Andar ${nextIdx}`);
     layers.push(nl);
+    reindexLayersAsFloors(stage);
     activeLayerId = nl.id;
     renderLayersPanel();
     renderElevOffsetsList();
+    updateValidationBar();
     autoSave();
-    toast(`Nova layer independente "${nl.name}" criada!`);
+    toast(`Nova layer "${nl.name}" criada no Andar Z${nl.elev}!`);
   };
   el('showAllFloorsBtn').onclick = () => {
     for (const l of getLayers()) l.visible = true;
@@ -1962,12 +2145,19 @@ async function runEditor(): Promise<void> {
   el<HTMLInputElement>('togDimInactive').onchange = (e) => { view.dimInactive = (e.target as HTMLInputElement).checked; };
   el<HTMLInputElement>('togGhostGrid').onchange = (e) => { view.ghostGrid = (e.target as HTMLInputElement).checked; };
 
-  el<HTMLInputElement>('activeLayerElevNum').oninput = (e) => {
-    const v = Math.max(0, Math.min(MAX_FLOOR_LIMIT, Math.floor(Number((e.target as HTMLInputElement).value) || 0)));
+  el<HTMLInputElement>('activeLayerElevNum').onchange = (e) => {
+    const layers = getLayers();
     const active = getActiveLayer();
-    active.elev = v;
-    syncElevMapFromLayers(stage);
-    renderLayersPanel(); renderElevOffsetsList(); updateValidationBar(); autoSave();
+    const targetIdx = Math.max(0, Math.min(layers.length - 1, Math.floor(Number((e.target as HTMLInputElement).value) || 0)));
+    const curIdx = layers.indexOf(active);
+    if (curIdx === targetIdx || curIdx < 0) return;
+    pushUndo();
+    const [moved] = layers.splice(curIdx, 1);
+    layers.splice(targetIdx, 0, moved);
+    reindexLayersAsFloors(stage);
+    activeLayerId = moved.id;
+    renderLayersPanel(); renderElevOffsetsList(); syncSpawnsList(); updateValidationBar(); autoSave();
+    toast(`"${moved.name}" movida para o Andar Z${moved.elev}!`);
   };
   el<HTMLInputElement>('activeLayerZNum').oninput = (e) => {
     const v = Number((e.target as HTMLInputElement).value);
@@ -2003,7 +2193,12 @@ async function runEditor(): Promise<void> {
   el<HTMLSelectElement>('stairDir').onchange = (e) => { stairDir = (e.target as HTMLSelectElement).value as Direction; };
   el<HTMLSelectElement>('spawnFacing').onchange = (e) => { spawnFacing = (e.target as HTMLSelectElement).value as Direction; };
   el<HTMLInputElement>('spawnLvl').onchange = (e) => { spawnLvl = Math.max(1, Number((e.target as HTMLInputElement).value) || 1); };
+  el<HTMLInputElement>('spawnJump').onchange = (e) => { spawnJump = Math.max(1, Math.min(6, Number((e.target as HTMLInputElement).value) || 1)); };
   el<HTMLInputElement>('spawnBoss').onchange = (e) => { spawnBoss = (e.target as HTMLInputElement).checked; };
+  el<HTMLSelectElement>('entPlacementMode').onchange = (e) => {
+    entPlacementMode = (e.target as HTMLSelectElement).value as 'exact' | 'active-layer';
+    renderLayersPanel();
+  };
 
   // View bar
   el<HTMLInputElement>('togWire').onchange = (e) => { view.wireframe = (e.target as HTMLInputElement).checked; };
@@ -2045,15 +2240,15 @@ async function runEditor(): Promise<void> {
         }
       }
     }
-    const coord = pickEditorCoord(pt.x, pt.y);
-    if (!coord) {
+    const picked = pickEditorRef(pt.x, pt.y);
+    if (!picked.coord) {
       if (tool === 'tile-select') { selectedTile = null; syncSelectedTilePanel(); }
       return;
     }
     if (tool !== 'tile-select') pushUndo();
     painting = tool !== 'tile-fill' && tool !== 'tile-select';
-    lastPaintedKey = `${coord.x},${coord.y}`;
-    applyToolAt(coord.x, coord.y, pt.x, pt.y);
+    lastPaintedKey = `${picked.coord.x},${picked.coord.y}`;
+    applyToolAt(picked.coord.x, picked.coord.y, pt.x, pt.y);
   });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -2078,14 +2273,17 @@ async function runEditor(): Promise<void> {
       return;
     }
 
-    hoverTile = pickEditorCoord(pt.x, pt.y);
-    if (hoverTile) {
-      const active = getActiveLayer();
-      const lt = active.tiles[`${hoverTile.x},${hoverTile.y}`];
+    const picked = pickEditorRef(pt.x, pt.y);
+    hoverTile = picked.coord;
+    hoverRef = picked.ref;
+    if (hoverRef) {
+      const hl = getLayerById(hoverRef.layerId);
+      const ht = hl?.tiles[`${hoverRef.x},${hoverRef.y}`];
+      const hz = hl && ht ? getLayerTileElev(hl, ht) : getElev(hoverRef.x, hoverRef.y);
+      el('cursorCoord').textContent = `(${hoverRef.x}, ${hoverRef.y}) • Z${hz} • ${hl?.name ?? ''}`;
+    } else if (hoverTile) {
       const topZ = getElev(hoverTile.x, hoverTile.y);
-      el('cursorCoord').textContent = lt
-        ? `(${hoverTile.x}, ${hoverTile.y}) • ${active.name} Z${getLayerTileElev(active, lt)}`
-        : `(${hoverTile.x}, ${hoverTile.y}) • ${topZ < 0 ? 'Vazio' : `Topo Z${topZ}`}`;
+      el('cursorCoord').textContent = `(${hoverTile.x}, ${hoverTile.y}) • ${topZ < 0 ? 'Vazio' : `Z${topZ}`}`;
     } else {
       el('cursorCoord').textContent = '—';
     }

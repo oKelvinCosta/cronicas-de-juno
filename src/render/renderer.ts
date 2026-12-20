@@ -1050,15 +1050,18 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
-    // Grid edge bevel
+    // Subtle rounded inner tile bevel (Sword of Convallaria feel!)
     ctx.strokeStyle = 'rgba(62, 50, 38, 0.24)';
-    ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy - hh);
-    ctx.lineTo(sx + hw, sy);
-    ctx.lineTo(sx, sy + hh);
-    ctx.lineTo(sx - hw, sy);
-    ctx.closePath();
+    ctx.lineWidth = 0.95;
+    this.traceRoundedPoly(
+      [
+        { x: sx, y: sy - hh * 0.94 },
+        { x: sx + hw * 0.94, y: sy },
+        { x: sx, y: sy + hh * 0.94 },
+        { x: sx - hw * 0.94, y: sy },
+      ],
+      0.14
+    );
     ctx.stroke();
 
     if (elev >= 1) {
@@ -1185,6 +1188,25 @@ export class HD2DRenderer {
     ctx.stroke();
   }
 
+  private traceRoundedPoly(pts: Coord[], radiusRatio = 0.14): void {
+    const ctx = this.ctx;
+    const n = pts.length;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i + n - 1) % n];
+      const curr = pts[i];
+      const next = pts[(i + 1) % n];
+      const sx = curr.x + (prev.x - curr.x) * radiusRatio;
+      const sy = curr.y + (prev.y - curr.y) * radiusRatio;
+      const ex = curr.x + (next.x - curr.x) * radiusRatio;
+      const ey = curr.y + (next.y - curr.y) * radiusRatio;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+      ctx.quadraticCurveTo(curr.x, curr.y, ex, ey);
+    }
+    ctx.closePath();
+  }
+
   private drawPaintedTileQuad(
     engine: TacticalEngine,
     x: number,
@@ -1229,12 +1251,8 @@ export class HD2DRenderer {
       if (engine.getElev(x + 1, y) < elev) drawSkirt(q[2], q[1], 'rgba(54, 62, 82, 0.34)');
     }
 
-    ctx.beginPath();
-    ctx.moveTo(q[0].x, q[0].y);
-    ctx.lineTo(q[1].x, q[1].y);
-    ctx.lineTo(q[2].x, q[2].y);
-    ctx.lineTo(q[3].x, q[3].y);
-    ctx.closePath();
+    // Subtle rounded border-radius on tiles (Sword of Convallaria style!)
+    this.traceRoundedPoly(q, 0.15);
     if (fill) {
       ctx.fillStyle = fill;
       ctx.fill();
@@ -1249,20 +1267,23 @@ export class HD2DRenderer {
 
   private drawTileHighlight(sx: number, sy: number, tw: number, th: number, fill: string, stroke: string, pulse = 0): void {
     const ctx = this.ctx;
-    const sc = 0.84 + pulse * 0.025;
+    const sc = 0.85 + pulse * 0.025;
     const hw = (tw / 2) * sc;
     const hh = (th / 2) * sc;
     ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(sx, sy - hh);
-    ctx.lineTo(sx + hw, sy);
-    ctx.lineTo(sx, sy + hh);
-    ctx.lineTo(sx - hw, sy);
-    ctx.closePath();
+    this.traceRoundedPoly(
+      [
+        { x: sx, y: sy - hh },
+        { x: sx + hw, y: sy },
+        { x: sx, y: sy + hh },
+        { x: sx - hw, y: sy },
+      ],
+      0.16
+    );
     ctx.fillStyle = fill;
     ctx.fill();
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2 * this.cam.zoom;
+    ctx.lineWidth = 2.1 * this.cam.zoom;
     ctx.stroke();
     ctx.restore();
   }
@@ -1392,12 +1413,39 @@ export class HD2DRenderer {
     ctx.fill();
 
     const act = engine.getActive();
-    if (act && act.id === u.id) {
-      const rp = 0.5 + Math.sin(time * 5.2) * 0.5;
-      ctx.strokeStyle = `rgba(254, 232, 128, ${0.75 + rp * 0.25})`;
-      ctx.lineWidth = 2.6 * this.cam.zoom;
+    const isActiveUnit = Boolean(act && act.id === u.id);
+    if (isActiveUnit) {
+      const rp = 0.5 + Math.sin(time * 4.8) * 0.5;
+      const isHeroAct = u.team === 'hero';
+      const glowRgb = isHeroAct ? '254, 224, 102' : '251, 130, 102';
+
+      // Soft warm floor spotlight + vertical aura behind the active unit
+      const spot = ctx.createRadialGradient(p.sx, p.sy, 2, p.sx, p.sy, p.tw * 0.58);
+      spot.addColorStop(0, `rgba(${glowRgb}, ${0.38 + rp * 0.16})`);
+      spot.addColorStop(1, `rgba(${glowRgb}, 0)`);
+      ctx.fillStyle = spot;
       ctx.beginPath();
-      ctx.ellipse(p.sx, p.sy + 1, p.tw * (0.38 + rp * 0.03), p.th * (0.34 + rp * 0.03), 0, 0, Math.PI * 2);
+      ctx.ellipse(p.sx, p.sy + 1, p.tw * 0.56, p.th * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const beam = ctx.createLinearGradient(p.sx, p.sy - size * 1.15, p.sx, p.sy + 6);
+      beam.addColorStop(0, `rgba(${glowRgb}, 0)`);
+      beam.addColorStop(0.65, `rgba(${glowRgb}, ${0.14 + rp * 0.08})`);
+      beam.addColorStop(1, `rgba(${glowRgb}, 0.24)`);
+      ctx.fillStyle = beam;
+      ctx.fillRect(p.sx - p.tw * 0.30, p.sy - size * 1.15, p.tw * 0.60, size * 1.15 + 6);
+
+      // Outer pulsing ring + crisp inner ring
+      ctx.strokeStyle = `rgba(${glowRgb}, ${0.42 + rp * 0.28})`;
+      ctx.lineWidth = 1.6 * this.cam.zoom;
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy + 1, p.tw * (0.48 + rp * 0.06), p.th * (0.43 + rp * 0.05), 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(${glowRgb}, ${0.88 + rp * 0.12})`;
+      ctx.lineWidth = 3.0 * this.cam.zoom;
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy + 1, p.tw * (0.37 + rp * 0.025), p.th * (0.33 + rp * 0.025), 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -1463,6 +1511,28 @@ export class HD2DRenderer {
     if (u.statuses.vulnerable > 0) {
       ctx.font = `bold ${Math.round(10 * this.cam.zoom)}px sans-serif`;
       ctx.fillText('⚠', sxBadge, by - 3 * this.cam.zoom);
+    }
+
+    // Animated floating turn pointer (▼) right above the active unit's HP bar!
+    if (isActiveUnit) {
+      const chevBob = Math.sin(time * 5.8) * 3.5 * this.cam.zoom;
+      const cy = by - 12 * this.cam.zoom + chevBob;
+      const cw = 7.5 * this.cam.zoom;
+      const ch = 8.5 * this.cam.zoom;
+      ctx.save();
+      ctx.shadowColor = u.team === 'hero' ? '#facc15' : '#f87171';
+      ctx.shadowBlur = 10 * this.cam.zoom;
+      ctx.fillStyle = u.team === 'hero' ? '#fef08a' : '#fca5a5';
+      ctx.strokeStyle = '#1e1b24';
+      ctx.lineWidth = 1.6 * this.cam.zoom;
+      ctx.beginPath();
+      ctx.moveTo(sx, cy + ch);
+      ctx.lineTo(sx - cw, cy);
+      ctx.lineTo(sx + cw, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();

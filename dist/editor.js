@@ -51,6 +51,24 @@
     stage.layers = layers;
     return layers;
   }
+  function reindexLayersAsFloors(stage) {
+    const layers = ensureStageLayers(stage);
+    layers.forEach((layer, idx) => {
+      const oldElev = layer.elev;
+      const delta = idx - oldElev;
+      layer.elev = idx;
+      if (delta !== 0) {
+        for (const tile of Object.values(layer.tiles)) {
+          if (tile.elev !== void 0) {
+            const shifted = Math.max(0, tile.elev + delta);
+            if (shifted === idx) delete tile.elev;
+            else tile.elev = shifted;
+          }
+        }
+      }
+    });
+    syncElevMapFromLayers(stage);
+  }
   function syncElevMapFromLayers(stage) {
     const layers = ensureStageLayers(stage);
     const size = stage.gridSize;
@@ -58,10 +76,12 @@
     const nextTopOffsets = {};
     const nextTopElev = [];
     const nextTopScore = [];
+    const nextTopBlocked = [];
     for (let y = 0; y < size; y++) {
       nextMap.push(Array(size).fill(-1));
       nextTopElev.push(Array(size).fill(-1));
       nextTopScore.push(Array(size).fill(-Infinity));
+      nextTopBlocked.push(Array(size).fill(false));
     }
     const dzScale = Math.abs(stage.paintedBackdrop?.dzV ?? -0.075) || 0.075;
     layers.forEach((layer, layerIdx) => {
@@ -75,6 +95,7 @@
           nextTopScore[y][x] = score;
           nextTopElev[y][x] = effElev;
           nextMap[y][x] = effElev;
+          nextTopBlocked[y][x] = Boolean(tile.blocked);
           const k = `${x},${y}`;
           if (Math.abs(offZ) >= 1e-4) nextTopOffsets[k] = offZ;
           else delete nextTopOffsets[k];
@@ -86,6 +107,18 @@
       stage.paintedBackdrop.elevOffsets = {};
       stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
     }
+    const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
+    const mergedBlocked = [];
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (nextMap[y][x] < 0) continue;
+        const k = `${x},${y}`;
+        if (nextTopBlocked[y][x] || legacyBlocked.has(k)) {
+          mergedBlocked.push({ x, y });
+        }
+      }
+    }
+    stage.blockedTiles = mergedBlocked;
   }
   function createLayer(elev, existing, name) {
     let n = elev;
@@ -195,7 +228,7 @@
           maxPa: 3,
           maxPm: 4,
           spd: 16,
-          jump: 1,
+          jump: 2,
           flying: false,
           skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
           passiveId: "olho_altitude"
@@ -576,7 +609,7 @@ ${JSON.stringify(safe, null, 2)},`;
         maxPa: 3,
         maxPm: 4,
         spd: 16,
-        jump: 1,
+        jump: 2,
         flying: false,
         skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
         passiveId: "olho_altitude"
@@ -1498,6 +1531,22 @@ ${JSON.stringify(safe, null, 2)},`;
     }
     return pos === 4 || neg === 4;
   }
+  function traceRoundedQuad(ctx, q, radiusRatio = 0.14) {
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const prev = q[(i + 3) % 4];
+      const curr = q[i];
+      const next = q[(i + 1) % 4];
+      const sx = curr.x + (prev.x - curr.x) * radiusRatio;
+      const sy = curr.y + (prev.y - curr.y) * radiusRatio;
+      const ex = curr.x + (next.x - curr.x) * radiusRatio;
+      const ey = curr.y + (next.y - curr.y) * radiusRatio;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+      ctx.quadraticCurveTo(curr.x, curr.y, ex, ey);
+    }
+    ctx.closePath();
+  }
   function el(id) {
     return document.getElementById(id);
   }
@@ -1655,9 +1704,13 @@ ${JSON.stringify(safe, null, 2)},`;
     let stairDir = "N";
     let spawnFacing = "W";
     let spawnLvl = 2;
+    let spawnJump = 2;
     let spawnBoss = false;
+    let entPlacementMode = "exact";
     let selectedTile = null;
     let hoverTile = null;
+    let hoverRef = null;
+    let dragLayerId = null;
     let lockToastAt = 0;
     let clipboardCal = null;
     let deleteArmedLayerId = null;
@@ -1822,36 +1875,45 @@ ${JSON.stringify(safe, null, 2)},`;
       }
       return out;
     }
-    function pickTopmostLayerTile(px, py) {
+    function pickRenderedTile(px, py, restrictLayerId) {
       const cfg = stage.paintedBackdrop;
       const rect = getPaintedRect(cfg, cam, viewW, viewH);
       const layers = getLayers();
-      let best = null;
+      const size = stage.gridSize;
+      const buckets = /* @__PURE__ */ new Map();
       layers.forEach((layer, layerIdx) => {
-        if (!isLayerVisible(layer)) return;
+        if (restrictLayerId) {
+          if (layer.id !== restrictLayerId) return;
+        } else if (!isLayerVisible(layer)) {
+          return;
+        }
         for (const tile of Object.values(layer.tiles)) {
-          const effElev = getLayerTileElev(layer, tile);
-          const offZ = getLayerTileOffsetZ(layer, tile);
-          const quad = paintedTileCorners(tile.x, tile.y, effElev, cfg, rect, offZ);
-          if (!pointInQuad2(px, py, quad)) continue;
-          const score = getVisualScore(layer, tile, layerIdx) + (tile.x + tile.y) * 0.01;
-          if (!best || score > best.score) {
-            best = { ref: { layerId: layer.id, x: tile.x, y: tile.y }, score };
-          }
+          const s = tile.x + tile.y;
+          if (!buckets.has(s)) buckets.set(s, []);
+          buckets.get(s).push({ layer, tile, score: getVisualScore(layer, tile, layerIdx) });
         }
       });
-      return best ? best.ref : null;
+      for (let sum = (size - 1) * 2; sum >= 0; sum--) {
+        const slice = buckets.get(sum);
+        if (!slice) continue;
+        slice.sort((a, b) => b.score - a.score);
+        for (const item of slice) {
+          const effElev = getLayerTileElev(item.layer, item.tile);
+          const offZ = getLayerTileOffsetZ(item.layer, item.tile);
+          const quad = paintedTileCorners(item.tile.x, item.tile.y, effElev, cfg, rect, offZ);
+          if (pointInQuad2(px, py, quad)) {
+            return { layerId: item.layer.id, x: item.tile.x, y: item.tile.y };
+          }
+        }
+      }
+      return null;
     }
     function pickActiveLayerCoord(px, py) {
+      const active = getActiveLayer();
+      const hitActive = pickRenderedTile(px, py, active.id);
+      if (hitActive) return { x: hitActive.x, y: hitActive.y };
       const cfg = stage.paintedBackdrop;
       const rect = getPaintedRect(cfg, cam, viewW, viewH);
-      const active = getActiveLayer();
-      const hitActive = Object.values(active.tiles).find((tile) => {
-        const effElev = getLayerTileElev(active, tile);
-        const offZ = getLayerTileOffsetZ(active, tile);
-        return pointInQuad2(px, py, paintedTileCorners(tile.x, tile.y, effElev, cfg, rect, offZ));
-      });
-      if (hitActive) return { x: hitActive.x, y: hitActive.y };
       const planeOff = active.offsetZ ?? 0;
       const size = stage.gridSize;
       for (let sum = (size - 1) * 2; sum >= 0; sum--) {
@@ -1864,15 +1926,28 @@ ${JSON.stringify(safe, null, 2)},`;
       }
       return null;
     }
-    function pickEditorCoord(px, py) {
-      if (activeTab === "tiles" && tool !== "tile-select") {
-        return pickActiveLayerCoord(px, py);
+    function pickEditorRef(px, py) {
+      const isEntityTool = activeTab === "entities" && (tool.startsWith("prop-") || tool.startsWith("spawn-"));
+      if (isEntityTool) {
+        if (entPlacementMode === "active-layer") {
+          const ref3 = pickRenderedTile(px, py, getActiveLayer().id);
+          return { coord: ref3 ? { x: ref3.x, y: ref3.y } : null, ref: ref3 };
+        }
+        const ref2 = pickRenderedTile(px, py);
+        return { coord: ref2 ? { x: ref2.x, y: ref2.y } : null, ref: ref2 };
       }
-      const top = pickTopmostLayerTile(px, py);
-      if (top) return { x: top.x, y: top.y };
+      if (activeTab === "tiles" && tool !== "tile-select") {
+        const coord = pickActiveLayerCoord(px, py);
+        const active = getActiveLayer();
+        const ref2 = coord && active.tiles[`${coord.x},${coord.y}`] ? { layerId: active.id, x: coord.x, y: coord.y } : null;
+        return { coord, ref: ref2 };
+      }
+      const ref = pickRenderedTile(px, py);
+      if (ref) return { coord: { x: ref.x, y: ref.y }, ref };
       const cfg = stage.paintedBackdrop;
       const rect = getPaintedRect(cfg, cam, viewW, viewH);
-      return paintedScreenToTile(px, py, stage.gridSize, cfg, rect, getElev);
+      const fallback = paintedScreenToTile(px, py, stage.gridSize, cfg, rect, getElev);
+      return { coord: fallback, ref: null };
     }
     function buildCalControls() {
       const container = el("calControlsContainer");
@@ -1970,7 +2045,7 @@ ${JSON.stringify(safe, null, 2)},`;
       for (const l of layers) {
         for (const k of Object.keys(l.tiles)) coordCount.set(k, (coordCount.get(k) ?? 0) + 1);
       }
-      const sorted = [...layers].sort((a, b) => b.elev - a.elev || layers.indexOf(b) - layers.indexOf(a));
+      const sorted = [...layers].reverse();
       for (const layer of sorted) {
         const rgb = getLayerColor(layer);
         const count = Object.keys(layer.tiles).length;
@@ -1980,7 +2055,10 @@ ${JSON.stringify(safe, null, 2)},`;
         const isLocked = Boolean(layer.locked);
         const item = document.createElement("div");
         item.className = `layer-item ${isActive ? "active" : ""} ${isLocked ? "locked" : ""} ${isHidden ? "hidden-layer" : ""} ${overlaps > 0 ? "overlapping-hint" : ""}`;
+        item.draggable = true;
+        item.dataset.layerId = layer.id;
         item.innerHTML = `
+        <span class="drag-grip" title="Arraste para reordenar andar">\u22EE\u22EE</span>
         <div class="layer-color" style="background:${rgbCss(rgb)}"></div>
         <div class="layer-mid">
           <div class="layer-top">
@@ -1995,6 +2073,57 @@ ${JSON.stringify(safe, null, 2)},`;
           <button type="button" class="icon-btn del del-btn" title="Excluir layer">${deleteArmedLayerId === layer.id ? "?" : "\u{1F5D1}"}</button>
         </div>
       `;
+        item.addEventListener("dragstart", (e) => {
+          dragLayerId = layer.id;
+          item.classList.add("dragging");
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", layer.id);
+          }
+        });
+        item.addEventListener("dragend", () => {
+          dragLayerId = null;
+          list.querySelectorAll(".layer-item").forEach((elItem) => {
+            elItem.classList.remove("dragging", "drop-above", "drop-below");
+          });
+        });
+        item.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          if (!dragLayerId || dragLayerId === layer.id) return;
+          const rect = item.getBoundingClientRect();
+          const isAbove = e.clientY < rect.top + rect.height / 2;
+          item.classList.toggle("drop-above", isAbove);
+          item.classList.toggle("drop-below", !isAbove);
+        });
+        item.addEventListener("dragleave", () => {
+          item.classList.remove("drop-above", "drop-below");
+        });
+        item.addEventListener("drop", (e) => {
+          e.preventDefault();
+          const sourceId = dragLayerId || e.dataTransfer?.getData("text/plain");
+          item.classList.remove("drop-above", "drop-below");
+          if (!sourceId || sourceId === layer.id) return;
+          const rect = item.getBoundingClientRect();
+          const dropAbove = e.clientY < rect.top + rect.height / 2;
+          pushUndo();
+          const curLayers = getLayers();
+          const fromIdx = curLayers.findIndex((l) => l.id === sourceId);
+          const targetIdx = curLayers.findIndex((l) => l.id === layer.id);
+          if (fromIdx < 0 || targetIdx < 0) return;
+          const [moved] = curLayers.splice(fromIdx, 1);
+          const adjTarget = curLayers.findIndex((l) => l.id === layer.id);
+          const insertIdx = dropAbove ? adjTarget + 1 : adjTarget;
+          curLayers.splice(insertIdx, 0, moved);
+          reindexLayersAsFloors(stage);
+          activeLayerId = moved.id;
+          renderLayersPanel();
+          renderElevOffsetsList();
+          syncSelectedTilePanel();
+          syncSpawnsList();
+          updateValidationBar();
+          autoSave();
+          toast(`"${moved.name}" movida para o Andar Z${moved.elev}!`);
+        });
         const nameInp = item.querySelector(".layer-name-inp");
         nameInp.onclick = (e) => e.stopPropagation();
         nameInp.oninput = () => {
@@ -2039,15 +2168,16 @@ ${JSON.stringify(safe, null, 2)},`;
           deleteArmedLayerId = null;
           pushUndo();
           stage.layers = layers.filter((l) => l.id !== layer.id);
+          reindexLayersAsFloors(stage);
           if (selectedTile?.layerId === layer.id) selectedTile = null;
           if (activeLayerId === layer.id) activeLayerId = stage.layers[0].id;
-          syncElevMapFromLayers(stage);
           renderLayersPanel();
           renderElevOffsetsList();
           syncSelectedTilePanel();
+          syncSpawnsList();
           updateValidationBar();
           autoSave();
-          toast(`Layer "${layer.name}" removida.`);
+          toast(`Layer "${layer.name}" removida \u2014 andares reindexados.`);
         };
         item.onclick = () => {
           activeLayerId = layer.id;
@@ -2056,6 +2186,10 @@ ${JSON.stringify(safe, null, 2)},`;
         list.appendChild(item);
       }
       el("activeLayerTitle").textContent = `${active.name} ativa`;
+      const entInfo = document.getElementById("entActiveLayerInfo");
+      if (entInfo) {
+        entInfo.textContent = entPlacementMode === "active-layer" ? `Colocando exclusivamente em "${active.name}" (Z${active.elev}).` : "Colocando no tile exato sob o mouse (qualquer andar vis\xEDvel).";
+      }
       syncNumInput(el("activeLayerElevNum"), active.elev, 0);
       syncNumInput(el("activeLayerZNum"), active.offsetZ ?? 0, 3);
       el("valFloors").textContent = `${layers.length} layer${layers.length === 1 ? "" : "s"}`;
@@ -2141,13 +2275,15 @@ ${JSON.stringify(safe, null, 2)},`;
       const box = el("spawnsList");
       box.innerHTML = "";
       for (const s of stage.spawns) {
+        const layerRef = s.layerId ? getLayerById(s.layerId) : void 0;
+        const effZ = layerRef?.tiles[`${s.x},${s.y}`] ? getLayerTileElev(layerRef, layerRef.tiles[`${s.x},${s.y}`]) : getElev(s.x, s.y);
         const row = document.createElement("div");
         row.className = `spawn-row ${s.team}`;
         row.innerHTML = `
         <img src="./assets/portraits/${s.sprite}.png" alt="${s.name}" />
         <div class="sr-meta">
           <strong>${s.name}${s.isBoss ? " \u{1F451}" : ""}</strong>
-          <span>(${s.x}, ${s.y}) \u2022 Topo Z${getElev(s.x, s.y)} \u2022 ${s.facing}</span>
+          <span>(${s.x}, ${s.y}) \u2022 Z${effZ} \u2022 Salto ${s.jump} \u2022 ${s.facing}</span>
         </div>
         <button type="button" class="sr-del" title="Remover">\u2715</button>
       `;
@@ -2204,9 +2340,9 @@ ${JSON.stringify(safe, null, 2)},`;
         z: { x: hz.sx, y: hz.sy }
       };
     }
-    function applySingleCell(x, y) {
+    function applySingleCell(x, y, targetLayerId) {
       const k = `${x},${y}`;
-      const layer = getActiveLayer();
+      const layer = (targetLayerId ? getLayerById(targetLayerId) : void 0) ?? getActiveLayer();
       if (tool === "tile-add") {
         if (layer.locked) {
           warnLocked(layer.name);
@@ -2317,6 +2453,10 @@ ${JSON.stringify(safe, null, 2)},`;
         return true;
       }
       if (tool.startsWith("prop-")) {
+        if (layer.locked && entPlacementMode === "active-layer") {
+          warnLocked(layer.name);
+          return false;
+        }
         if (tool === "prop-erase") delete stage.props[k];
         else {
           if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
@@ -2330,8 +2470,12 @@ ${JSON.stringify(safe, null, 2)},`;
         return true;
       }
       if (tool.startsWith("spawn-")) {
+        if (layer.locked && entPlacementMode === "active-layer") {
+          warnLocked(layer.name);
+          return false;
+        }
         if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
-        placeSpawn(tool, x, y);
+        placeSpawn(tool, x, y, layer.id);
         syncSpawnsList();
         return true;
       }
@@ -2369,7 +2513,7 @@ ${JSON.stringify(safe, null, 2)},`;
     }
     function applyToolAt(cx, cy, px, py) {
       if (tool === "tile-select") {
-        const top = px !== void 0 && py !== void 0 ? pickTopmostLayerTile(px, py) : null;
+        const top = px !== void 0 && py !== void 0 ? pickRenderedTile(px, py) : null;
         if (top) selectedTile = top;
         else {
           const active = getActiveLayer();
@@ -2385,23 +2529,35 @@ ${JSON.stringify(safe, null, 2)},`;
         autoSave();
         return;
       }
+      const isEntTool = tool.startsWith("prop-") || tool.startsWith("spawn-");
+      let targetLayerId;
+      if (isEntTool && px !== void 0 && py !== void 0) {
+        const picked = pickEditorRef(px, py);
+        targetLayerId = picked.ref?.layerId ?? getActiveLayer().id;
+        if (picked.ref) {
+          cx = picked.ref.x;
+          cy = picked.ref.y;
+        }
+      }
       const usesBrush = tool === "tile-add" || tool === "tile-erase" || tool === "elev-up" || tool === "elev-down" || tool.startsWith("terr-") || tool.startsWith("bridge-") || tool === "blocked" || tool === "clear-meta";
       const cells = usesBrush ? getBrushCells(cx, cy) : [{ x: cx, y: cy }];
       let changed = false;
       for (const c of cells) {
-        if (applySingleCell(c.x, c.y)) changed = true;
+        if (applySingleCell(c.x, c.y, targetLayerId)) changed = true;
       }
       if (changed) {
         syncElevMapFromLayers(stage);
         renderLayersPanel();
         syncSelectedTilePanel();
         updateValidationBar();
-        const hv = getElev(cx, cy);
+        const targetLayer = targetLayerId ? getLayerById(targetLayerId) : getActiveLayer();
+        const lt = targetLayer?.tiles[`${cx},${cy}`];
+        const hv = lt && targetLayer ? getLayerTileElev(targetLayer, lt) : getElev(cx, cy);
         el("cursorCoord").textContent = `(${cx}, ${cy}) \u2022 ${hv < 0 ? "Vazio" : `Z${hv}`}`;
         autoSave();
       }
     }
-    function placeSpawn(toolId, x, y) {
+    function placeSpawn(toolId, x, y, layerId) {
       const heroDefs = {
         "spawn-h1": {
           id: "h1",
@@ -2419,8 +2575,9 @@ ${JSON.stringify(safe, null, 2)},`;
           maxPa: 3,
           maxPm: 4,
           spd: 13,
-          jump: 1,
+          jump: Math.max(1, spawnJump),
           flying: false,
+          layerId,
           skills: ["estocada", "impacto", "investida_solar", "bastiao"],
           passiveId: "baluarte_juno"
         },
@@ -2440,8 +2597,9 @@ ${JSON.stringify(safe, null, 2)},`;
           maxPa: 3,
           maxPm: 4,
           spd: 16,
-          jump: 1,
+          jump: Math.max(1, spawnJump),
           flying: false,
+          layerId,
           skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
           passiveId: "olho_altitude"
         },
@@ -2461,8 +2619,9 @@ ${JSON.stringify(safe, null, 2)},`;
           maxPa: 3,
           maxPm: 4,
           spd: 14,
-          jump: 1,
+          jump: Math.max(1, spawnJump),
           flying: false,
+          layerId,
           skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
           passiveId: "aura_celestial"
         }
@@ -2499,9 +2658,10 @@ ${JSON.stringify(safe, null, 2)},`;
         maxPa: 2,
         maxPm: 3,
         spd: e.spd,
-        jump: 2,
+        jump: Math.max(1, spawnJump),
         flying: true,
         isBoss: spawnBoss || e.boss,
+        layerId,
         skills: [...e.skills]
       });
     }
@@ -2678,12 +2838,7 @@ ${JSON.stringify(safe, null, 2)},`;
               drawSk(q[3], q[2], `rgba(${Math.round(rgb[0] * 0.58)}, ${Math.round(rgb[1] * 0.58)}, ${Math.round(rgb[2] * 0.58)}, ${0.42 * view.gridOpacity * opMult})`);
               drawSk(q[2], q[1], `rgba(${Math.round(rgb[0] * 0.34)}, ${Math.round(rgb[1] * 0.34)}, ${Math.round(rgb[2] * 0.34)}, ${0.5 * view.gridOpacity * opMult})`);
             }
-            ctx.beginPath();
-            ctx.moveTo(q[0].x, q[0].y);
-            ctx.lineTo(q[1].x, q[1].y);
-            ctx.lineTo(q[2].x, q[2].y);
-            ctx.lineTo(q[3].x, q[3].y);
-            ctx.closePath();
+            traceRoundedQuad(ctx, q, 0.14);
             if (view.elevColors) {
               let fillA = 0.32 * view.gridOpacity * opMult;
               let r = rgb[0], g = rgb[1], b = rgb[2];
@@ -2736,17 +2891,19 @@ ${JSON.stringify(safe, null, 2)},`;
               ctx.stroke();
               ctx.restore();
             }
+            const isExactHoverRef = hoverRef?.layerId === layer.id && hoverRef.x === x && hoverRef.y === y;
             if (brushPreviewSet.has(k) && layer.id === active.id) {
               ctx.fillStyle = isLocked ? "rgba(239, 68, 68, 0.34)" : "rgba(255, 250, 200, 0.30)";
               ctx.fill();
               ctx.strokeStyle = isLocked ? "#fca5a5" : "#ffffff";
               ctx.lineWidth = 2;
               ctx.stroke();
-            } else if (hoverTile?.x === x && hoverTile?.y === y && layer.id === active.id) {
-              ctx.fillStyle = "rgba(255, 255, 220, 0.22)";
+            } else if (isExactHoverRef || hoverTile?.x === x && hoverTile?.y === y && activeTab === "tiles" && layer.id === active.id) {
+              const isEnt = activeTab === "entities";
+              ctx.fillStyle = isEnt ? "rgba(52, 211, 153, 0.34)" : "rgba(255, 255, 220, 0.24)";
               ctx.fill();
-              ctx.strokeStyle = "#ffffff";
-              ctx.lineWidth = 2.2;
+              ctx.strokeStyle = isEnt ? "#6ee7b7" : "#fef08a";
+              ctx.lineWidth = 2.6;
               ctx.stroke();
             }
             if (view.gridOpacity > 0.3 && c.tw > 38) {
@@ -2778,8 +2935,9 @@ ${JSON.stringify(safe, null, 2)},`;
           }
           for (const u of stage.spawns) {
             if (u.x + u.y !== sum) continue;
-            const topE = Math.max(0, getElev(u.x, u.y));
-            const c = paintedProject(u.x, u.y, topE, cfg, rect, true);
+            const uLayer = u.layerId ? getLayerById(u.layerId) : void 0;
+            const uTile = uLayer?.tiles[`${u.x},${u.y}`];
+            const c = uLayer && uTile ? paintedProject(u.x, u.y, getLayerTileElev(uLayer, uTile), cfg, rect, false, getLayerTileOffsetZ(uLayer, uTile)) : paintedProject(u.x, u.y, Math.max(0, getElev(u.x, u.y)), cfg, rect, true);
             const spr = bank.sprites[u.sprite];
             if (!spr) continue;
             const s = c.tw * (u.isBoss ? 1.15 : u.flying ? 1.06 : 0.95);
@@ -2789,6 +2947,41 @@ ${JSON.stringify(safe, null, 2)},`;
             ctx.fill();
             ctx.drawImage(spr, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.12 - (u.flying ? 8 * cam.zoom : 0), s, s);
           }
+        }
+      }
+      if (activeTab === "entities" && hoverRef && (tool.startsWith("prop-") || tool.startsWith("spawn-")) && tool !== "prop-erase" && tool !== "spawn-erase") {
+        const hLayer = getLayerById(hoverRef.layerId);
+        const hTile = hLayer?.tiles[`${hoverRef.x},${hoverRef.y}`];
+        if (hLayer && hTile) {
+          const he = getLayerTileElev(hLayer, hTile);
+          const ho = getLayerTileOffsetZ(hLayer, hTile);
+          const c = paintedProject(hTile.x, hTile.y, he, cfg, rect, false, ho);
+          ctx.save();
+          ctx.globalAlpha = 0.62;
+          if (tool.startsWith("prop-")) {
+            const pName = tool.replace("prop-", "");
+            const pImg = bank.props[pName];
+            if (pImg) {
+              const s = c.tw * (pName === "pillar" ? 1 : pName === "pillar-broken" ? 0.9 : 0.72);
+              ctx.drawImage(pImg, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.14, s, s);
+            }
+          } else {
+            const spriteKey = {
+              "spawn-h1": "knight",
+              "spawn-h2": "archer",
+              "spawn-h3": "priestess",
+              "spawn-harpy-wind": "harpy-wind",
+              "spawn-harpy-claw": "harpy-claw",
+              "spawn-harpy-storm": "harpy-storm",
+              "spawn-harpy-queen": "harpy-queen"
+            };
+            const spr = bank.sprites[spriteKey[tool]];
+            if (spr) {
+              const s = c.tw * 1;
+              ctx.drawImage(spr, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.12, s, s);
+            }
+          }
+          ctx.restore();
         }
       }
       if (view.showHandles) {
@@ -2836,6 +3029,20 @@ ${JSON.stringify(safe, null, 2)},`;
       document.querySelectorAll(".tool-btn").forEach((x) => {
         x.classList.toggle("active", x.dataset.tool === t);
       });
+      const defaultJump = {
+        "spawn-h1": 1,
+        "spawn-h2": 2,
+        "spawn-h3": 1,
+        "spawn-harpy-wind": 2,
+        "spawn-harpy-claw": 2,
+        "spawn-harpy-storm": 2,
+        "spawn-harpy-queen": 2
+      };
+      if (defaultJump[t] !== void 0) {
+        spawnJump = defaultJump[t];
+        const ji = document.getElementById("spawnJump");
+        if (ji) ji.value = String(spawnJump);
+      }
     }
     function setBrushSize(sz) {
       brushSize = sz;
@@ -3347,16 +3554,21 @@ ${JSON.stringify(safe, null, 2)},`;
     };
     el("addFloorBtn").onclick = () => {
       const layers = getLayers();
-      const maxElev = layers.reduce((m, l) => Math.max(m, l.elev), -1);
-      const nextElev = Math.min(MAX_FLOOR_LIMIT, maxElev + 1);
+      if (layers.length > MAX_FLOOR_LIMIT) {
+        toast(`Limite m\xE1ximo de ${MAX_FLOOR_LIMIT + 1} andares.`, true);
+        return;
+      }
       pushUndo();
-      const nl = createLayer(nextElev, layers, `Layer ${layers.length} (Z${nextElev})`);
+      const nextIdx = layers.length;
+      const nl = createLayer(nextIdx, layers, `Andar ${nextIdx}`);
       layers.push(nl);
+      reindexLayersAsFloors(stage);
       activeLayerId = nl.id;
       renderLayersPanel();
       renderElevOffsetsList();
+      updateValidationBar();
       autoSave();
-      toast(`Nova layer independente "${nl.name}" criada!`);
+      toast(`Nova layer "${nl.name}" criada no Andar Z${nl.elev}!`);
     };
     el("showAllFloorsBtn").onclick = () => {
       for (const l of getLayers()) l.visible = true;
@@ -3378,15 +3590,23 @@ ${JSON.stringify(safe, null, 2)},`;
     el("togGhostGrid").onchange = (e) => {
       view.ghostGrid = e.target.checked;
     };
-    el("activeLayerElevNum").oninput = (e) => {
-      const v = Math.max(0, Math.min(MAX_FLOOR_LIMIT, Math.floor(Number(e.target.value) || 0)));
+    el("activeLayerElevNum").onchange = (e) => {
+      const layers = getLayers();
       const active = getActiveLayer();
-      active.elev = v;
-      syncElevMapFromLayers(stage);
+      const targetIdx = Math.max(0, Math.min(layers.length - 1, Math.floor(Number(e.target.value) || 0)));
+      const curIdx = layers.indexOf(active);
+      if (curIdx === targetIdx || curIdx < 0) return;
+      pushUndo();
+      const [moved] = layers.splice(curIdx, 1);
+      layers.splice(targetIdx, 0, moved);
+      reindexLayersAsFloors(stage);
+      activeLayerId = moved.id;
       renderLayersPanel();
       renderElevOffsetsList();
+      syncSpawnsList();
       updateValidationBar();
       autoSave();
+      toast(`"${moved.name}" movida para o Andar Z${moved.elev}!`);
     };
     el("activeLayerZNum").oninput = (e) => {
       const v = Number(e.target.value);
@@ -3435,8 +3655,15 @@ ${JSON.stringify(safe, null, 2)},`;
     el("spawnLvl").onchange = (e) => {
       spawnLvl = Math.max(1, Number(e.target.value) || 1);
     };
+    el("spawnJump").onchange = (e) => {
+      spawnJump = Math.max(1, Math.min(6, Number(e.target.value) || 1));
+    };
     el("spawnBoss").onchange = (e) => {
       spawnBoss = e.target.checked;
+    };
+    el("entPlacementMode").onchange = (e) => {
+      entPlacementMode = e.target.value;
+      renderLayersPanel();
     };
     el("togWire").onchange = (e) => {
       view.wireframe = e.target.checked;
@@ -3495,8 +3722,8 @@ ${JSON.stringify(safe, null, 2)},`;
           }
         }
       }
-      const coord = pickEditorCoord(pt.x, pt.y);
-      if (!coord) {
+      const picked = pickEditorRef(pt.x, pt.y);
+      if (!picked.coord) {
         if (tool === "tile-select") {
           selectedTile = null;
           syncSelectedTilePanel();
@@ -3505,8 +3732,8 @@ ${JSON.stringify(safe, null, 2)},`;
       }
       if (tool !== "tile-select") pushUndo();
       painting = tool !== "tile-fill" && tool !== "tile-select";
-      lastPaintedKey = `${coord.x},${coord.y}`;
-      applyToolAt(coord.x, coord.y, pt.x, pt.y);
+      lastPaintedKey = `${picked.coord.x},${picked.coord.y}`;
+      applyToolAt(picked.coord.x, picked.coord.y, pt.x, pt.y);
     });
     canvas.addEventListener("pointermove", (e) => {
       const pt = getLocal(e);
@@ -3539,12 +3766,17 @@ ${JSON.stringify(safe, null, 2)},`;
         autoSave();
         return;
       }
-      hoverTile = pickEditorCoord(pt.x, pt.y);
-      if (hoverTile) {
-        const active = getActiveLayer();
-        const lt = active.tiles[`${hoverTile.x},${hoverTile.y}`];
+      const picked = pickEditorRef(pt.x, pt.y);
+      hoverTile = picked.coord;
+      hoverRef = picked.ref;
+      if (hoverRef) {
+        const hl = getLayerById(hoverRef.layerId);
+        const ht = hl?.tiles[`${hoverRef.x},${hoverRef.y}`];
+        const hz = hl && ht ? getLayerTileElev(hl, ht) : getElev(hoverRef.x, hoverRef.y);
+        el("cursorCoord").textContent = `(${hoverRef.x}, ${hoverRef.y}) \u2022 Z${hz} \u2022 ${hl?.name ?? ""}`;
+      } else if (hoverTile) {
         const topZ = getElev(hoverTile.x, hoverTile.y);
-        el("cursorCoord").textContent = lt ? `(${hoverTile.x}, ${hoverTile.y}) \u2022 ${active.name} Z${getLayerTileElev(active, lt)}` : `(${hoverTile.x}, ${hoverTile.y}) \u2022 ${topZ < 0 ? "Vazio" : `Topo Z${topZ}`}`;
+        el("cursorCoord").textContent = `(${hoverTile.x}, ${hoverTile.y}) \u2022 ${topZ < 0 ? "Vazio" : `Z${topZ}`}`;
       } else {
         el("cursorCoord").textContent = "\u2014";
       }

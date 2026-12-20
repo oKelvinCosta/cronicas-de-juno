@@ -3,6 +3,7 @@ import type {
   CombatEvent,
   Coord,
   GameState,
+  HeroAIRole,
   ResolvedSkill,
   SaveData,
   SkillDef,
@@ -33,7 +34,7 @@ import {
   previewSkill,
 } from './rules.ts';
 import { chooseBestAction } from './ai.ts';
-import { createDefaultSave, upgradeHeroSkill } from './progression.ts';
+import { createDefaultSave, setHeroAIRole, upgradeHeroSkill } from './progression.ts';
 
 export class TacticalEngine {
   public state: GameState;
@@ -57,6 +58,15 @@ export class TacticalEngine {
 
   upgradeSkill(heroId: string, skillId: string): boolean {
     return upgradeHeroSkill(this.save, heroId, skillId);
+  }
+
+  setAIRole(heroId: string, role: HeroAIRole): boolean {
+    const ok = setHeroAIRole(this.save, heroId, role);
+    if (ok) {
+      const unit = this.state.units.find((u) => u.id === heroId);
+      if (unit) unit.aiRole = role;
+    }
+    return ok;
   }
 
   getActive(): Unit | null {

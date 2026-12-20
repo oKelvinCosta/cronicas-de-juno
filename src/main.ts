@@ -60,6 +60,7 @@ async function bootstrap(): Promise<void> {
     started: false,
     busy: false,
     autoMode: false,
+    showRolePanel: false,
     muted: false,
     mode: 'move',
     showSkills: false,
@@ -315,6 +316,7 @@ async function bootstrap(): Promise<void> {
       sfx.unlock();
       sfx.click();
       ui.autoMode = !ui.autoMode;
+      if (ui.autoMode) ui.showRolePanel = true;
       const act = engine.getActive();
       if (ui.autoMode && act && act.team === 'hero' && !ui.busy && !engine.state.ended) {
         ui.busy = true;
@@ -322,6 +324,26 @@ async function bootstrap(): Promise<void> {
         runAI(token);
       }
       hud.update(engine, ui);
+    },
+    onToggleRolePanel: () => {
+      sfx.unlock();
+      sfx.click();
+      ui.showRolePanel = !ui.showRolePanel;
+      hud.renderAutoRolePanel(engine, ui);
+    },
+    onSetHeroAIRole: (heroId, role) => {
+      sfx.unlock();
+      sfx.click();
+      engine.setAIRole(heroId, role);
+      const labels: Record<string, string> = {
+        aggressive: 'Agressivo',
+        tactical: 'Tático',
+        guardian: 'Guardião',
+        support: 'Suporte',
+      };
+      const heroNames: Record<string, string> = { h1: 'Cavaleiro', h2: 'Arqueiro', h3: 'Sacerdotisa' };
+      hud.toast(`${heroNames[heroId] ?? 'Herói'}: modo ${labels[role] ?? role}`);
+      hud.renderAutoRolePanel(engine, ui);
     },
     onToggleMute: () => {
       sfx.unlock();

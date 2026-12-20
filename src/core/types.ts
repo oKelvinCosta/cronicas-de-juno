@@ -134,11 +134,14 @@ export interface ResolvedSkill {
   summary: string;
 }
 
+export type HeroAIRole = 'aggressive' | 'tactical' | 'guardian' | 'support';
+
 export interface HeroProgress {
   level: number;
   xp: number;
   skillPoints: number;
   skills: Record<string, number>; // skillId -> 0..3
+  aiRole?: HeroAIRole;
 }
 
 export interface SaveData {
@@ -170,6 +173,7 @@ export interface Unit {
   jump: number;
   flying: boolean;
   isBoss?: boolean;
+  aiRole?: HeroAIRole;
   skills: string[];          // active skills currently unlocked (Lv >= 1)
   passiveId?: string;        // passive skill id (if unlocked)
   skillLevels: Record<string, number>; // skillId -> 0..3
@@ -197,6 +201,7 @@ export interface StageUnitSpawn {
   jump: number;
   flying: boolean;
   isBoss?: boolean;
+  layerId?: string;          // optional editor layer reference for exact visual placement
   skills: string[];
   passiveId?: string;
 }

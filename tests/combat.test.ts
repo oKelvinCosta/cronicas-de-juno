@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TacticalEngine } from '../src/core/engine.ts';
-import { createDefaultSave, upgradeHeroSkill } from '../src/core/progression.ts';
+import { createDefaultSave, setHeroAIRole, upgradeHeroSkill } from '../src/core/progression.ts';
 import { SKILLS, resolveSkill } from '../src/data/skills.ts';
 import { STAGES } from '../src/data/stages.ts';
-import { calcSkillDamage, getEffectiveMaxRange, getProp, getTerrain, hasLineOfSight, isTileBlocked, predictKnockback } from '../src/core/rules.ts';
+import { calcSkillDamage, getEffectiveMaxRange, getProp, getReachable, getTerrain, hasLineOfSight, isTileBlocked, predictKnockback } from '../src/core/rules.ts';
 import { createInitialState, executeSkill, startActiveTurn } from '../src/core/combat.ts';
 import {
   createBlankStage,
   createLayer,
   ensureStageLayers,
   parseStageJson,
+  reindexLayersAsFloors,
   serializeStageToTS,
   syncElevMapFromLayers,
   validateStage,
 } from '../src/core/customStages.ts';
+import { chooseBestAction } from '../src/core/ai.ts';
 import { getEffectiveZ, paintedProject, paintedTileCorners, getPaintedRect } from '../src/render/iso.ts';
 
 test('stage 1 matches painted concept (10x10, 3 harpies) and stages 2-3 are 14x14', () => {
@@ -312,4 +314,100 @@ test('independent layers allow overlapping elevated tiles without overwriting lo
   assert.equal(parsed.layers!.length, layers.length);
   assert.equal(parsed.layers![1].tiles['4,4'].elev, 4);
   assert.ok(parsed.layers![0].tiles['4,4'], 'Lower layer survives JSON round-trip');
+});
+
+test('jump attribute lets Archer (jump 2) climb Z0->Z2 directly while Knight (jump 1) must detour', () => {
+  const st = createBlankStage(6);
+  st.elevMap = [
+    [-1, -1, -1, -1, -1, -1],
+    [-1,  0,  2, -1, -1, -1], // direct 0->2 jump edge at (1,1)->(2,1)
+    [-1,  0, -1, -1, -1, -1],
+    [-1,  1,  2, -1, -1, -1], // detour stair path (1,1)->(1,2)->(1,3)->(2,3)
+    [-1, -1, -1, -1, -1, -1],
+    [-1, -1, -1, -1, -1, -1],
+  ];
+  const state = createInitialState(st, createDefaultSave());
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  const archer = state.units.find((u) => u.id === 'h2')!;
+  const priestess = state.units.find((u) => u.id === 'h3')!;
+  priestess.alive = false;
+  assert.equal(knight.jump, 1);
+  assert.equal(archer.jump, 2);
+
+  knight.x = 1; knight.y = 1; knight.pm = 1;
+  const kReach1 = getReachable(state, knight);
+  assert.ok(!kReach1.some((n) => n.x === 2 && n.y === 1), 'Knight jump 1 cannot jump Z0->Z2 directly');
+
+  archer.x = 1; archer.y = 1; archer.pm = 1;
+  const aReach1 = getReachable(state, archer);
+  assert.ok(aReach1.some((n) => n.x === 2 && n.y === 1), 'Archer jump 2 leaps Z0->Z2 in 1 step');
+
+  // With PM 4, Knight CAN reach (2,3) by walking around via (1,2)->(1,3)->(2,3) step-by-step!
+  knight.pm = 4;
+  const kReach4 = getReachable(state, knight);
+  assert.ok(kReach4.some((n) => n.x === 2 && n.y === 3), 'Knight reaches high floor via 1-step detour');
+});
+
+test('reordering layers with reindexLayersAsFloors directly impacts Archer Olho da Altitude passive', () => {
+  const save = createDefaultSave();
+  save.heroes.h2.skills.olho_altitude = 3; // +1 range on elev >= 2 & high-ground bonus
+  const st = createBlankStage(8);
+  const layers = ensureStageLayers(st);
+  const l0 = createLayer(0, [], 'Base');
+  l0.tiles['2,2'] = { x: 2, y: 2 };
+  const l1 = createLayer(1, [l0], 'Meio');
+  l1.tiles['4,2'] = { x: 4, y: 2 };
+  const l2 = createLayer(2, [l0, l1], 'Topo');
+  l2.tiles['5,2'] = { x: 5, y: 2 };
+  st.layers = [l0, l1, l2]; // l0=Z0, l1=Z1, l2=Z2
+  reindexLayersAsFloors(st);
+
+  // Archer on l0 (Z0), target on l1 (Z1) -> NO high ground!
+  const sk = resolveSkill(SKILLS.flecha_alta, 1);
+  let state = createInitialState(st, save);
+  let archer = state.units.find((u) => u.id === 'h2')!;
+  let foe = state.units.find((u) => u.id === 'e1')!;
+  archer.x = 2; archer.y = 2;
+  foe.x = 4; foe.y = 2; foe.facing = 'W';
+  assert.equal(getEffectiveMaxRange(state, archer, sk), 4);
+  assert.equal(calcSkillDamage(state, archer, foe, sk).elevModPct, -10);
+
+  // Now DRAG l0 to the TOP of the layer stack -> [l1(Z0), l2(Z1), l0(Z2)]!
+  st.layers = [l1, l2, l0];
+  reindexLayersAsFloors(st);
+  assert.equal(l0.elev, 2);
+  assert.equal(l1.elev, 0);
+
+  state = createInitialState(st, save);
+  archer = state.units.find((u) => u.id === 'h2')!;
+  foe = state.units.find((u) => u.id === 'e1')!;
+  archer.x = 2; archer.y = 2; // now Z2!
+  foe.x = 4; foe.y = 2; foe.facing = 'W'; // now Z0!
+  assert.equal(getEffectiveMaxRange(state, archer, sk), 5, 'Archer gains +1 range after dragging its layer to top!');
+  assert.equal(calcSkillDamage(state, archer, foe, sk).elevModPct, 60, 'Archer gains full high-ground bonus!');
+});
+
+test('auto-battle hero AI roles change combat decisions meaningfully', () => {
+  const save = createDefaultSave();
+  setHeroAIRole(save, 'h3', 'support');
+  const st = createBlankStage(8);
+  const state = createInitialState(st, save);
+  const priestess = state.units.find((u) => u.id === 'h3')!;
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  const foe = state.units.find((u) => u.id === 'e1')!;
+  state.units.filter((u) => u.id === 'h2').forEach((u) => (u.alive = false));
+
+  knight.x = 2; knight.y = 3; knight.hp = Math.round(knight.maxHp * 0.65); // moderately hurt
+  priestess.x = 3; priestess.y = 3; priestess.pa = 3; priestess.pm = 0;
+  foe.x = 5; foe.y = 3; foe.hp = 60;
+
+  // Support role prioritizes healing wounded ally
+  const supDec = chooseBestAction(state, priestess, SKILLS);
+  assert.equal(supDec.skill?.id, 'luz_curativa');
+
+  // Switching to aggressive role chooses offensive attack instead!
+  setHeroAIRole(save, 'h3', 'aggressive');
+  priestess.aiRole = 'aggressive';
+  const aggDec = chooseBestAction(state, priestess, SKILLS);
+  assert.equal(aggDec.skill?.id, 'onda_solar');
 });

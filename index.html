@@ -103,6 +103,80 @@
     .ct-chip.enemy { border-color: rgba(235, 108, 108, 0.72); }
     .ct-chip.active { width: 40px; height: 40px; opacity: 1; border-color: #fef08a; box-shadow: 0 0 12px rgba(252, 211, 77, 0.65); }
 
+    /* SIMPLIFIED AUTO-BATTLE ROLE CONFIG PANEL */
+    #autoRolePanel {
+      margin-top: 2px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 248px;
+      pointer-events: auto;
+    }
+    .ar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.2px;
+      font-weight: 800;
+      color: #fde68a;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+    }
+    .ar-close {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      cursor: pointer;
+      font-size: 11px;
+      padding: 0 3px;
+    }
+    .ar-close:hover { color: #fff; }
+    .ar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ar-hero {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 96px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f8f5ec;
+    }
+    .ar-hero img {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      border: 1px solid rgba(223, 195, 125, 0.6);
+      object-fit: cover;
+    }
+    .ar-roles { display: flex; gap: 4px; }
+    .ar-chip {
+      width: 28px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid rgba(158, 176, 201, 0.34);
+      background: rgba(14, 20, 34, 0.85);
+      color: #e2e8f0;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s, border-color 0.12s, background 0.12s;
+    }
+    .ar-chip:hover { border-color: #fde68a; transform: translateY(-1px); }
+    .ar-chip.active {
+      background: linear-gradient(135deg, rgba(196, 134, 24, 0.94), rgba(124, 74, 16, 0.96));
+      border-color: #fef08a;
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.45);
+    }
+
     /* BOSS / TARGET CARD */
     #targetHud { pointer-events: none; margin-left: auto; max-width: 400px; flex: 0 1 365px; }
     .target-inner {
@@ -487,6 +561,7 @@
           <span class="gem-dot"></span>
           <span id="autoLabel">Manual</span>
         </button>
+        <button id="autoRolesBtn" class="soc-glass hud-pill hud-icon-btn" title="Configurar papéis do modo Automático">⚙</button>
         <button id="rotLeftBtn" class="soc-glass hud-pill hud-icon-btn" title="Girar Câmera (Q)">⟲</button>
         <button id="rotRightBtn" class="soc-glass hud-pill hud-icon-btn" title="Girar Câmera (E)">⟳</button>
         <div class="soc-glass hud-pill stage-pill-static">
@@ -497,6 +572,13 @@
         <button id="muteBtn" class="soc-glass hud-pill hud-icon-btn" title="Som">🔊</button>
       </div>
       <div id="turnRibbon" class="hidden"></div>
+      <div id="autoRolePanel" class="soc-glass hidden">
+        <div class="ar-head">
+          <span>Papéis na Batalha Auto</span>
+          <button id="autoRoleCloseBtn" type="button" class="ar-close" title="Recolher">✕</button>
+        </div>
+        <div id="autoRoleRows" style="display:flex;flex-direction:column;gap:5px"></div>
+      </div>
     </div>
 
     <div id="targetHud" class="hidden">

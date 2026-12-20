@@ -65,6 +65,30 @@ export function ensureStageLayers(stage: StageDef): StageLayerDef[] {
 }
 
 /**
+ * Treats every layer index as a floor level (index 0 = Andar 0, ..., index N-1 = Andar N-1).
+ * Reordering layers via drag-and-drop shifts floor elevations and immediately impacts
+ * movement, high-ground bonuses, and the Archer's Olho da Altitude passive!
+ */
+export function reindexLayersAsFloors(stage: StageDef): void {
+  const layers = ensureStageLayers(stage);
+  layers.forEach((layer, idx) => {
+    const oldElev = layer.elev;
+    const delta = idx - oldElev;
+    layer.elev = idx;
+    if (delta !== 0) {
+      for (const tile of Object.values(layer.tiles)) {
+        if (tile.elev !== undefined) {
+          const shifted = Math.max(0, tile.elev + delta);
+          if (shifted === idx) delete tile.elev;
+          else tile.elev = shifted;
+        }
+      }
+    }
+  });
+  syncElevMapFromLayers(stage);
+}
+
+/**
  * Recomputes stage.elevMap (highest tile at each x,y across layers) and keeps
  * paintedBackdrop.tileHeightOffsets aligned with the topmost tile so the tactical
  * engine & renderer always match the edited independent layers.
@@ -76,11 +100,13 @@ export function syncElevMapFromLayers(stage: StageDef): void {
   const nextTopOffsets: Record<string, number> = {};
   const nextTopElev: number[][] = [];
   const nextTopScore: number[][] = [];
+  const nextTopBlocked: boolean[][] = [];
 
   for (let y = 0; y < size; y++) {
     nextMap.push(Array(size).fill(-1));
     nextTopElev.push(Array(size).fill(-1));
     nextTopScore.push(Array(size).fill(-Infinity));
+    nextTopBlocked.push(Array(size).fill(false));
   }
 
   // Higher effective height (elev + lifted offset) wins as the walkable top surface
@@ -97,6 +123,7 @@ export function syncElevMapFromLayers(stage: StageDef): void {
         nextTopScore[y][x] = score;
         nextTopElev[y][x] = effElev;
         nextMap[y][x] = effElev;
+        nextTopBlocked[y][x] = Boolean(tile.blocked);
         const k = `${x},${y}`;
         if (Math.abs(offZ) >= 0.0001) nextTopOffsets[k] = offZ;
         else delete nextTopOffsets[k];
@@ -109,6 +136,21 @@ export function syncElevMapFromLayers(stage: StageDef): void {
     stage.paintedBackdrop.elevOffsets = {};
     stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
   }
+  // Keep global blockedTiles consistent with any layer tile explicitly marked blocked
+  const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
+  const mergedBlocked: Coord[] = [];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (nextMap[y][x] < 0) continue;
+      const k = `${x},${y}`;
+      // If any layer defines tiles at (x,y), respect the top tile's explicit boolean when defined;
+      // otherwise preserve legacy blockedTiles entries.
+      if (nextTopBlocked[y][x] || legacyBlocked.has(k)) {
+        mergedBlocked.push({ x, y });
+      }
+    }
+  }
+  stage.blockedTiles = mergedBlocked;
 }
 
 export function createLayer(elev: number, existing: StageLayerDef[], name?: string): StageLayerDef {
@@ -231,7 +273,7 @@ export function createBlankStage(gridSize = 10): StageDef {
         maxPa: 3,
         maxPm: 4,
         spd: 16,
-        jump: 1,
+        jump: 2,
         flying: false,
         skills: ['flecha_alta', 'tiro_repulsor', 'chuva_flechas', 'salto_acrobatico'],
         passiveId: 'olho_altitude',
