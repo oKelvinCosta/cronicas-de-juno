@@ -1194,13 +1194,14 @@ export class HD2DRenderer {
     stroke: string | null,
     lw = 1.4,
     inset = 1.0,
-    extrude3D = false
+    extrude3D = false,
+    extraOffsetZ?: number
   ): void {
     const cfg = engine.state.stage.paintedBackdrop;
     if (!cfg) return;
     const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
-    const raw = paintedTileCorners(x, y, elev, cfg, rect);
-    const center = paintedProject(x, y, elev, cfg, rect);
+    const raw = paintedTileCorners(x, y, elev, cfg, rect, extraOffsetZ);
+    const center = paintedProject(x, y, elev, cfg, rect, extraOffsetZ === undefined, extraOffsetZ);
     const q = inset === 1.0
       ? raw
       : (raw.map((pt) => ({
@@ -1739,6 +1740,35 @@ export class HD2DRenderer {
 
         const k = `${wx},${wy}`;
         if (paintedCfg) {
+          // If stage has independent overlapping layers, render lower stacked tiles underneath first!
+          const stageLayers = engine.state.stage.layers;
+          if (stageLayers && stageLayers.length > 1) {
+            const dz = Math.abs(paintedCfg.dzV || -0.075) || 0.075;
+            const stacked = stageLayers
+              .filter((l) => l.visible !== false && l.tiles[k])
+              .map((l) => {
+                const lt = l.tiles[k];
+                const le = lt.elev ?? l.elev;
+                const lo = (l.offsetZ ?? 0) + (lt.offsetZ ?? 0);
+                return { le, lo, score: le - lo / dz };
+              })
+              .sort((a, b) => a.score - b.score);
+            for (let si = 0; si < stacked.length - 1; si++) {
+              const sub = stacked[si];
+              this.drawPaintedTileQuad(
+                engine,
+                wx,
+                wy,
+                sub.le,
+                'rgba(180, 198, 220, 0.12)',
+                'rgba(255, 246, 206, 0.14)',
+                0.9,
+                0.96,
+                true,
+                sub.lo
+              );
+            }
+          }
           // Ultra-clean 3D tactical wireframe + glowing extruded highlight tiles over painted stones!
           this.drawPaintedTileQuad(
             engine,

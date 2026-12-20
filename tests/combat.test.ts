@@ -6,7 +6,15 @@ import { SKILLS, resolveSkill } from '../src/data/skills.ts';
 import { STAGES } from '../src/data/stages.ts';
 import { calcSkillDamage, getEffectiveMaxRange, getProp, getTerrain, hasLineOfSight, isTileBlocked, predictKnockback } from '../src/core/rules.ts';
 import { createInitialState, executeSkill, startActiveTurn } from '../src/core/combat.ts';
-import { createBlankStage, parseStageJson, serializeStageToTS, validateStage } from '../src/core/customStages.ts';
+import {
+  createBlankStage,
+  createLayer,
+  ensureStageLayers,
+  parseStageJson,
+  serializeStageToTS,
+  syncElevMapFromLayers,
+  validateStage,
+} from '../src/core/customStages.ts';
 import { getEffectiveZ, paintedProject, paintedTileCorners, getPaintedRect } from '../src/render/iso.ts';
 
 test('stage 1 matches painted concept (10x10, 3 harpies) and stages 2-3 are 14x14', () => {
@@ -274,4 +282,34 @@ test('validateStage, parseStageJson and serializeStageToTS handle custom stages 
   assert.ok(ts.includes('./assets/bg/SEU_CHAO.png'));
   assert.ok(ts.includes('./assets/bg/SEU_FUNDO.jpg'));
   assert.ok(!ts.includes('data:image/'));
+});
+
+test('independent layers allow overlapping elevated tiles without overwriting lower layers', () => {
+  const st = createBlankStage(8);
+  const layers = ensureStageLayers(st);
+  assert.ok(layers.length >= 1);
+  const baseLayer = layers[0];
+  baseLayer.tiles['4,4'] = { x: 4, y: 4 }; // Z0
+
+  const upperLayer = createLayer(2, layers, 'Balcão Elevado');
+  upperLayer.tiles['4,4'] = { x: 4, y: 4, elev: 3, offsetZ: -0.02 }; // elevated right above base (4,4)!
+  layers.push(upperLayer);
+
+  syncElevMapFromLayers(st);
+  assert.equal(baseLayer.tiles['4,4'].elev, undefined, 'Base layer tile must remain untouched');
+  assert.equal(st.elevMap[4][4], 3, 'Top synthesized elevMap picks higher overlapping tile');
+  assert.equal(st.paintedBackdrop!.tileHeightOffsets!['4,4'], -0.02);
+
+  // Removing upper overlapping tile cleanly reveals lower layer tile!
+  delete upperLayer.tiles['4,4'];
+  syncElevMapFromLayers(st);
+  assert.equal(st.elevMap[4][4], 0, 'Deleting upper layer tile restores lower layer tile');
+  assert.equal(st.paintedBackdrop!.tileHeightOffsets!['4,4'], undefined);
+
+  // JSON round-trip preserves independent layers
+  upperLayer.tiles['4,4'] = { x: 4, y: 4, elev: 4 };
+  const parsed = parseStageJson(JSON.stringify(st)).stage!;
+  assert.equal(parsed.layers!.length, layers.length);
+  assert.equal(parsed.layers![1].tiles['4,4'].elev, 4);
+  assert.ok(parsed.layers![0].tiles['4,4'], 'Lower layer survives JSON round-trip');
 });

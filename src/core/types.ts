@@ -221,6 +221,25 @@ export interface PaintedBackdropConfig {
   waterfallSpot?: { u: number; v: number; widthU: number };
 }
 
+export interface StageLayerTile {
+  x: number;
+  y: number;
+  elev?: number;     // optional per-tile elevation override inside this layer (defaults to layer.elev)
+  offsetZ?: number;  // optional fine visual height offset in normalized v (negative = up)
+  blocked?: boolean; // optional impassable flag inside this layer
+}
+
+export interface StageLayerDef {
+  id: string;
+  name: string;
+  elev: number;                          // base elevation level for this layer
+  offsetZ?: number;                      // base vertical offset in normalized v (negative = up)
+  color?: string;                        // optional custom tint color
+  visible?: boolean;                     // editor visibility toggle (default true)
+  locked?: boolean;                      // editor lock toggle (default false)
+  tiles: Record<string, StageLayerTile>; // keyed by "x,y" — independent per layer
+}
+
 export interface StageDef {
   id: string;
   number: number;
@@ -233,6 +252,7 @@ export interface StageDef {
   paintedBackdrop?: PaintedBackdropConfig;
   blockedTiles?: Coord[];    // impassable tiles (e.g., pillars painted into the floor image)
   floorNames?: Record<number, string>; // optional custom labels for editor floor layers (0, 1, 2, ...)
+  layers?: StageLayerDef[];  // independent stacked tile layers (tiles may overlap across layers!)
   elevMap: number[][];
   waterTiles: Coord[];
   stoneTiles?: Coord[];

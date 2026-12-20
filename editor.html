@@ -36,6 +36,13 @@
     }
 
     /* TOP TOOLBAR */
+    .disk-pill {
+      padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 700;
+      background: #131c2c; border: 1px solid var(--border-soft); color: #cbd5e1; white-space: nowrap;
+    }
+    .disk-pill.online { border-color: rgba(52, 211, 153, 0.55); color: #a7f3d0; }
+    .disk-pill.local { border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+    .layer-item.overlapping-hint { box-shadow: inset 2px 0 0 rgba(254, 240, 138, 0.45); }
     .topbar {
       grid-column: 1 / -1;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -85,6 +92,14 @@
       border-radius: 6px; padding: 5px 7px; font-size: 11.2px; color: var(--text);
       min-width: 0;
     }
+    #stagePicker {
+      height: 28px;
+      padding: 0 8px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      min-width: 154px;
+      max-width: 196px;
+    }
     .num-inp {
       font-variant-numeric: tabular-nums;
       text-align: right;
@@ -98,9 +113,9 @@
     }
     .sel-inp:focus, .txt-inp:focus, .num-inp:focus { outline: none; border-color: var(--gold); }
     .coord-pill {
-      padding: 4px 11px; border-radius: 999px; background: var(--panel-3);
+      padding: 4px 10px; border-radius: 999px; background: var(--panel-3);
       border: 1px solid rgba(158, 176, 201, 0.26); color: #fde68a;
-      font-variant-numeric: tabular-nums; font-size: 11px; min-width: 126px; text-align: center;
+      font-variant-numeric: tabular-nums; font-size: 11px; min-width: 96px; text-align: center;
       white-space: nowrap;
     }
 
@@ -343,22 +358,25 @@
           <span class="brand-mark">J</span>
           <h1>Editor de Fases</h1>
         </div>
-        <select id="stagePicker" class="sel-inp" title="Carregar fase"></select>
+        <select id="stagePicker" class="sel-inp" title="Carregar fase" style="max-width:205px"></select>
         <button id="newStageBtn" type="button" class="btn btn-sm">+ Nova</button>
+        <button id="delStageBtn" type="button" class="btn btn-sm btn-danger hidden" title="Excluir fase salva selecionada">🗑</button>
       </div>
 
       <div class="tb-group">
         <button id="undoBtn" type="button" class="btn btn-sm" title="Desfazer (Ctrl+Z)">↶</button>
         <button id="redoBtn" type="button" class="btn btn-sm" title="Refazer (Ctrl+Y)">↷</button>
         <div id="cursorCoord" class="coord-pill">—</div>
+        <span id="diskBadge" class="disk-pill local" title="Rode npm run dev para salvar diretamente em assets/stages/">● Local</span>
       </div>
 
       <div class="tb-group">
-        <button id="importJsonBtn" type="button" class="btn btn-sm">Importar JSON</button>
+        <button id="saveStageBtn" type="button" class="btn btn-gold btn-sm" title="Salvar na pasta assets/stages/ (Ctrl+S)">💾 Salvar</button>
+        <button id="importJsonBtn" type="button" class="btn btn-sm">Importar</button>
         <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
-        <button id="exportJsonBtn" type="button" class="btn btn-sm">Exportar JSON</button>
-        <button id="copyTsBtn" type="button" class="btn btn-sm">Copiar TS</button>
-        <button id="saveAndTestBtn" type="button" class="btn btn-gold btn-sm">▶ Testar no Jogo</button>
+        <button id="exportJsonBtn" type="button" class="btn btn-sm">Exportar</button>
+        <button id="copyTsBtn" type="button" class="btn btn-sm">TS</button>
+        <button id="saveAndTestBtn" type="button" class="btn btn-sm" style="border-color:#fef08a;color:#fef08a">▶ Testar</button>
         <a href="./index.html" class="btn btn-sm">← Jogo</a>
       </div>
     </header>
@@ -609,50 +627,56 @@
 
         <div class="card highlight">
           <div class="card-head">
-            <h3>Camadas por Andar (Layers)</h3>
-            <button id="addFloorBtn" type="button" class="btn btn-gold btn-xs">+ Novo Andar</button>
+            <h3>Layers Independentes</h3>
+            <button id="addFloorBtn" type="button" class="btn btn-gold btn-xs">+ Nova Layer</button>
           </div>
           <div class="row-between">
             <div class="row" style="gap:8px">
               <label class="toggle-inline"><input id="togSoloFloor" type="checkbox" /> Solo</label>
-              <label class="toggle-inline"><input id="togDimInactive" type="checkbox" checked /> Destacar ativo</label>
+              <label class="toggle-inline"><input id="togDimInactive" type="checkbox" checked /> Destacar ativa</label>
             </div>
             <div class="row" style="gap:3px">
-              <button id="showAllFloorsBtn" type="button" class="btn btn-xs" title="Mostrar todos">👁 All</button>
-              <button id="unlockAllFloorsBtn" type="button" class="btn btn-xs" title="Destravar todos">🔓 All</button>
+              <button id="showAllFloorsBtn" type="button" class="btn btn-xs" title="Mostrar todas">👁 All</button>
+              <button id="unlockAllFloorsBtn" type="button" class="btn btn-xs" title="Destravar todas">🔓 All</button>
             </div>
           </div>
           <div id="layersList" class="layers-list"></div>
           <div class="active-layer-bar">
             <div class="row-between">
-              <strong id="activeLayerTitle" style="font-size:10.8px;color:#fef08a">Andar 0 ativo</strong>
-              <div class="row" style="gap:4px">
-                <span style="font-size:9.8px;color:var(--muted)">Offset Z</span>
-                <input id="activeLayerZNum" type="number" step="0.002" min="-0.4" max="0.4" class="num-inp" style="width:68px;padding:2px 5px" />
+              <strong id="activeLayerTitle" style="font-size:10.8px;color:#fef08a">Layer 0 ativa</strong>
+              <div class="row" style="gap:5px">
+                <span style="font-size:9.8px;color:var(--muted)">Base Z</span>
+                <input id="activeLayerElevNum" type="number" step="1" min="0" max="15" class="num-inp" style="width:42px;padding:2px 4px" />
+                <span style="font-size:9.8px;color:var(--muted)">Off Z</span>
+                <input id="activeLayerZNum" type="number" step="0.002" min="-0.5" max="0.5" class="num-inp" style="width:62px;padding:2px 4px" />
               </div>
             </div>
             <div class="row">
-              <button id="fillActiveFloorBtn" type="button" class="btn btn-xs" style="flex:1">Preencher Malha</button>
-              <button id="clearActiveFloorBtn" type="button" class="btn btn-xs btn-danger" style="flex:1">Limpar Andar</button>
+              <button id="fillActiveFloorBtn" type="button" class="btn btn-xs" style="flex:1">Preencher</button>
+              <button id="clearActiveFloorBtn" type="button" class="btn btn-xs btn-danger" style="flex:1">Limpar Layer</button>
             </div>
           </div>
-          <div class="hint">Layers travadas (🔒) ficam protegidas contra pincel, balde, borracha e elevação.</div>
+          <div class="hint">Cada layer é 100% independente: você pode elevar tiles de uma layer por cima de outra sem apagar nada.</div>
         </div>
 
         <div id="tileInspectorCard" class="card">
           <h3>Inspetor do Tile</h3>
           <div id="tileInspTitle" style="font-weight:700;color:#fef08a">Clique com "⌖ Selecionar" no mapa</div>
           <div id="tileInspBody" class="hidden" style="display:flex;flex-direction:column;gap:6px">
+            <div class="row-between" style="font-size:10.4px;color:#bae6fd">
+              <span id="inspLayerBadge">Layer: —</span>
+              <button id="inspActivateLayerBtn" type="button" class="btn btn-xs hidden">Ativar Layer</button>
+            </div>
             <div class="row">
               <button id="inspElevDown" type="button" class="btn btn-sm" style="flex:1">▼ -1</button>
               <button id="inspElevUp" type="button" class="btn btn-sm" style="flex:1">▲ +1</button>
-              <button id="inspAbyss" type="button" class="btn btn-sm btn-danger">Abismo</button>
+              <button id="inspAbyss" type="button" class="btn btn-sm btn-danger">Remover</button>
             </div>
             <div class="field">
               <label>Altura Individual (Offset Z)</label>
               <div class="row">
-                <input id="inspOffRange" type="range" min="-0.3" max="0.3" step="0.001" value="0" />
-                <input id="inspOffNum" type="number" min="-0.5" max="0.5" step="0.001" value="0" class="num-inp" style="width:74px" />
+                <input id="inspOffRange" type="range" min="-0.4" max="0.4" step="0.001" value="0" />
+                <input id="inspOffNum" type="number" min="-0.8" max="0.8" step="0.001" value="0" class="num-inp" style="width:74px" />
               </div>
             </div>
             <div class="row-between">

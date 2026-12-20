@@ -1601,6 +1601,89 @@
   // src/core/customStages.ts
   var DRAFT_STAGE_KEY = "cronicas-de-juno-editor-draft-v1";
   var CUSTOM_STAGES_KEY = "cronicas-de-juno-custom-stages-v1";
+  function getLayerTileElev(layer, tile) {
+    return tile.elev ?? layer.elev;
+  }
+  function getLayerTileOffsetZ(layer, tile) {
+    return (layer.offsetZ ?? 0) + (tile.offsetZ ?? 0);
+  }
+  function ensureStageLayers(stage) {
+    if (Array.isArray(stage.layers) && stage.layers.length > 0) {
+      for (const l of stage.layers) {
+        if (!l.tiles || typeof l.tiles !== "object") l.tiles = {};
+        if (l.visible === void 0) l.visible = true;
+        if (l.locked === void 0) l.locked = false;
+      }
+      return stage.layers;
+    }
+    const size = stage.gridSize;
+    const byElev = /* @__PURE__ */ new Map();
+    byElev.set(0, {});
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const e = stage.elevMap[y]?.[x] ?? -1;
+        if (e < 0) continue;
+        if (!byElev.has(e)) byElev.set(e, {});
+        const k = `${x},${y}`;
+        const tileOff = stage.paintedBackdrop?.tileHeightOffsets?.[k];
+        byElev.get(e)[k] = {
+          x,
+          y,
+          ...tileOff ? { offsetZ: tileOff } : {}
+        };
+      }
+    }
+    const layers = Array.from(byElev.entries()).sort(([a], [b]) => a - b).map(([elev, tiles]) => {
+      const offZ = stage.paintedBackdrop?.elevOffsets?.[elev];
+      return {
+        id: `layer-${elev}`,
+        name: stage.floorNames?.[elev]?.trim() || `Layer ${elev}`,
+        elev,
+        ...offZ ? { offsetZ: offZ } : {},
+        visible: true,
+        locked: false,
+        tiles
+      };
+    });
+    stage.layers = layers;
+    return layers;
+  }
+  function syncElevMapFromLayers(stage) {
+    const layers = ensureStageLayers(stage);
+    const size = stage.gridSize;
+    const nextMap = [];
+    const nextTopOffsets = {};
+    const nextTopElev = [];
+    const nextTopScore = [];
+    for (let y = 0; y < size; y++) {
+      nextMap.push(Array(size).fill(-1));
+      nextTopElev.push(Array(size).fill(-1));
+      nextTopScore.push(Array(size).fill(-Infinity));
+    }
+    const dzScale = Math.abs(stage.paintedBackdrop?.dzV ?? -0.075) || 0.075;
+    layers.forEach((layer, layerIdx) => {
+      for (const tile of Object.values(layer.tiles)) {
+        const { x, y } = tile;
+        if (x < 0 || y < 0 || x >= size || y >= size) continue;
+        const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
+        const offZ = getLayerTileOffsetZ(layer, tile);
+        const score = effElev - offZ / dzScale + layerIdx * 1e-4;
+        if (score >= nextTopScore[y][x]) {
+          nextTopScore[y][x] = score;
+          nextTopElev[y][x] = effElev;
+          nextMap[y][x] = effElev;
+          const k = `${x},${y}`;
+          if (Math.abs(offZ) >= 1e-4) nextTopOffsets[k] = offZ;
+          else delete nextTopOffsets[k];
+        }
+      }
+    });
+    stage.elevMap = nextMap;
+    if (stage.paintedBackdrop) {
+      stage.paintedBackdrop.elevOffsets = {};
+      stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
+    }
+  }
   function validateStage(stage) {
     const errors = [];
     const warnings = [];
@@ -1710,6 +1793,10 @@
         paintedBackdrop: data.paintedBackdrop ? { ...data.paintedBackdrop } : void 0,
         blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
         floorNames: data.floorNames && typeof data.floorNames === "object" ? { ...data.floorNames } : {},
+        layers: Array.isArray(data.layers) ? data.layers.map((l) => ({
+          ...l,
+          tiles: l.tiles && typeof l.tiles === "object" ? { ...l.tiles } : {}
+        })) : void 0,
         elevMap: data.elevMap.map((r) => Array.isArray(r) ? r.map((v) => typeof v === "number" ? Math.floor(v) : -1) : []),
         waterTiles: Array.isArray(data.waterTiles) ? data.waterTiles : [],
         stoneTiles: Array.isArray(data.stoneTiles) ? data.stoneTiles : [],
@@ -1774,6 +1861,46 @@
     try {
       if (typeof localStorage !== "undefined") localStorage.removeItem(CUSTOM_STAGES_KEY);
     } catch {
+    }
+  }
+
+  // src/core/stageStorage.ts
+  function isHttpContext() {
+    return typeof window !== "undefined" && (window.location.protocol === "http:" || window.location.protocol === "https:");
+  }
+  async function loadProjectStages() {
+    if (!isHttpContext()) return { stages: [], diskAvailable: false };
+    try {
+      const res = await fetch("/api/stages", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.stages)) {
+          const stages = data.stages.map((item) => parseStageJson(JSON.stringify(item)).stage).filter((s) => Boolean(s));
+          return { stages, diskAvailable: true };
+        }
+      }
+    } catch {
+    }
+    try {
+      const mRes = await fetch("./assets/stages/index.json", { cache: "no-store" });
+      if (!mRes.ok) return { stages: [], diskAvailable: false };
+      const manifest = await mRes.json();
+      const files = Array.isArray(manifest?.files) ? manifest.files : [];
+      const stages = [];
+      for (const f of files) {
+        if (!f.fileName || typeof f.fileName !== "string") continue;
+        if (f.fileName.includes("/") || f.fileName.includes("\\") || f.fileName.includes("..")) continue;
+        try {
+          const sRes = await fetch(`./assets/stages/${encodeURIComponent(f.fileName)}`, { cache: "no-store" });
+          if (!sRes.ok) continue;
+          const parsed = parseStageJson(await sRes.text()).stage;
+          if (parsed) stages.push(parsed);
+        } catch {
+        }
+      }
+      return { stages, diskAvailable: false };
+    } catch {
+      return { stages: [], diskAvailable: false };
     }
   }
 
@@ -2738,9 +2865,9 @@
       h
     };
   }
-  function paintedProject(x, y, z, cfg, rect, applyTileOffset = true) {
+  function paintedProject(x, y, z, cfg, rect, applyTileOffset = true, extraOffsetZ) {
     const u = cfg.originU + x * cfg.vxU + y * cfg.vyU;
-    const zShift = applyTileOffset ? getEffectiveZ(z, cfg, x, y) : getEffectiveZ(z, cfg);
+    const zShift = extraOffsetZ !== void 0 ? z * cfg.dzV + extraOffsetZ : applyTileOffset ? getEffectiveZ(z, cfg, x, y) : getEffectiveZ(z, cfg);
     const v = cfg.originV + x * cfg.vxV + y * cfg.vyV + zShift;
     const pxVx = cfg.vxU * rect.w;
     const pyVx = cfg.vxV * rect.h;
@@ -2757,8 +2884,8 @@
       eh
     };
   }
-  function paintedTileCorners(x, y, z, cfg, rect) {
-    const zShift = getEffectiveZ(z, cfg, x, y);
+  function paintedTileCorners(x, y, z, cfg, rect, extraOffsetZ) {
+    const zShift = extraOffsetZ !== void 0 ? z * cfg.dzV + extraOffsetZ : getEffectiveZ(z, cfg, x, y);
     const corner = (cx, cy) => {
       const u = cfg.originU + cx * cfg.vxU + cy * cfg.vyU;
       const v = cfg.originV + cx * cfg.vxV + cy * cfg.vyV + zShift;
@@ -3862,12 +3989,12 @@
       ctx.lineTo(x2, sy + hh);
       ctx.stroke();
     }
-    drawPaintedTileQuad(engine, x, y, elev, fill, stroke, lw = 1.4, inset = 1, extrude3D = false) {
+    drawPaintedTileQuad(engine, x, y, elev, fill, stroke, lw = 1.4, inset = 1, extrude3D = false, extraOffsetZ) {
       const cfg = engine.state.stage.paintedBackdrop;
       if (!cfg) return;
       const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
-      const raw = paintedTileCorners(x, y, elev, cfg, rect);
-      const center = paintedProject(x, y, elev, cfg, rect);
+      const raw = paintedTileCorners(x, y, elev, cfg, rect, extraOffsetZ);
+      const center = paintedProject(x, y, elev, cfg, rect, extraOffsetZ === void 0, extraOffsetZ);
       const q = inset === 1 ? raw : raw.map((pt) => ({
         x: center.sx + (pt.x - center.sx) * inset,
         y: center.sy + (pt.y - center.sy) * inset
@@ -4356,6 +4483,31 @@
           if (elev < 0) continue;
           const k = `${wx},${wy}`;
           if (paintedCfg) {
+            const stageLayers = engine.state.stage.layers;
+            if (stageLayers && stageLayers.length > 1) {
+              const dz = Math.abs(paintedCfg.dzV || -0.075) || 0.075;
+              const stacked = stageLayers.filter((l) => l.visible !== false && l.tiles[k]).map((l) => {
+                const lt = l.tiles[k];
+                const le = lt.elev ?? l.elev;
+                const lo = (l.offsetZ ?? 0) + (lt.offsetZ ?? 0);
+                return { le, lo, score: le - lo / dz };
+              }).sort((a, b) => a.score - b.score);
+              for (let si = 0; si < stacked.length - 1; si++) {
+                const sub = stacked[si];
+                this.drawPaintedTileQuad(
+                  engine,
+                  wx,
+                  wy,
+                  sub.le,
+                  "rgba(180, 198, 220, 0.12)",
+                  "rgba(255, 246, 206, 0.14)",
+                  0.9,
+                  0.96,
+                  true,
+                  sub.lo
+                );
+              }
+            }
             this.drawPaintedTileQuad(
               engine,
               wx,
@@ -5022,13 +5174,23 @@
     const canvas = document.getElementById("gameCanvas");
     const sfx = new SoundEngine();
     const builtInCount = STAGES.length;
-    let stageList = [...STAGES, ...loadCustomStages()];
+    const projectLoad = await loadProjectStages();
+    const seenIds = new Set(STAGES.map((s) => s.id));
+    const mergedExtras = [];
+    for (const st of [...projectLoad.stages, ...loadCustomStages()]) {
+      if (seenIds.has(st.id)) continue;
+      seenIds.add(st.id);
+      if (st.layers?.length) syncElevMapFromLayers(st);
+      mergedExtras.push(st);
+    }
+    let stageList = [...STAGES, ...mergedExtras];
     let draftStageId = null;
     const params = new URLSearchParams(window.location.search);
     const wantDraft = params.get("stage") === "draft";
     if (wantDraft) {
       const draft = loadDraftStage();
       if (draft) {
+        if (draft.layers?.length) syncElevMapFromLayers(draft);
         draftStageId = draft.id;
         stageList = [...stageList.filter((s) => s.id !== draft.id), draft];
       }

@@ -52,10 +52,16 @@ export function paintedProject(
   z: number,
   cfg: PaintedBackdropConfig,
   rect: PaintedRect,
-  applyTileOffset = true
+  applyTileOffset = true,
+  extraOffsetZ?: number
 ): IsoPoint {
   const u = cfg.originU + x * cfg.vxU + y * cfg.vyU;
-  const zShift = applyTileOffset ? getEffectiveZ(z, cfg, x, y) : getEffectiveZ(z, cfg);
+  const zShift =
+    extraOffsetZ !== undefined
+      ? z * cfg.dzV + extraOffsetZ
+      : applyTileOffset
+      ? getEffectiveZ(z, cfg, x, y)
+      : getEffectiveZ(z, cfg);
   const v = cfg.originV + x * cfg.vxV + y * cfg.vyV + zShift;
   const pxVx = cfg.vxU * rect.w;
   const pyVx = cfg.vxV * rect.h;
@@ -78,10 +84,14 @@ export function paintedTileCorners(
   y: number,
   z: number,
   cfg: PaintedBackdropConfig,
-  rect: PaintedRect
+  rect: PaintedRect,
+  extraOffsetZ?: number
 ): [Coord, Coord, Coord, Coord] {
-  // All 4 corners of tile (x,y) share the tile's own level + individual height offset!
-  const zShift = getEffectiveZ(z, cfg, x, y);
+  // If extraOffsetZ is explicitly provided, use uniform base z + extraOffsetZ (for independent layers!)
+  const zShift =
+    extraOffsetZ !== undefined
+      ? z * cfg.dzV + extraOffsetZ
+      : getEffectiveZ(z, cfg, x, y);
   const corner = (cx: number, cy: number): Coord => {
     const u = cfg.originU + cx * cfg.vxU + cy * cfg.vyU;
     const v = cfg.originV + cx * cfg.vxV + cy * cfg.vyV + zShift;

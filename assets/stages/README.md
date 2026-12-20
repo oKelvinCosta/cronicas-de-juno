@@ -1,19 +1,25 @@
-# Fases Customizadas (`assets/stages/`)
+# Fases Salvas do Projeto (`assets/stages/`)
 
-Guarde aqui os arquivos `.json` exportados pelo **Editor de Fases** (`editor.html`).
+Esta pasta guarda as fases salvas pelo **Editor de Fases** (`editor.html`).
 
-## Como usar
+## Como salvar direto na pasta do projeto
 
-1. Abra o jogo (`index.html`), clique em **⚙ Admin → Editor de Fases** (ou abra `editor.html` diretamente).
-2. Configure:
-   - **Camada 1 — Fundo em tela inteira** (ex.: `./assets/bg/sky-clouds-juno.jpg`).
-   - **Camada 2 — PNG transparente do chão/ilha** (ex.: `./assets/stages/minha-ilha.png` ou upload direto).
-   - **Calibração** dos eixos `O / X / Y / Z`, elevação uniforme ou **individual por tile**.
-   - **Pintura** de elevação, terreno, pontes, escadas e tiles bloqueados.
-   - **Entidades** (heróis, harpias, caixas e barris explosivos).
-3. Clique em **Testar no Jogo** (abre `index.html?stage=draft`) ou em **Exportar JSON**.
-4. Salve o `.json` nesta pasta (`assets/stages/`) para versionar no repositório.
-5. Para carregar no jogo a qualquer momento, clique em **⚙ Admin → Importar Fase (JSON)** na tela inicial.
-6. Para integrar definitivamente como fase oficial da campanha, use **Copiar TS** no editor e cole o objeto em `STAGES` dentro de `src/data/stages.ts`.
+1. Rode o servidor local com suporte a gravação em disco:
+   ```bash
+   npm run dev
+   ```
+   *(No Windows PowerShell, use `npm.cmd run dev`.)*
+2. Abra **http://127.0.0.1:4173/editor.html** (ou entre pelo menu **⚙ Admin → Editor de Fases** no jogo).
+   - O indicador no topo ficará **`● Projeto`** (verde).
+3. Clique em **`💾 Salvar`** (ou pressione **`Ctrl+S`**):
+   - A fase será gravada diretamente em `assets/stages/<id>.json`.
+   - O arquivo `assets/stages/index.json` é atualizado automaticamente para que o menu no topo do editor e a tela inicial do jogo carreguem todas as fases salvas automaticamente.
+   - O editor lembra a última fase selecionada e a reabre automaticamente na próxima visita.
 
-> **Dica:** O `localStorage` do navegador tem limite aproximado de **5 MB**. Para imagens grandes em alta resolução, prefira salvar os arquivos `.png`/`.jpg` em `assets/bg/` ou `assets/stages/` e referenciá-los pelo caminho relativo no editor.
+## Modo sem servidor (`localStorage` / Exportar)
+
+Se você abrir `editor.html` sem `npm run dev` (o indicador mostra **`● Local`**), o botão **Salvar** grava no navegador (`localStorage`) e **Exportar** baixa o arquivo `.json` para você colocar aqui manualmente ou importar em **⚙ Admin → Importar Fase (JSON)**.
+
+## Layers independentes
+
+Cada fase salva inclui `layers` (camadas independentes onde tiles de layers diferentes podem sobrepor e elevar sobre os outros sem se apagar) e um `elevMap` sincronizado automaticamente para compatibilidade total com o motor de combate.

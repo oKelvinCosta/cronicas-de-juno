@@ -1,7 +1,133 @@
-import type { Coord, StageDef } from './types.ts';
+import type { Coord, StageDef, StageLayerDef, StageLayerTile } from './types.ts';
 
 export const DRAFT_STAGE_KEY = 'cronicas-de-juno-editor-draft-v1';
 export const CUSTOM_STAGES_KEY = 'cronicas-de-juno-custom-stages-v1';
+export const SELECTED_STAGE_KEY = 'cronicas-de-juno-editor-selected-v1';
+
+export function getLayerTileElev(layer: StageLayerDef, tile: StageLayerTile): number {
+  return tile.elev ?? layer.elev;
+}
+
+export function getLayerTileOffsetZ(layer: StageLayerDef, tile: StageLayerTile): number {
+  return (layer.offsetZ ?? 0) + (tile.offsetZ ?? 0);
+}
+
+/**
+ * Ensures stage.layers exists by migrating legacy elevMap into independent layers.
+ * Each distinct elevation becomes its own independent StageLayerDef.
+ */
+export function ensureStageLayers(stage: StageDef): StageLayerDef[] {
+  if (Array.isArray(stage.layers) && stage.layers.length > 0) {
+    for (const l of stage.layers) {
+      if (!l.tiles || typeof l.tiles !== 'object') l.tiles = {};
+      if (l.visible === undefined) l.visible = true;
+      if (l.locked === undefined) l.locked = false;
+    }
+    return stage.layers;
+  }
+
+  const size = stage.gridSize;
+  const byElev = new Map<number, Record<string, StageLayerTile>>();
+  byElev.set(0, {});
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const e = stage.elevMap[y]?.[x] ?? -1;
+      if (e < 0) continue;
+      if (!byElev.has(e)) byElev.set(e, {});
+      const k = `${x},${y}`;
+      const tileOff = stage.paintedBackdrop?.tileHeightOffsets?.[k];
+      byElev.get(e)![k] = {
+        x,
+        y,
+        ...(tileOff ? { offsetZ: tileOff } : {}),
+      };
+    }
+  }
+
+  const layers: StageLayerDef[] = Array.from(byElev.entries())
+    .sort(([a], [b]) => a - b)
+    .map(([elev, tiles]) => {
+      const offZ = stage.paintedBackdrop?.elevOffsets?.[elev];
+      return {
+        id: `layer-${elev}`,
+        name: stage.floorNames?.[elev]?.trim() || `Layer ${elev}`,
+        elev,
+        ...(offZ ? { offsetZ: offZ } : {}),
+        visible: true,
+        locked: false,
+        tiles,
+      };
+    });
+
+  stage.layers = layers;
+  return layers;
+}
+
+/**
+ * Recomputes stage.elevMap (highest tile at each x,y across layers) and keeps
+ * paintedBackdrop.tileHeightOffsets aligned with the topmost tile so the tactical
+ * engine & renderer always match the edited independent layers.
+ */
+export function syncElevMapFromLayers(stage: StageDef): void {
+  const layers = ensureStageLayers(stage);
+  const size = stage.gridSize;
+  const nextMap: number[][] = [];
+  const nextTopOffsets: Record<string, number> = {};
+  const nextTopElev: number[][] = [];
+  const nextTopScore: number[][] = [];
+
+  for (let y = 0; y < size; y++) {
+    nextMap.push(Array(size).fill(-1));
+    nextTopElev.push(Array(size).fill(-1));
+    nextTopScore.push(Array(size).fill(-Infinity));
+  }
+
+  // Higher effective height (elev + lifted offset) wins as the walkable top surface
+  const dzScale = Math.abs(stage.paintedBackdrop?.dzV ?? -0.075) || 0.075;
+  layers.forEach((layer, layerIdx) => {
+    for (const tile of Object.values(layer.tiles)) {
+      const { x, y } = tile;
+      if (x < 0 || y < 0 || x >= size || y >= size) continue;
+      const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
+      const offZ = getLayerTileOffsetZ(layer, tile);
+      // Higher effective vertical height (remember negative offsetZ is UP!) wins
+      const score = effElev - offZ / dzScale + layerIdx * 0.0001;
+      if (score >= nextTopScore[y][x]) {
+        nextTopScore[y][x] = score;
+        nextTopElev[y][x] = effElev;
+        nextMap[y][x] = effElev;
+        const k = `${x},${y}`;
+        if (Math.abs(offZ) >= 0.0001) nextTopOffsets[k] = offZ;
+        else delete nextTopOffsets[k];
+      }
+    }
+  });
+
+  stage.elevMap = nextMap;
+  if (stage.paintedBackdrop) {
+    stage.paintedBackdrop.elevOffsets = {};
+    stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
+  }
+}
+
+export function createLayer(elev: number, existing: StageLayerDef[], name?: string): StageLayerDef {
+  let n = elev;
+  let id = `layer-${n}`;
+  while (existing.some((l) => l.id === id)) {
+    n++;
+    id = `layer-${n}-${Date.now().toString(36).slice(-3)}`;
+  }
+  return {
+    id,
+    name: name ?? `Layer ${elev}`,
+    elev,
+    offsetZ: 0,
+    visible: true,
+    locked: false,
+    tiles: {},
+  };
+}
 
 export interface StageValidationReport {
   walkableTiles: number;
@@ -274,6 +400,12 @@ export function parseStageJson(raw: string): { stage?: StageDef; error?: string 
       paintedBackdrop: data.paintedBackdrop ? { ...data.paintedBackdrop } : undefined,
       blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
       floorNames: data.floorNames && typeof data.floorNames === 'object' ? { ...data.floorNames } : {},
+      layers: Array.isArray(data.layers)
+        ? data.layers.map((l) => ({
+            ...l,
+            tiles: l.tiles && typeof l.tiles === 'object' ? { ...l.tiles } : {},
+          }))
+        : undefined,
       elevMap: data.elevMap.map((r) => (Array.isArray(r) ? r.map((v) => (typeof v === 'number' ? Math.floor(v) : -1)) : [])),
       waterTiles: Array.isArray(data.waterTiles) ? data.waterTiles : [],
       stoneTiles: Array.isArray(data.stoneTiles) ? data.stoneTiles : [],
@@ -384,5 +516,22 @@ export function clearCustomStages(): void {
     if (typeof localStorage !== 'undefined') localStorage.removeItem(CUSTOM_STAGES_KEY);
   } catch {
     // ignore
+  }
+}
+
+export function saveSelectedStageRef(ref: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(SELECTED_STAGE_KEY, ref);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadSelectedStageRef(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(SELECTED_STAGE_KEY);
+  } catch {
+    return null;
   }
 }

@@ -7,9 +7,11 @@ import {
   loadCustomStages,
   loadDraftStage,
   parseStageJson,
+  syncElevMapFromLayers,
   upsertCustomStage,
   validateStage,
 } from './core/customStages.ts';
+import { loadProjectStages } from './core/stageStorage.ts';
 import { SKILLS } from './data/skills.ts';
 import { STAGES } from './data/stages.ts';
 import { SoundEngine } from './audio/sfx.ts';
@@ -22,7 +24,16 @@ async function bootstrap(): Promise<void> {
   const sfx = new SoundEngine();
 
   const builtInCount = STAGES.length;
-  let stageList: StageDef[] = [...STAGES, ...loadCustomStages()];
+  const projectLoad = await loadProjectStages();
+  const seenIds = new Set<string>(STAGES.map((s) => s.id));
+  const mergedExtras: StageDef[] = [];
+  for (const st of [...projectLoad.stages, ...loadCustomStages()]) {
+    if (seenIds.has(st.id)) continue;
+    seenIds.add(st.id);
+    if (st.layers?.length) syncElevMapFromLayers(st);
+    mergedExtras.push(st);
+  }
+  let stageList: StageDef[] = [...STAGES, ...mergedExtras];
   let draftStageId: string | null = null;
 
   const params = new URLSearchParams(window.location.search);
@@ -30,6 +41,7 @@ async function bootstrap(): Promise<void> {
   if (wantDraft) {
     const draft = loadDraftStage();
     if (draft) {
+      if (draft.layers?.length) syncElevMapFromLayers(draft);
       draftStageId = draft.id;
       stageList = [...stageList.filter((s) => s.id !== draft.id), draft];
     }
