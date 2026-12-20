@@ -24,6 +24,7 @@ import {
   validateStage,
 } from '../src/core/customStages.ts';
 import { chooseBestAction } from '../src/core/ai.ts';
+import { computeBattleRank } from '../src/core/ranks.ts';
 import { getEffectiveZ, paintedProject, paintedScreenToLayerTile, paintedTileCorners, getPaintedRect } from '../src/render/iso.ts';
 
 test('stage 1 matches painted concept (10x10, 3 harpies) and stages 2-3 are 14x14', () => {
@@ -594,4 +595,317 @@ test('each layer has an isolated tile mesh for props, blocked flags, terrain, an
   assert.equal(parsePropKey('layer-2:9,7')?.layerId, 'layer-2');
   assert.equal(parsePropKey('layer-2:9,7')?.x, 9);
   assert.equal(parsePropKey('layer-2:9,7')?.y, 7);
+});
+
+function makeFlatStage(size: number, borderAbyss = true) {
+  const st = createBlankStage(size);
+  st.layers = undefined;
+  st.props = {};
+  st.blockedTiles = [];
+  st.stairs = [];
+  st.bridges = [];
+  st.waterTiles = [];
+  st.spawns = STAGES[0].spawns.map((s) => ({ ...s, layerId: undefined }));
+  st.elevMap = Array.from({ length: size }, (_, y) =>
+    Array.from({ length: size }, (_, x) =>
+      borderAbyss && (x === 0 || y === 0 || x === size - 1 || y === size - 1) ? -1 : 0
+    )
+  );
+  return st;
+}
+
+test('fury starts at 35, grows on hit/backstab/barrel/ring-out, and caps at 100', () => {
+  const st = makeFlatStage(10, true);
+  const state = createInitialState(st, createDefaultSave());
+  assert.equal(state.fury, 35);
+
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  const archer = state.units.find((u) => u.id === 'h2')!;
+  const priestess = state.units.find((u) => u.id === 'h3')!;
+  const e1 = state.units.find((u) => u.id === 'e1')!;
+  const e2 = state.units.find((u) => u.id === 'e2')!;
+  const e3 = state.units.find((u) => u.id === 'e3')!;
+
+  archer.x = 1; archer.y = 1;
+  priestess.x = 1; priestess.y = 2;
+  e2.x = 7; e2.y = 7;
+  e3.x = 7; e3.y = 6;
+
+  // Frontal hit: +9 fury (35 -> 44)
+  knight.x = 3; knight.y = 4; knight.pa = 3;
+  e1.x = 4; e1.y = 4; e1.facing = 'W'; e1.hp = 200;
+  executeSkill(state, knight, resolveSkill(SKILLS.estocada, 1), { x: 4, y: 4 });
+  assert.equal(state.fury, 44);
+
+  // Backstab hit: +9 + 10 = +19 fury (44 -> 63)
+  e1.facing = 'E';
+  executeSkill(state, knight, resolveSkill(SKILLS.estocada, 1), { x: 4, y: 4 });
+  assert.equal(state.fury, 63);
+  assert.equal(state.backstabsCount, 1);
+
+  // Explosive barrel via knockback: hit (+9) + barrel (+15) -> 87
+  state.props['6,4'] = 'barrel-explosive';
+  e1.x = 5; e1.y = 4; e1.facing = 'W'; e1.hp = 200;
+  knight.x = 4; knight.y = 4; knight.pa = 3;
+  const beforeBarrel = state.fury;
+  const barrelEv = executeSkill(state, knight, resolveSkill(SKILLS.impacto, 1), { x: 5, y: 4 });
+  assert.ok(barrelEv.some((e) => e.type === 'barrel-explode'));
+  assert.ok(state.fury > beforeBarrel + 15, `Expected fury gain from barrel + hit, got ${beforeBarrel} -> ${state.fury}`);
+  assert.equal(state.barrelExplosions, 1);
+
+  // Ring-Out caps fury at 100 and emits ready: true
+  state.fury = 80;
+  knight.x = 7; knight.y = 4; knight.pa = 3;
+  e1.x = 8; e1.y = 4; e1.facing = 'W'; e1.hp = 120; e1.alive = true; e1.falling = false;
+  const roEv = executeSkill(state, knight, resolveSkill(SKILLS.impacto, 1), { x: 8, y: 4 });
+  assert.ok(roEv.some((e) => e.type === 'ringout'));
+  assert.ok(roEv.some((e) => e.type === 'fury' && e.ready && e.total === 100));
+  assert.equal(state.fury, 100);
+});
+
+test('ultimate egide_aurora hits cross2, shields allies, damages/pushes enemies, resets fury and increments ultimatesUsed', () => {
+  const st = makeFlatStage(10, true);
+  const state = createInitialState(st, createDefaultSave());
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  const archer = state.units.find((u) => u.id === 'h2')!;
+  const priestess = state.units.find((u) => u.id === 'h3')!;
+  const e1 = state.units.find((u) => u.id === 'e1')!;
+  const e2 = state.units.find((u) => u.id === 'e2')!;
+  const e3 = state.units.find((u) => u.id === 'e3')!;
+
+  knight.x = 4; knight.y = 4; knight.pa = 3;
+  priestess.x = 5; priestess.y = 4; // dist 1 (in cross2)
+  archer.x = 4; archer.y = 6;       // dist 2 (in cross2)
+  e1.x = 3; e1.y = 4; e1.hp = 120;  // dist 1 (in cross2)
+  e2.x = 4; e2.y = 2; e2.hp = 120;  // dist 2 (in cross2)
+  e3.x = 8; e3.y = 8; e3.hp = 120;  // outside cross2
+
+  const egide = resolveSkill(SKILLS.egide_aurora, 1);
+
+  // Blocked below 100 fury
+  state.fury = 99;
+  assert.equal(executeSkill(state, knight, egide, { x: knight.x, y: knight.y }).length, 0);
+  assert.equal(state.ultimatesUsed, 0);
+
+  // Unleashed at 100 fury
+  state.fury = 100;
+  const ev = executeSkill(state, knight, egide, { x: knight.x, y: knight.y });
+  assert.ok(ev.some((e) => e.type === 'ultimate' && e.skillId === 'egide_aurora'));
+  assert.equal(state.fury, 0);
+  assert.equal(state.ultimatesUsed, 1);
+  assert.equal(knight.pa, 3, 'Ultimate costs 0 PA');
+
+  assert.equal(knight.statuses.shield, 28);
+  assert.equal(priestess.statuses.shield, 28);
+  assert.equal(archer.statuses.shield, 28);
+
+  assert.ok(e1.hp < 120, 'e1 should take damage');
+  assert.ok(e2.hp < 120, 'e2 should take damage');
+  assert.equal(e1.x, 2); assert.equal(e1.y, 4);
+  assert.equal(e2.x, 4); assert.equal(e2.y, 1);
+  assert.equal(e3.hp, 120, 'e3 outside cross2 should be untouched');
+});
+
+test('ultimate halito_sol globally heals & shields all heroes, cleanses burn, and pushes adjacent enemies', () => {
+  const st = makeFlatStage(10, true);
+  const state = createInitialState(st, createDefaultSave());
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  const archer = state.units.find((u) => u.id === 'h2')!;
+  const priestess = state.units.find((u) => u.id === 'h3')!;
+  const e1 = state.units.find((u) => u.id === 'e1')!;
+  const e2 = state.units.find((u) => u.id === 'e2')!;
+  const e3 = state.units.find((u) => u.id === 'e3')!;
+
+  priestess.x = 4; priestess.y = 4; priestess.hp = 40; priestess.statuses.burn = 2;
+  knight.x = 8; knight.y = 8; knight.hp = 50; knight.statuses.burn = 2;
+  archer.x = 1; archer.y = 1; archer.hp = 50;
+  e1.x = 5; e1.y = 4; e1.hp = 100; // within dist 2
+  e2.x = 8; e2.y = 1; e2.hp = 100; // far away
+  e3.x = 1; e3.y = 8; e3.hp = 100; // far away
+
+  state.fury = 100;
+  const halito = resolveSkill(SKILLS.halito_sol, 1);
+  const ev = executeSkill(state, priestess, halito, { x: priestess.x, y: priestess.y });
+
+  assert.ok(ev.some((e) => e.type === 'ultimate' && e.skillId === 'halito_sol'));
+  assert.equal(state.fury, 0);
+  assert.equal(state.ultimatesUsed, 1);
+
+  assert.equal(priestess.hp, 90);
+  assert.equal(knight.hp, 100);
+  assert.equal(archer.hp, 100);
+  assert.equal(priestess.statuses.shield, 22);
+  assert.equal(knight.statuses.shield, 22);
+  assert.equal(archer.statuses.shield, 22);
+  assert.equal(priestess.statuses.burn, 0);
+  assert.equal(knight.statuses.burn, 0);
+
+  assert.equal(e1.x, 6); assert.equal(e1.y, 4);
+  assert.equal(e2.x, 8); assert.equal(e2.y, 1);
+});
+
+test('ultimate tempestade_plumas uses arcShot range 6 and KB 2 triggers Ring-Out', () => {
+  const st = makeFlatStage(10, true);
+  const state = createInitialState(st, createDefaultSave());
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  const archer = state.units.find((u) => u.id === 'h2')!;
+  const priestess = state.units.find((u) => u.id === 'h3')!;
+  const e1 = state.units.find((u) => u.id === 'e1')!;
+  const e2 = state.units.find((u) => u.id === 'e2')!;
+  const e3 = state.units.find((u) => u.id === 'e3')!;
+
+  knight.x = 1; knight.y = 1;
+  priestess.x = 1; priestess.y = 2;
+  archer.x = 2; archer.y = 4;
+  state.props['5,4'] = 'pillar'; // tall obstacle between archer and target
+  e1.x = 8; e1.y = 4; e1.hp = 120; // dist 6, 1 tile from abyss at x=9
+  e2.x = 8; e2.y = 5; e2.hp = 120; // inside cross AoE, also 1 tile from abyss at x=9
+  e3.x = 2; e3.y = 8; e3.hp = 120;
+
+  state.fury = 100;
+  const temp = resolveSkill(SKILLS.tempestade_plumas, 1);
+  const ev = executeSkill(state, archer, temp, { x: 8, y: 4 });
+
+  assert.ok(ev.some((e) => e.type === 'ultimate' && e.skillId === 'tempestade_plumas'));
+  assert.ok(ev.some((e) => e.type === 'ringout' && e.unitId === 'e1'));
+  assert.ok(ev.some((e) => e.type === 'ringout' && e.unitId === 'e2'));
+  assert.equal(e1.alive, false);
+  assert.equal(e2.alive, false);
+  assert.equal(state.fallKills, 2);
+  assert.ok(ev.some((e) => e.type === 'fury' && e.amount === -100 && e.total === 0 && e.reason === 'ultimate'));
+  assert.equal(state.fury, 56, 'Resets to 0 on cast, then 2 Ring-Outs grant +28 Fury each');
+  assert.equal(state.ultimatesUsed, 1);
+});
+
+test('computeBattleRank returns S for stellar run, A for solid run, and B for slow/rough run', () => {
+  const st = makeFlatStage(10, true);
+  const stellar = createInitialState(st, createDefaultSave());
+  stellar.stage.turnLimit = 10;
+  stellar.turnNumber = 4;
+  stellar.fallKills = 2;
+  stellar.barrelExplosions = 1;
+  stellar.backstabsCount = 2;
+  stellar.ultimatesUsed = 1;
+  stellar.collisionDamageTotal = 28;
+  stellar.ended = true;
+  stellar.winner = 'hero';
+
+  const sRank = computeBattleRank(stellar);
+  assert.equal(sRank.rank, 'S');
+  assert.equal(sRank.label, 'Lenda de Juno');
+  assert.ok(sRank.highlights.length >= 2 && sRank.highlights.length <= 3);
+  assert.ok(sRank.highlights.includes('Ring-Out x2'));
+  assert.ok(sRank.highlights.includes('Sem Baixas'));
+
+  const solid = createInitialState(st, createDefaultSave());
+  solid.stage.turnLimit = 10;
+  solid.turnNumber = 7;
+  solid.ended = true;
+  solid.winner = 'hero';
+  const aRank = computeBattleRank(solid);
+  assert.equal(aRank.rank, 'A');
+  assert.equal(aRank.label, 'Estrategista Celeste');
+  assert.ok(aRank.highlights.length >= 2);
+
+  const rough = createInitialState(st, createDefaultSave());
+  rough.stage.turnLimit = 10;
+  rough.turnNumber = 13;
+  rough.units.find((u) => u.id === 'h2')!.alive = false;
+  rough.units.find((u) => u.id === 'h3')!.alive = false;
+  rough.ended = true;
+  rough.winner = 'hero';
+  const bRank = computeBattleRank(rough);
+  assert.equal(bRank.rank, 'B');
+  assert.ok(bRank.highlights.length >= 2);
+});
+
+test('AI unleashes hero Ultimates at Fury 100 when high-value targets exist', () => {
+  // Archer: tempestade_plumas hitting 2 enemies at long range
+  const st1 = makeFlatStage(10, true);
+  const s1 = createInitialState(st1, createDefaultSave());
+  const archer = s1.units.find((u) => u.id === 'h2')!;
+  s1.units.find((u) => u.id === 'h1')!.alive = false;
+  s1.units.find((u) => u.id === 'h3')!.alive = false;
+  s1.units.find((u) => u.id === 'e3')!.alive = false;
+  archer.x = 2; archer.y = 4; archer.pm = 0; archer.pa = 3;
+  s1.units.find((u) => u.id === 'e1')!.x = 7; s1.units.find((u) => u.id === 'e1')!.y = 4;
+  s1.units.find((u) => u.id === 'e2')!.x = 7; s1.units.find((u) => u.id === 'e2')!.y = 5;
+  s1.fury = 100;
+  const archerDec = chooseBestAction(s1, archer, SKILLS);
+  assert.equal(archerDec.skill?.id, 'tempestade_plumas');
+
+  // Knight: egide_aurora hitting 2 enemies inside cross2
+  const st2 = makeFlatStage(10, true);
+  const s2 = createInitialState(st2, createDefaultSave());
+  const knight = s2.units.find((u) => u.id === 'h1')!;
+  s2.units.find((u) => u.id === 'h2')!.alive = false;
+  s2.units.find((u) => u.id === 'h3')!.alive = false;
+  s2.units.find((u) => u.id === 'e3')!.alive = false;
+  knight.x = 4; knight.y = 4; knight.pm = 0; knight.pa = 3;
+  s2.units.find((u) => u.id === 'e1')!.x = 3; s2.units.find((u) => u.id === 'e1')!.y = 4;
+  s2.units.find((u) => u.id === 'e2')!.x = 5; s2.units.find((u) => u.id === 'e2')!.y = 4;
+  s2.fury = 100;
+  const knightDec = chooseBestAction(s2, knight, SKILLS);
+  assert.equal(knightDec.skill?.id, 'egide_aurora');
+
+  // Priestess: halito_sol when team is critically hurt & burning
+  const st3 = makeFlatStage(10, true);
+  const s3 = createInitialState(st3, createDefaultSave());
+  const priestess = s3.units.find((u) => u.id === 'h3')!;
+  const allyK = s3.units.find((u) => u.id === 'h1')!;
+  const allyA = s3.units.find((u) => u.id === 'h2')!;
+  priestess.x = 4; priestess.y = 4; priestess.pm = 0; priestess.pa = 3;
+  allyK.x = 8; allyK.y = 8; allyK.hp = Math.round(allyK.maxHp * 0.35); allyK.statuses.burn = 2;
+  allyA.x = 1; allyA.y = 1; allyA.hp = Math.round(allyA.maxHp * 0.5);
+  s3.units.find((u) => u.id === 'e1')!.x = 7; s3.units.find((u) => u.id === 'e1')!.y = 7;
+  s3.units.find((u) => u.id === 'e2')!.alive = false;
+  s3.units.find((u) => u.id === 'e3')!.alive = false;
+  s3.fury = 100;
+  const priestDec = chooseBestAction(s3, priestess, SKILLS);
+  assert.equal(priestDec.skill?.id, 'halito_sol');
+
+  // Priestess holds Fury when entire team is healthy and no enemies adjacent
+  allyK.hp = allyK.maxHp; allyK.statuses.burn = 0;
+  allyA.hp = allyA.maxHp;
+  priestess.hp = priestess.maxHp;
+  const holdDec = chooseBestAction(s3, priestess, SKILLS);
+  assert.notEqual(holdDec.skill?.id, 'halito_sol');
+});
+
+test('AI penalizes barrel detonation endangering allies and favors shrine when wounded', () => {
+  // Barrel friendly-fire avoidance
+  const st1 = makeFlatStage(8, true);
+  const s1 = createInitialState(st1, createDefaultSave());
+  const knight = s1.units.find((u) => u.id === 'h1')!;
+  const priestess = s1.units.find((u) => u.id === 'h3')!;
+  const foe = s1.units.find((u) => u.id === 'e1')!;
+  s1.units.find((u) => u.id === 'h2')!.alive = false;
+  s1.units.find((u) => u.id === 'e2')!.alive = false;
+  s1.units.find((u) => u.id === 'e3')!.alive = false;
+
+  s1.props['5,3'] = 'barrel-explosive';
+  knight.x = 3; knight.y = 3; knight.pm = 0; knight.pa = 3;
+  foe.x = 4; foe.y = 3; foe.hp = 120;
+  priestess.x = 5; priestess.y = 2; priestess.hp = 90; // inside barrel blast cross!
+  const decBarrel = chooseBestAction(s1, knight, SKILLS);
+  assert.equal(decBarrel.skill?.id, 'estocada', 'AI must avoid pushing enemy into barrel hurting ally');
+
+  // Shrine preference when wounded (< 85%)
+  const st2 = makeFlatStage(8, true);
+  const s2 = createInitialState(st2, createDefaultSave());
+  const k2 = s2.units.find((u) => u.id === 'h1')!;
+  s2.units.find((u) => u.id === 'h2')!.alive = false;
+  s2.units.find((u) => u.id === 'h3')!.alive = false;
+  s2.units.find((u) => u.id === 'e2')!.alive = false;
+  s2.units.find((u) => u.id === 'e3')!.alive = false;
+  s2.units.find((u) => u.id === 'e1')!.x = 6; s2.units.find((u) => u.id === 'e1')!.y = 6;
+  s2.props['1,2'] = 'shrine';
+  k2.x = 2; k2.y = 2; k2.pm = 1; k2.hp = Math.round(k2.maxHp * 0.6);
+
+  const woundedDec = chooseBestAction(s2, k2, SKILLS);
+  assert.equal(woundedDec.moveTo, undefined, 'Wounded unit stays adjacent to shrine instead of walking away');
+
+  k2.hp = k2.maxHp;
+  const healthyDec = chooseBestAction(s2, k2, SKILLS);
+  assert.ok(healthyDec.moveTo && (healthyDec.moveTo.x > 2 || healthyDec.moveTo.y > 2), 'Healthy unit advances toward foe');
 });

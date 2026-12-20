@@ -3,6 +3,7 @@ import type { TacticalEngine } from '../core/engine.ts';
 import { isTileBlocked } from '../core/rules.ts';
 import { HERO_SKILL_TREES } from '../data/skills.ts';
 import { DEFAULT_HERO_AI_ROLES, MAX_SKILL_LEVEL, xpForNextLevel } from '../core/progression.ts';
+import { computeBattleRank } from '../core/ranks.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
 
 const AI_ROLE_META: Array<{ id: HeroAIRole; icon: string; label: string }> = [
@@ -26,9 +27,13 @@ export interface HudCallbacks {
   onToggleRolePanel: () => void;
   onSetHeroAIRole: (heroId: string, role: HeroAIRole) => void;
   onToggleMute: () => void;
+  onToggleMusic: () => void;
+  onToggleSpeed: () => void;
+  onToggleHelp: () => void;
   onRotate: (dir: -1 | 1) => void;
   onToggleSkills: () => void;
   onSelectSkill: (skillId: string) => void;
+  onTriggerUltimate: () => void;
   onReturnOrPass: () => void;
   onImportStageJson: (file: File) => void;
   onClearCustomStages: () => void;
@@ -40,6 +45,8 @@ export interface HudState {
   autoMode: boolean;
   showRolePanel: boolean;
   muted: boolean;
+  musicMuted: boolean;
+  fastMode: boolean;
   mode: 'move' | 'skill';
   showSkills: boolean;
   selectedSkillId: string | null;
@@ -72,6 +79,10 @@ function el<T extends HTMLElement = HTMLElement>(id: string): T {
 export class GameHUD {
   private toastTimer: number | null = null;
   private resetArmed = false;
+  private lastCardUnitId: string | null = null;
+  private lastCardHp = -1;
+  private lastTargetUnitId: string | null = null;
+  private lastTargetHp = -1;
   private cb: HudCallbacks;
 
   constructor(callbacks: HudCallbacks) {
@@ -101,9 +112,13 @@ export class GameHUD {
     el('autoRolesBtn').onclick = () => this.cb.onToggleRolePanel();
     el('autoRoleCloseBtn').onclick = () => this.cb.onToggleRolePanel();
     el('muteBtn').onclick = () => this.cb.onToggleMute();
+    el('musicBtn').onclick = () => this.cb.onToggleMusic();
+    el('speedBtn').onclick = () => this.cb.onToggleSpeed();
+    el('helpBtn').onclick = () => this.cb.onToggleHelp();
     el('rotLeftBtn').onclick = () => this.cb.onRotate(-1);
     el('rotRightBtn').onclick = () => this.cb.onRotate(1);
     el('actionBtn').onclick = () => this.cb.onToggleSkills();
+    el('ultBtn').onclick = () => this.cb.onTriggerUltimate();
     el('returnBtn').onclick = () => this.cb.onReturnOrPass();
 
     // Discreet Admin menu on Title Screen
@@ -185,6 +200,10 @@ export class GameHUD {
     }
   }
 
+  setDialogueHidden(hidden: boolean): void {
+    document.body.classList.toggle('dialogue-active', hidden);
+  }
+
   showBattleHUD(visible: boolean): void {
     el('titleOverlay').classList.toggle('hidden', visible);
     el('topLeftHud').classList.toggle('hidden', !visible);
@@ -254,6 +273,27 @@ export class GameHUD {
     el('statFalls').textContent = String(engine.state.fallKills);
     el('statColl').textContent = String(engine.state.collisionDamageTotal);
     el('statBarrels').textContent = String(engine.state.barrelExplosions);
+
+    // Battle Rank medal (S / A / B)
+    const rankRes = computeBattleRank(engine.state);
+    const rankWrap = el('endRankWrap');
+    if (win) {
+      rankWrap.classList.remove('hidden');
+      const medal = el('endRankMedal');
+      medal.textContent = rankRes.rank;
+      medal.className = `rank-medal ${rankRes.rank}`;
+      el('endRankLabel').textContent = rankRes.label;
+      const bBox = el('endRankBadges');
+      bBox.innerHTML = '';
+      for (const h of rankRes.highlights) {
+        const sp = document.createElement('span');
+        sp.className = 'rank-badge';
+        sp.textContent = h;
+        bBox.appendChild(sp);
+      }
+    } else {
+      rankWrap.classList.add('hidden');
+    }
 
     // XP gained summary per hero
     const xpBox = el('xpSummaryList');
@@ -379,6 +419,10 @@ export class GameHUD {
     el('autoBtn').classList.toggle('auto-on', ui.autoMode);
     this.renderAutoRolePanel(engine, ui);
     el('muteBtn').textContent = ui.muted ? '🔇' : '🔊';
+    el('musicBtn').textContent = ui.musicMuted ? '🔇' : '♫';
+    el('musicBtn').style.opacity = ui.musicMuted ? '0.52' : '1';
+    el('speedBtn').textContent = ui.fastMode ? '2×' : '1×';
+    el('speedBtn').classList.toggle('speed-on', ui.fastMode);
     const isPainted = Boolean(engine.state.stage.paintedBackdrop);
     el<HTMLButtonElement>('rotLeftBtn').disabled = isPainted;
     el<HTMLButtonElement>('rotRightBtn').disabled = isPainted;
@@ -411,8 +455,29 @@ export class GameHUD {
     el('cardHpText').textContent = `${act.hp}/${act.maxHp}`;
     el('cardShieldText').textContent = act.statuses.shield > 0 ? `+${act.statuses.shield}` : '';
     el('cardPmText').textContent = `PM ${act.pm} • Salto ${act.jump}`;
-    el('cardHpBar').style.width = `${Math.max(0, (act.hp / act.maxHp) * 100)}%`;
+    const hpPct = Math.max(0, (act.hp / act.maxHp) * 100);
+    el('cardHpBar').style.width = `${hpPct}%`;
+    const ghostBar = el('cardHpGhost');
+    if (this.lastCardUnitId !== act.id) {
+      ghostBar.style.transition = 'none';
+      ghostBar.style.width = `${hpPct}%`;
+      void ghostBar.offsetWidth;
+      ghostBar.style.transition = '';
+    } else {
+      ghostBar.style.width = `${hpPct}%`;
+      if (act.hp < this.lastCardHp) {
+        const card = document.querySelector('.unit-card');
+        if (card) {
+          card.classList.remove('hud-shake');
+          void (card as HTMLElement).offsetWidth;
+          card.classList.add('hud-shake');
+        }
+      }
+    }
+    this.lastCardUnitId = act.id;
+    this.lastCardHp = act.hp;
     el('cardShieldBar').style.width = `${Math.min(100, (act.statuses.shield / act.maxHp) * 100)}%`;
+    this.renderStatusRow(el('cardStatusRow'), act);
 
     // Micro XP bar for heroes
     const xpWrap = el('cardXpTrack');
@@ -436,6 +501,20 @@ export class GameHUD {
     const canUndo = isHero && engine.canUndoMove() && ui.mode === 'move' && !ui.showSkills;
     el<HTMLButtonElement>('actionBtn').disabled = !isHero;
     el<HTMLButtonElement>('actionBtn').classList.toggle('active', isHero && (ui.showSkills || ui.mode === 'skill'));
+
+    // Juno Fury & Ultimate diamond button
+    const fury = Math.max(0, Math.min(100, Math.round(engine.getFury())));
+    const ultBtn = el<HTMLButtonElement>('ultBtn');
+    const ultSkill = engine.getActiveUltimate();
+    const ultReady = isHero && Boolean(ultSkill) && fury >= 100;
+    ultBtn.style.setProperty('--fury', `${fury}%`);
+    ultBtn.classList.toggle('ready', ultReady);
+    ultBtn.classList.toggle('enemy-wait', !isHero && !ultReady);
+    ultBtn.disabled = !ultReady;
+    el('ultPct').textContent = ultReady ? 'PRONTA!' : `${fury}%`;
+    ultBtn.title = ultSkill
+      ? `${ultSkill.name} (${fury}/100% Fúria • U) — ${ultSkill.summary}`
+      : 'Arte Suprema (Fúria 100%)';
 
     el<HTMLButtonElement>('returnBtn').disabled = !isHero;
     if (ui.mode === 'skill' || ui.showSkills) {
@@ -498,8 +577,17 @@ export class GameHUD {
         tileBadge.textContent = 'Abismo (Ring-Out!)';
       }
     } else {
-      tileBadge.textContent = 'A: Skills • Z: Desfazer • Espaço: Passar';
+      tileBadge.textContent = 'A: Skills • U: Suprema • Z: Desfazer • H: Guia';
     }
+  }
+
+  private renderStatusRow(box: HTMLElement, u: Unit): void {
+    const pills: string[] = [];
+    if (u.statuses.shield > 0) pills.push(`<span class="st-pill shd">🛡 ${u.statuses.shield}</span>`);
+    if (u.statuses.burn > 0) pills.push(`<span class="st-pill burn">🔥 Queima ${u.statuses.burn}t</span>`);
+    if (u.statuses.vulnerable > 0) pills.push(`<span class="st-pill vuln">⚠ Vuln ${u.statuses.vulnerable}t</span>`);
+    if (u.flying) pills.push('<span class="st-pill fly">✦ Voador</span>');
+    box.innerHTML = pills.join('');
   }
 
   private makeSkillButton(sk: ResolvedSkill, act: Unit, selected: boolean, hotkey: number): HTMLButtonElement {
@@ -538,7 +626,28 @@ export class GameHUD {
     el('targetLvl').textContent = `Nvl ${target.lvl}`;
     el('targetName').textContent = target.name;
     el('targetHpText').textContent = `${target.hp}/${target.maxHp} HP`;
-    el('targetHpBar').style.width = `${Math.max(0, (target.hp / target.maxHp) * 100)}%`;
+    const tPct = Math.max(0, (target.hp / target.maxHp) * 100);
+    el('targetHpBar').style.width = `${tPct}%`;
+    const tGhost = el('targetHpGhost');
+    if (this.lastTargetUnitId !== target.id) {
+      tGhost.style.transition = 'none';
+      tGhost.style.width = `${tPct}%`;
+      void tGhost.offsetWidth;
+      tGhost.style.transition = '';
+    } else {
+      tGhost.style.width = `${tPct}%`;
+      if (target.hp < this.lastTargetHp) {
+        const inner = box.querySelector('.target-inner');
+        if (inner) {
+          inner.classList.remove('hud-shake');
+          void (inner as HTMLElement).offsetWidth;
+          inner.classList.add('hud-shake');
+        }
+      }
+    }
+    this.lastTargetUnitId = target.id;
+    this.lastTargetHp = target.hp;
+    this.renderStatusRow(el('targetStatusRow'), target);
     el('targetType').textContent = `${target.role} • Salto ${target.jump}`;
     el<HTMLImageElement>('targetPortrait').src = PORTRAIT_URLS[target.sprite];
 
@@ -551,7 +660,14 @@ export class GameHUD {
         const boom = pv.triggersBarrel;
         if (ro) prevText = '💀 QUEDA NO ABISMO!';
         else if (boom) prevText = `🔥 EXPLOSÃO + ~${pv.dmg ?? 0}`;
-        else if (pv.dmg) prevText = `Prev: -${pv.dmg}${pv.facingTag === 'backstab' ? ' ★' : ''}`;
+        else if (pv.dmg) {
+          const tags: string[] = [];
+          if (pv.facingTag === 'backstab') tags.push('COSTAS!');
+          else if (pv.facingTag === 'flank') tags.push('FLANCO');
+          if (pv.elevModPct > 0) tags.push(`ALT+${pv.elevModPct}%`);
+          if (pv.lightBonus) tags.push('LUZ★');
+          prevText = `Prev: -${pv.dmg}${tags.length ? ' • ' + tags.join(' ') : ''}`;
+        }
       }
     }
     el('targetPreview').textContent = prevText;

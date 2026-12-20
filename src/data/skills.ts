@@ -297,6 +297,56 @@ export const SKILLS: Record<string, SkillDef> = {
       { pa: 2, minRange: 1, maxRange: 2, dmg: 28, kb: 1, aoe: 'cross', summary: '28 AoE cruz • KB 1' },
     ],
   },
+
+  // ── ARTES SUPREMAS (100% FÚRIA DE JUNO • 0 PA!) ──────────────────────
+  egide_aurora: {
+    id: 'egide_aurora',
+    name: 'Égide da Aurora',
+    icon: '☀',
+    kind: 'damage',
+    element: 'light',
+    isUltimate: true,
+    selfCastOnly: true,
+    color: '#fde047',
+    desc: 'Arte Suprema: Explosão solar em grande cruz que repele inimigos e protege aliados!',
+    levels: [
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 38, kb: 1, aoe: 'cross2', shield: 28, bonusVsFlying: 0.35, summary: '38 Luz AoE++ • KB 1 • +28 Esc aliados' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 46, kb: 2, aoe: 'cross2', shield: 36, bonusVsFlying: 0.35, summary: '46 Luz AoE++ • KB 2 • +36 Esc aliados' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 56, kb: 2, aoe: 'cross2', shield: 45, bonusVsFlying: 0.4, summary: '56 Luz AoE++ • KB 2 • +45 Esc aliados' },
+    ],
+  },
+  tempestade_plumas: {
+    id: 'tempestade_plumas',
+    name: 'Tempestade de Plumas',
+    icon: '✦',
+    kind: 'damage',
+    element: 'wind',
+    isUltimate: true,
+    arcShot: true,
+    color: '#6ee7b7',
+    desc: 'Arte Suprema: Saraivada celeste perfurante de longo alcance com repulsão dupla!',
+    levels: [
+      { pa: 0, minRange: 1, maxRange: 6, dmg: 52, kb: 2, aoe: 'cross', appliesVulnerable: 2, summary: '52 AoE • Alc 1–6 • KB 2! + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 6, dmg: 62, kb: 2, aoe: 'cross', appliesVulnerable: 2, summary: '62 AoE • Alc 1–6 • KB 2! + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 7, dmg: 74, kb: 2, aoe: 'cross', appliesVulnerable: 2, summary: '74 AoE • Alc 1–7 • KB 2! + Vuln' },
+    ],
+  },
+  halito_sol: {
+    id: 'halito_sol',
+    name: 'Hálito do Sol',
+    icon: '✧',
+    kind: 'heal',
+    element: 'light',
+    isUltimate: true,
+    selfCastOnly: true,
+    color: '#fef08a',
+    desc: 'Arte Suprema: Restaura todos os aliados, purifica queimaduras e repele inimigos próximos!',
+    levels: [
+      { pa: 0, minRange: 0, maxRange: 0, heal: 50, shield: 22, kb: 1, aoe: 'global', cleanseBurn: true, summary: '+50 HP + 22 Esc Global + Purifica + KB' },
+      { pa: 0, minRange: 0, maxRange: 0, heal: 64, shield: 30, kb: 1, aoe: 'global', cleanseBurn: true, summary: '+64 HP + 30 Esc Global + Purifica + KB' },
+      { pa: 0, minRange: 0, maxRange: 0, heal: 80, shield: 40, kb: 2, aoe: 'global', cleanseBurn: true, summary: '+80 HP + 40 Esc Global + KB 2' },
+    ],
+  },
 };
 
 export function resolveSkill(def: SkillDef, level = 1): ResolvedSkill {
@@ -309,6 +359,7 @@ export function resolveSkill(def: SkillDef, level = 1): ResolvedSkill {
     kind: def.kind,
     element: def.element,
     isPassive: Boolean(def.isPassive),
+    isUltimate: Boolean(def.isUltimate),
     level: clamped,
     pa: spec.pa,
     minRange: spec.minRange,

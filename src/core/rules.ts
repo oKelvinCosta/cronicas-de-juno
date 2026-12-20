@@ -177,7 +177,7 @@ export function getUnitSkill(
 ): ResolvedSkill | null {
   const def = skillsMap[skillId];
   if (!def) return null;
-  const lvl = unit.skillLevels[skillId] ?? (unit.team === 'enemy' ? 1 : 0);
+  const lvl = unit.skillLevels[skillId] ?? (def.isUltimate || unit.team === 'enemy' ? 1 : 0);
   if (lvl <= 0) return null;
   return resolveSkill(def, lvl);
 }
@@ -409,6 +409,27 @@ export function getSkillTiles(state: GameState, caster: Unit, sk: ResolvedSkill)
 export function getAffectedTiles(state: GameState, sk: ResolvedSkill, target: TileRef): TileRef[] {
   const targetTile = getTileAt(state, target.x, target.y, target.layerId);
   const tRef = refOf(target.x, target.y, (targetTile?.layerId ?? target.layerId) || undefined);
+  if (sk.aoe === 'global') {
+    return getAllStageTiles(state.stage, state.elevMap).map((t) =>
+      refOf(t.x, t.y, t.layerId || undefined)
+    );
+  }
+  if (sk.aoe === 'cross2') {
+    const out: TileRef[] = [];
+    const seen = new Set<string>();
+    const all = getAllStageTiles(state.stage, state.elevMap);
+    for (const t of all) {
+      if (distM(target.x, target.y, t.x, t.y) <= 2) {
+        const lid = t.layerId || undefined;
+        const k = tileKey(t.x, t.y, lid);
+        if (!seen.has(k)) {
+          seen.add(k);
+          out.push(refOf(t.x, t.y, lid));
+        }
+      }
+    }
+    return out;
+  }
   if (sk.aoe === 'cross') {
     const refElev = targetTile?.elev ?? 0;
     const out: TileRef[] = targetTile ? [tRef] : [];
@@ -632,10 +653,23 @@ export function previewSkill(
     };
   }
 
-  if (caster.pa < sk.pa) {
+  if (caster.pa < sk.pa && !sk.isUltimate) {
     return {
       valid: false,
       reason: 'PA insuficiente',
+      affectedTiles,
+      elevModPct: 0,
+      facingTag: 'frontal',
+      facingModPct: 0,
+      lightBonus: false,
+      knockbacks: [],
+      triggersBarrel: false,
+    };
+  }
+  if (sk.isUltimate && state.fury < 100) {
+    return {
+      valid: false,
+      reason: 'Fúria insuficiente',
       affectedTiles,
       elevModPct: 0,
       facingTag: 'frontal',
@@ -671,6 +705,20 @@ export function previewSkill(
   }
 
   if (sk.kind === 'damage' || sk.kind === 'dash') {
+    if (sk.isUltimate && sk.selfCastOnly) {
+      return {
+        valid: true,
+        affectedTiles,
+        dmg: sk.dmg,
+        shield: sk.shield,
+        elevModPct: 0,
+        facingTag: 'frontal',
+        facingModPct: 0,
+        lightBonus: Boolean(sk.bonusVsFlying),
+        knockbacks,
+        triggersBarrel,
+      };
+    }
     if (primaryUnit && primaryUnit.team !== caster.team) {
       const calc = calcSkillDamage(state, caster, primaryUnit, sk, fromCoord);
       return {

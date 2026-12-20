@@ -99,6 +99,21 @@ export class TacticalEngine {
     return getUnitSkill(u, id, this.skills);
   }
 
+  getActiveUltimate(): ResolvedSkill | null {
+    const u = this.getActive();
+    if (!u || !u.ultimateId) return null;
+    return getUnitSkill(u, u.ultimateId, this.skills);
+  }
+
+  getFury(): number {
+    return this.state.fury;
+  }
+
+  canCastUltimate(): boolean {
+    const u = this.getActive();
+    return Boolean(u && u.team === 'hero' && u.ultimateId && this.state.fury >= 100 && !this.state.ended);
+  }
+
   getReachableForActive() {
     const u = this.getActive();
     if (!u || !u.alive || this.state.ended) return [];

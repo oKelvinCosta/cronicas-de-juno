@@ -612,6 +612,7 @@ export function createBlankStage(gridSize = 10): StageDef {
         flying: false,
         skills: ['estocada', 'impacto', 'investida_solar', 'bastiao'],
         passiveId: 'baluarte_juno',
+        ultimateId: 'egide_aurora',
       },
       {
         id: 'h2',
@@ -633,6 +634,7 @@ export function createBlankStage(gridSize = 10): StageDef {
         flying: false,
         skills: ['flecha_alta', 'tiro_repulsor', 'chuva_flechas', 'salto_acrobatico'],
         passiveId: 'olho_altitude',
+        ultimateId: 'tempestade_plumas',
       },
       {
         id: 'h3',
@@ -654,6 +656,7 @@ export function createBlankStage(gridSize = 10): StageDef {
         flying: false,
         skills: ['onda_solar', 'luz_curativa', 'julgamento_juno', 'bencao_celeste'],
         passiveId: 'aura_celestial',
+        ultimateId: 'halito_sol',
       },
       {
         id: 'e1',

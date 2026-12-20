@@ -14,14 +14,19 @@ import {
 import { loadProjectStages } from './core/stageStorage.ts';
 import { SKILLS } from './data/skills.ts';
 import { STAGES } from './data/stages.ts';
+import { STAGE_NARRATIVES, ULTIMATE_QUOTES } from './data/dialogue.ts';
 import { SoundEngine } from './audio/sfx.ts';
+import { MusicEngine, type MusicTrack } from './audio/music.ts';
 import { ensureStageImage, loadAssetBank } from './render/assets.ts';
 import { HD2DRenderer } from './render/renderer.ts';
 import { GameHUD, type HudState } from './ui/hud.ts';
+import { CinematicUI } from './ui/cutin.ts';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
   const sfx = new SoundEngine();
+  const music = new MusicEngine();
+  const cinematic = new CinematicUI();
 
   const projectLoad = await loadProjectStages();
   const builtInIds = new Set<string>(STAGES.map((s) => s.id));
@@ -72,6 +77,8 @@ async function bootstrap(): Promise<void> {
     autoMode: false,
     showRolePanel: false,
     muted: false,
+    musicMuted: false,
+    fastMode: false,
     mode: 'move',
     showSkills: false,
     selectedSkillId: null,
@@ -83,6 +90,19 @@ async function bootstrap(): Promise<void> {
   };
 
   let aiToken = 0;
+  let lastTurnTeam: 'hero' | 'enemy' | null = null;
+  let lastHoverKey = '';
+  const shownIntros = new Set<string>();
+
+  function speedMs(base: number): number {
+    return ui.fastMode ? Math.max(120, Math.round(base * 0.48)) : base;
+  }
+
+  function unlockAudioAndPlay(track: MusicTrack): void {
+    sfx.unlock();
+    music.unlock();
+    music.play(track);
+  }
 
   function isCustomIndex(idx: number): boolean {
     const st = stagesRef[idx];
@@ -108,20 +128,58 @@ async function bootstrap(): Promise<void> {
         case 'attack': {
           const sk = engine.getSkillDef(ev.skillId);
           if (sk?.id.includes('flecha') || sk?.id.includes('tiro') || sk?.id.includes('chuva')) sfx.arrow();
+          else if (sk?.id === 'raio_borrasca') sfx.thunder();
+          else if (sk?.id === 'rajada_real') { sfx.windGust(); sfx.bossRoar(); }
           else if (sk?.element === 'light' && sk.kind === 'damage') sfx.solar();
           else if (sk?.id.includes('impacto')) sfx.shieldSlam();
-          else if (sk?.element === 'wind' || sk?.element === 'storm') sfx.wind();
+          else if (sk?.element === 'wind' || sk?.element === 'storm') sfx.windGust();
           else if (sk?.kind === 'damage' || sk?.kind === 'dash') sfx.slash();
           break;
         }
+        case 'damage':
+          if (ev.tag?.includes('COSTAS')) sfx.critical();
+          break;
         case 'heal': sfx.heal(); break;
         case 'shield': sfx.shield(); break;
         case 'collision': sfx.collision(); break;
+        case 'prop-destroy':
+          if (ev.prop !== 'barrel-explosive') sfx.crateBreak();
+          break;
         case 'barrel-explode': sfx.explosion(); break;
-        case 'ringout': sfx.fall(); break;
-        case 'xp': if (ev.leveledUp) sfx.ultimate(); break;
+        case 'ringout':
+          sfx.fall();
+          music.duckFor(1.1, 0.35);
+          break;
+        case 'fury':
+          if (ev.ready) {
+            sfx.furyReady();
+            hud.toast('☀ FÚRIA DE JUNO 100%! Aperte U para Suprema!', 2800);
+          } else if (ev.amount > 0) {
+            sfx.furyGain(ev.total);
+          }
+          break;
+        case 'ultimate':
+          sfx.ultimate();
+          break;
+        case 'xp':
+          if (ev.leveledUp) sfx.levelUp();
+          break;
+        case 'death': {
+          const dead = engine.state.units.find((u) => u.id === ev.unitId);
+          if (dead?.isBoss) {
+            cinematic.showBossKillBanner(dead.name, ev.ringout);
+            music.duckFor(1.8, 0.25);
+          }
+          break;
+        }
         case 'end':
-          ev.winner === 'hero' ? sfx.victory() : sfx.defeat();
+          if (ev.winner === 'hero') {
+            sfx.victoryFanfare();
+            music.play('victory');
+          } else {
+            sfx.defeat();
+            music.play('defeat');
+          }
           break;
       }
     }
@@ -135,9 +193,42 @@ async function bootstrap(): Promise<void> {
     });
     if (events.some((e) => e.type === 'end')) {
       ui.busy = true;
+      const killedBoss = events.some((e) => {
+        if (e.type !== 'death') return false;
+        return Boolean(engine.state.units.find((u) => u.id === e.unitId)?.isBoss);
+      });
       window.setTimeout(() => {
+        cinematic.dismissAll();
+        hud.setDialogueHidden(false);
         hud.showEndModal(engine, stageIdx, stagesRef.length, isCustomIndex(stageIdx));
-      }, 680);
+      }, killedBoss ? 1550 : 920);
+    }
+  }
+
+  async function castSkillWithCutIn(
+    casterId: string,
+    skillId: string,
+    target: { x: number; y: number; layerId?: string }
+  ): Promise<void> {
+    const sk = engine.getSkillDef(skillId);
+    const caster = engine.state.units.find((u) => u.id === casterId);
+    if (sk?.isUltimate && caster) {
+      const q = ULTIMATE_QUOTES[skillId] ?? { title: sk.name, quote: 'Pela luz de Juno!', accent: sk.color };
+      const prevBusy = ui.busy;
+      ui.busy = true;
+      hud.update(engine, ui);
+      sfx.ultimateCutIn();
+      music.duckFor(1.8, 0.2);
+      await cinematic.playUltimateCutIn(caster.sprite, caster.name, q.title, q.quote, q.accent);
+      ui.busy = prevBusy;
+    }
+    const events = engine.castSkill(skillId, target);
+    if (events.length > 0) {
+      applyEvents(events);
+      ui.mode = 'move';
+      ui.selectedSkillId = null;
+      ui.showSkills = false;
+      hud.update(engine, ui);
     }
   }
 
@@ -170,12 +261,19 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
+    if (lastTurnTeam !== act.team) {
+      lastTurnTeam = act.team;
+      if (ui.started && !cinematic.isBlocking()) {
+        cinematic.showTurnBanner(act.team === 'enemy' ? 'TURNO DAS HARPIAS' : 'SUA VEZ', act.team === 'enemy');
+      }
+    }
+
     if (act.team === 'enemy' || ui.autoMode) {
       ui.busy = true;
       hud.update(engine, ui);
-      hud.toast(`Vez de ${act.name}...`, 1050);
+      hud.toast(`Vez de ${act.name}...`, speedMs(1050));
       const token = ++aiToken;
-      window.setTimeout(() => runAI(token), 520);
+      window.setTimeout(() => runAI(token), speedMs(520));
     } else {
       ui.busy = false;
       hud.update(engine, ui);
@@ -188,7 +286,6 @@ async function bootstrap(): Promise<void> {
     if (token !== aiToken || engine.state.ended || !ui.started) return;
     const act = engine.getActive();
     if (!act || !act.alive || act.falling) {
-      // Never get stuck in busy state if active unit died before acting
       beginActiveTurn(engine.endTurn());
       return;
     }
@@ -198,25 +295,27 @@ async function bootstrap(): Promise<void> {
       applyEvents(mEvents);
       hud.update(engine, ui);
     }
-    const delay = decision.moveTo ? 520 : 180;
+    const delay = decision.moveTo ? speedMs(520) : speedMs(180);
     window.setTimeout(() => {
-      if (token !== aiToken || engine.state.ended) return;
-      if (decision.skill && decision.targetCoord) {
-        const sEvents = engine.castSkill(decision.skill.id, decision.targetCoord);
-        applyEvents(sEvents);
-        hud.update(engine, ui);
-      }
-      window.setTimeout(() => {
+      void (async () => {
         if (token !== aiToken || engine.state.ended) return;
-        const endEvents = engine.endTurn();
-        beginActiveTurn(endEvents);
-      }, 580);
+        if (decision.skill && decision.targetCoord) {
+          await castSkillWithCutIn(act.id, decision.skill.id, decision.targetCoord);
+        }
+        window.setTimeout(() => {
+          if (token !== aiToken || engine.state.ended) return;
+          const endEvents = engine.endTurn();
+          beginActiveTurn(endEvents);
+        }, speedMs(decision.skill?.isUltimate ? 880 : 580));
+      })();
     }, delay);
   }
 
   function startStage(idx: number, showHud = true): void {
     aiToken++;
-    sfx.unlock();
+    cinematic.dismissAll();
+    hud.setDialogueHidden(false);
+    lastTurnTeam = null;
     stageIdx = Math.max(0, Math.min(stagesRef.length - 1, idx));
     const stage = stagesRef[stageIdx];
     ui.stageIndex = stageIdx;
@@ -235,18 +334,44 @@ async function bootstrap(): Promise<void> {
     refreshStageChips();
     void preloadStageLayers(stage);
     if (showHud) {
+      unlockAudioAndPlay(stage.theme);
       ui.started = true;
       hud.showBattleHUD(true);
-      beginActiveTurn(events);
+      const narrative = STAGE_NARRATIVES[stage.id];
+      if (narrative && !shownIntros.has(stage.id)) {
+        shownIntros.add(stage.id);
+        ui.busy = true;
+        hud.setDialogueHidden(true);
+        hud.update(engine, ui);
+        cinematic.showChapterBanner(narrative.chapter, narrative.title, narrative.objective);
+        window.setTimeout(() => {
+          if (!ui.started || engine.state.ended) return;
+          cinematic.showDialogue(
+            narrative.lines,
+            () => {
+              hud.setDialogueHidden(false);
+              beginActiveTurn(events);
+            },
+            () => sfx.dialogueBlip()
+          );
+        }, 1250);
+      } else {
+        if (narrative) {
+          cinematic.showChapterBanner(narrative.chapter, narrative.title, narrative.objective);
+        }
+        beginActiveTurn(events);
+      }
+    } else {
+      music.play('title');
     }
   }
 
   function toggleHeroSkills(): void {
-    if (!ui.started || ui.busy || ui.autoMode || engine.state.ended) return;
+    if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
     const act = engine.getActive();
     if (!act || act.team !== 'hero') return;
     sfx.unlock();
-    sfx.click();
+    sfx.skillOpen();
     ui.showSkills = !ui.showSkills;
     if (!ui.showSkills && ui.mode === 'skill') {
       ui.mode = 'move';
@@ -256,27 +381,33 @@ async function bootstrap(): Promise<void> {
   }
 
   function selectSkill(skillId: string): void {
-    if (!ui.started || ui.busy || ui.autoMode || engine.state.ended) return;
+    if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
     sfx.unlock();
     sfx.click();
     const sk = engine.getActiveSkill(skillId);
     if (!sk) return;
-    // Instant self-cast buff (Bastião Sagrado)
-    if (sk.selfCastOnly && sk.kind === 'buff') {
-      const act = engine.getActive();
-      if (act && act.pa >= sk.pa) {
-        applyEvents(engine.castSkill(skillId, { x: act.x, y: act.y, layerId: act.layerId }));
-        ui.mode = 'move';
-        ui.selectedSkillId = null;
-        ui.showSkills = false;
-        hud.update(engine, ui);
-        return;
-      }
+    const act = engine.getActive();
+    // Instant self-cast buff / self-cast ultimate
+    if (sk.selfCastOnly && act && (sk.isUltimate ? engine.getFury() >= 100 : act.pa >= sk.pa)) {
+      void castSkillWithCutIn(act.id, skillId, { x: act.x, y: act.y, layerId: act.layerId });
+      return;
     }
     ui.mode = 'skill';
     ui.selectedSkillId = skillId;
     hud.toast(`${sk.name} Lv${sk.level}: ${sk.summary}`, 2400);
     hud.update(engine, ui);
+  }
+
+  function triggerUltimate(): void {
+    if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
+    const act = engine.getActive();
+    const ult = engine.getActiveUltimate();
+    if (!act || !ult || act.team !== 'hero') return;
+    if (engine.getFury() < 100) {
+      hud.toast(`Fúria em ${Math.round(engine.getFury())}% — use combos, barris e Ring-Outs!`, 2000);
+      return;
+    }
+    selectSkill(ult.id);
   }
 
   const hud = new GameHUD({
@@ -361,6 +492,26 @@ async function bootstrap(): Promise<void> {
       ui.muted = sfx.muted;
       hud.update(engine, ui);
     },
+    onToggleMusic: () => {
+      music.unlock();
+      music.setMuted(!music.muted);
+      ui.musicMuted = music.muted;
+      if (!music.muted && ui.started) music.play(engine.state.ended ? (engine.state.winner === 'hero' ? 'victory' : 'defeat') : engine.state.stage.theme);
+      hud.update(engine, ui);
+    },
+    onToggleSpeed: () => {
+      sfx.unlock();
+      sfx.click();
+      ui.fastMode = !ui.fastMode;
+      renderer.setSpeedScale(ui.fastMode ? 2 : 1);
+      hud.toast(ui.fastMode ? 'Velocidade 2× ativada!' : 'Velocidade normal (1×)', 1200);
+      hud.update(engine, ui);
+    },
+    onToggleHelp: () => {
+      sfx.unlock();
+      sfx.click();
+      cinematic.toggleHelpModal();
+    },
     onRotate: (dir) => {
       sfx.unlock();
       if (engine.state.stage.paintedBackdrop) {
@@ -372,8 +523,9 @@ async function bootstrap(): Promise<void> {
     },
     onToggleSkills: toggleHeroSkills,
     onSelectSkill: selectSkill,
+    onTriggerUltimate: triggerUltimate,
     onReturnOrPass: () => {
-      if (!ui.started || ui.busy || ui.autoMode || engine.state.ended) return;
+      if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
       const act = engine.getActive();
       if (!act || act.team !== 'hero') return;
       sfx.unlock();
@@ -472,6 +624,13 @@ async function bootstrap(): Promise<void> {
     }
     if (ui.started && !engine.state.ended) {
       ui.hoverTile = renderer.pickTile(engine, e.clientX, e.clientY);
+      const hk = ui.hoverTile ? `${ui.hoverTile.x},${ui.hoverTile.y},${ui.hoverTile.layerId ?? ''}` : '';
+      if (hk && hk !== lastHoverKey) {
+        lastHoverKey = hk;
+        sfx.hoverTick();
+      } else if (!hk) {
+        lastHoverKey = '';
+      }
       hud.updateTargetHUD(engine, ui);
       hud.updateTileInfo(engine, ui);
     }
@@ -481,7 +640,7 @@ async function bootstrap(): Promise<void> {
     const wasDrag = dragMoved;
     dragging = false;
     dragMoved = false;
-    if (wasDrag || !ui.started || engine.state.ended || ui.busy || ui.autoMode || ui.treeOpen) return;
+    if (wasDrag || !ui.started || engine.state.ended || ui.busy || ui.autoMode || ui.treeOpen || cinematic.isBlocking()) return;
     const act = engine.getActive();
     if (!act || act.team !== 'hero') return;
     const tile = renderer.pickTile(engine, e.clientX, e.clientY);
@@ -515,14 +674,7 @@ async function bootstrap(): Promise<void> {
           (t) => t.x === tile.x && t.y === tile.y && (!tile.layerId || !t.layerId || t.layerId === tile.layerId)
         )
       ) {
-        const events = engine.castSkill(ui.selectedSkillId, tile);
-        if (events.length > 0) {
-          applyEvents(events);
-          ui.mode = 'move';
-          ui.selectedSkillId = null;
-          ui.showSkills = false;
-          hud.update(engine, ui);
-        }
+        void castSkillWithCutIn(act.id, ui.selectedSkillId, tile);
       }
     }
   });
@@ -537,7 +689,23 @@ async function bootstrap(): Promise<void> {
   );
 
   window.addEventListener('keydown', (e) => {
-    if (!ui.started || ui.treeOpen) return;
+    if (!ui.started || ui.treeOpen || cinematic.isBlocking()) return;
+    if (e.key === 'h' || e.key === 'H' || e.key === '?') {
+      cinematic.toggleHelpModal();
+      return;
+    }
+    if (e.key === 'u' || e.key === 'U') {
+      triggerUltimate();
+      return;
+    }
+    if (e.key === 'r' || e.key === 'R') {
+      const isPainted = Boolean(engine.state.stage.paintedBackdrop);
+      renderer.cam.panX = renderer.getDefaultPanX(isPainted);
+      renderer.cam.panY = renderer.getDefaultPanY(isPainted);
+      renderer.cam.zoom = 1.0;
+      hud.toast('Câmera centralizada.', 1100);
+      return;
+    }
     if (e.key === 'q' || e.key === 'Q') {
       if (engine.state.stage.paintedBackdrop) {
         hud.toast('Ângulo fixo no cenário ilustrado.', 1500);

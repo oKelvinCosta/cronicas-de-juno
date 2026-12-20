@@ -1,0 +1,1343 @@
+export type MusicTrack = 'title' | 'morning' | 'breezy' | 'sunset' | 'victory' | 'defeat';
+
+interface TrackSession {
+  id: number;
+  track: MusicTrack;
+  bus: GainNode;
+  sources: Set<AudioScheduledSourceNode>;
+  schedulerTimer: number | null;
+  ambientTimers: number[];
+  cleanupTimer: number | null;
+  stopped: boolean;
+}
+
+interface ChordDef {
+  root: number;
+  notes: number[];
+  bass?: number;
+}
+
+interface MelodyNote {
+  step: number;
+  midi: number;
+  durSteps: number;
+  gain?: number;
+}
+
+function midiToFreq(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+// Track musical definitions (MIDI note numbers).
+// title: F Lydian — serene sky harp arpeggios and warm floating pad.
+const TITLE_CHORDS: ChordDef[] = [
+  { root: 41, notes: [53, 60, 64, 67, 69] }, // Fmaj9
+  { root: 41, notes: [53, 62, 67, 71, 76] }, // G6/F (Lydian lift)
+  { root: 40, notes: [52, 59, 62, 67, 71] }, // Em7
+  { root: 45, notes: [57, 60, 64, 67, 71] }, // Am9
+  { root: 38, notes: [50, 57, 60, 64, 65] }, // Dm9
+  { root: 47, notes: [59, 62, 67, 69, 74] }, // Gadd9/B
+  { root: 48, notes: [55, 60, 64, 67, 71] }, // Cmaj7
+  { root: 41, notes: [53, 60, 64, 69, 71] }, // Fmaj7#11
+];
+
+const TITLE_BELLS: MelodyNote[] = [
+  { step: 2, midi: 81, durSteps: 6, gain: 0.032 },
+  { step: 11, midi: 83, durSteps: 5, gain: 0.03 },
+  { step: 20, midi: 79, durSteps: 6, gain: 0.028 },
+  { step: 28, midi: 76, durSteps: 4, gain: 0.026 },
+  { step: 34, midi: 81, durSteps: 6, gain: 0.032 },
+  { step: 42, midi: 86, durSteps: 6, gain: 0.028 },
+  { step: 50, midi: 84, durSteps: 6, gain: 0.03 },
+  { step: 58, midi: 83, durSteps: 6, gain: 0.034 },
+];
+
+// morning: G Major — sunlit plateau harp, lyrical flute lead, gentle breeze.
+const MORNING_CHORDS: ChordDef[] = [
+  { root: 43, notes: [55, 62, 66, 69, 71] }, // Gmaj9
+  { root: 42, notes: [54, 62, 66, 69, 74] }, // D/F#
+  { root: 40, notes: [52, 59, 62, 67, 71] }, // Em7
+  { root: 48, notes: [55, 60, 64, 67, 71] }, // Cmaj9
+  { root: 47, notes: [55, 59, 62, 67, 74] }, // G/B
+  { root: 45, notes: [57, 60, 64, 67, 71] }, // Am9
+  { root: 48, notes: [55, 60, 64, 67, 74] }, // Cmaj9
+  { root: 38, notes: [50, 57, 62, 66, 69] }, // D
+];
+
+const MORNING_FLUTE: MelodyNote[] = [
+  { step: 0, midi: 74, durSteps: 3, gain: 0.072 },
+  { step: 3, midi: 78, durSteps: 1, gain: 0.056 },
+  { step: 4, midi: 79, durSteps: 4, gain: 0.075 },
+  { step: 8, midi: 78, durSteps: 2, gain: 0.068 },
+  { step: 10, midi: 74, durSteps: 2, gain: 0.064 },
+  { step: 12, midi: 71, durSteps: 4, gain: 0.068 },
+  { step: 16, midi: 72, durSteps: 2, gain: 0.068 },
+  { step: 18, midi: 74, durSteps: 2, gain: 0.07 },
+  { step: 20, midi: 76, durSteps: 4, gain: 0.074 },
+  { step: 26, midi: 74, durSteps: 2, gain: 0.062 },
+  { step: 28, midi: 71, durSteps: 4, gain: 0.065 },
+  { step: 32, midi: 74, durSteps: 3, gain: 0.074 },
+  { step: 35, midi: 79, durSteps: 1, gain: 0.06 },
+  { step: 36, midi: 81, durSteps: 4, gain: 0.078 },
+  { step: 40, midi: 79, durSteps: 2, gain: 0.07 },
+  { step: 42, midi: 76, durSteps: 2, gain: 0.065 },
+  { step: 44, midi: 72, durSteps: 4, gain: 0.066 },
+  { step: 48, midi: 74, durSteps: 2, gain: 0.066 },
+  { step: 50, midi: 76, durSteps: 2, gain: 0.07 },
+  { step: 52, midi: 79, durSteps: 3, gain: 0.074 },
+  { step: 56, midi: 78, durSteps: 4, gain: 0.07 },
+  { step: 60, midi: 74, durSteps: 4, gain: 0.06 },
+];
+
+// breezy: D Dorian — mysterious plucked motif, airy pad, mountain wind, distant thunder.
+const BREEZY_CHORDS: ChordDef[] = [
+  { root: 38, notes: [50, 57, 60, 64, 65] }, // Dm9
+  { root: 38, notes: [50, 55, 59, 62, 67] }, // G/D
+  { root: 40, notes: [52, 55, 59, 62, 67] }, // Em7
+  { root: 41, notes: [53, 57, 60, 64, 69] }, // Fmaj7
+  { root: 38, notes: [50, 57, 60, 62, 65] }, // Dm7
+  { root: 45, notes: [57, 60, 64, 67, 69] }, // Am7
+  { root: 43, notes: [55, 59, 62, 64, 67] }, // G6
+  { root: 45, notes: [57, 62, 64, 67, 69] }, // Asus4/Am7
+];
+
+const BREEZY_MOTIF: MelodyNote[] = [
+  { step: 0, midi: 69, durSteps: 2, gain: 0.062 },
+  { step: 2, midi: 72, durSteps: 1, gain: 0.05 },
+  { step: 3, midi: 74, durSteps: 2, gain: 0.064 },
+  { step: 6, midi: 71, durSteps: 2, gain: 0.052 },
+  { step: 8, midi: 69, durSteps: 3, gain: 0.058 },
+  { step: 11, midi: 67, durSteps: 2, gain: 0.048 },
+  { step: 14, midi: 64, durSteps: 2, gain: 0.05 },
+  { step: 16, midi: 67, durSteps: 2, gain: 0.058 },
+  { step: 19, midi: 71, durSteps: 2, gain: 0.056 },
+  { step: 22, midi: 69, durSteps: 2, gain: 0.052 },
+  { step: 24, midi: 65, durSteps: 3, gain: 0.06 },
+  { step: 27, midi: 69, durSteps: 2, gain: 0.052 },
+  { step: 30, midi: 72, durSteps: 2, gain: 0.054 },
+  { step: 32, midi: 74, durSteps: 2, gain: 0.064 },
+  { step: 34, midi: 72, durSteps: 1, gain: 0.048 },
+  { step: 35, midi: 71, durSteps: 2, gain: 0.056 },
+  { step: 38, midi: 67, durSteps: 2, gain: 0.052 },
+  { step: 40, midi: 69, durSteps: 3, gain: 0.06 },
+  { step: 43, midi: 64, durSteps: 2, gain: 0.048 },
+  { step: 46, midi: 62, durSteps: 2, gain: 0.05 },
+  { step: 48, midi: 67, durSteps: 2, gain: 0.056 },
+  { step: 51, midi: 69, durSteps: 2, gain: 0.056 },
+  { step: 54, midi: 71, durSteps: 2, gain: 0.058 },
+  { step: 56, midi: 69, durSteps: 3, gain: 0.058 },
+  { step: 60, midi: 64, durSteps: 4, gain: 0.048 },
+];
+
+const BREEZY_FLUTE_ECHO: MelodyNote[] = [
+  { step: 12, midi: 76, durSteps: 5, gain: 0.038 },
+  { step: 28, midi: 74, durSteps: 5, gain: 0.035 },
+  { step: 44, midi: 79, durSteps: 5, gain: 0.036 },
+  { step: 58, midi: 76, durSteps: 6, gain: 0.034 },
+];
+
+// sunset: A Harmonic/Natural Minor — heroic driving arpeggio, choir/brass pad, pulse bass.
+const SUNSET_CHORDS: ChordDef[] = [
+  { root: 33, notes: [57, 60, 64, 69] }, // Am
+  { root: 29, notes: [53, 57, 60, 64] }, // Fmaj7
+  { root: 38, notes: [50, 53, 57, 60] }, // Dm7
+  { root: 40, notes: [52, 56, 59, 62] }, // E7 (harmonic minor pull)
+  { root: 33, notes: [57, 60, 64, 72] }, // Am
+  { root: 31, notes: [55, 59, 62, 67] }, // G
+  { root: 29, notes: [53, 57, 60, 64] }, // Fmaj7
+  { root: 40, notes: [52, 56, 59, 64] }, // E7
+];
+
+const SUNSET_LEAD: MelodyNote[] = [
+  { step: 0, midi: 69, durSteps: 6, gain: 0.068 },
+  { step: 6, midi: 72, durSteps: 2, gain: 0.062 },
+  { step: 8, midi: 71, durSteps: 4, gain: 0.064 },
+  { step: 12, midi: 69, durSteps: 4, gain: 0.06 },
+  { step: 16, midi: 72, durSteps: 6, gain: 0.072 },
+  { step: 22, midi: 74, durSteps: 2, gain: 0.066 },
+  { step: 24, midi: 76, durSteps: 4, gain: 0.076 },
+  { step: 28, midi: 71, durSteps: 4, gain: 0.068 }, // raised tension over E7
+  { step: 32, midi: 76, durSteps: 6, gain: 0.074 },
+  { step: 38, midi: 74, durSteps: 2, gain: 0.066 },
+  { step: 40, midi: 72, durSteps: 4, gain: 0.066 },
+  { step: 44, midi: 71, durSteps: 4, gain: 0.064 },
+  { step: 48, midi: 69, durSteps: 4, gain: 0.066 },
+  { step: 52, midi: 72, durSteps: 4, gain: 0.068 },
+  { step: 56, midi: 76, durSteps: 4, gain: 0.078 },
+  { step: 60, midi: 75, durSteps: 2, gain: 0.064 }, // dramatic chromatic approach
+  { step: 62, midi: 76, durSteps: 2, gain: 0.072 },
+];
+
+export class MusicEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private duckGain: GainNode | null = null;
+  private muteGain: GainNode | null = null;
+  private dryBus: GainNode | null = null;
+  private reverbSend: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private canPan = false;
+
+  public muted = false;
+  private volume = 0.55;
+  private currentTrack: MusicTrack | null = null;
+  private activeSession: TrackSession | null = null;
+  private sessionSeq = 0;
+
+  unlock(): void {
+    try {
+      if (!this.ctx) {
+        const AC =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.buildMasterGraph(this.ctx);
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx
+          .resume()
+          .then(() => {
+            if (this.currentTrack && !this.activeSession) {
+              this.startTrack(this.currentTrack);
+            }
+          })
+          .catch(() => {});
+      } else if (this.currentTrack && !this.activeSession) {
+        this.startTrack(this.currentTrack);
+      }
+    } catch {
+      // Gracefully stay silent if Web Audio is blocked or unsupported.
+    }
+  }
+
+  private buildMasterGraph(ctx: AudioContext): void {
+    this.canPan = typeof ctx.createStereoPanner === 'function';
+
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+    compressor.knee.setValueAtTime(22, ctx.currentTime);
+    compressor.ratio.setValueAtTime(4, ctx.currentTime);
+    compressor.attack.setValueAtTime(0.015, ctx.currentTime);
+    compressor.release.setValueAtTime(0.25, ctx.currentTime);
+
+    const muteGain = ctx.createGain();
+    muteGain.gain.setValueAtTime(this.muted ? 0.0001 : 1, ctx.currentTime);
+
+    const duckGain = ctx.createGain();
+    duckGain.gain.setValueAtTime(1, ctx.currentTime);
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(this.volume, ctx.currentTime);
+
+    const dryBus = ctx.createGain();
+    dryBus.gain.setValueAtTime(1, ctx.currentTime);
+
+    // Warm procedural stereo shimmer/feedback delay bus (reverb-like tail without convolver impulses).
+    const reverbSend = ctx.createGain();
+    reverbSend.gain.setValueAtTime(0.85, ctx.currentTime);
+
+    const preHP = ctx.createBiquadFilter();
+    preHP.type = 'highpass';
+    preHP.frequency.setValueAtTime(150, ctx.currentTime);
+
+    const preLP = ctx.createBiquadFilter();
+    preLP.type = 'lowpass';
+    preLP.frequency.setValueAtTime(2900, ctx.currentTime);
+
+    const delayL = ctx.createDelay(1.0);
+    delayL.delayTime.setValueAtTime(0.29, ctx.currentTime);
+
+    const delayR = ctx.createDelay(1.0);
+    delayR.delayTime.setValueAtTime(0.43, ctx.currentTime);
+
+    const delayC = ctx.createDelay(1.0);
+    delayC.delayTime.setValueAtTime(0.17, ctx.currentTime);
+
+    const dampL = ctx.createBiquadFilter();
+    dampL.type = 'lowpass';
+    dampL.frequency.setValueAtTime(2100, ctx.currentTime);
+
+    const dampR = ctx.createBiquadFilter();
+    dampR.type = 'lowpass';
+    dampR.frequency.setValueAtTime(1950, ctx.currentTime);
+
+    const fbLtoR = ctx.createGain();
+    fbLtoR.gain.setValueAtTime(0.4, ctx.currentTime);
+
+    const fbRtoL = ctx.createGain();
+    fbRtoL.gain.setValueAtTime(0.36, ctx.currentTime);
+
+    const fbC = ctx.createGain();
+    fbC.gain.setValueAtTime(0.22, ctx.currentTime);
+
+    const wetL = ctx.createGain();
+    wetL.gain.setValueAtTime(0.44, ctx.currentTime);
+
+    const wetR = ctx.createGain();
+    wetR.gain.setValueAtTime(0.44, ctx.currentTime);
+
+    const wetC = ctx.createGain();
+    wetC.gain.setValueAtTime(0.24, ctx.currentTime);
+
+    reverbSend.connect(preHP);
+    preHP.connect(preLP);
+
+    preLP.connect(delayL);
+    preLP.connect(delayR);
+    preLP.connect(delayC);
+
+    delayL.connect(dampL);
+    delayR.connect(dampR);
+
+    // Cross-fed stereo feedback for lush shimmering width
+    dampL.connect(fbLtoR);
+    fbLtoR.connect(delayR);
+
+    dampR.connect(fbRtoL);
+    fbRtoL.connect(delayL);
+
+    delayC.connect(fbC);
+    fbC.connect(delayC);
+
+    if (this.canPan) {
+      const panL = ctx.createStereoPanner();
+      panL.pan.setValueAtTime(-0.68, ctx.currentTime);
+      const panR = ctx.createStereoPanner();
+      panR.pan.setValueAtTime(0.68, ctx.currentTime);
+      dampL.connect(wetL);
+      wetL.connect(panL);
+      panL.connect(masterGain);
+      dampR.connect(wetR);
+      wetR.connect(panR);
+      panR.connect(masterGain);
+    } else {
+      dampL.connect(wetL);
+      wetL.connect(masterGain);
+      dampR.connect(wetR);
+      wetR.connect(masterGain);
+    }
+
+    delayC.connect(wetC);
+    wetC.connect(masterGain);
+
+    dryBus.connect(masterGain);
+    masterGain.connect(duckGain);
+    duckGain.connect(muteGain);
+    muteGain.connect(compressor);
+    compressor.connect(ctx.destination);
+
+    this.dryBus = dryBus;
+    this.reverbSend = reverbSend;
+    this.masterGain = masterGain;
+    this.duckGain = duckGain;
+    this.muteGain = muteGain;
+    this.noiseBuffer = this.createNoiseBuffer(ctx, 4.0);
+  }
+
+  private createNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
+    const length = Math.max(1, Math.floor(ctx.sampleRate * seconds));
+    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    // Gentle pink-tinted noise for natural wind and distant thunder.
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = clamp((b0 + b1 + b2 + white * 0.18) * 1.4, -1, 1);
+    }
+    // Crossfade the loop seam cleanly so continuous wind beds never click.
+    const fadeSamples = Math.min(2048, Math.floor(length / 8));
+    for (let i = 0; i < fadeSamples; i++) {
+      const t = i / fadeSamples;
+      const tail = data[length - fadeSamples + i];
+      data[i] = data[i] * t + tail * (1 - t);
+    }
+    return buf;
+  }
+
+  play(track: MusicTrack): void {
+    this.currentTrack = track;
+    if (!this.ctx) {
+      this.unlock();
+      if (!this.ctx) return;
+    }
+    if (this.ctx.state === 'closed') return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx
+        .resume()
+        .then(() => {
+          if (this.currentTrack === track && (!this.activeSession || this.activeSession.track !== track)) {
+            this.startTrack(track);
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+    if (this.activeSession && !this.activeSession.stopped && this.activeSession.track === track) {
+      return;
+    }
+    this.startTrack(track);
+  }
+
+  stop(): void {
+    this.currentTrack = null;
+    this.fadeOutSession(this.activeSession, 0.24);
+    this.activeSession = null;
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    if (!this.ctx || !this.muteGain || this.ctx.state === 'closed') return;
+    const now = this.ctx.currentTime;
+    this.muteGain.gain.cancelScheduledValues(now);
+    this.muteGain.gain.setValueAtTime(Math.max(0.0001, this.muteGain.gain.value), now);
+    this.muteGain.gain.exponentialRampToValueAtTime(m ? 0.0001 : 1, now + 0.06);
+  }
+
+  setVolume(v: number): void {
+    this.volume = clamp(v, 0, 1);
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    const now = this.ctx.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+    this.masterGain.gain.linearRampToValueAtTime(this.volume, now + 0.08);
+  }
+
+  duckFor(seconds: number, factor = 0.25): void {
+    if (!this.ctx || !this.duckGain || this.ctx.state === 'closed') return;
+    const dur = Math.max(0.15, seconds);
+    const target = clamp(factor, 0.02, 1);
+    const now = this.ctx.currentTime;
+    const param = this.duckGain.gain;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(Math.max(0.0001, param.value), now);
+    param.exponentialRampToValueAtTime(target, now + 0.08);
+    param.setValueAtTime(target, now + dur);
+    param.exponentialRampToValueAtTime(1, now + dur + 0.45);
+  }
+
+  getCurrentTrack(): MusicTrack | null {
+    return this.currentTrack;
+  }
+
+  private startTrack(track: MusicTrack): void {
+    if (!this.ctx || !this.dryBus || !this.reverbSend || this.ctx.state === 'closed') return;
+    if (this.activeSession) {
+      this.fadeOutSession(this.activeSession, 0.35);
+      this.activeSession = null;
+    }
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.linearRampToValueAtTime(1, now + (track === 'victory' ? 0.08 : 0.45));
+
+    const send = ctx.createGain();
+    send.gain.setValueAtTime(track === 'sunset' ? 0.34 : 0.52, now);
+
+    bus.connect(this.dryBus);
+    bus.connect(send);
+    send.connect(this.reverbSend);
+
+    const session: TrackSession = {
+      id: ++this.sessionSeq,
+      track,
+      bus,
+      sources: new Set(),
+      schedulerTimer: null,
+      ambientTimers: [],
+      cleanupTimer: null,
+      stopped: false,
+    };
+    this.activeSession = session;
+
+    switch (track) {
+      case 'title':
+        this.runTitle(session);
+        break;
+      case 'morning':
+        this.runMorning(session);
+        break;
+      case 'breezy':
+        this.runBreezy(session);
+        break;
+      case 'sunset':
+        this.runSunset(session);
+        break;
+      case 'victory':
+        this.runVictory(session);
+        break;
+      case 'defeat':
+        this.runDefeat(session);
+        break;
+    }
+  }
+
+  private fadeOutSession(session: TrackSession | null, fadeSec: number): void {
+    if (!session || session.stopped) return;
+    session.stopped = true;
+    if (session.schedulerTimer !== null) {
+      window.clearInterval(session.schedulerTimer);
+      session.schedulerTimer = null;
+    }
+    for (const timer of session.ambientTimers) {
+      window.clearTimeout(timer);
+    }
+    session.ambientTimers.length = 0;
+
+    if (!this.ctx || this.ctx.state === 'closed') {
+      session.sources.clear();
+      return;
+    }
+
+    const now = this.ctx.currentTime;
+    try {
+      session.bus.gain.cancelScheduledValues(now);
+      session.bus.gain.setValueAtTime(Math.max(0.0001, session.bus.gain.value), now);
+      session.bus.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+    } catch {
+      // Ignore audio param errors on closing contexts.
+    }
+
+    session.cleanupTimer = window.setTimeout(() => {
+      for (const src of session.sources) {
+        try {
+          src.stop();
+        } catch {
+          // Already stopped.
+        }
+        try {
+          src.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      }
+      session.sources.clear();
+      try {
+        session.bus.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+      session.cleanupTimer = null;
+    }, Math.ceil((fadeSec + 0.08) * 1000));
+  }
+
+  private isSessionActive(session: TrackSession): boolean {
+    return !session.stopped && this.activeSession === session && !!this.ctx && this.ctx.state === 'running';
+  }
+
+  private trackSource(session: TrackSession, src: AudioScheduledSourceNode): void {
+    session.sources.add(src);
+    src.onended = () => {
+      session.sources.delete(src);
+      try {
+        src.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    };
+  }
+
+  private connectWithPan(session: TrackSession, node: AudioNode, pan = 0): AudioNode {
+    if (!this.ctx || !this.canPan || pan === 0) {
+      node.connect(session.bus);
+      return node;
+    }
+    const panner = this.ctx.createStereoPanner();
+    panner.pan.setValueAtTime(clamp(pan, -1, 1), this.ctx.currentTime);
+    node.connect(panner);
+    panner.connect(session.bus);
+    return panner;
+  }
+
+  private startLookahead(
+    session: TrackSession,
+    stepDur: number,
+    totalSteps: number,
+    onStep: (step: number, time: number) => void
+  ): void {
+    if (!this.ctx) return;
+    let step = 0;
+    let nextTime = this.ctx.currentTime + 0.06;
+    const lookahead = 0.28;
+
+    const tick = (): void => {
+      if (!this.isSessionActive(session) || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      // Avoid burst-scheduling stale notes after background tab throttling.
+      if (nextTime < now - 0.15) {
+        nextTime = now + 0.05;
+      }
+      while (nextTime < now + lookahead) {
+        onStep(step, nextTime);
+        step = (step + 1) % totalSteps;
+        nextTime += stepDur;
+      }
+    };
+
+    tick();
+    session.schedulerTimer = window.setInterval(tick, 90);
+  }
+
+  // --- Instruments ---
+
+  private playHarp(
+    session: TrackSession,
+    midi: number,
+    time: number,
+    dur: number,
+    peak = 0.065,
+    pan = 0
+  ): void {
+    if (!this.ctx || session.stopped) return;
+    const ctx = this.ctx;
+    const freq = midiToFreq(midi);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, time);
+
+    const harm = ctx.createOscillator();
+    harm.type = 'sine';
+    harm.frequency.setValueAtTime(freq * 2, time);
+
+    const harmGain = ctx.createGain();
+    harmGain.gain.setValueAtTime(0.24, time);
+    harmGain.gain.exponentialRampToValueAtTime(0.01, time + Math.min(dur * 0.45, 0.55));
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(Math.min(5200, freq * 6.5), time);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 1.6), time + dur * 0.85);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, time);
+    env.gain.linearRampToValueAtTime(peak, time + 0.012);
+    env.gain.exponentialRampToValueAtTime(peak * 0.32, time + Math.min(0.28, dur * 0.4));
+    env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(lp);
+    harm.connect(harmGain);
+    harmGain.connect(lp);
+    lp.connect(env);
+    this.connectWithPan(session, env, pan);
+
+    this.trackSource(session, osc);
+    this.trackSource(session, harm);
+    osc.start(time);
+    harm.start(time);
+    osc.stop(time + dur + 0.06);
+    harm.stop(time + dur + 0.06);
+  }
+
+  private playPadChord(
+    session: TrackSession,
+    notes: number[],
+    time: number,
+    dur: number,
+    peak = 0.032,
+    bright = 720,
+    attack = 0.55,
+    choir = false
+  ): void {
+    if (!this.ctx || session.stopped) return;
+    const ctx = this.ctx;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.setValueAtTime(choir ? 1.8 : 0.7, time);
+    lp.frequency.setValueAtTime(Math.max(240, bright * 0.65), time);
+    lp.frequency.linearRampToValueAtTime(bright, time + Math.min(dur * 0.45, 1.4));
+    lp.frequency.linearRampToValueAtTime(Math.max(240, bright * 0.72), time + dur);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, time);
+    env.gain.linearRampToValueAtTime(peak, time + Math.min(attack, dur * 0.4));
+    env.gain.setValueAtTime(peak * 0.9, time + Math.max(attack, dur * 0.65));
+    env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.25);
+
+    lp.connect(env);
+    env.connect(session.bus);
+
+    notes.forEach((midi, idx) => {
+      const freq = midiToFreq(midi);
+      const detunes = choir ? [-8, 8] : [-4, 4];
+      for (const detune of detunes) {
+        const osc = ctx.createOscillator();
+        osc.type = choir ? 'sawtooth' : idx === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, time);
+        osc.detune.setValueAtTime(detune, time);
+
+        const voiceGain = ctx.createGain();
+        voiceGain.gain.setValueAtTime(1 / (notes.length * 1.6), time);
+        osc.connect(voiceGain);
+        voiceGain.connect(lp);
+
+        this.trackSource(session, osc);
+        osc.start(time);
+        osc.stop(time + dur + 0.35);
+      }
+    });
+  }
+
+  private playFlute(
+    session: TrackSession,
+    midi: number,
+    time: number,
+    dur: number,
+    peak = 0.068,
+    pan = 0.08
+  ): void {
+    if (!this.ctx || session.stopped) return;
+    const ctx = this.ctx;
+    const freq = midiToFreq(midi);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq * 0.992, time);
+    osc.frequency.exponentialRampToValueAtTime(freq, time + 0.045);
+
+    const air = ctx.createOscillator();
+    air.type = 'sine';
+    air.frequency.setValueAtTime(freq, time);
+
+    const airGain = ctx.createGain();
+    airGain.gain.setValueAtTime(0.42, time);
+
+    // Subtle delayed vibrato
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(5.1, time);
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.setValueAtTime(0.0001, time);
+    lfoGain.gain.linearRampToValueAtTime(Math.min(7, freq * 0.008), time + Math.min(0.28, dur * 0.5));
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+    lfoGain.connect(air.frequency);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(Math.min(2600, freq * 3.1), time);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, time);
+    env.gain.linearRampToValueAtTime(peak, time + 0.065);
+    env.gain.setValueAtTime(peak * 0.85, time + Math.max(0.08, dur * 0.72));
+    env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.08);
+
+    osc.connect(lp);
+    air.connect(airGain);
+    airGain.connect(lp);
+    lp.connect(env);
+    this.connectWithPan(session, env, pan);
+
+    // Soft breath puff at note onset
+    if (this.noiseBuffer) {
+      const puff = ctx.createBufferSource();
+      puff.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(Math.min(3200, freq * 2.2), time);
+      bp.Q.setValueAtTime(3.2, time);
+      const pg = ctx.createGain();
+      pg.gain.setValueAtTime(0.0001, time);
+      pg.gain.linearRampToValueAtTime(peak * 0.22, time + 0.02);
+      pg.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
+      puff.connect(bp);
+      bp.connect(pg);
+      this.connectWithPan(session, pg, pan);
+      this.trackSource(session, puff);
+      puff.start(time, Math.random() * 2.0, 0.11);
+    }
+
+    this.trackSource(session, osc);
+    this.trackSource(session, air);
+    this.trackSource(session, lfo);
+    osc.start(time);
+    air.start(time);
+    lfo.start(time);
+    osc.stop(time + dur + 0.14);
+    air.stop(time + dur + 0.14);
+    lfo.stop(time + dur + 0.14);
+  }
+
+  private playBell(
+    session: TrackSession,
+    midi: number,
+    time: number,
+    dur: number,
+    peak = 0.036,
+    pan = 0
+  ): void {
+    if (!this.ctx || session.stopped) return;
+    const ctx = this.ctx;
+    const freq = midiToFreq(midi);
+
+    const f1 = ctx.createOscillator();
+    f1.type = 'sine';
+    f1.frequency.setValueAtTime(freq, time);
+
+    const f2 = ctx.createOscillator();
+    f2.type = 'sine';
+    f2.frequency.setValueAtTime(freq * 2.0, time);
+
+    const g1 = ctx.createGain();
+    g1.gain.setValueAtTime(0.0001, time);
+    g1.gain.linearRampToValueAtTime(peak, time + 0.008);
+    g1.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, time);
+    g2.gain.linearRampToValueAtTime(peak * 0.28, time + 0.006);
+    g2.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.45);
+
+    f1.connect(g1);
+    f2.connect(g2);
+    this.connectWithPan(session, g1, pan);
+    this.connectWithPan(session, g2, pan);
+
+    this.trackSource(session, f1);
+    this.trackSource(session, f2);
+    f1.start(time);
+    f2.start(time);
+    f1.stop(time + dur + 0.06);
+    f2.stop(time + dur + 0.06);
+  }
+
+  private playPluck(
+    session: TrackSession,
+    midi: number,
+    time: number,
+    dur: number,
+    peak = 0.056,
+    pan = 0,
+    bright = 2400
+  ): void {
+    if (!this.ctx || session.stopped) return;
+    const ctx = this.ctx;
+    const freq = midiToFreq(midi);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, time);
+
+    const sub = ctx.createOscillator();
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(freq, time);
+
+    const subG = ctx.createGain();
+    subG.gain.setValueAtTime(0.6, time);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.setValueAtTime(1.4, time);
+    lp.frequency.setValueAtTime(Math.min(4800, bright), time);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(240, freq * 1.25), time + dur * 0.72);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, time);
+    env.gain.linearRampToValueAtTime(peak, time + 0.007);
+    env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(lp);
+    sub.connect(subG);
+    subG.connect(lp);
+    lp.connect(env);
+    this.connectWithPan(session, env, pan);
+
+    this.trackSource(session, osc);
+    this.trackSource(session, sub);
+    osc.start(time);
+    sub.start(time);
+    osc.stop(time + dur + 0.05);
+    sub.stop(time + dur + 0.05);
+  }
+
+  private playBass(
+    session: TrackSession,
+    midi: number,
+    time: number,
+    dur: number,
+    peak = 0.075,
+    punch = false
+  ): void {
+    if (!this.ctx || session.stopped) return;
+    const ctx = this.ctx;
+    const freq = midiToFreq(midi);
+
+    const osc = ctx.createOscillator();
+    osc.type = punch ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(freq, time);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(punch ? 620 : 280, time);
+    if (punch) {
+      lp.frequency.exponentialRampToValueAtTime(190, time + dur * 0.85);
+    }
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, time);
+    env.gain.linearRampToValueAtTime(peak, time + 0.015);
+    env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+    osc.connect(lp);
+    lp.connect(env);
+    env.connect(session.bus);
+
+    this.trackSource(session, osc);
+    osc.start(time);
+    osc.stop(time + dur + 0.06);
+  }
+
+  private playBrassLead(
+    session: TrackSession,
+    midi: number,
+    time: number,
+    dur: number,
+    peak = 0.068,
+    pan = 0
+  ): void {
+    if (!this.ctx || session.stopped) return;
+    const ctx = this.ctx;
+    const freq = midiToFreq(midi);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.setValueAtTime(1.5, time);
+    lp.frequency.setValueAtTime(Math.max(520, freq * 1.4), time);
+    lp.frequency.linearRampToValueAtTime(Math.min(3400, freq * 4.2), time + 0.09);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(460, freq * 1.9), time + dur);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, time);
+    env.gain.linearRampToValueAtTime(peak, time + 0.055);
+    env.gain.setValueAtTime(peak * 0.84, time + Math.max(0.08, dur * 0.72));
+    env.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.09);
+
+    lp.connect(env);
+    this.connectWithPan(session, env, pan);
+
+    for (const detune of [-6, 6]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, time);
+      osc.detune.setValueAtTime(detune, time);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.45, time);
+      osc.connect(g);
+      g.connect(lp);
+      this.trackSource(session, osc);
+      osc.start(time);
+      osc.stop(time + dur + 0.14);
+    }
+  }
+
+  private playDrum(session: TrackSession, time: number, kind: 'kick' | 'brush', peak = 0.08): void {
+    if (!this.ctx || session.stopped) return;
+    const ctx = this.ctx;
+    if (kind === 'kick') {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(118, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.19);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(peak, time + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.24);
+      osc.connect(g);
+      g.connect(session.bus);
+      this.trackSource(session, osc);
+      osc.start(time);
+      osc.stop(time + 0.26);
+    } else if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1600, time);
+      bp.Q.setValueAtTime(1.1, time);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(peak, time + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(session.bus);
+      this.trackSource(session, src);
+      src.start(time, Math.random() * 2.5, 0.13);
+    }
+  }
+
+  private startWindBed(session: TrackSession, baseGain: number, freqLow: number, freqHigh: number, pan = 0): void {
+    if (!this.ctx || !this.noiseBuffer || session.stopped) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime((freqLow + freqHigh) * 0.5, now);
+    bp.Q.setValueAtTime(1.8, now);
+
+    const sway = ctx.createOscillator();
+    sway.type = 'sine';
+    sway.frequency.setValueAtTime(0.11 + Math.random() * 0.06, now);
+    const swayAmt = ctx.createGain();
+    swayAmt.gain.setValueAtTime((freqHigh - freqLow) * 0.5, now);
+    sway.connect(swayAmt);
+    swayAmt.connect(bp.frequency);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(baseGain, now + 1.8);
+
+    // Gentle volume breathing on the wind
+    const breath = ctx.createOscillator();
+    breath.type = 'sine';
+    breath.frequency.setValueAtTime(0.075 + Math.random() * 0.04, now);
+    const breathAmt = ctx.createGain();
+    breathAmt.gain.setValueAtTime(baseGain * 0.42, now);
+    breath.connect(breathAmt);
+    breathAmt.connect(env.gain);
+
+    src.connect(bp);
+    bp.connect(env);
+    this.connectWithPan(session, env, pan);
+
+    this.trackSource(session, src);
+    this.trackSource(session, sway);
+    this.trackSource(session, breath);
+    src.start(now, Math.random() * 2.5);
+    sway.start(now);
+    breath.start(now);
+  }
+
+  private scheduleDistantThunder(session: TrackSession): void {
+    const scheduleNext = (): void => {
+      const waitMs = 13500 + Math.random() * 11000;
+      const timer = window.setTimeout(() => {
+        if (!this.isSessionActive(session) || !this.ctx || !this.noiseBuffer) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const dur = 3.8 + Math.random() * 1.6;
+        const pan = (Math.random() - 0.5) * 0.9;
+
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(210, now);
+        lp.frequency.exponentialRampToValueAtTime(72, now + dur);
+
+        const sub = ctx.createOscillator();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(54 + Math.random() * 10, now);
+        sub.frequency.exponentialRampToValueAtTime(34, now + dur * 0.9);
+
+        const subG = ctx.createGain();
+        subG.gain.setValueAtTime(0.0001, now);
+        subG.gain.linearRampToValueAtTime(0.036, now + 0.55);
+        subG.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.075, now + 0.48);
+        g.gain.linearRampToValueAtTime(0.032, now + 1.35);
+        g.gain.linearRampToValueAtTime(0.052, now + 1.9);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        src.connect(lp);
+        lp.connect(g);
+        sub.connect(subG);
+        this.connectWithPan(session, g, pan);
+        this.connectWithPan(session, subG, pan);
+
+        this.trackSource(session, src);
+        this.trackSource(session, sub);
+        src.start(now, Math.random() * 1.5, dur + 0.1);
+        sub.start(now);
+        sub.stop(now + dur + 0.1);
+
+        scheduleNext();
+      }, waitMs);
+      session.ambientTimers.push(timer);
+    };
+    scheduleNext();
+  }
+
+  // --- Track Composers ---
+
+  private runTitle(session: TrackSession): void {
+    // 76 BPM, 8th-note steps (8 per bar, 64 total).
+    const stepDur = 60 / 76 / 2;
+    const barDur = stepDur * 8;
+    const arpPattern = [0, 2, 1, 3, 4, 2, 3, 1];
+
+    this.startWindBed(session, 0.012, 320, 680, 0);
+
+    this.startLookahead(session, stepDur, 64, (step, time) => {
+      const bar = Math.floor(step / 8);
+      const beat = step % 8;
+      const chord = TITLE_CHORDS[bar];
+
+      if (beat === 0) {
+        this.playPadChord(session, chord.notes.slice(0, 4), time, barDur * 1.08, 0.052, 680, 0.72, false);
+        this.playBass(session, chord.root, time, barDur * 0.92, 0.058, false);
+      }
+
+      const noteIdx = arpPattern[beat] % chord.notes.length;
+      const midi = chord.notes[noteIdx] + (beat === 4 ? 12 : 0);
+      const pan = (noteIdx - 2) * 0.24;
+      const vel = beat === 0 ? 0.068 : beat === 4 ? 0.062 : 0.046;
+      this.playHarp(session, midi, time, stepDur * 3.8, vel, pan);
+
+      const bell = TITLE_BELLS.find((n) => n.step === step);
+      if (bell) {
+        this.playBell(session, bell.midi, time, bell.durSteps * stepDur * 1.2, bell.gain ?? 0.03, (bar % 2 ? 0.35 : -0.35));
+      }
+    });
+  }
+
+  private runMorning(session: TrackSession): void {
+    // 96 BPM, 8th-note steps (8 per bar, 64 total).
+    const stepDur = 60 / 96 / 2;
+    const barDur = stepDur * 8;
+    const arpPattern = [0, 1, 2, 4, 3, 2, 1, 2];
+
+    this.startWindBed(session, 0.022, 380, 920, -0.2);
+
+    this.startLookahead(session, stepDur, 64, (step, time) => {
+      const bar = Math.floor(step / 8);
+      const beat = step % 8;
+      const chord = MORNING_CHORDS[bar];
+
+      if (beat === 0) {
+        this.playPadChord(session, chord.notes.slice(0, 4), time, barDur * 1.04, 0.034, 860, 0.48, false);
+        this.playBass(session, chord.root, time, stepDur * 3.6, 0.065, false);
+      } else if (beat === 4) {
+        this.playBass(session, chord.root + 7, time, stepDur * 3.2, 0.044, false);
+      }
+
+      const idx = arpPattern[beat] % chord.notes.length;
+      const midi = chord.notes[idx] + (beat === 3 || beat === 7 ? 12 : 0);
+      const pan = -0.32 + idx * 0.16;
+      const vel = beat === 0 ? 0.06 : beat === 4 ? 0.052 : 0.04;
+      this.playHarp(session, midi, time, stepDur * 3.1, vel, pan);
+
+      const lead = MORNING_FLUTE.find((n) => n.step === step);
+      if (lead) {
+        this.playFlute(session, lead.midi, time, lead.durSteps * stepDur * 0.96, lead.gain ?? 0.07, 0.1);
+      }
+    });
+  }
+
+  private runBreezy(session: TrackSession): void {
+    // 88 BPM, 8th-note steps (8 per bar, 64 total).
+    const stepDur = 60 / 88 / 2;
+    const barDur = stepDur * 8;
+
+    this.startWindBed(session, 0.042, 240, 780, -0.35);
+    this.startWindBed(session, 0.024, 620, 1420, 0.35);
+    this.scheduleDistantThunder(session);
+
+    this.startLookahead(session, stepDur, 64, (step, time) => {
+      const bar = Math.floor(step / 8);
+      const beat = step % 8;
+      const chord = BREEZY_CHORDS[bar];
+
+      if (beat === 0) {
+        this.playPadChord(session, chord.notes.slice(0, 4), time, barDur * 1.12, 0.04, 610, 0.68, false);
+        this.playBass(session, chord.root, time, barDur * 0.88, 0.062, false);
+      }
+
+      const motif = BREEZY_MOTIF.find((n) => n.step === step);
+      if (motif) {
+        this.playPluck(
+          session,
+          motif.midi,
+          time,
+          motif.durSteps * stepDur * 1.45,
+          motif.gain ?? 0.056,
+          (step % 4 - 1.5) * 0.22,
+          2300
+        );
+      } else if (beat === 4) {
+        // Soft echoing harp undertone to keep the mystery drifting forward.
+        const tone = chord.notes[1] + 12;
+        this.playHarp(session, tone, time, stepDur * 4.0, 0.028, 0.26);
+      }
+
+      const echo = BREEZY_FLUTE_ECHO.find((n) => n.step === step);
+      if (echo) {
+        this.playFlute(session, echo.midi, time, echo.durSteps * stepDur * 1.05, echo.gain ?? 0.036, -0.22);
+      }
+    });
+  }
+
+  private runSunset(session: TrackSession): void {
+    // 118 BPM, 8th-note steps (8 per bar, 64 total).
+    const stepDur = 60 / 118 / 2;
+    const barDur = stepDur * 8;
+    const arpPattern = [0, 2, 1, 3, 2, 0, 3, 2];
+
+    this.startWindBed(session, 0.015, 220, 560, 0);
+
+    this.startLookahead(session, stepDur, 64, (step, time) => {
+      const bar = Math.floor(step / 8);
+      const beat = step % 8;
+      const chord = SUNSET_CHORDS[bar];
+
+      if (beat === 0) {
+        this.playPadChord(
+          session,
+          chord.notes,
+          time,
+          barDur * 1.02,
+          bar === 3 || bar === 7 ? 0.062 : 0.05,
+          bar === 3 || bar === 7 ? 1280 : 960,
+          0.32,
+          true
+        );
+      }
+
+      // Driving pulse bass (octave-alternating heroic energy)
+      const bassOct = beat % 2 === 1 ? 12 : 0;
+      const bassGain = beat === 0 || beat === 4 ? 0.095 : 0.062;
+      this.playBass(session, chord.root + bassOct, time, stepDur * 0.88, bassGain, true);
+
+      // Tactical driving arpeggio
+      const arpIdx = arpPattern[beat] % chord.notes.length;
+      const arpMidi = chord.notes[arpIdx] + (beat === 3 || beat === 6 ? 12 : 0);
+      const arpAccent = beat === 0 || beat === 3 || beat === 6 ? 0.054 : 0.036;
+      this.playPluck(session, arpMidi, time, stepDur * 1.65, arpAccent, (arpIdx - 1.5) * 0.28, 3100);
+
+      // Subtle orchestral pulse percussion
+      if (beat === 0 || beat === 4 || (bar % 2 === 1 && beat === 6)) {
+        this.playDrum(session, time, 'kick', beat === 0 ? 0.095 : 0.062);
+      }
+      if (beat === 2 || beat === 6) {
+        this.playDrum(session, time, 'brush', 0.034);
+      }
+
+      // Soaring heroic brass-like theme
+      const lead = SUNSET_LEAD.find((n) => n.step === step);
+      if (lead) {
+        this.playBrassLead(session, lead.midi, time, lead.durSteps * stepDur * 0.94, lead.gain ?? 0.068, 0.04);
+      }
+    });
+  }
+
+  private runVictory(session: TrackSession): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime + 0.04;
+
+    // Uplifting herald fanfare progression (F major -> Lydian glow)
+    const fanfareEvents: Array<{ t: number; notes: number[]; dur: number; peak: number }> = [
+      { t: 0.0, notes: [60, 65, 69], dur: 0.22, peak: 0.062 },
+      { t: 0.16, notes: [65, 69, 72], dur: 0.24, peak: 0.068 },
+      { t: 0.34, notes: [69, 72, 77], dur: 0.52, peak: 0.074 }, // F
+      { t: 0.88, notes: [62, 65, 70, 74], dur: 0.42, peak: 0.066 }, // Bb
+      { t: 1.28, notes: [64, 67, 72, 76], dur: 0.48, peak: 0.07 }, // C
+      { t: 1.78, notes: [62, 65, 69, 74], dur: 0.46, peak: 0.068 }, // Dm7
+      { t: 2.24, notes: [62, 67, 70, 74], dur: 0.44, peak: 0.068 }, // Gm7/Bb feel
+      { t: 2.68, notes: [64, 67, 72, 79], dur: 0.56, peak: 0.072 }, // Csus/C
+      { t: 3.24, notes: [53, 60, 65, 69, 76, 77], dur: 4.8, peak: 0.078 }, // Radiant Fmaj9 bloom
+    ];
+
+    for (const ev of fanfareEvents) {
+      this.playPadChord(session, ev.notes, now + ev.t, ev.dur, ev.peak, 1650, 0.06, ev.t < 3.2);
+      if (ev.t === 0.34 || ev.t === 3.24) {
+        this.playDrum(session, now + ev.t, 'kick', 0.085);
+      }
+      if (ev.t >= 0.34) {
+        const top = ev.notes[ev.notes.length - 1];
+        this.playBrassLead(session, top, now + ev.t, Math.min(ev.dur, 1.4), 0.058, 0.06);
+      }
+    }
+
+    // Sparkling ascending harp glissando settling into the radiant chord
+    const gliss = [53, 60, 64, 65, 69, 72, 76, 77, 81, 84];
+    gliss.forEach((midi, i) => {
+      this.playHarp(session, midi, now + 3.26 + i * 0.075, 2.2, 0.052, (i / gliss.length - 0.5) * 0.8);
+    });
+
+    // After the fanfare, settle peacefully into a calm shimmering F Lydian pad loop.
+    const settleTimer = window.setTimeout(() => {
+      if (!this.isSessionActive(session) || !this.ctx) return;
+      const chords: ChordDef[] = [
+        { root: 41, notes: [53, 60, 64, 69, 72] }, // Fmaj9
+        { root: 41, notes: [53, 62, 67, 71, 76] }, // G6/F
+        { root: 48, notes: [55, 60, 64, 67, 71] }, // Cmaj7
+        { root: 41, notes: [53, 60, 64, 69, 71] }, // Fmaj7#11
+      ];
+      this.startLookahead(session, 1.25, 16, (step, time) => {
+        const bar = Math.floor(step / 4);
+        const beat = step % 4;
+        const chord = chords[bar];
+        if (beat === 0) {
+          this.playPadChord(session, chord.notes.slice(0, 4), time, 5.4, 0.044, 760, 0.9, false);
+          this.playBass(session, chord.root, time, 4.6, 0.045, false);
+        }
+        const tone = chord.notes[(beat + bar) % chord.notes.length] + 12;
+        this.playBell(session, tone, time + 0.12, 2.4, 0.024, (beat % 2 === 0 ? -0.35 : 0.35));
+      });
+    }, 5200);
+    session.ambientTimers.push(settleTimer);
+  }
+
+  private runDefeat(session: TrackSession): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime + 0.06;
+
+    this.startWindBed(session, 0.02, 180, 460, 0);
+
+    // Somber descending lament in D minor.
+    const progression: Array<{ t: number; notes: number[]; bass: number; top: number; dur: number }> = [
+      { t: 0.0, notes: [50, 53, 57, 62], bass: 38, top: 74, dur: 2.3 }, // Dm
+      { t: 2.1, notes: [48, 53, 57, 60], bass: 36, top: 72, dur: 2.3 }, // Dm/C
+      { t: 4.2, notes: [46, 53, 57, 62], bass: 34, top: 70, dur: 2.3 }, // Bbmaj7
+      { t: 6.3, notes: [45, 52, 57, 62], bass: 33, top: 69, dur: 2.1 }, // A7sus4
+      { t: 8.2, notes: [45, 52, 55, 61], bass: 33, top: 67, dur: 2.1 }, // A7
+      { t: 10.1, notes: [43, 50, 53, 58], bass: 31, top: 65, dur: 2.3 }, // Gm7
+      { t: 12.2, notes: [40, 50, 55, 58], bass: 28, top: 64, dur: 2.2 }, // Em7b5
+      { t: 14.2, notes: [50, 53, 57, 64], bass: 38, top: 62, dur: 5.5 }, // Dm9
+    ];
+
+    progression.forEach((ev, idx) => {
+      this.playPadChord(session, ev.notes, now + ev.t, ev.dur, 0.048, 490, 0.52, false);
+      this.playBass(session, ev.bass, now + ev.t, ev.dur * 0.92, 0.06, false);
+      this.playFlute(session, ev.top, now + ev.t + 0.14, ev.dur * 0.85, 0.052, idx % 2 === 0 ? -0.15 : 0.15);
+      this.playHarp(session, ev.notes[2] + 12, now + ev.t + 0.55, 2.4, 0.032, 0.25);
+    });
+
+    // Settle quietly into a hushed open fifth drone with sparse falling drops.
+    const settleTimer = window.setTimeout(() => {
+      if (!this.isSessionActive(session)) return;
+      this.startLookahead(session, 2.6, 8, (step, time) => {
+        if (step === 0 || step === 4) {
+          this.playPadChord(session, [50, 57, 62], time, 10.8, 0.03, 380, 1.4, false);
+          this.playBass(session, 38, time, 9.6, 0.042, false);
+        }
+        const drops = [69, 65, 64, 62];
+        if (step % 2 === 0) {
+          this.playHarp(session, drops[(step / 2) % drops.length], time + 0.4, 3.0, 0.024, (step % 4 === 0 ? -0.25 : 0.25));
+        }
+      });
+    }, 18200);
+    session.ambientTimers.push(settleTimer);
+  }
+}

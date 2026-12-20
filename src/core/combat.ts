@@ -54,6 +54,15 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
     // Active skills available during combat are only those unlocked (Lv >= 1)
     const activeSkills = s.skills.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
 
+    // Ultimate fallback by hero id so saved/custom stages always get their signature Fury art
+    const defaultUltMap: Record<string, string> = {
+      h1: 'egide_aurora',
+      h2: 'tempestade_plumas',
+      h3: 'halito_sol',
+    };
+    const ultimateId = s.ultimateId ?? (s.team === 'hero' ? defaultUltMap[s.id] : undefined);
+    if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
+
     const spawnTile = resolveStageTile(stage, s.x, s.y, s.layerId);
     const resolvedLayerId = spawnTile?.layerId || undefined;
 
@@ -84,6 +93,7 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
       aiRole: s.team === 'hero' ? (heroProg?.aiRole ?? DEFAULT_HERO_AI_ROLES[s.id] ?? 'tactical') : undefined,
       skills: activeSkills,
       passiveId: s.passiveId,
+      ultimateId,
       skillLevels,
       alive: true,
       falling: false,
@@ -108,12 +118,31 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
     fallKills: 0,
     collisionDamageTotal: 0,
     barrelExplosions: 0,
+    fury: 35, // Start demo at 35% so 2-3 bold tactical plays unlock the first Ultimate!
+    ultimatesUsed: 0,
+    backstabsCount: 0,
     xpEarnedThisBattle: {},
     levelsGainedThisBattle: {},
     undoStack: [],
     ended: false,
     winner: null,
   };
+}
+
+function addFury(state: GameState, amount: number, events: CombatEvent[], reason?: string): void {
+  if (amount <= 0 || state.ended) return;
+  const prev = state.fury;
+  state.fury = Math.min(100, prev + Math.round(amount));
+  const delta = state.fury - prev;
+  if (delta > 0) {
+    events.push({
+      type: 'fury',
+      amount: delta,
+      total: state.fury,
+      ready: prev < 100 && state.fury >= 100,
+      reason,
+    });
+  }
 }
 
 function grantXp(
@@ -187,6 +216,10 @@ function applyDamage(
     color,
     tag,
   });
+
+  if (dmg > 0 && target.team === 'hero') {
+    addFury(state, 7, events, 'dano');
+  }
 
   if (target.hp <= 0) {
     target.alive = false;
@@ -374,6 +407,7 @@ function triggerBarrelExplosion(
   state.barrelExplosions++;
   events.push({ type: 'barrel-explode', at: { ...originRef } });
   events.push({ type: 'prop-destroy', at: { ...originRef }, prop: 'barrel-explosive' });
+  if (sourceTeam === 'hero') addFury(state, 15, events, 'barril');
   if (caster && sourceTeam === 'hero') grantXp(state, caster, 18, events, save);
 
   const blast: TileRef[] = [originRef];
@@ -434,6 +468,9 @@ export function applyKnockback(
     state.fallKills++;
     events.push({ type: 'ringout', unitId: target.id, at: { ...pv.to } });
     events.push({ type: 'death', unitId: target.id, at: { ...pv.to }, ringout: true });
+    if (sourceTeam === 'hero' && target.team === 'enemy') {
+      addFury(state, 28, events, 'ringout');
+    }
     if (caster && sourceTeam === 'hero' && target.team === 'enemy') {
       grantXp(state, caster, target.isBoss ? 90 : 65, events, save);
     }
@@ -480,7 +517,10 @@ export function applyKnockback(
       applyDamage(state, blocker, pv.collisionDmg, '#fde047', events, 'COLISÃO', caster, save);
       state.collisionDamageTotal += pv.collisionDmg;
     }
-    if (caster && sourceTeam === 'hero') grantXp(state, caster, 12, events, save);
+    if (caster && sourceTeam === 'hero') {
+      addFury(state, 12, events, 'colisao');
+      grantXp(state, caster, 12, events, save);
+    }
     return false;
   }
 
@@ -507,7 +547,10 @@ export function applyKnockback(
         events.push({ type: 'prop-destroy', at: { ...pv.to }, prop: pv.propType });
       }
     }
-    if (caster && sourceTeam === 'hero') grantXp(state, caster, 12, events, save);
+    if (caster && sourceTeam === 'hero') {
+      addFury(state, 12, events, 'colisao');
+      grantXp(state, caster, 12, events, save);
+    }
     return false;
   }
 
@@ -519,7 +562,10 @@ export function applyKnockback(
   if (pv.outcome === 'fall-drop') {
     events.push({ type: 'push', unitId: target.id, from, to: { ...pv.to }, kind: 'drop' });
     applyDamage(state, target, pv.fallDmg, '#fb923c', events, 'QUEDA', caster, save);
-    if (caster && sourceTeam === 'hero') grantXp(state, caster, 12, events, save);
+    if (caster && sourceTeam === 'hero') {
+      addFury(state, 12, events, 'queda');
+      grantXp(state, caster, 12, events, save);
+    }
     return false;
   }
 
@@ -542,14 +588,24 @@ export function executeSkill(
     (t) => t.x === targetCoord.x && t.y === targetCoord.y && (!targetCoord.layerId || t.layerId === targetCoord.layerId)
   );
   if (!matched) return events;
-  if (caster.pa < sk.pa) return events;
-
+  const isUlt = Boolean(sk.isUltimate);
+  if (isUlt) {
+    if (state.fury < 100) return events;
+    state.fury = 0;
+    state.ultimatesUsed++;
+    events.push({ type: 'fury', amount: -100, total: 0, ready: false, reason: 'ultimate' });
+    events.push({ type: 'ultimate', casterId: caster.id, skillId: sk.id, name: sk.name, color: sk.color });
+  } else {
+    if (caster.pa < sk.pa) return events;
+    caster.pa -= sk.pa;
+  }
   const resolvedTarget: TileRef = { x: matched.x, y: matched.y, layerId: matched.layerId };
   const casterTile = getUnitTile(state, caster);
 
-  caster.pa -= sk.pa;
   state.undoStack = [];
-  caster.facing = vecToDir(resolvedTarget.x - caster.x, resolvedTarget.y - caster.y, caster.facing);
+  if (!sk.selfCastOnly) {
+    caster.facing = vecToDir(resolvedTarget.x - caster.x, resolvedTarget.y - caster.y, caster.facing);
+  }
 
   events.push({
     type: 'attack',
@@ -626,7 +682,22 @@ export function executeSkill(
         events.push({ type: 'status', unitId: ally.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
       }
     }
-    if (acted) grantXp(state, caster, 18, events, save);
+    if (acted) {
+      if (!isUlt && caster.team === 'hero') addFury(state, 6, events, 'suporte');
+      grantXp(state, caster, isUlt ? 28 : 18, events, save);
+    }
+    // Global support Ultimate (Hálito do Sol) also repels adjacent enemies!
+    if (sk.kb && sk.aoe === 'global') {
+      const originRef: TileRef = { x: caster.x, y: caster.y, layerId: caster.layerId };
+      const adjEnemies = state.units.filter(
+        (u) => u.alive && !u.falling && u.team !== caster.team && distM(caster.x, caster.y, u.x, u.y) <= 2
+      );
+      for (const foe of adjEnemies) {
+        if (!foe.alive || foe.falling) continue;
+        applyKnockback(state, originRef, foe, sk.kb, events, caster.team, new Set<string>(), caster, save);
+      }
+      checkBattleEnd(state, events, save);
+    }
     return events;
   }
 
@@ -634,6 +705,18 @@ export function executeSkill(
   const visitedBarrels = new Set<string>();
   const knockTargets: Unit[] = [];
   let hitAny = false;
+  let bonusFury = 0;
+
+  // Dual-effect Ultimate (Égide da Aurora) shields allies inside its AoE!
+  if (sk.shield && isUlt) {
+    for (const c of affected) {
+      const ally = getUnitAt(state, c.x, c.y, c.layerId);
+      if (ally && ally.team === caster.team) {
+        ally.statuses.shield += sk.shield;
+        events.push({ type: 'shield', unitId: ally.id, amount: sk.shield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+      }
+    }
+  }
 
   for (const c of affected) {
     const target = getUnitAt(state, c.x, c.y, c.layerId);
@@ -641,9 +724,9 @@ export function executeSkill(
       hitAny = true;
       const calc = calcSkillDamage(state, caster, target, sk, attackOrigin);
       const tags: string[] = [];
-      if (calc.elevModPct > 0) tags.push('ALTURA↑');
-      if (calc.facingTag === 'backstab') tags.push('COSTAS!');
-      else if (calc.facingTag === 'flank') tags.push('FLANCO');
+      if (calc.elevModPct > 0) { tags.push('ALTURA↑'); bonusFury += 5; }
+      if (calc.facingTag === 'backstab') { tags.push('COSTAS!'); bonusFury += 10; state.backstabsCount++; }
+      else if (calc.facingTag === 'flank') { tags.push('FLANCO'); bonusFury += 4; }
       if (calc.lightBonus) tags.push('LUZ★');
 
       applyDamage(state, target, calc.dmg, sk.color, events, tags.join(' '), caster, save);
@@ -674,7 +757,10 @@ export function executeSkill(
     }
   }
 
-  if (hitAny) grantXp(state, caster, 18, events, save);
+  if (hitAny) {
+    if (!isUlt && caster.team === 'hero') addFury(state, 9 + Math.min(18, bonusFury), events, 'golpe');
+    grantXp(state, caster, isUlt ? 32 : 18, events, save);
+  }
 
   for (const c of affected) {
     const propMatch = getLayerProp(state.props, state.stage, c.x, c.y, c.layerId);

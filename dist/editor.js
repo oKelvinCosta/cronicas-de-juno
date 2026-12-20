@@ -489,7 +489,8 @@
           jump: 1,
           flying: false,
           skills: ["estocada", "impacto", "investida_solar", "bastiao"],
-          passiveId: "baluarte_juno"
+          passiveId: "baluarte_juno",
+          ultimateId: "egide_aurora"
         },
         {
           id: "h2",
@@ -510,7 +511,8 @@
           jump: 2,
           flying: false,
           skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
-          passiveId: "olho_altitude"
+          passiveId: "olho_altitude",
+          ultimateId: "tempestade_plumas"
         },
         {
           id: "h3",
@@ -531,7 +533,8 @@
           jump: 1,
           flying: false,
           skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
-          passiveId: "aura_celestial"
+          passiveId: "aura_celestial",
+          ultimateId: "halito_sol"
         },
         {
           id: "e1",
@@ -878,7 +881,8 @@ ${JSON.stringify(safe, null, 2)},`;
         jump: 1,
         flying: false,
         skills: ["estocada", "impacto", "investida_solar", "bastiao"],
-        passiveId: "baluarte_juno"
+        passiveId: "baluarte_juno",
+        ultimateId: "egide_aurora"
       },
       {
         id: "h2",
@@ -899,7 +903,8 @@ ${JSON.stringify(safe, null, 2)},`;
         jump: 2,
         flying: false,
         skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
-        passiveId: "olho_altitude"
+        passiveId: "olho_altitude",
+        ultimateId: "tempestade_plumas"
       },
       {
         id: "h3",
@@ -920,7 +925,8 @@ ${JSON.stringify(safe, null, 2)},`;
         jump: 1,
         flying: false,
         skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
-        passiveId: "aura_celestial"
+        passiveId: "aura_celestial",
+        ultimateId: "halito_sol"
       }
     ];
   }
@@ -1065,6 +1071,7 @@ ${JSON.stringify(safe, null, 2)},`;
       theme: "breezy",
       turnLimit: 22,
       gridSize: 14,
+      skyBackgroundUrl: "./assets/bg/sky-breezy-juno.jpg",
       elevMap: [
         [-1, -1, -1, 0, 1, 2, 2, 2, 2, 1, 0, -1, -1, -1],
         [-1, -1, 0, 1, 2, 2, 3, 3, 2, 2, 1, 0, -1, -1],
@@ -1297,6 +1304,7 @@ ${JSON.stringify(safe, null, 2)},`;
       theme: "sunset",
       turnLimit: 24,
       gridSize: 14,
+      skyBackgroundUrl: "./assets/bg/sky-sunset-juno.jpg",
       elevMap: [
         [-1, -1, -1, 0, 1, 1, 2, 2, 1, 1, 0, -1, -1, -1],
         [-1, -1, 0, 1, 2, 2, 3, 3, 2, 2, 1, 0, -1, -1],
@@ -2499,9 +2507,23 @@ ${JSON.stringify(safe, null, 2)},`;
       el("metaTheme").value = stage.theme;
       el("metaTurnLimit").value = String(stage.turnLimit);
       el("gridSizeInput").value = String(stage.gridSize);
-      el("bgThumb").src = stage.skyBackgroundUrl || "";
+      const bgThumb = el("bgThumb");
+      if (stage.skyBackgroundUrl) {
+        bgThumb.src = stage.skyBackgroundUrl;
+        bgThumb.style.visibility = "visible";
+      } else {
+        bgThumb.removeAttribute("src");
+        bgThumb.style.visibility = "hidden";
+      }
       el("bgUrlInp").value = stage.skyBackgroundUrl?.startsWith("data:") ? "(upload local)" : stage.skyBackgroundUrl ?? "";
-      el("floorThumb").src = cfg.imageUrl || "";
+      const floorThumb = el("floorThumb");
+      if (cfg.imageUrl) {
+        floorThumb.src = cfg.imageUrl;
+        floorThumb.style.visibility = "visible";
+      } else {
+        floorThumb.removeAttribute("src");
+        floorThumb.style.visibility = "hidden";
+      }
       el("floorUrlInp").value = cfg.imageUrl?.startsWith("data:") ? "(upload local)" : cfg.imageUrl ?? "";
       el("floorFit").value = cfg.fitMode ?? "cover";
       const scale = cfg.floorScale ?? 1;
@@ -2876,7 +2898,8 @@ ${JSON.stringify(safe, null, 2)},`;
           flying: false,
           layerId,
           skills: ["estocada", "impacto", "investida_solar", "bastiao"],
-          passiveId: "baluarte_juno"
+          passiveId: "baluarte_juno",
+          ultimateId: "egide_aurora"
         },
         "spawn-h2": {
           id: "h2",
@@ -2898,7 +2921,8 @@ ${JSON.stringify(safe, null, 2)},`;
           flying: false,
           layerId,
           skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
-          passiveId: "olho_altitude"
+          passiveId: "olho_altitude",
+          ultimateId: "tempestade_plumas"
         },
         "spawn-h3": {
           id: "h3",
@@ -2920,7 +2944,8 @@ ${JSON.stringify(safe, null, 2)},`;
           flying: false,
           layerId,
           skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
-          passiveId: "aura_celestial"
+          passiveId: "aura_celestial",
+          ultimateId: "halito_sol"
         }
       };
       if (heroDefs[toolId]) {
@@ -3545,10 +3570,18 @@ ${JSON.stringify(safe, null, 2)},`;
     };
     el("bgPresetBtn").onclick = async () => {
       pushUndo();
-      stage.skyBackgroundUrl = "./assets/bg/sky-clouds-juno.jpg";
+      const presets = [
+        "./assets/bg/sky-clouds-juno.jpg",
+        "./assets/bg/sky-breezy-juno.jpg",
+        "./assets/bg/sky-sunset-juno.jpg"
+      ];
+      const curIdx = presets.indexOf(stage.skyBackgroundUrl ?? "");
+      const nextUrl = presets[(curIdx + 1) % presets.length];
+      stage.skyBackgroundUrl = nextUrl;
       await refreshStageImages();
       syncFormsFromStage();
       autoSave();
+      toast(["C\xE9u: Manh\xE3 Solar", "C\xE9u: Ventos Nublados", "C\xE9u: P\xF4r do Sol"][(curIdx + 1) % presets.length]);
     };
     el("bgUrlInp").onchange = async (e) => {
       const v = e.target.value.trim();
@@ -3593,7 +3626,14 @@ ${JSON.stringify(safe, null, 2)},`;
       if (v === "(upload local)") return;
       stage.paintedBackdrop.imageUrl = v;
       await refreshStageImages();
-      el("floorThumb").src = v;
+      const ft = el("floorThumb");
+      if (v) {
+        ft.src = v;
+        ft.style.visibility = "visible";
+      } else {
+        ft.removeAttribute("src");
+        ft.style.visibility = "hidden";
+      }
       autoSave();
     };
     el("floorFit").onchange = (e) => {

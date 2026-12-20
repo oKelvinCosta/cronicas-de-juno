@@ -26,6 +26,7 @@ function makeHeroes(
       flying: false,
       skills: ['estocada', 'impacto', 'investida_solar', 'bastiao'],
       passiveId: 'baluarte_juno',
+      ultimateId: 'egide_aurora',
     },
     {
       id: 'h2',
@@ -47,6 +48,7 @@ function makeHeroes(
       flying: false,
       skills: ['flecha_alta', 'tiro_repulsor', 'chuva_flechas', 'salto_acrobatico'],
       passiveId: 'olho_altitude',
+      ultimateId: 'tempestade_plumas',
     },
     {
       id: 'h3',
@@ -68,6 +70,7 @@ function makeHeroes(
       flying: false,
       skills: ['onda_solar', 'luz_curativa', 'julgamento_juno', 'bencao_celeste'],
       passiveId: 'aura_celestial',
+      ultimateId: 'halito_sol',
     },
   ];
 }
@@ -204,6 +207,7 @@ export const STAGES: StageDef[] = [
     theme: 'breezy',
     turnLimit: 22,
     gridSize: 14,
+    skyBackgroundUrl: './assets/bg/sky-breezy-juno.jpg',
     elevMap: [
       [-1, -1, -1,  0,  1,  2,  2,  2,  2,  1,  0, -1, -1, -1],
       [-1, -1,  0,  1,  2,  2,  3,  3,  2,  2,  1,  0, -1, -1],
@@ -420,6 +424,7 @@ export const STAGES: StageDef[] = [
     theme: 'sunset',
     turnLimit: 24,
     gridSize: 14,
+    skyBackgroundUrl: './assets/bg/sky-sunset-juno.jpg',
     elevMap: [
       [-1, -1, -1,  0,  1,  1,  2,  2,  1,  1,  0, -1, -1, -1],
       [-1, -1,  0,  1,  2,  2,  3,  3,  2,  2,  1,  0, -1, -1],

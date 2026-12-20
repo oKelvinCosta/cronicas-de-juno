@@ -1,11 +1,19 @@
 import type { GameState, HeroAIRole, ResolvedSkill, SkillDef, TileRef, Unit } from './types.ts';
+import { getLayerProp, tileKey } from './customStages.ts';
 import {
+  calcSkillDamage,
   distM,
+  getCrossNeighbors,
+  getProp,
   getReachable,
   getSkillTiles,
+  getTileAt,
   getUnitAt,
   getUnitElev,
   getUnitSkill,
+  getUnitTile,
+  pickStepTile,
+  predictKnockback,
   previewSkill,
 } from './rules.ts';
 
@@ -107,6 +115,69 @@ const ROLE_WEIGHTS: Record<HeroAIRole, RoleWeights> = {
   },
 };
 
+function isNearShrine(state: GameState, u: Unit): boolean {
+  const uTile = getUnitTile(state, u);
+  if (getProp(state, u.x, u.y, u.layerId) === 'shrine') return true;
+  return getCrossNeighbors(state, { x: u.x, y: u.y }).some((c) => {
+    const nt = pickStepTile(state, c.x, c.y, uTile?.elev ?? 0, u.layerId);
+    return nt ? getProp(state, nt.x, nt.y, nt.layerId || undefined) === 'shrine' : false;
+  });
+}
+
+function countAlliesInBarrelBlasts(
+  state: GameState,
+  origins: TileRef[],
+  team: Unit['team']
+): { count: number; lethalCount: number } {
+  if (origins.length === 0) return { count: 0, lethalCount: 0 };
+  const visitedBarrels = new Set<string>();
+  const blastKeys = new Set<string>();
+  const blastTiles: TileRef[] = [];
+  const queue: TileRef[] = [...origins];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    const found = getLayerProp(state.props, state.stage, cur.x, cur.y, cur.layerId);
+    if (!found || found.prop !== 'barrel-explosive') continue;
+    if (visitedBarrels.has(found.key)) continue;
+    visitedBarrels.add(found.key);
+
+    const originTile = getTileAt(state, cur.x, cur.y, cur.layerId);
+    const originRef: TileRef = {
+      x: cur.x,
+      y: cur.y,
+      layerId: (originTile?.layerId ?? cur.layerId) || undefined,
+    };
+    const candidates: TileRef[] = [originRef];
+    for (const n of getCrossNeighbors(state, originRef)) {
+      const nt = pickStepTile(state, n.x, n.y, originTile?.elev ?? 0, originRef.layerId);
+      if (nt) candidates.push({ x: nt.x, y: nt.y, layerId: nt.layerId || undefined });
+    }
+    for (const tile of candidates) {
+      const k = tileKey(tile.x, tile.y, tile.layerId);
+      if (!blastKeys.has(k)) {
+        blastKeys.add(k);
+        blastTiles.push(tile);
+      }
+      const nextProp = getLayerProp(state.props, state.stage, tile.x, tile.y, tile.layerId);
+      if (nextProp?.prop === 'barrel-explosive' && !visitedBarrels.has(nextProp.key)) {
+        queue.push(tile);
+      }
+    }
+  }
+
+  let count = 0;
+  let lethalCount = 0;
+  for (const tile of blastTiles) {
+    const occ = getUnitAt(state, tile.x, tile.y, tile.layerId);
+    if (occ && occ.team === team) {
+      count++;
+      if (occ.hp - occ.statuses.shield <= 28) lethalCount++;
+    }
+  }
+  return { count, lethalCount };
+}
+
 export function chooseBestAction(
   state: GameState,
   u: Unit,
@@ -128,7 +199,14 @@ export function chooseBestAction(
     .filter((s): s is ResolvedSkill => s !== null)
     .filter((s) => !s.isPassive && s.pa <= u.pa && s.kind !== 'leap');
 
-  const isRangedUnit = skillList.some((s) => s.kind === 'damage' && s.maxRange >= 3);
+  if (u.team === 'hero' && state.fury >= 100 && u.ultimateId) {
+    const ult = getUnitSkill(u, u.ultimateId, skillsMap);
+    if (ult && !ult.isPassive && !skillList.some((s) => s.id === ult.id)) {
+      skillList.push(ult);
+    }
+  }
+
+  const isRangedUnit = skillList.some((s) => s.kind === 'damage' && !s.isUltimate && s.maxRange >= 3);
   const woundedAllyNearby = allies.some((a) => a.hp < a.maxHp * 0.65);
 
   let bestScore = -99999;
@@ -165,7 +243,12 @@ export function chooseBestAction(
       }
     }
 
-    const basePosScore = myElev * w.elevWeight + distScore + allyScore;
+    const shrineScore =
+      u.hp < u.maxHp * 0.85 && isNearShrine(state, u)
+        ? 8 + (1 - u.hp / u.maxHp) * 14
+        : 0;
+
+    const basePosScore = myElev * w.elevWeight + distScore + allyScore + shrineScore;
 
     if (basePosScore > bestScore) {
       bestScore = basePosScore;
@@ -180,7 +263,66 @@ export function chooseBestAction(
 
         let score = basePosScore;
 
-        if (sk.kind === 'heal') {
+        if (sk.isUltimate && sk.kind === 'heal' && sk.aoe === 'global') {
+          const teamUnits = [u, ...allies];
+          let woundedCount = 0;
+          let criticalCount = 0;
+          let burningCount = 0;
+          let totalHealValue = 0;
+          for (const a of teamUnits) {
+            const missing = a.maxHp - a.hp;
+            if (a.hp < a.maxHp * 0.85) woundedCount++;
+            if (a.hp < a.maxHp * 0.55) criticalCount++;
+            if (sk.cleanseBurn && a.statuses.burn > 0) burningCount++;
+            totalHealValue += Math.min(missing, sk.heal ?? 0);
+          }
+
+          let ultRingouts = 0;
+          let ultRepelScore = 0;
+          const barrelOrigins: TileRef[] = [];
+          const adjFoes = sk.kb
+            ? foes.filter((f) => distM(u.x, u.y, f.x, f.y) <= 2)
+            : [];
+          if (sk.kb && adjFoes.length > 0) {
+            const originRef: TileRef = { x: u.x, y: u.y, layerId: u.layerId };
+            for (const f of adjFoes) {
+              const kb = predictKnockback(state, originRef, f, sk.kb, u);
+              if (kb.outcome === 'ringout') {
+                ultRingouts++;
+                ultRepelScore += w.ringoutBonus;
+              } else if (kb.outcome === 'barrel-boom') {
+                barrelOrigins.push(kb.to);
+              } else if (kb.outcome === 'collision-unit' || kb.outcome === 'collision-prop') {
+                ultRepelScore += 26 + w.peelKbBonus;
+              } else if (kb.outcome === 'fall-drop') {
+                ultRepelScore += 28 + w.peelKbBonus;
+              } else if (kb.outcome === 'slide' && woundedCount > 0) {
+                ultRepelScore += 10 + w.peelKbBonus;
+              }
+            }
+          }
+
+          const barrelAllies = countAlliesInBarrelBlasts(state, barrelOrigins, u.team);
+          if (barrelAllies.count > 0) {
+            ultRepelScore -= barrelAllies.count * 125 + barrelAllies.lethalCount * 55;
+          } else if (barrelOrigins.length > 0) {
+            ultRepelScore += 78 * barrelOrigins.length;
+          }
+
+          const highValueHeal =
+            criticalCount >= 1 || woundedCount >= 2 || burningCount >= 1 || totalHealValue >= 55;
+          const highValueRepel =
+            ultRingouts >= 1 || (adjFoes.length >= 2 && woundedCount >= 1);
+          if (!highValueHeal && !highValueRepel) continue;
+
+          score +=
+            totalHealValue * 1.45 +
+            criticalCount * 65 +
+            burningCount * 35 +
+            allies.length * 10 +
+            ultRepelScore +
+            45;
+        } else if (sk.kind === 'heal') {
           const ally = getUnitAt(state, tc.x, tc.y, tc.layerId);
           if (ally && ally.team === u.team && ally.hp < ally.maxHp * w.healThreshold) {
             const missing = ally.maxHp - ally.hp;
@@ -201,30 +343,96 @@ export function chooseBestAction(
           else continue;
         } else {
           let hitAnyFoe = false;
+          let enemiesHit = 0;
+          let kills = 0;
+          let hitBoss = false;
+          let shieldedTeammates = 0;
+          let hasWoundedShieldedAlly = false;
+          let ringouts = 0;
+
           for (const tile of pv.affectedTiles) {
             const occ = getUnitAt(state, tile.x, tile.y, tile.layerId);
             if (!occ) continue;
             if (occ.team !== u.team) {
               hitAnyFoe = true;
-              const estDmg = pv.dmg ?? sk.dmg ?? 0;
+              enemiesHit++;
+              if (occ.isBoss) hitBoss = true;
+              const estDmg = sk.isUltimate
+                ? calcSkillDamage(state, u, occ, sk).dmg
+                : (pv.dmg ?? sk.dmg ?? 0);
               score += estDmg * w.dmgMult;
-              if (estDmg >= occ.hp) score += w.killBonus;
+              if (estDmg >= occ.hp) {
+                kills++;
+                score += w.killBonus;
+              }
               if (pv.facingTag === 'backstab') score += w.backstabBonus;
               if (pv.elevModPct > 0) score += w.highGroundDmgBonus;
-              if (pv.lightBonus) score += 14;
-            } else {
+              if (pv.lightBonus || (sk.isUltimate && sk.bonusVsFlying && occ.flying)) score += 14;
+            } else if (sk.isUltimate && sk.shield) {
+              const isWounded = occ.hp < occ.maxHp * 0.85;
+              if (occ.id === u.id) {
+                score += isWounded ? 18 : 6;
+                if (isWounded) hasWoundedShieldedAlly = true;
+              } else {
+                shieldedTeammates++;
+                score += isWounded ? 30 : 16;
+                if (isWounded) hasWoundedShieldedAlly = true;
+              }
+            } else if (!sk.isUltimate) {
               score -= 55;
             }
           }
-          if (pv.triggersBarrel) score += w.barrelBonus;
-          for (const kb of pv.knockbacks) {
-            if (kb.outcome === 'ringout') score += w.ringoutBonus;
-            else if (kb.outcome === 'barrel-boom') score += 78;
-            else if (kb.outcome === 'collision-unit' || kb.outcome === 'collision-prop') score += 26 + w.peelKbBonus;
-            else if (kb.outcome === 'fall-drop') score += 28 + w.peelKbBonus;
-            else if (kb.outcome === 'slide' && woundedAllyNearby) score += w.peelKbBonus;
+
+          const barrelOrigins: TileRef[] = [];
+          if (pv.triggersBarrel) {
+            for (const tile of pv.affectedTiles) {
+              if (getProp(state, tile.x, tile.y, tile.layerId) === 'barrel-explosive') {
+                barrelOrigins.push(tile);
+              }
+            }
           }
+          for (const kb of pv.knockbacks) {
+            if (kb.outcome === 'ringout') {
+              ringouts++;
+              score += w.ringoutBonus;
+            } else if (kb.outcome === 'barrel-boom') {
+              barrelOrigins.push(kb.to);
+            } else if (kb.outcome === 'collision-unit' || kb.outcome === 'collision-prop') {
+              score += 26 + w.peelKbBonus;
+            } else if (kb.outcome === 'fall-drop') {
+              score += 28 + w.peelKbBonus;
+            } else if (kb.outcome === 'slide' && woundedAllyNearby) {
+              score += w.peelKbBonus;
+            }
+          }
+
+          const barrelAllies = countAlliesInBarrelBlasts(state, barrelOrigins, u.team);
+          if (barrelAllies.count > 0) {
+            score -= barrelAllies.count * 125 + barrelAllies.lethalCount * 55;
+          } else {
+            if (pv.triggersBarrel) score += w.barrelBonus;
+            for (const kb of pv.knockbacks) {
+              if (kb.outcome === 'barrel-boom') score += 78;
+            }
+          }
+
           if (!hitAnyFoe && !pv.triggersBarrel) continue;
+
+          if (sk.isUltimate) {
+            const safeBarrel = pv.triggersBarrel && barrelAllies.count === 0;
+            const highValueUlt =
+              enemiesHit >= 2 ||
+              ringouts >= 1 ||
+              safeBarrel ||
+              (enemiesHit >= 1 &&
+                (kills >= 1 ||
+                  hitBoss ||
+                  foes.length === 1 ||
+                  shieldedTeammates >= 2 ||
+                  (shieldedTeammates >= 1 && hasWoundedShieldedAlly)));
+            if (!highValueUlt) continue;
+            score += 55 + Math.max(0, enemiesHit - 1) * 20;
+          }
         }
 
         if (score > bestScore) {

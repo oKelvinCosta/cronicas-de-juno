@@ -891,9 +891,23 @@ async function runEditor(): Promise<void> {
     el<HTMLInputElement>('metaTurnLimit').value = String(stage.turnLimit);
     el<HTMLInputElement>('gridSizeInput').value = String(stage.gridSize);
 
-    el<HTMLImageElement>('bgThumb').src = stage.skyBackgroundUrl || '';
+    const bgThumb = el<HTMLImageElement>('bgThumb');
+    if (stage.skyBackgroundUrl) {
+      bgThumb.src = stage.skyBackgroundUrl;
+      bgThumb.style.visibility = 'visible';
+    } else {
+      bgThumb.removeAttribute('src');
+      bgThumb.style.visibility = 'hidden';
+    }
     el<HTMLInputElement>('bgUrlInp').value = stage.skyBackgroundUrl?.startsWith('data:') ? '(upload local)' : (stage.skyBackgroundUrl ?? '');
-    el<HTMLImageElement>('floorThumb').src = cfg.imageUrl || '';
+    const floorThumb = el<HTMLImageElement>('floorThumb');
+    if (cfg.imageUrl) {
+      floorThumb.src = cfg.imageUrl;
+      floorThumb.style.visibility = 'visible';
+    } else {
+      floorThumb.removeAttribute('src');
+      floorThumb.style.visibility = 'hidden';
+    }
     el<HTMLInputElement>('floorUrlInp').value = cfg.imageUrl?.startsWith('data:') ? '(upload local)' : (cfg.imageUrl ?? '');
 
     el<HTMLSelectElement>('floorFit').value = cfg.fitMode ?? 'cover';
@@ -1256,19 +1270,19 @@ async function runEditor(): Promise<void> {
         id: 'h1', name: 'Cavaleiro Sagrado', lvl: 1, team: 'hero', role: 'Guardião • Luz',
         emblem: '🛡', emblemBg: '#0369a1', sprite: 'knight', x, y, facing: spawnFacing,
         maxHp: 145, maxPa: 3, maxPm: 4, spd: 13, jump: Math.max(1, spawnJump), flying: false, layerId,
-        skills: ['estocada', 'impacto', 'investida_solar', 'bastiao'], passiveId: 'baluarte_juno',
+        skills: ['estocada', 'impacto', 'investida_solar', 'bastiao'], passiveId: 'baluarte_juno', ultimateId: 'egide_aurora',
       },
       'spawn-h2': {
         id: 'h2', name: 'Arqueiro Real', lvl: 1, team: 'hero', role: 'Atirador • Vento',
         emblem: '🏹', emblemBg: '#15803d', sprite: 'archer', x, y, facing: spawnFacing,
         maxHp: 105, maxPa: 3, maxPm: 4, spd: 16, jump: Math.max(1, spawnJump), flying: false, layerId,
-        skills: ['flecha_alta', 'tiro_repulsor', 'chuva_flechas', 'salto_acrobatico'], passiveId: 'olho_altitude',
+        skills: ['flecha_alta', 'tiro_repulsor', 'chuva_flechas', 'salto_acrobatico'], passiveId: 'olho_altitude', ultimateId: 'tempestade_plumas',
       },
       'spawn-h3': {
         id: 'h3', name: 'Sacerdotisa', lvl: 1, team: 'hero', role: 'Celeste • Luz',
         emblem: '✚', emblemBg: '#a16207', sprite: 'priestess', x, y, facing: spawnFacing,
         maxHp: 100, maxPa: 3, maxPm: 4, spd: 14, jump: Math.max(1, spawnJump), flying: false, layerId,
-        skills: ['onda_solar', 'luz_curativa', 'julgamento_juno', 'bencao_celeste'], passiveId: 'aura_celestial',
+        skills: ['onda_solar', 'luz_curativa', 'julgamento_juno', 'bencao_celeste'], passiveId: 'aura_celestial', ultimateId: 'halito_sol',
       },
     };
     if (heroDefs[toolId]) {
@@ -1895,10 +1909,18 @@ async function runEditor(): Promise<void> {
   };
   el('bgPresetBtn').onclick = async () => {
     pushUndo();
-    stage.skyBackgroundUrl = './assets/bg/sky-clouds-juno.jpg';
+    const presets = [
+      './assets/bg/sky-clouds-juno.jpg',
+      './assets/bg/sky-breezy-juno.jpg',
+      './assets/bg/sky-sunset-juno.jpg',
+    ];
+    const curIdx = presets.indexOf(stage.skyBackgroundUrl ?? '');
+    const nextUrl = presets[(curIdx + 1) % presets.length];
+    stage.skyBackgroundUrl = nextUrl;
     await refreshStageImages();
     syncFormsFromStage();
     autoSave();
+    toast(['Céu: Manhã Solar', 'Céu: Ventos Nublados', 'Céu: Pôr do Sol'][(curIdx + 1) % presets.length]);
   };
   el<HTMLInputElement>('bgUrlInp').onchange = async (e) => {
     const v = (e.target as HTMLInputElement).value.trim();
@@ -1944,7 +1966,14 @@ async function runEditor(): Promise<void> {
     if (v === '(upload local)') return;
     stage.paintedBackdrop!.imageUrl = v;
     await refreshStageImages();
-    el<HTMLImageElement>('floorThumb').src = v;
+    const ft = el<HTMLImageElement>('floorThumb');
+    if (v) {
+      ft.src = v;
+      ft.style.visibility = 'visible';
+    } else {
+      ft.removeAttribute('src');
+      ft.style.visibility = 'hidden';
+    }
     autoSave();
   };
 

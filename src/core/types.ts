@@ -27,7 +27,7 @@ export type SpriteId =
 
 export type ElementType = 'physical' | 'light' | 'wind' | 'fire' | 'storm';
 
-export type AoePattern = 'single' | 'cross';
+export type AoePattern = 'single' | 'cross' | 'cross2' | 'global';
 
 export type SkillKind = 'damage' | 'heal' | 'buff' | 'dash' | 'leap' | 'passive';
 
@@ -114,6 +114,7 @@ export interface SkillDef {
   kind: SkillKind;
   element: ElementType;
   isPassive?: boolean;
+  isUltimate?: boolean;
   requiresLine?: boolean;
   requiresLoS?: boolean;
   arcShot?: boolean;
@@ -130,6 +131,7 @@ export interface ResolvedSkill {
   kind: SkillKind;
   element: ElementType;
   isPassive: boolean;
+  isUltimate?: boolean;
   level: number; // 1..3
   pa: number;
   minRange: number;
@@ -196,6 +198,7 @@ export interface Unit {
   aiRole?: HeroAIRole;
   skills: string[];          // active skills currently unlocked (Lv >= 1)
   passiveId?: string;        // passive skill id (if unlocked)
+  ultimateId?: string;       // Fury 100% ultimate skill id
   skillLevels: Record<string, number>; // skillId -> 0..3
   alive: boolean;
   falling: boolean;
@@ -224,6 +227,7 @@ export interface StageUnitSpawn {
   layerId?: string;          // optional editor layer reference for exact visual placement
   skills: string[];
   passiveId?: string;
+  ultimateId?: string;
 }
 
 export interface PaintedBackdropConfig {
@@ -325,6 +329,9 @@ export interface GameState {
   fallKills: number;
   collisionDamageTotal: number;
   barrelExplosions: number;
+  fury: number;              // Shared Juno Fury meter 0..100
+  ultimatesUsed: number;
+  backstabsCount: number;
   xpEarnedThisBattle: Record<string, number>;
   levelsGainedThisBattle: Record<string, number>;
   undoStack: MoveUndoSnapshot[];
@@ -374,5 +381,7 @@ export type CombatEvent =
   | { type: 'barrel-explode'; at: TileRef }
   | { type: 'death'; unitId: string; at: TileRef; ringout: boolean }
   | { type: 'xp'; unitId: string; amount: number; newLevel: number; leveledUp: boolean; at: TileRef }
+  | { type: 'fury'; amount: number; total: number; ready: boolean; reason?: string }
+  | { type: 'ultimate'; casterId: string; skillId: string; name: string; color: string }
   | { type: 'turn-start'; unitId: string; turnNumber: number }
   | { type: 'end'; winner: Team };

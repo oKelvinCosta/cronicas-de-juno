@@ -191,9 +191,25 @@
     .target-name { font-weight: 700; color: #fff8e7; white-space: nowrap; }
     .target-hp-text { font-size: 12px; color: #fecaca; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .hp-track { margin-top: 4px; height: 8px; border-radius: 4px; background: rgba(10, 14, 24, 0.92); border: 1px solid rgba(148, 163, 184, 0.45); overflow: hidden; position: relative; }
-    .hp-fill-enemy { height: 100%; background: linear-gradient(90deg, #991b1b, #e14d43 65%, #f59e0b); transition: width 0.2s ease; }
-    .target-meta { margin-top: 3px; display: flex; justify-content: space-between; font-size: 11px; color: rgba(246, 232, 198, 0.88); }
-    #targetPreview { font-weight: 800; color: #fdba74; }
+    .hp-ghost { position: absolute; inset: 0 auto 0 0; height: 100%; background: rgba(254, 243, 199, 0.85); transition: width 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.14s; z-index: 1; }
+    .hp-fill-enemy { position: relative; z-index: 2; height: 100%; background: linear-gradient(90deg, #991b1b, #e14d43 65%, #f59e0b); transition: width 0.16s ease; }
+    .card-hp-fill { position: relative; z-index: 2; height: 100%; background: linear-gradient(90deg, #38bdf8, #67e8f9 65%, #6ee7b7); transition: width 0.16s ease; }
+    #cardShieldBar { position: absolute; top: 0; left: 0; height: 3px; z-index: 3; background: #e0f2fe; box-shadow: 0 0 6px #bae6fd; transition: width 0.2s ease; }
+    .status-row { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; min-height: 0; }
+    .st-pill { font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px; letter-spacing: 0.2px; }
+    .st-pill.burn { background: rgba(194, 65, 12, 0.9); color: #ffedd5; border: 1px solid rgba(253, 186, 116, 0.55); }
+    .st-pill.vuln { background: rgba(157, 23, 77, 0.9); color: #fce7f3; border: 1px solid rgba(244, 114, 182, 0.55); }
+    .st-pill.shd { background: rgba(3, 105, 161, 0.88); color: #e0f2fe; border: 1px solid rgba(125, 211, 252, 0.6); }
+    .st-pill.fly { background: rgba(88, 28, 135, 0.78); color: #f3e8ff; border: 1px solid rgba(216, 180, 254, 0.45); }
+    @keyframes hudHitShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      45% { transform: translateX(4px); }
+      70% { transform: translateX(-2px); }
+    }
+    .hud-shake { animation: hudHitShake 0.28s ease; }
+    .target-meta { margin-top: 3px; display: flex; justify-content: space-between; font-size: 11px; color: rgba(246, 232, 198, 0.88); gap: 8px; }
+    #targetPreview { font-weight: 800; color: #fdba74; white-space: nowrap; }
 
     /* BOTTOM LEFT */
     #bottomLeftHud { position: fixed; bottom: 12px; left: 12px; z-index: 20; pointer-events: none; }
@@ -260,8 +276,6 @@
     #cardHpText { font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
     #cardShieldText { font-size: 11px; font-weight: 700; color: #7dd3fc; margin-left: 4px; }
     #cardPmText { font-size: 11px; font-weight: 700; color: #93c5fd; }
-    .card-hp-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #67e8f9 65%, #6ee7b7); transition: width 0.2s ease; }
-    #cardShieldBar { position: absolute; top: 0; left: 0; height: 3px; background: #e0f2fe; box-shadow: 0 0 6px #bae6fd; transition: width 0.2s ease; }
     .xp-track { margin-top: 3px; height: 3px; border-radius: 999px; background: rgba(12, 16, 28, 0.85); overflow: hidden; }
     #cardXpBar { height: 100%; width: 0%; background: linear-gradient(90deg, #ca8a04, #fde047); transition: width 0.25s ease; }
     .pa-row { margin-top: 5px; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; color: #d8c89c; }
@@ -315,48 +329,150 @@
     .soc-diamond-btn.active > .inner { background: linear-gradient(145deg, rgba(196, 134, 30, 0.98), rgba(124, 74, 16, 0.98)); }
     .soc-diamond-btn:disabled { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.65); }
 
-    /* TOAST (cleanly centered inside top bar gap so units are never covered!) */
-    #combatToast {
-      position: fixed;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 35;
-      padding: 6px 15px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #fff6dc;
-      pointer-events: none;
-      white-space: nowrap;
+    /* FURY / ULTIMATE DIAMOND WITH CONIC RADIAL CHARGE */
+    .soc-diamond-btn.ult-btn {
+      background: conic-gradient(#fef08a var(--fury, 0%), #f59e0b var(--fury, 0%), rgba(42, 52, 72, 0.92) var(--fury, 0%));
+      transition: transform 0.14s, filter 0.14s;
     }
+    .soc-diamond-btn.ult-btn > .inner {
+      background: linear-gradient(145deg, rgba(44, 34, 58, 0.96), rgba(18, 16, 30, 0.98));
+    }
+    .soc-diamond-btn.ult-btn .ult-pct {
+      font-size: 9px;
+      font-weight: 800;
+      color: #fde68a;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.2px;
+    }
+    @keyframes furyPulse {
+      0%, 100% { filter: brightness(1.1) drop-shadow(0 0 12px rgba(250, 204, 21, 0.72)); transform: scale(1.0); }
+      50% { filter: brightness(1.28) drop-shadow(0 0 22px rgba(254, 240, 138, 0.95)); transform: scale(1.06); }
+    }
+    .soc-diamond-btn.ult-btn.ready {
+      background: linear-gradient(145deg, #fffbeb, #fde047 38%, #f59e0b 75%, #fde047);
+      animation: furyPulse 1.5s ease-in-out infinite;
+      opacity: 1 !important;
+      cursor: pointer !important;
+    }
+    .soc-diamond-btn.ult-btn.ready > .inner {
+      background: linear-gradient(145deg, rgba(168, 92, 16, 0.96), rgba(92, 36, 12, 0.98));
+    }
+    .soc-diamond-btn.ult-btn.ready .ult-pct { color: #fffbeb; }
+    .soc-diamond-btn.ult-btn:disabled:not(.ready) { opacity: 0.62; filter: none; }
+    .soc-diamond-btn.ult-btn.enemy-wait { opacity: 0.44; filter: grayscale(0.5); }
+    .speed-on { border-color: #6ee7b7; color: #a7f3d0; background: linear-gradient(135deg, rgba(6, 95, 70, 0.92), rgba(16, 52, 54, 0.95)); }
+    .fury-mini-bar {
+      position: fixed; bottom: 98px; right: 16px; z-index: 20;
+      padding: 4px 10px; border-radius: 999px; font-size: 10px; font-weight: 800;
+      color: #fde68a; letter-spacing: 0.4px; pointer-events: none;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .fury-mini-track { width: 68px; height: 5px; border-radius: 999px; background: rgba(12, 16, 28, 0.9); overflow: hidden; border: 1px solid rgba(250, 204, 21, 0.4); }
+    .fury-mini-fill { height: 100%; width: 35%; background: linear-gradient(90deg, #ea580c, #facc15, #fef08a); transition: width 0.35s ease; }
 
-    /* TITLE OVERLAY */
+    /* TITLE OVERLAY — OPEN SCENIC CENTER */
     #titleOverlay {
       position: fixed; inset: 0; z-index: 40;
-      display: flex; align-items: center; justify-content: center; padding: 18px;
-      background: radial-gradient(circle at center, rgba(16, 24, 38, 0.16), rgba(14, 20, 34, 0.62));
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 20px 24px 18px;
+      background:
+        radial-gradient(ellipse at 18% 12%, rgba(12, 18, 32, 0.62) 0%, rgba(12, 18, 32, 0) 46%),
+        linear-gradient(180deg, rgba(14, 22, 36, 0.34) 0%, rgba(14, 22, 36, 0.02) 22%, rgba(14, 22, 36, 0.03) 68%, rgba(10, 16, 28, 0.72) 100%);
+      pointer-events: auto;
     }
-    .title-card { max-width: 560px; width: 100%; border-radius: 18px; padding: 26px 28px; text-align: center; }
-    .title-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(245, 196, 76, 0.14); border: 1px solid rgba(235, 208, 138, 0.52); color: #fde68a; font-size: 10.5px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 8px; }
-    .title-h1 { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: 1.5px; color: #fce29d; text-shadow: 0 3px 12px rgba(0, 0, 0, 0.68); }
-    .title-sub { margin: 4px 0 0; font-size: 14.5px; color: #bae6fd; letter-spacing: 0.7px; }
-    .title-desc { margin: 12px auto 0; font-size: 12.8px; line-height: 1.52; color: rgba(240, 244, 248, 0.92); max-width: 460px; }
-    .stage-chips { margin-top: 14px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-    .stage-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(223, 195, 125, 0.45); background: rgba(16, 24, 40, 0.74); color: #e2e8f0; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+    .title-hero-head {
+      align-self: flex-start;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      padding: 8px 16px;
+      border-left: 3px solid rgba(250, 224, 130, 0.85);
+      background: linear-gradient(90deg, rgba(12, 18, 32, 0.62) 0%, rgba(12, 18, 32, 0) 100%);
+      border-radius: 0 12px 12px 0;
+      animation: titleFadeDown 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes titleFadeDown {
+      from { opacity: 0; transform: translateY(-14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes titleFadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes goldShimmer {
+      0% { background-position: -140% center; }
+      100% { background-position: 240% center; }
+    }
+    .title-card {
+      max-width: 920px; width: 100%; border-radius: 16px; padding: 14px 20px;
+      display: flex; flex-direction: column; gap: 11px;
+      background: linear-gradient(145deg, rgba(22, 33, 52, 0.82), rgba(12, 18, 32, 0.88));
+      animation: titleFadeUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+    }
+    .title-bottom-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .title-badge {
+      display: inline-block; padding: 4px 13px; border-radius: 999px;
+      background: rgba(20, 28, 44, 0.68); border: 1px solid rgba(235, 208, 138, 0.62);
+      color: #fde68a; font-size: 10px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase;
+      backdrop-filter: blur(6px);
+    }
+    .title-h1 {
+      margin: 0; font-size: clamp(28px, 4.1vw, 44px); font-weight: 800; letter-spacing: 2px;
+      background: linear-gradient(110deg, #fce29d 10%, #fffbeb 42%, #e5b342 64%, #fce29d 92%);
+      background-size: 220% auto;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.85));
+      animation: goldShimmer 6s linear infinite;
+    }
+    .title-sub {
+      margin: 0; font-size: clamp(14px, 1.8vw, 18px); color: #e0f2fe; letter-spacing: 2.4px;
+      text-transform: uppercase; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+    }
+    .stage-chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .stage-chip { padding: 6px 13px; border-radius: 999px; border: 1px solid rgba(223, 195, 125, 0.45); background: rgba(16, 24, 40, 0.76); color: #e2e8f0; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: transform 0.12s, border-color 0.12s; }
+    .stage-chip:hover { border-color: #fde68a; transform: translateY(-1px); }
     .stage-chip.done { border-color: rgba(110, 231, 183, 0.65); }
-    .stage-chip.active { background: linear-gradient(135deg, rgba(196, 138, 34, 0.95), rgba(132, 82, 16, 0.95)); border-color: #fef08a; color: #fff; }
-    .title-roster { margin-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .roster-mini { background: rgba(12, 18, 32, 0.56); border: 1px solid rgba(223, 195, 125, 0.25); border-radius: 10px; padding: 7px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
-    .roster-mini img { width: 44px; height: 44px; border-radius: 7px; border: 1px solid rgba(223, 195, 125, 0.6); object-fit: cover; }
-    .title-actions { margin-top: 16px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-    .btn-primary {
-      padding: 12px 26px; border-radius: 10px; border: 1px solid #fef3c7;
-      background: linear-gradient(180deg, #fae094, #e2a732 58%, #bd7d14);
-      color: #17141d; font-weight: 800; font-size: 13.5px; letter-spacing: 1.2px;
-      cursor: pointer; box-shadow: 0 7px 22px rgba(245, 158, 11, 0.42); transition: filter 0.12s, transform 0.1s;
+    .stage-chip.active { background: linear-gradient(135deg, rgba(196, 138, 34, 0.95), rgba(132, 82, 16, 0.95)); border-color: #fef08a; color: #fff; box-shadow: 0 0 12px rgba(250, 204, 21, 0.35); }
+    .title-roster { display: flex; gap: 8px; flex: 1; min-width: 280px; }
+    .roster-mini {
+      flex: 1; background: rgba(12, 18, 32, 0.56); border: 1px solid rgba(223, 195, 125, 0.32);
+      border-radius: 10px; padding: 6px 9px; display: flex; align-items: center; gap: 8px; font-size: 11px;
     }
-    .btn-primary:hover { filter: brightness(1.08); }
+    .roster-mini img { width: 38px; height: 38px; border-radius: 7px; border: 1.5px solid rgba(223, 195, 125, 0.7); object-fit: cover; flex-shrink: 0; }
+    .roster-mini-txt { display: flex; flex-direction: column; text-align: left; }
+    .title-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+    .btn-primary {
+      padding: 12px 28px; border-radius: 10px; border: 1px solid #fef3c7;
+      background: linear-gradient(110deg, #fae094 0%, #e2a732 45%, #fff5c8 55%, #bd7d14 100%);
+      background-size: 240% 100%;
+      color: #17141d; font-weight: 800; font-size: 13.5px; letter-spacing: 1.2px;
+      cursor: pointer; box-shadow: 0 7px 22px rgba(245, 158, 11, 0.45); transition: filter 0.12s, transform 0.12s;
+      animation: goldShimmer 4.2s ease-in-out infinite;
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .rank-wrap {
+      display: flex; align-items: center; justify-content: center; gap: 14px;
+      margin-top: 10px; padding: 10px 14px; border-radius: 12px;
+      background: rgba(12, 18, 32, 0.65); border: 1px solid rgba(223, 195, 125, 0.35);
+    }
+    .rank-medal {
+      width: 52px; height: 52px; border-radius: 999px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: Georgia, serif; font-size: 28px; font-weight: 900;
+      border: 2.5px solid #fef08a; color: #17141d;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.55);
+    }
+    .rank-medal.S { background: linear-gradient(145deg, #fffbeb, #facc15 55%, #d97706); }
+    .rank-medal.A { background: linear-gradient(145deg, #f8fafc, #93c5fd 55%, #3b82f6); border-color: #dbeafe; box-shadow: 0 0 14px rgba(96, 165, 250, 0.5); }
+    .rank-medal.B { background: linear-gradient(145deg, #fed7aa, #d97706 75%, #92400e); border-color: #fde68a; box-shadow: 0 0 10px rgba(217, 119, 6, 0.38); }
+    .rank-info { text-align: left; }
+    .rank-label { font-size: 13.5px; font-weight: 800; color: #fef08a; }
+    .rank-badges { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+    .rank-badge { font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(234, 179, 8, 0.16); border: 1px solid rgba(250, 204, 21, 0.45); color: #fef3c7; }
     .btn-secondary {
       padding: 11px 20px; border-radius: 10px; border: 1px solid rgba(223, 195, 125, 0.68);
       background: rgba(24, 34, 54, 0.92); color: #fae8be; font-weight: 700; font-size: 13px;
@@ -533,8 +649,37 @@
     .tsc-up-btn:disabled { opacity: 0.36; cursor: not-allowed; background: rgba(51, 65, 85, 0.75); border-color: rgba(148, 163, 184, 0.4); color: #cbd5e1; }
     .tree-footer { margin-top: 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
+    /* TOAST (cleanly docked right under the target/boss card — zero collision with top bar or turn banner!) */
+    #combatToast {
+      position: fixed;
+      top: 102px;
+      right: 14px;
+      left: auto;
+      transform: none;
+      z-index: 35;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #fff6dc;
+      pointer-events: none;
+      white-space: nowrap;
+      max-width: min(360px, 46vw);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    body.dialogue-active #bottomLeftHud,
+    body.dialogue-active #bottomRightHud,
+    body.dialogue-active #skillMenu,
+    body.dialogue-active #combatToast {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity 0.2s ease;
+    }
+
     @media (max-width: 1060px) {
       #bottomLeftHud { bottom: 104px; }
+      .fury-mini-bar { bottom: 104px; }
     }
     @media (max-width: 860px) {
       .tree-skills-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
@@ -569,7 +714,10 @@
           <span id="turnNum">01/20</span>
         </div>
         <div id="stageBadge" class="soc-glass hud-pill stage-pill-static" style="color:#bae6fd">Fase 1</div>
-        <button id="muteBtn" class="soc-glass hud-pill hud-icon-btn" title="Som">🔊</button>
+        <button id="speedBtn" class="soc-glass hud-pill" title="Velocidade da IA / Animações">1×</button>
+        <button id="musicBtn" class="soc-glass hud-pill hud-icon-btn" title="Música Ambiente">♫</button>
+        <button id="muteBtn" class="soc-glass hud-pill hud-icon-btn" title="Efeitos Sonoros (SFX)">🔊</button>
+        <button id="helpBtn" class="soc-glass hud-pill hud-icon-btn" title="Guia Tático &amp; Atalhos (H)">?</button>
       </div>
       <div id="turnRibbon" class="hidden"></div>
       <div id="autoRolePanel" class="soc-glass hidden">
@@ -593,8 +741,10 @@
             <span id="targetHpText" class="target-hp-text">138/138 HP</span>
           </div>
           <div class="hp-track">
+            <div id="targetHpGhost" class="hp-ghost" style="width:100%"></div>
             <div id="targetHpBar" class="hp-fill-enemy" style="width:100%"></div>
           </div>
+          <div id="targetStatusRow" class="status-row"></div>
           <div class="target-meta">
             <span id="targetType">Mini-Boss • Voador</span>
             <span id="targetPreview"></span>
@@ -629,9 +779,11 @@
           <span id="cardPmText">PM 4</span>
         </div>
         <div class="hp-track">
+          <div id="cardHpGhost" class="hp-ghost" style="width:100%"></div>
           <div id="cardHpBar" class="card-hp-fill" style="width:100%"></div>
           <div id="cardShieldBar" style="width:0%"></div>
         </div>
+        <div id="cardStatusRow" class="status-row"></div>
         <div id="cardXpTrack" class="xp-track"><div id="cardXpBar"></div></div>
         <div class="pa-row">
           <span>PA</span>
@@ -648,6 +800,13 @@
         <div class="inner">
           <span class="btn-ico">⚔</span>
           <span class="btn-lbl">Ação</span>
+        </div>
+      </button>
+      <button id="ultBtn" type="button" class="soc-diamond-btn ult-btn" style="--fury:35%" title="Arte Suprema — Fúria de Juno 100% (U)">
+        <div class="inner">
+          <span class="btn-ico">☀</span>
+          <span class="btn-lbl">Suprema</span>
+          <span id="ultPct" class="ult-pct">35%</span>
         </div>
       </button>
       <button id="returnBtn" type="button" class="soc-diamond-btn" title="Voltar / Desfazer / Passar (Z / Espaço)">
@@ -688,40 +847,47 @@
       </div>
     </div>
 
-    <div class="soc-card title-card">
-      <div class="title-badge">HD-2D • 14×14 Tático • Skill Trees</div>
+    <div class="title-hero-head">
+      <div class="title-badge">HD-2D • Fúria de Juno • Skill Trees</div>
       <h1 class="font-title title-h1">Crônicas de Juno</h1>
       <p class="font-title title-sub">Penhasco das Harpias</p>
-      <p class="title-desc">
-        Explore mapas amplos com <strong style="color:#fde68a">escadarias, pontes e altitude</strong>, personalize cada herói em uma árvore de <strong style="color:#bae6fd">5 habilidades (Lv 1–3)</strong> e lance as Harpias no abismo (<strong>Ring-Out instantâneo</strong>).
-      </p>
+    </div>
 
+    <div class="soc-card title-card">
       <div id="stageChips" class="stage-chips"></div>
 
-      <div class="title-roster">
-        <div class="roster-mini">
-          <img src="./assets/portraits/knight.png" alt="Cavaleiro" />
-          <strong style="color:#7dd3fc">Cavaleiro</strong>
-          <span style="color:#cbd5e1;font-size:10px">Empurrão &amp; Baluarte</span>
+      <div class="title-bottom-row">
+        <div class="title-roster">
+          <div class="roster-mini">
+            <img src="./assets/portraits/knight.png" alt="Cavaleiro" />
+            <div class="roster-mini-txt">
+              <strong style="color:#7dd3fc">Cavaleiro</strong>
+              <span style="color:#cbd5e1;font-size:9.5px">Empurrão &amp; Égide</span>
+            </div>
+          </div>
+          <div class="roster-mini">
+            <img src="./assets/portraits/archer.png" alt="Arqueiro" />
+            <div class="roster-mini-txt">
+              <strong style="color:#86efac">Arqueiro</strong>
+              <span style="color:#cbd5e1;font-size:9.5px">Altitude &amp; Plumas</span>
+            </div>
+          </div>
+          <div class="roster-mini">
+            <img src="./assets/portraits/priestess.png" alt="Sacerdotisa" />
+            <div class="roster-mini-txt">
+              <strong style="color:#fde68a">Sacerdotisa</strong>
+              <span style="color:#cbd5e1;font-size:9.5px">Luz &amp; Hálito do Sol</span>
+            </div>
+          </div>
         </div>
-        <div class="roster-mini">
-          <img src="./assets/portraits/archer.png" alt="Arqueiro" />
-          <strong style="color:#86efac">Arqueiro</strong>
-          <span style="color:#cbd5e1;font-size:10px">Altitude &amp; Repulsor</span>
-        </div>
-        <div class="roster-mini">
-          <img src="./assets/portraits/priestess.png" alt="Sacerdotisa" />
-          <strong style="color:#fde68a">Sacerdotisa</strong>
-          <span style="color:#cbd5e1;font-size:10px">Luz &amp; Aura Celestial</span>
-        </div>
-      </div>
 
-      <div class="title-actions">
-        <button id="openTreeTitleBtn" type="button" class="btn-secondary">
-          <span>✦ Skill Tree</span>
-          <span id="titlePtsBadge" class="pts-badge hidden">6 pts</span>
-        </button>
-        <button id="startBtn" type="button" class="font-title btn-primary">INICIAR BATALHA</button>
+        <div class="title-actions">
+          <button id="openTreeTitleBtn" type="button" class="btn-secondary">
+            <span>✦ Skill Tree</span>
+            <span id="titlePtsBadge" class="pts-badge hidden">6 pts</span>
+          </button>
+          <button id="startBtn" type="button" class="font-title btn-primary">INICIAR BATALHA</button>
+        </div>
       </div>
     </div>
   </div>
@@ -732,6 +898,13 @@
       <div id="endIcon" style="font-size:42px">🏆</div>
       <h2 id="endTitle" class="font-title" style="margin:6px 0 0;color:#fce29d">Vitória em Juno!</h2>
       <p id="endSubtitle" style="margin:6px 0 0;font-size:12.5px;color:#dbeafe"></p>
+      <div id="endRankWrap" class="rank-wrap hidden">
+        <div id="endRankMedal" class="rank-medal S">S</div>
+        <div class="rank-info">
+          <div id="endRankLabel" class="rank-label">Lenda de Juno</div>
+          <div id="endRankBadges" class="rank-badges"></div>
+        </div>
+      </div>
       <div class="stats-grid">
         <div><div class="stat-lbl">Turnos</div><div id="statTurns" class="stat-val">0</div></div>
         <div><div class="stat-lbl">Quedas</div><div id="statFalls" class="stat-val" style="color:#fb923c">0</div></div>

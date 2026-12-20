@@ -25,6 +25,14 @@ import {
 } from '../core/rules.ts';
 import { getAllStageTiles, hasIndependentLayers, tileKey } from '../core/customStages.ts';
 import type { AssetBank, TextureKey } from './assets.ts';
+import { AtmosphereEngine } from './atmosphere.ts';
+import {
+  type ScreenPoint,
+  UnitAnimator,
+  drawMarchingKnockback,
+  drawMoveBreadcrumbs,
+} from './unitAnimator.ts';
+import { VFXEngine } from './vfx.ts';
 import {
   type CameraState,
   facingIsScreenRight,
@@ -197,15 +205,51 @@ export class HD2DRenderer {
   };
 
   private visuals = new Map<string, UnitVisual>();
-  private particles: Particle[] = [];
-  private floats: FloatText[] = [];
-  private slashes: SlashFX[] = [];
-  private projectiles: ProjectileFX[] = [];
-  private clouds: CloudPuff[] = [];
-  private dust: AmbientDust[] = [];
+  private vfx = new VFXEngine();
+  private animator = new UnitAnimator();
+  private atmosphere = new AtmosphereEngine();
+  private ambientSparkAcc = 0;
+  private lastCasterId: string | null = null;
+  private lastCasterSkillId: string | null = null;
+  private camFxZoom = 0;
+  private camFxX = 0;
+  private camFxY = 0;
+  private speedScale = 1;
   private shakeT = 0;
   private shakeMag = 0;
   private hitstopT = 0;
+
+  setSpeedScale(scale: number): void {
+    this.speedScale = Math.max(0.5, Math.min(3, scale));
+  }
+
+  triggerCameraPulse(sx: number, sy: number, zoomBump: number): void {
+    this.camFxZoom = Math.max(this.camFxZoom, zoomBump);
+    const dx = sx - this.width / 2;
+    const dy = sy - this.height / 2;
+    this.camFxX = Math.max(-64, Math.min(64, -dx * 0.16));
+    this.camFxY = Math.max(-44, Math.min(44, -dy * 0.14));
+  }
+
+  playUltimateVFX(engine: TacticalEngine, casterId: string, skillId: string): void {
+    const caster = engine.state.units.find((u) => u.id === casterId);
+    const p = caster
+      ? this.projectRef(engine, { x: caster.x, y: caster.y, layerId: caster.layerId })
+      : { sx: this.width / 2, sy: this.height / 2, tw: 64, th: 32, eh: 18 };
+    const kind =
+      skillId === 'tempestade_plumas'
+        ? 'feathers'
+        : skillId === 'halito_sol'
+        ? 'sunbreath'
+        : 'aurora';
+    this.vfx.playUltimateEffect(kind, p.sx, p.sy, this.width, this.height, this.cam.zoom);
+    this.triggerCameraPulse(p.sx, p.sy, 0.055);
+    this.shake(11, 0.42);
+    this.hitstopT = Math.max(this.hitstopT, 0.07);
+    if (caster) {
+      this.animator.triggerCast(caster.id, kind === 'feathers' ? '#6ee7b7' : '#fde047');
+    }
+  }
 
   constructor(canvas: HTMLCanvasElement, bank: AssetBank) {
     this.canvas = canvas;
@@ -213,30 +257,6 @@ export class HD2DRenderer {
     if (!ctx) throw new Error('Canvas 2D unavailable');
     this.ctx = ctx;
     this.bank = bank;
-
-    for (let i = 0; i < 10; i++) {
-      this.clouds.push({
-        x: Math.random() * 1900,
-        y: 80 + Math.random() * 880,
-        w: 220 + Math.random() * 320,
-        h: 70 + Math.random() * 80,
-        speed: 6 + Math.random() * 11,
-        a: 0.08 + Math.random() * 0.12,
-      });
-    }
-    for (let i = 0; i < 36; i++) {
-      const isFeather = i < 7;
-      this.dust.push({
-        x: Math.random() * 1800,
-        y: Math.random() * 1000,
-        r: isFeather ? 4 + Math.random() * 3 : 1.1 + Math.random() * 2.2,
-        vx: isFeather ? 16 + Math.random() * 22 : 8 + Math.random() * 14,
-        vy: isFeather ? 10 + Math.random() * 14 : -4 - Math.random() * 8,
-        a: isFeather ? 0.56 : 0.22 + Math.random() * 0.44,
-        isFeather,
-        phase: Math.random() * Math.PI * 2,
-      });
-    }
 
     this.resize();
   }
@@ -248,6 +268,7 @@ export class HD2DRenderer {
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.atmosphere.resize(this.width, this.height);
     this.recomputeTileSize();
   }
 
@@ -260,30 +281,52 @@ export class HD2DRenderer {
     this.cam.elevH = Math.floor(this.cam.tileH * 0.56);
   }
 
+  public getDefaultPanX(isPainted: boolean): number {
+    if (!isPainted) return 0;
+    const aspect = this.width / Math.max(1, this.height);
+    // Keep the far-right cliff edge & Harpy Queen cleanly framed on narrower viewports
+    return aspect < 1.52 ? -Math.round((1.52 - aspect) * this.width * 0.24) : 0;
+  }
+
+  public getDefaultPanY(isPainted: boolean): number {
+    return isPainted ? 0 : -Math.round(this.height * 0.04);
+  }
+
   resetVisuals(engine: TacticalEngine): void {
     this.gridSize = engine.state.gridSize;
     this.recomputeTileSize();
     this.visuals.clear();
-    this.particles = [];
-    this.floats = [];
-    this.slashes = [];
-    this.projectiles = [];
-    this.cam.panX = 0;
-    this.cam.panY = engine.state.stage.paintedBackdrop ? 0 : -Math.round(this.height * 0.04);
+    this.animator.clear();
+    this.vfx.clear();
+    this.camFxZoom = 0;
+    this.camFxX = 0;
+    this.camFxY = 0;
+    this.shakeT = 0;
+    this.hitstopT = 0;
+    this.lastCasterId = null;
+    this.lastCasterSkillId = null;
+    const isPainted = Boolean(engine.state.stage.paintedBackdrop);
+    this.cam.panX = this.getDefaultPanX(isPainted);
+    this.cam.panY = this.getDefaultPanY(isPainted);
     this.cam.zoom = 1.0;
     this.cam.rotation = 0;
-    engine.state.units.forEach((u, i) => this.ensureVisual(engine, u, i * 0.85));
+    engine.state.units.forEach((u, i) => {
+      this.ensureVisual(engine, u, i * 0.85);
+    });
   }
 
   private ensureVisual(engine: TacticalEngine, u: Unit, seed = 0): UnitVisual {
+    const tile = getUnitTile(engine.state, u);
+    const tz = Math.max(0, tile?.elev ?? engine.getElev(u.x, u.y));
+    const toff = tile?.offsetZ ?? 0;
+    this.animator.ensure(u.id, u.x, u.y, tz, toff, seed || undefined);
     let v = this.visuals.get(u.id);
     if (!v) {
-      const tile = getUnitTile(engine.state, u);
       v = {
         x: u.x,
         y: u.y,
-        z: Math.max(0, tile?.elev ?? engine.getElev(u.x, u.y)),
-        offZ: tile?.offsetZ ?? 0,
+        z: tz,
+        offZ: toff,
         pathQueue: [],
         hopT: 0,
         lungeX: 0,
@@ -340,28 +383,34 @@ export class HD2DRenderer {
   }
 
   private pushFloat(x: number, y: number, text: string, color: string, size: number, life: number, sub?: string): void {
-    let fy = y;
-    let fx = x;
-    for (const existing of this.floats) {
-      if (Math.abs(existing.x - fx) < 110 && Math.abs(existing.y - fy) < 44) {
-        fy -= 40;
-      }
-    }
-    this.floats.push({ x: fx, y: fy, text, color, size, life, max: life, sub });
+    this.vfx.pushFloat(x, y, text, color, size, life, sub);
   }
 
   handleEvents(engine: TacticalEngine, events: CombatEvent[], onFallDone: (unitId: string) => void): void {
+    const z = this.cam.zoom;
     for (const ev of events) {
       switch (ev.type) {
+        case 'ultimate': {
+          this.playUltimateVFX(engine, ev.casterId, ev.skillId);
+          break;
+        }
         case 'move': {
           const u = engine.state.units.find((x) => x.id === ev.unitId);
           if (!u) break;
-          const v = this.ensureVisual(engine, u);
-          v.pathQueue = ev.path.slice(1);
-          v.hopT = 0;
+          this.ensureVisual(engine, u);
+          const isLeap = this.lastCasterId === u.id && (this.lastCasterSkillId === 'salto_acrobatico' || this.lastCasterSkillId === 'investida_solar');
+          this.animator.queueMove(u.id, ev.path, isLeap);
+          const first = ev.path[0];
           const last = ev.path[ev.path.length - 1];
-          const p = this.projectRef(engine, last);
-          this.spawnSparks(p.sx, p.sy, '#f6e7be', 5, 45);
+          const pf = this.projectRef(engine, first);
+          const pl = this.projectRef(engine, last);
+          if (this.lastCasterId === u.id && this.lastCasterSkillId === 'investida_solar') {
+            this.vfx.playSolarDash(pf.sx, pf.sy - pf.tw * 0.28, pl.sx, pl.sy - pl.tw * 0.28, z);
+          } else if (this.lastCasterId === u.id && this.lastCasterSkillId === 'salto_acrobatico') {
+            this.vfx.playWindVortex(pf.sx, pf.sy, z, 0.58);
+          } else {
+            this.spawnSparks(pl.sx, pl.sy, '#f6e7be', 5, 45);
+          }
           break;
         }
         case 'undo': {
@@ -369,72 +418,161 @@ export class HD2DRenderer {
           if (!u) break;
           const v = this.ensureVisual(engine, u);
           const tile = getTileAt(engine.state, ev.to.x, ev.to.y, ev.to.layerId);
+          const tz = Math.max(0, tile?.elev ?? engine.getElev(ev.to.x, ev.to.y));
+          const toff = tile?.offsetZ ?? 0;
           v.x = ev.to.x;
           v.y = ev.to.y;
-          v.z = Math.max(0, tile?.elev ?? engine.getElev(ev.to.x, ev.to.y));
-          v.offZ = tile?.offsetZ ?? 0;
+          v.z = tz;
+          v.offZ = toff;
           v.pathQueue = [];
+          this.animator.snap(u.id, ev.to.x, ev.to.y, tz, toff);
+          this.vfx.playWindVortex(this.projectRef(engine, ev.to).sx, this.projectRef(engine, ev.to).sy, z, 0.48);
           break;
         }
         case 'attack': {
           const caster = engine.state.units.find((x) => x.id === ev.casterId);
           if (!caster) break;
-          const cv = this.ensureVisual(engine, caster);
+          this.lastCasterId = ev.casterId;
+          this.lastCasterSkillId = ev.skillId;
+          this.ensureVisual(engine, caster);
           const cp = this.projectRef(engine, { x: caster.x, y: caster.y, layerId: caster.layerId });
           const tp = this.projectRef(engine, ev.targetCoord);
-          const d = Math.hypot(tp.sx - cp.sx, tp.sy - cp.sy) || 1;
-          cv.lungeX = ((tp.sx - cp.sx) / d) * 14 * this.cam.zoom;
-          cv.lungeY = ((tp.sy - cp.sy) / d) * 10 * this.cam.zoom;
+          const dx = tp.sx - cp.sx;
+          const dy = tp.sy - cp.sy;
+          const d = Math.hypot(dx, dy) || 1;
+          const nx = dx / d;
+          const ny = dy / d;
 
           const sk = engine.getSkillDef(ev.skillId);
-          if (sk && (sk.id.includes('flecha') || sk.id.includes('tiro') || sk.id.includes('chuva'))) {
-            this.projectiles.push({
-              x1: cp.sx,
-              y1: cp.sy - cp.tw * 0.42,
-              x2: tp.sx,
-              y2: tp.sy - tp.tw * 0.35,
-              arc: sk.arcShot ? 85 * this.cam.zoom : 16 * this.cam.zoom,
-              color: sk.color,
-              life: 0.24,
-              max: 0.24,
-            });
-          } else if (sk && (sk.element === 'light' || sk.element === 'storm')) {
-            this.slashes.push({
-              x: tp.sx,
-              y: tp.sy - tp.tw * 0.36,
-              r: tp.tw * 0.56,
-              color: sk.color,
-              life: 0.34,
-              max: 0.34,
-              kind: 'beam',
-            });
+          const isHeavy = Boolean(sk && (sk.isUltimate || sk.id === 'impacto' || sk.id === 'rajada_real' || sk.id === 'julgamento_juno'));
+
+          if (sk?.kind === 'heal' || sk?.kind === 'buff') {
+            this.animator.triggerCast(caster.id, sk.color);
           } else {
-            this.slashes.push({
-              x: tp.sx,
-              y: tp.sy - tp.tw * 0.38,
-              r: tp.tw * 0.48,
-              color: ev.color,
-              life: 0.26,
-              max: 0.26,
-              kind: 'slash',
-            });
+            this.animator.triggerAttack(caster.id, nx, ny, isHeavy);
+          }
+
+          if (!sk) {
+            this.vfx.playSlash(tp.sx, tp.sy - tp.tw * 0.36, ev.color, z, false);
+            break;
+          }
+
+          switch (sk.id) {
+            case 'estocada':
+              this.vfx.playSlash(tp.sx, tp.sy - tp.tw * 0.38, '#e0f2fe', z, false);
+              break;
+            case 'impacto':
+              this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.25, nx, ny, z);
+              this.triggerCameraPulse(tp.sx, tp.sy, 0.025);
+              break;
+            case 'investida_solar':
+              this.vfx.playSolarDash(cp.sx, cp.sy - cp.tw * 0.28, tp.sx, tp.sy - tp.tw * 0.28, z);
+              this.vfx.playLightPillar(tp.sx, tp.sy, '#fde047', z, false);
+              break;
+            case 'bastiao':
+              this.vfx.playBastion(cp.sx, cp.sy, z);
+              break;
+            case 'flecha_alta':
+            case 'tiro_repulsor':
+              this.vfx.playArrow(
+                cp.sx, cp.sy - cp.tw * 0.42,
+                tp.sx, tp.sy - tp.tw * 0.34,
+                sk.arcShot ? 88 * z : 18 * z,
+                sk.color,
+                z,
+                sk.id === 'tiro_repulsor'
+              );
+              break;
+            case 'chuva_flechas': {
+              const offsets = [
+                { x: 0, y: 0 },
+                { x: tp.tw * 0.5, y: -tp.th * 0.5 },
+                { x: -tp.tw * 0.5, y: tp.th * 0.5 },
+                { x: tp.tw * 0.5, y: tp.th * 0.5 },
+                { x: -tp.tw * 0.5, y: -tp.th * 0.5 },
+              ];
+              this.vfx.playArrowRain(tp.sx, tp.sy, offsets, sk.color, z);
+              break;
+            }
+            case 'salto_acrobatico':
+              this.vfx.playWindVortex(cp.sx, cp.sy, z, 0.55);
+              break;
+            case 'onda_solar':
+              this.vfx.playSolarBeam(cp.sx, cp.sy - cp.tw * 0.52, tp.sx, tp.sy - tp.tw * 0.34, z);
+              break;
+            case 'julgamento_juno':
+              this.vfx.playLightPillar(tp.sx, tp.sy, '#fef08a', z, true);
+              this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 0.92, '#fde047', 1.1);
+              this.triggerCameraPulse(tp.sx, tp.sy, 0.03);
+              break;
+            case 'luz_curativa':
+              this.vfx.playHealSpiral(tp.sx, tp.sy, z);
+              break;
+            case 'bencao_celeste':
+              this.vfx.playBastion(tp.sx, tp.sy, z);
+              this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 0.58, '#bae6fd', 0.9);
+              break;
+            case 'garras':
+              this.vfx.playClawSlash(tp.sx, tp.sy - tp.tw * 0.34, z);
+              break;
+            case 'rajada_vento':
+              this.vfx.playWindVortex(tp.sx, tp.sy, z, 0.95);
+              break;
+            case 'rajada_real':
+              this.vfx.playWindVortex(tp.sx, tp.sy, z, 1.45);
+              this.triggerCameraPulse(tp.sx, tp.sy, 0.032);
+              break;
+            case 'raio_borrasca':
+              this.vfx.playLightningBolt(tp.sx, tp.sy, z);
+              this.shake(8, 0.25);
+              break;
+            case 'tempestade_plumas': {
+              const offsets = [
+                { x: 0, y: 0 },
+                { x: tp.tw * 0.52, y: -tp.th * 0.52 },
+                { x: -tp.tw * 0.52, y: tp.th * 0.52 },
+                { x: tp.tw * 0.52, y: tp.th * 0.52 },
+                { x: -tp.tw * 0.52, y: -tp.th * 0.52 },
+              ];
+              this.vfx.playArrowRain(tp.sx, tp.sy, offsets, '#fde68a', z * 1.15);
+              this.vfx.playWindVortex(tp.sx, tp.sy, z, 1.5);
+              break;
+            }
+            case 'egide_aurora':
+              this.vfx.playLightPillar(cp.sx, cp.sy, '#fde047', z * 1.2, true);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.45, '#fef08a', 1.5);
+              break;
+            case 'halito_sol':
+              this.vfx.playHealSpiral(cp.sx, cp.sy, z * 1.2);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.6, '#fde68a', 1.6);
+              break;
+            default:
+              this.vfx.playSlash(tp.sx, tp.sy - tp.tw * 0.36, ev.color, z, isHeavy);
+              break;
           }
           break;
         }
         case 'damage': {
           const u = engine.state.units.find((x) => x.id === ev.unitId);
+          const p = this.projectRef(engine, ev.at);
+          const isBig = Boolean(ev.tag?.includes('COSTAS') || ev.tag?.includes('EXPLOSÃO') || ev.tag?.includes('QUEDA'));
           if (u) {
             const v = this.ensureVisual(engine, u);
             v.flash = 0.22;
+            const caster = this.lastCasterId ? engine.state.units.find((c) => c.id === this.lastCasterId) : null;
+            const cp = caster ? this.projectRef(engine, { x: caster.x, y: caster.y, layerId: caster.layerId }) : p;
+            const d = Math.hypot(p.sx - cp.sx, p.sy - cp.sy) || 1;
+            const rx = caster ? (p.sx - cp.sx) / d : (u.team === 'enemy' ? 1 : -1);
+            const ry = caster ? (p.sy - cp.sy) / d : 0;
+            this.animator.triggerHurt(u.id, rx, ry, isBig || ev.amount >= 32);
           }
-          const p = this.projectRef(engine, ev.at);
           this.pushFloat(
             p.sx,
-            p.sy - p.tw * 0.82,
+            p.sy - p.tw * 0.84,
             ev.amount > 0 ? `-${ev.amount}` : `ESC ${ev.absorbed}`,
             ev.amount > 0 ? (ev.tag?.includes('COSTAS') ? '#fde047' : ev.color) : '#7dd3fc',
-            ev.tag?.includes('COSTAS') || ev.tag?.includes('EXPLOSÃO') ? 22 : 19,
-            1.15,
+            isBig ? 23 : 19,
+            1.18,
             ev.tag || (ev.absorbed > 0 && ev.amount > 0 ? `(-${ev.absorbed} esc)` : undefined)
           );
           if (u?.flying) {
@@ -442,25 +580,25 @@ export class HD2DRenderer {
               p.sx,
               p.sy - p.tw * 0.42,
               u.sprite === 'harpy-wind' ? '#c49ef0' : u.sprite === 'harpy-claw' ? '#dfa26f' : u.sprite === 'harpy-storm' ? '#a6cde8' : '#e4c177',
-              7
+              9
             );
           }
-          this.spawnSparks(p.sx, p.sy - p.tw * 0.4, ev.color, 9, 115);
-          this.hitstopT = Math.max(this.hitstopT, 0.042);
-          this.shake(5, 0.16);
+          this.spawnSparks(p.sx, p.sy - p.tw * 0.4, ev.color, isBig ? 14 : 9, isBig ? 145 : 115);
+          this.hitstopT = Math.max(this.hitstopT, isBig ? 0.058 : 0.04);
+          this.shake(isBig ? 8 : 5, isBig ? 0.22 : 0.16);
+          if (isBig) this.triggerCameraPulse(p.sx, p.sy, 0.025);
           break;
         }
         case 'heal': {
           const p = this.projectRef(engine, ev.at);
-          this.pushFloat(p.sx, p.sy - p.tw * 0.82, `+${ev.amount}`, '#6ee7b7', 20, 1.1);
-          this.spawnSparks(p.sx, p.sy - p.tw * 0.4, '#a7f3d0', 11, 72);
-          this.slashes.push({ x: p.sx, y: p.sy, r: p.tw * 0.5, color: '#6ee7b7', life: 0.38, max: 0.38, kind: 'ring' });
+          this.pushFloat(p.sx, p.sy - p.tw * 0.82, `+${ev.amount}`, '#6ee7b7', 20, 1.12);
+          this.vfx.playHealSpiral(p.sx, p.sy, z * 0.85);
           break;
         }
         case 'shield': {
           const p = this.projectRef(engine, ev.at);
           this.pushFloat(p.sx, p.sy - p.tw * 0.78, `+${ev.amount} ESC`, '#7dd3fc', 16, 1.0);
-          this.slashes.push({ x: p.sx, y: p.sy - p.tw * 0.2, r: p.tw * 0.48, color: '#7dd3fc', life: 0.34, max: 0.34, kind: 'ring' });
+          this.vfx.playBastion(p.sx, p.sy, z * 0.82);
           break;
         }
         case 'status': {
@@ -478,17 +616,16 @@ export class HD2DRenderer {
         case 'xp': {
           if (ev.leveledUp) {
             const p = this.projectRef(engine, ev.at);
-            this.pushFloat(p.sx, p.sy - p.tw * 1.18, `LEVEL UP! Nvl ${ev.newLevel}`, '#fef08a', 17, 1.55, '+1 Ponto de Skill');
-            this.spawnSparks(p.sx, p.sy - p.tw * 0.45, '#fef08a', 18, 125);
+            this.pushFloat(p.sx, p.sy - p.tw * 1.18, `LEVEL UP! Nvl ${ev.newLevel}`, '#fef08a', 18, 1.65, '+1 Ponto de Skill');
+            this.vfx.playLevelUp(p.sx, p.sy, z);
           }
           break;
         }
         case 'push': {
           const u = engine.state.units.find((x) => x.id === ev.unitId);
           if (!u) break;
-          const v = this.ensureVisual(engine, u);
-          v.pathQueue = [ev.to];
-          v.hopT = 0;
+          this.ensureVisual(engine, u);
+          this.animator.queuePush(u.id, ev.to, ev.kind);
           const p = this.projectRef(engine, ev.to);
           this.pushFloat(p.sx, p.sy - p.tw * 0.92, ev.kind === 'drop' ? 'QUEDA!' : 'EMPURRADO!', '#fdba74', 14, 0.9);
           this.spawnSparks(p.sx, p.sy - 8, '#fde68a', 9, 95);
@@ -496,39 +633,63 @@ export class HD2DRenderer {
         }
         case 'collision': {
           const p = this.projectRef(engine, ev.at);
-          this.spawnSparks(p.sx, p.sy - p.tw * 0.3, '#fde047', 16, 150);
-          this.shake(8, 0.24);
+          this.vfx.playCollisionImpact(p.sx, p.sy - p.tw * 0.25, z);
+          this.shake(9, 0.24);
+          this.triggerCameraPulse(p.sx, p.sy, 0.024);
           break;
         }
         case 'barrel-explode': {
           const p = this.projectRef(engine, ev.at);
-          this.slashes.push({ x: p.sx, y: p.sy - 8, r: p.tw * 1.2, color: '#fb923c', life: 0.45, max: 0.45, kind: 'ring' });
-          this.spawnSparks(p.sx, p.sy - 14, '#fef08a', 18, 185);
-          this.spawnSparks(p.sx, p.sy - 14, '#f97316', 22, 150);
-          this.spawnSmoke(p.sx, p.sy - 18, 14);
-          this.pushFloat(p.sx, p.sy - p.tw * 0.78, 'BOOM!', '#fde047', 24, 1.05);
-          this.shake(14, 0.42);
-          this.hitstopT = 0.065;
+          this.vfx.playBarrelExplosion(p.sx, p.sy - 6, z);
+          this.pushFloat(p.sx, p.sy - p.tw * 0.82, 'BOOM!', '#fde047', 26, 1.1, 'EXPLOSÃO');
+          this.shake(15, 0.45);
+          this.hitstopT = Math.max(this.hitstopT, 0.072);
+          this.triggerCameraPulse(p.sx, p.sy, 0.05);
           break;
         }
         case 'prop-destroy': {
-          const p = this.projectRef(engine, ev.at);
-          this.spawnSparks(p.sx, p.sy - 14, '#c29258', 11, 105);
+          if (ev.prop !== 'barrel-explosive') {
+            const p = this.projectRef(engine, ev.at);
+            this.vfx.playCrateBreak(p.sx, p.sy - 10, z);
+          }
+          break;
+        }
+        case 'death': {
+          if (!ev.ringout) {
+            const u = engine.state.units.find((x) => x.id === ev.unitId);
+            const p = this.projectRef(engine, ev.at);
+            this.animator.triggerDeath(ev.unitId);
+            if (u?.flying) this.spawnFeathers(p.sx, p.sy - p.tw * 0.4, '#f8e9cb', 18);
+            this.spawnSparks(p.sx, p.sy - p.tw * 0.35, '#fef08a', 14, 120);
+          }
           break;
         }
         case 'ringout': {
           const u = engine.state.units.find((x) => x.id === ev.unitId);
+          const p = this.projectRef(engine, ev.at, 0);
           if (u) {
             const v = this.ensureVisual(engine, u);
             v.fallT = 0.001;
             v.pathQueue = [];
+            const caster = this.lastCasterId ? engine.state.units.find((c) => c.id === this.lastCasterId) : null;
+            const cp = caster ? this.projectRef(engine, { x: caster.x, y: caster.y, layerId: caster.layerId }) : { sx: p.sx - 1, sy: p.sy };
+            const d = Math.hypot(p.sx - cp.sx, p.sy - cp.sy) || 1;
+            this.animator.triggerRingOut(u.id, (p.sx - cp.sx) / d, (p.sy - cp.sy) / d);
           }
-          const p = this.projectRef(engine, ev.at, 0);
-          this.pushFloat(p.sx, p.sy - 46, 'QUEDA NO ABISMO!', '#fb923c', 22, 1.45);
-          this.spawnFeathers(p.sx, p.sy - 18, '#f8f2e4', 18);
-          this.shake(13, 0.48);
-          this.hitstopT = 0.06;
+          this.pushFloat(p.sx, p.sy - 48, 'QUEDA NO ABISMO!', '#fb923c', 23, 1.55, 'RING-OUT!');
+          this.vfx.playRingOutBurst(p.sx, p.sy - 16, z);
+          this.shake(14, 0.5);
+          this.hitstopT = Math.max(this.hitstopT, 0.075);
+          this.triggerCameraPulse(p.sx, p.sy, 0.055);
           window.setTimeout(() => onFallDone(ev.unitId), 920);
+          break;
+        }
+        case 'end': {
+          if (ev.winner === 'hero') {
+            const heroIds = engine.state.units.filter((u) => u.team === 'hero' && u.alive).map((u) => u.id);
+            this.animator.setVictory(heroIds);
+            this.vfx.triggerFlash('#fef3c7', 0.34, 0.55);
+          }
           break;
         }
       }
@@ -536,63 +697,17 @@ export class HD2DRenderer {
   }
 
   private spawnSparks(x: number, y: number, color: string, count: number, speed: number): void {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = speed * (0.4 + Math.random() * 0.75);
-      this.particles.push({
-        x, y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 40,
-        size: 2.5 + Math.random() * 4,
-        color,
-        life: 0.35 + Math.random() * 0.35,
-        max: 0.7,
-        gravity: 190,
-        kind: 'spark',
-        rot: 0,
-        vrot: 0,
-      });
+    // Kept as a thin adapter over VFXEngine for low-friction movement dust
+    if (count <= 6 && color === '#f6e7be') {
+      this.vfx.playCrateBreak(x, y, 0.38);
+      return;
     }
+    this.vfx.playSlash(x, y, color, Math.max(0.55, speed / 150), false);
   }
 
-  private spawnFeathers(x: number, y: number, color: string, count: number): void {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 35 + Math.random() * 90;
-      this.particles.push({
-        x, y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 52,
-        size: 6 + Math.random() * 6,
-        color,
-        life: 0.9 + Math.random() * 0.6,
-        max: 1.5,
-        gravity: 48,
-        kind: 'feather',
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 6,
-      });
-    }
-  }
-
-  private spawnSmoke(x: number, y: number, count: number): void {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 25 + Math.random() * 65;
-      this.particles.push({
-        x, y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 48,
-        size: 11 + Math.random() * 14,
-        color: i % 2 === 0 ? 'rgba(66,54,48,0.65)' : 'rgba(130,96,72,0.48)',
-        life: 0.55 + Math.random() * 0.45,
-        max: 1.0,
-        gravity: -24,
-        kind: 'smoke',
-        rot: 0,
-        vrot: 0,
-      });
-    }
+  private spawnFeathers(x: number, y: number, _color: string, count: number): void {
+    if (count >= 12) this.vfx.playRingOutBurst(x, y, 0.72);
+    else this.vfx.playWindVortex(x, y, 0.52, 0.65);
   }
 
   // Soft billowing atmospheric cloud bed directly under the floating island (zero hard grey triangles!)
@@ -1028,17 +1143,7 @@ export class HD2DRenderer {
     this.drawTexturedDiamond(sx, sy, tw + 0.6, th + 0.6, texKey, x, y);
 
     if (texKey === 'water') {
-      const sh = 0.16 + Math.sin(time * 2.8 + x * 1.1 + y * 0.9) * 0.08;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(sx, sy - hh);
-      ctx.lineTo(sx + hw, sy);
-      ctx.lineTo(sx, sy + hh);
-      ctx.lineTo(sx - hw, sy);
-      ctx.closePath();
-      ctx.fillStyle = `rgba(176, 240, 248, ${sh})`;
-      ctx.fill();
-      ctx.restore();
+      this.atmosphere.drawWaterShimmer(ctx, sx, sy, tw, th, time, x, y);
     } else {
       ctx.save();
       ctx.beginPath();
@@ -1356,140 +1461,154 @@ export class HD2DRenderer {
       const w = h * 0.68;
       ctx.drawImage(img, sx - w / 2, sy - h * 0.92 + th * 0.16, w, h);
     } else if (prop === 'shrine') {
-      const h = tw * 1.28;
-      const w = h * 0.8;
-      const pulse = 0.5 + Math.sin(time * 3.1) * 0.5;
-      ctx.strokeStyle = `rgba(125, 224, 248, ${0.28 + pulse * 0.24})`;
+      const h = tw * 1.24;
+      const w = h;
+      const pulse = 0.5 + Math.sin(time * 3.1 + x) * 0.5;
+      const sg = ctx.createRadialGradient(sx, sy - tw * 0.42, 4, sx, sy - tw * 0.42, tw * 0.72);
+      sg.addColorStop(0, `rgba(140, 232, 255, ${0.30 + pulse * 0.18})`);
+      sg.addColorStop(0.55, `rgba(250, 224, 130, ${0.14 + pulse * 0.1})`);
+      sg.addColorStop(1, 'rgba(140, 232, 255, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(sx, sy - tw * 0.42, tw * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(125, 224, 248, ${0.34 + pulse * 0.28})`;
       ctx.lineWidth = 2 * this.cam.zoom;
       ctx.beginPath();
-      ctx.ellipse(sx, sy, tw * 0.54, th * 0.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy, tw * (0.50 + pulse * 0.05), th * (0.46 + pulse * 0.04), 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.drawImage(img, sx - w / 2, sy - h * 0.92 + th * 0.16 + Math.sin(time * 2.5) * 2.2, w, h);
+
+      ctx.drawImage(img, sx - w / 2, sy - h * 0.90 + th * 0.18 + Math.sin(time * 2.4 + x) * 1.8 * this.cam.zoom, w, h);
     } else if (prop === 'barrel-explosive') {
       const pulse = 0.5 + Math.sin(time * 4.5 + x) * 0.5;
-      const glow = ctx.createRadialGradient(sx, sy - tw * 0.25, 3, sx, sy - tw * 0.25, tw * 0.54);
-      glow.addColorStop(0, `rgba(255, 130, 42, ${0.28 + pulse * 0.18})`);
+      const glow = ctx.createRadialGradient(sx, sy - tw * 0.28, 3, sx, sy - tw * 0.28, tw * 0.58);
+      glow.addColorStop(0, `rgba(255, 148, 48, ${0.30 + pulse * 0.20})`);
       glow.addColorStop(1, 'rgba(255, 100, 30, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(sx, sy - tw * 0.25, tw * 0.54, 0, Math.PI * 2);
+      ctx.arc(sx, sy - tw * 0.28, tw * 0.58, 0, Math.PI * 2);
       ctx.fill();
-      const s = tw * 0.72;
-      ctx.drawImage(img, sx - s / 2, sy - s * 0.9 + th * 0.16, s, s);
+      const s = tw * 0.82;
+      ctx.drawImage(img, sx - s / 2, sy - s * 0.88 + th * 0.18, s, s);
     } else if (prop === 'barrel' || prop === 'crate') {
-      const s = tw * 0.74;
+      const s = tw * 0.76;
       ctx.drawImage(img, sx - s / 2, sy - s * 0.9 + th * 0.16, s, s);
     } else if (prop === 'boulder') {
-      const w = tw * 0.86;
-      const h = w * 0.82;
-      ctx.drawImage(img, sx - w / 2, sy - h * 0.84 + th * 0.16, w, h);
+      const w = tw * 0.94;
+      const h = w * 0.92;
+      ctx.drawImage(img, sx - w / 2, sy - h * 0.84 + th * 0.2, w, h);
     }
     ctx.restore();
   }
 
-  private drawUnit(engine: TacticalEngine, u: Unit, time: number, dt: number): void {
+  private drawUnit(engine: TacticalEngine, u: Unit, time: number, dt: number, showOverlays = true): void {
     const ctx = this.ctx;
     const v = this.ensureVisual(engine, u);
+    const unitTile = getUnitTile(engine.state, u);
+    const tz = Math.max(0, unitTile?.elev ?? engine.getElev(u.x, u.y));
+    const tOffZ = unitTile?.offsetZ ?? 0;
 
-    if (v.pathQueue.length > 0) {
-      const next = v.pathQueue[0];
-      const nextTile = getTileAt(engine.state, next.x, next.y, next.layerId);
-      const targetZ = Math.max(0, nextTile?.elev ?? engine.getElev(next.x, next.y));
-      const targetOffZ = nextTile?.offsetZ ?? 0;
-      v.hopT += dt * 6.0;
-      if (v.hopT >= 1) {
-        v.x = next.x;
-        v.y = next.y;
-        v.z = targetZ;
-        v.offZ = targetOffZ;
-        v.hopT = 0;
-        v.pathQueue.shift();
-      } else {
-        v.x += (next.x - v.x) * Math.min(1, dt * 15);
-        v.y += (next.y - v.y) * Math.min(1, dt * 15);
-        v.z += (targetZ - v.z) * Math.min(1, dt * 15);
-        v.offZ += (targetOffZ - v.offZ) * Math.min(1, dt * 15);
+    const wantRight = facingIsScreenRight(u.facing, this.cam.rotation);
+    const baseFacesRight = u.team === 'hero';
+    const flipX = wantRight !== baseFacesRight;
+
+    const res = this.animator.step(
+      u.id,
+      u.x,
+      u.y,
+      tz,
+      tOffZ,
+      dt,
+      time,
+      u.flying,
+      (mx, my, mz, moff, isLeaping, isPushed) => {
+        if ((isLeaping || isPushed) && Math.random() < dt * 24) {
+          const mp = this.project(engine, mx, my, mz, engine.state.stage.paintedBackdrop ? moff : undefined);
+          const mSize = mp.tw * (u.isBoss ? 1.24 : u.flying ? 1.12 : 1.02);
+          this.animator.pushAfterimage(
+            u.id,
+            mp.sx,
+            mp.sy - mSize * 0.38,
+            mSize,
+            flipX,
+            isPushed ? '#fb923c' : '#fde68a'
+          );
+        }
       }
-    } else if (!u.falling) {
-      const unitTile = getUnitTile(engine.state, u);
-      const tz = Math.max(0, unitTile?.elev ?? engine.getElev(u.x, u.y));
-      const tOffZ = unitTile?.offsetZ ?? 0;
-      v.x += (u.x - v.x) * Math.min(1, dt * 15);
-      v.y += (u.y - v.y) * Math.min(1, dt * 15);
-      v.z += (tz - v.z) * Math.min(1, dt * 15);
-      v.offZ += (tOffZ - v.offZ) * Math.min(1, dt * 15);
-    }
+    );
 
-    v.lungeX *= Math.pow(0.01, dt);
-    v.lungeY *= Math.pow(0.01, dt);
-    if (v.flash > 0) v.flash = Math.max(0, v.flash - dt);
+    v.x = res.x;
+    v.y = res.y;
+    v.z = res.z;
+    v.offZ = res.offZ;
 
-    const hopArc = v.pathQueue.length > 0 ? Math.sin(v.hopT * Math.PI) * 14 * this.cam.zoom : 0;
     const p = this.project(
       engine,
-      v.x,
-      v.y,
-      v.z,
-      engine.state.stage.paintedBackdrop ? v.offZ : undefined
+      res.x,
+      res.y,
+      res.z,
+      engine.state.stage.paintedBackdrop ? res.offZ : undefined
     );
-    const bobSpeed = u.flying ? 5.2 : 3.0;
-    const bobAmp = u.flying ? 5.2 : 1.6;
+
+    if (res.landingImpact) {
+      this.spawnSparks(p.sx, p.sy, '#f6e7be', 5, 42);
+    }
+
+    const bobSpeed = u.flying ? 5.4 : 3.0;
+    const bobAmp = u.flying ? 5.6 : 1.5;
     const bob = Math.sin(time * bobSpeed + v.bobSeed) * bobAmp * this.cam.zoom;
-    const hoverLift = u.flying ? 11 * this.cam.zoom : 0;
-    const size = p.tw * (u.isBoss ? 1.24 : u.flying ? 1.12 : 1.02);
+    const hoverLift = u.flying ? 12 * this.cam.zoom : 0;
+    const size = p.tw * (u.isBoss ? 1.28 : u.flying ? 1.14 : 1.06);
 
     const spr = this.bank.sprites[u.sprite];
     if (!spr || !spr.complete || spr.naturalWidth === 0) return;
 
-    if (u.falling || v.fallT > 0) {
-      v.fallT += dt;
-      ctx.save();
-      const fallY = p.sy + v.fallT * v.fallT * 560 * this.cam.zoom;
-      ctx.translate(p.sx, fallY - size * 0.35);
-      ctx.rotate(v.fallT * 8.5);
-      const sc = Math.max(0.08, 1 - v.fallT * 0.95);
-      ctx.scale(sc, sc);
-      ctx.globalAlpha = Math.max(0, 1 - v.fallT * 1.05);
-      ctx.drawImage(spr, -size / 2, -size / 2, size, size);
-      ctx.restore();
-      return;
-    }
+    const flCanvas = this.bank.spriteFlashes[u.sprite];
+    this.animator.drawAfterimages(ctx, u.id, spr, flCanvas, dt);
 
-    const sx = p.sx + v.lungeX;
-    const sy = p.sy + v.lungeY;
+    if (res.alpha <= 0.01) return;
+
+    const animState = this.animator.get(u.id);
+    const isFallingOut = u.falling || Boolean(animState && animState.fallT > 0);
+    const sx = p.sx + res.offsetX * this.cam.zoom;
+    const sy = p.sy + res.offsetY * this.cam.zoom;
 
     ctx.save();
-    ctx.fillStyle = u.flying ? 'rgba(22, 26, 40, 0.24)' : 'rgba(22, 26, 40, 0.38)';
-    const shScale = u.flying ? 0.25 : 0.31;
-    ctx.beginPath();
-    ctx.ellipse(p.sx + 4 * this.cam.zoom, p.sy + 3 * this.cam.zoom, p.tw * shScale, p.th * 0.27, 0.16, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = Math.max(0, Math.min(1, res.alpha));
+
+    if (!isFallingOut) {
+      const shScale = u.flying ? 0.24 : 0.32;
+      const shShrink = Math.max(0.45, 1 - res.hopArc / 90);
+      ctx.fillStyle = u.flying ? 'rgba(22, 26, 40, 0.24)' : 'rgba(22, 26, 40, 0.40)';
+      ctx.beginPath();
+      ctx.ellipse(p.sx + 4 * this.cam.zoom, p.sy + 3 * this.cam.zoom, p.tw * shScale * shShrink, p.th * 0.27 * shShrink, 0.16, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const act = engine.getActive();
-    const isActiveUnit = Boolean(act && act.id === u.id);
-    if (isActiveUnit) {
+    const isActiveUnit = Boolean(showOverlays && act && act.id === u.id && u.alive && !u.falling);
+    if (isActiveUnit && !isFallingOut) {
       const rp = 0.5 + Math.sin(time * 4.8) * 0.5;
       const isHeroAct = u.team === 'hero';
       const glowRgb = isHeroAct ? '254, 224, 102' : '251, 130, 102';
 
-      // Soft warm floor spotlight + vertical aura behind the active unit
-      const spot = ctx.createRadialGradient(p.sx, p.sy, 2, p.sx, p.sy, p.tw * 0.58);
-      spot.addColorStop(0, `rgba(${glowRgb}, ${0.38 + rp * 0.16})`);
+      const spot = ctx.createRadialGradient(p.sx, p.sy, 2, p.sx, p.sy, p.tw * 0.62);
+      spot.addColorStop(0, `rgba(${glowRgb}, ${0.40 + rp * 0.16})`);
       spot.addColorStop(1, `rgba(${glowRgb}, 0)`);
       ctx.fillStyle = spot;
       ctx.beginPath();
-      ctx.ellipse(p.sx, p.sy + 1, p.tw * 0.56, p.th * 0.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.sx, p.sy + 1, p.tw * 0.58, p.th * 0.52, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      const beam = ctx.createLinearGradient(p.sx, p.sy - size * 1.15, p.sx, p.sy + 6);
+      const beam = ctx.createLinearGradient(p.sx, p.sy - size * 1.18, p.sx, p.sy + 6);
       beam.addColorStop(0, `rgba(${glowRgb}, 0)`);
-      beam.addColorStop(0.65, `rgba(${glowRgb}, ${0.14 + rp * 0.08})`);
-      beam.addColorStop(1, `rgba(${glowRgb}, 0.24)`);
+      beam.addColorStop(0.65, `rgba(${glowRgb}, ${0.15 + rp * 0.08})`);
+      beam.addColorStop(1, `rgba(${glowRgb}, 0.26)`);
       ctx.fillStyle = beam;
-      ctx.fillRect(p.sx - p.tw * 0.30, p.sy - size * 1.15, p.tw * 0.60, size * 1.15 + 6);
+      ctx.fillRect(p.sx - p.tw * 0.30, p.sy - size * 1.18, p.tw * 0.60, size * 1.18 + 6);
 
-      // Outer pulsing ring + crisp inner ring
-      ctx.strokeStyle = `rgba(${glowRgb}, ${0.42 + rp * 0.28})`;
+      ctx.strokeStyle = `rgba(${glowRgb}, ${0.42 + rp * 0.30})`;
       ctx.lineWidth = 1.6 * this.cam.zoom;
       ctx.beginPath();
       ctx.ellipse(p.sx, p.sy + 1, p.tw * (0.48 + rp * 0.06), p.th * (0.43 + rp * 0.05), 0, 0, Math.PI * 2);
@@ -1502,38 +1621,48 @@ export class HD2DRenderer {
       ctx.stroke();
     }
 
-    const fOff = facingToScreenOffset(u.facing, this.cam.rotation);
-    ctx.fillStyle = u.team === 'hero' ? 'rgba(254, 240, 138, 0.92)' : 'rgba(251, 146, 146, 0.85)';
-    ctx.beginPath();
-    ctx.arc(p.sx + fOff.dx * p.tw * 0.4, p.sy + fOff.dy * p.tw * 0.4, 2.8 * this.cam.zoom, 0, Math.PI * 2);
-    ctx.fill();
+    if (!isFallingOut && showOverlays) {
+      const fOff = facingToScreenOffset(u.facing, this.cam.rotation);
+      ctx.fillStyle = u.team === 'hero' ? 'rgba(254, 240, 138, 0.92)' : 'rgba(251, 146, 146, 0.85)';
+      ctx.beginPath();
+      ctx.arc(p.sx + fOff.dx * p.tw * 0.42, p.sy + fOff.dy * p.tw * 0.42, 2.8 * this.cam.zoom, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    const wantRight = facingIsScreenRight(u.facing, this.cam.rotation);
-    const baseFacesRight = u.team === 'hero';
-    const flipX = wantRight !== baseFacesRight;
+    // Status auras (ground + shield/burn)
+    if (!isFallingOut) {
+      this.animator.drawStatusAuras(ctx, u, sx, sy, p.tw, p.th, size, time, this.cam.zoom);
+    }
 
-    const drawY = sy - size * 0.88 + bob - hopArc - hoverLift + p.th * 0.14;
+    const drawY = sy - size * 0.88 + bob - res.hopArc * this.cam.zoom - hoverLift + p.th * 0.14;
+    const pivotY = drawY + size * 0.88;
+    const wingTilt = u.flying && !isFallingOut ? Math.sin(time * 5.4 + v.bobSeed) * 0.045 : 0;
+
     ctx.save();
-    ctx.translate(sx, drawY + size / 2);
-    if (flipX) ctx.scale(-1, 1);
-    ctx.drawImage(spr, -size / 2, -size / 2, size, size);
-    if (v.flash > 0) {
-      const fl = this.bank.spriteFlashes[u.sprite];
-      if (fl) {
-        ctx.globalAlpha = Math.min(0.88, (v.flash / 0.22) * 0.9);
-        ctx.drawImage(fl, -size / 2, -size / 2, size, size);
-      }
+    ctx.translate(sx, pivotY);
+    ctx.rotate(res.tilt + wingTilt);
+    ctx.scale((flipX ? -1 : 1) * res.scaleX, res.scaleY);
+    ctx.drawImage(spr, -size / 2, -size * 0.88, size, size);
+    if (res.flash > 0 && flCanvas) {
+      ctx.globalAlpha = Math.min(0.92, res.flash * 4.2) * res.alpha;
+      ctx.drawImage(flCanvas, -size / 2, -size * 0.88, size, size);
     }
     ctx.restore();
 
-    const bw = p.tw * (u.isBoss ? 0.78 : 0.64);
+    if (isFallingOut || !u.alive || !showOverlays) {
+      ctx.restore();
+      return;
+    }
+
+    // Overhead HP bar & status pips
+    const bw = p.tw * (u.isBoss ? 0.80 : 0.66);
     const bh = 4.8 * this.cam.zoom;
     const bx = sx - bw / 2;
     const by = drawY - 4 * this.cam.zoom;
 
     ctx.fillStyle = 'rgba(16, 22, 36, 0.92)';
     ctx.fillRect(bx - 1.1, by - 1.1, bw + 2.2, bh + 2.2);
-    ctx.strokeStyle = 'rgba(224, 198, 130, 0.55)';
+    ctx.strokeStyle = 'rgba(224, 198, 130, 0.60)';
     ctx.lineWidth = 0.8;
     ctx.strokeRect(bx - 1.1, by - 1.1, bw + 2.2, bh + 2.2);
 
@@ -1541,8 +1670,8 @@ export class HD2DRenderer {
     ctx.fillStyle = u.team === 'hero' ? '#63c5ea' : u.isBoss ? '#d94848' : '#e0635a';
     ctx.fillRect(bx, by, bw * hpPct, bh);
     if (u.statuses.shield > 0) {
-      ctx.fillStyle = 'rgba(224, 248, 255, 0.92)';
-      ctx.fillRect(bx, by, bw * Math.min(1, u.statuses.shield / u.maxHp), bh * 0.45);
+      ctx.fillStyle = 'rgba(224, 248, 255, 0.94)';
+      ctx.fillRect(bx, by, bw * Math.min(1, u.statuses.shield / u.maxHp), bh * 0.48);
     }
 
     ctx.save();
@@ -1566,15 +1695,12 @@ export class HD2DRenderer {
       ctx.fillText('⚠', sxBadge, by - 3 * this.cam.zoom);
     }
 
-    // Animated floating turn pointer (▼) right above the active unit's HP bar!
     if (isActiveUnit) {
       const chevBob = Math.sin(time * 5.8) * 3.5 * this.cam.zoom;
       const cy = by - 12 * this.cam.zoom + chevBob;
       const cw = 7.5 * this.cam.zoom;
       const ch = 8.5 * this.cam.zoom;
       ctx.save();
-      ctx.shadowColor = u.team === 'hero' ? '#facc15' : '#f87171';
-      ctx.shadowBlur = 10 * this.cam.zoom;
       ctx.fillStyle = u.team === 'hero' ? '#fef08a' : '#fca5a5';
       ctx.strokeStyle = '#1e1b24';
       ctx.lineWidth = 1.6 * this.cam.zoom;
@@ -1652,62 +1778,26 @@ export class HD2DRenderer {
         ? this.project(engine, kb.to.x, kb.to.y, Math.max(0, e1 - 1), engine.state.stage.paintedBackdrop ? 0 : undefined)
         : this.projectRef(engine, kb.to, kb.destElev);
 
-      const mx = (p1.sx + p2.sx) / 2;
-      const my = Math.min(p1.sy, p2.sy) - 34 * this.cam.zoom;
+      const label =
+        kb.outcome === 'ringout'
+          ? 'QUEDA!'
+          : kb.outcome === 'barrel-boom'
+          ? 'BOOM!'
+          : kb.outcome === 'collision-unit' || kb.outcome === 'collision-prop'
+          ? `-${kb.collisionDmg}`
+          : kb.outcome === 'fall-drop'
+          ? `↓ -${kb.fallDmg}`
+          : null;
 
-      ctx.save();
-      ctx.strokeStyle = kb.outcome === 'ringout' ? '#ef4444' : kb.outcome === 'barrel-boom' ? '#facc15' : '#fb923c';
-      ctx.lineWidth = 3.2 * this.cam.zoom;
-      ctx.beginPath();
-      ctx.moveTo(p1.sx, p1.sy - 12 * this.cam.zoom);
-      ctx.quadraticCurveTo(mx, my, p2.sx, p2.sy - 12 * this.cam.zoom);
-      ctx.stroke();
-
-      const ang = Math.atan2(p2.sy - 12 * this.cam.zoom - my, p2.sx - mx);
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.beginPath();
-      ctx.moveTo(p2.sx, p2.sy - 12 * this.cam.zoom);
-      ctx.lineTo(p2.sx - Math.cos(ang - 0.5) * 10 * this.cam.zoom, p2.sy - 12 * this.cam.zoom - Math.sin(ang - 0.5) * 10 * this.cam.zoom);
-      ctx.lineTo(p2.sx - Math.cos(ang + 0.5) * 10 * this.cam.zoom, p2.sy - 12 * this.cam.zoom - Math.sin(ang + 0.5) * 10 * this.cam.zoom);
-      ctx.closePath();
-      ctx.fill();
-
-      if (kb.outcome === 'ringout') {
-        const sc = 1 + Math.sin(time * 11) * 0.14;
-        ctx.translate(p2.sx, p2.sy - 24 * this.cam.zoom);
-        ctx.scale(sc, sc);
-        ctx.fillStyle = 'rgba(185, 28, 28, 0.94)';
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, -15 * this.cam.zoom);
-        ctx.lineTo(14 * this.cam.zoom, 9 * this.cam.zoom);
-        ctx.lineTo(-14 * this.cam.zoom, 9 * this.cam.zoom);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = `bold ${Math.round(12 * this.cam.zoom)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#fff';
-        ctx.fillText('!', 0, 5 * this.cam.zoom);
-      } else if (kb.outcome === 'collision-unit' || kb.outcome === 'collision-prop') {
-        ctx.font = `800 ${Math.round(11 * this.cam.zoom)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = '#18141c';
-        ctx.lineWidth = 3;
-        ctx.strokeText(`💥 -${kb.collisionDmg}`, p2.sx, p2.sy - 22 * this.cam.zoom);
-        ctx.fillStyle = '#fde047';
-        ctx.fillText(`💥 -${kb.collisionDmg}`, p2.sx, p2.sy - 22 * this.cam.zoom);
-      } else if (kb.outcome === 'fall-drop') {
-        ctx.font = `800 ${Math.round(11 * this.cam.zoom)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = '#18141c';
-        ctx.lineWidth = 3;
-        ctx.strokeText(`↓ -${kb.fallDmg}`, p2.sx, p2.sy - 22 * this.cam.zoom);
-        ctx.fillStyle = '#fdba74';
-        ctx.fillText(`↓ -${kb.fallDmg}`, p2.sx, p2.sy - 22 * this.cam.zoom);
-      }
-      ctx.restore();
+      drawMarchingKnockback(
+        ctx,
+        { sx: p1.sx, sy: p1.sy - 10 * this.cam.zoom },
+        { sx: p2.sx, sy: p2.sy - 10 * this.cam.zoom },
+        kb.outcome,
+        label,
+        time,
+        this.cam.zoom
+      );
     }
 
     const targetRef = pv.affectedTiles[0];
@@ -1739,18 +1829,29 @@ export class HD2DRenderer {
     void kbVec;
   }
 
-  render(engine: TacticalEngine, input: RenderInputState, dt: number, time: number): void {
+  render(engine: TacticalEngine, input: RenderInputState, rawDt: number, time: number): void {
+    const dtScaled = rawDt * this.speedScale;
+    let dt = dtScaled;
     if (this.hitstopT > 0) {
-      this.hitstopT -= dt;
-      dt = dt * 0.15;
+      this.hitstopT -= dtScaled;
+      dt = dtScaled * 0.14;
     }
 
+    const theme = engine.state.stage.theme;
     const ctx = this.ctx;
-    const pal = THEME_PALETTES[engine.state.stage.theme] ?? THEME_PALETTES.morning;
+    const pal = THEME_PALETTES[theme] ?? THEME_PALETTES.morning;
     const paintedCfg = engine.state.stage.paintedBackdrop;
     ctx.clearRect(0, 0, this.width, this.height);
 
-    // 1. LAYER 1: Full-screen Sky / Parallax Background (always covers 100% of viewport!)
+    // Update living engines
+    this.atmosphere.update(dtScaled, time, theme);
+    this.vfx.update(dt);
+    this.camFxZoom *= Math.pow(0.03, dtScaled);
+    this.camFxX *= Math.pow(0.04, dtScaled);
+    this.camFxY *= Math.pow(0.04, dtScaled);
+    if (this.camFxZoom < 0.0005) this.camFxZoom = 0;
+
+    // 1. LAYER 1: Full-screen Sky / Parallax Background
     const skyUrl = engine.state.stage.skyBackgroundUrl;
     const skyImg = (skyUrl && this.bank.stageBgs[skyUrl]) || this.bank.bg;
     if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) {
@@ -1764,6 +1865,33 @@ export class HD2DRenderer {
       ctx.drawImage(skyImg, px, py, dw, dh);
     }
 
+    // Atmosphere clouds / birds / distant sheet-lightning behind board
+    this.atmosphere.drawBehindBoard(
+      ctx,
+      this.width,
+      this.height,
+      time,
+      theme,
+      this.cam.panX,
+      this.cam.panY,
+      Boolean(paintedCfg)
+    );
+
+    // Apply micro-camera juice transform for the battlefield layer
+    ctx.save();
+    if (this.camFxZoom > 0.0005) {
+      ctx.translate(this.width / 2 + this.camFxX, this.height / 2 + this.camFxY);
+      ctx.scale(1 + this.camFxZoom, 1 + this.camFxZoom);
+      ctx.translate(-this.width / 2, -this.height / 2);
+    }
+    if (this.shakeT > 0) {
+      this.shakeT -= dtScaled;
+      ctx.translate(
+        (Math.random() - 0.5) * this.shakeMag * 2,
+        (Math.random() - 0.5) * this.shakeMag * 2
+      );
+    }
+
     // 1b. LAYER 2: Optional Painted Floor / Cutout Transparent Island Image
     if (paintedCfg) {
       const stageImg = paintedCfg.imageUrl ? this.bank.stageBgs[paintedCfg.imageUrl] : null;
@@ -1774,57 +1902,29 @@ export class HD2DRenderer {
         ctx.drawImage(stageImg, rect.x, rect.y, rect.w, rect.h);
         ctx.restore();
       }
-      // Subtle animated waterfall shimmer & rising mist on the painted waterfall lip!
       if (paintedCfg.waterfallSpot) {
         const wx = rect.x + paintedCfg.waterfallSpot.u * rect.w;
         const wy = rect.y + paintedCfg.waterfallSpot.v * rect.h;
         const ww = paintedCfg.waterfallSpot.widthU * rect.w;
-        for (let i = 0; i < 4; i++) {
-          const drift = Math.sin(time * 1.9 + i * 1.7) * 6;
-          const r = ww * (0.45 + (i % 2) * 0.25);
-          const my = wy + ((time * 18 + i * 12) % 34);
-          const mg = ctx.createRadialGradient(wx + (i - 1.5) * ww * 0.22 + drift, my, 2, wx + (i - 1.5) * ww * 0.22 + drift, my, r);
-          mg.addColorStop(0, 'rgba(240, 252, 255, 0.28)');
-          mg.addColorStop(1, 'rgba(240, 252, 255, 0)');
-          ctx.fillStyle = mg;
-          ctx.beginPath();
-          ctx.arc(wx + (i - 1.5) * ww * 0.22 + drift, my, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    } else {
-      ctx.fillStyle = pal.skyOverlay;
-      ctx.fillRect(0, 0, this.width, this.height);
-
-      // Feathered mist wisps behind diorama (zero pill edges!)
-      for (const c of this.clouds) {
-        c.x += c.speed * dt;
-        if (c.x - c.w > this.width) c.x = -c.w;
-        const cx = c.x + c.w * 0.5;
-        const cy = c.y + c.h * 0.5;
-        const rx = c.w * 0.5;
-        const cg = ctx.createRadialGradient(cx, cy, rx * 0.08, cx, cy, rx);
-        cg.addColorStop(0, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.55})`));
-        cg.addColorStop(0.55, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.2})`));
-        cg.addColorStop(1, 'rgba(244, 242, 236, 0)');
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(1, 0.34);
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.arc(0, 0, rx, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        this.atmosphere.drawPaintedWaterfallFX(ctx, wx, wy, ww, time);
       }
     }
 
-    ctx.save();
-    if (this.shakeT > 0) {
-      this.shakeT -= dt;
-      ctx.translate(
-        (Math.random() - 0.5) * this.shakeMag * 2,
-        (Math.random() - 0.5) * this.shakeMag * 2
-      );
+    // Ambient live fuse sparks on explosive barrels & shimmering motes on shrines
+    this.ambientSparkAcc += dtScaled;
+    if (this.ambientSparkAcc >= 0.22) {
+      this.ambientSparkAcc = 0;
+      const allT = getAllStageTiles(engine.state.stage, engine.state.elevMap);
+      for (const tile of allT) {
+        const prop = getProp(engine.state, tile.x, tile.y, tile.layerId || undefined);
+        if (prop === 'barrel-explosive' && Math.random() < 0.45) {
+          const pp = this.project(engine, tile.x, tile.y, tile.elev, paintedCfg ? tile.offsetZ : undefined);
+          this.vfx.playAmbientBarrelSpark(pp.sx + pp.tw * 0.14, pp.sy - pp.tw * 0.56, this.cam.zoom);
+        } else if (prop === 'shrine' && Math.random() < 0.55) {
+          const pp = this.project(engine, tile.x, tile.y, tile.elev, paintedCfg ? tile.offsetZ : undefined);
+          this.vfx.playShrineSpark(pp.sx, pp.sy - pp.tw * 0.52, this.cam.zoom);
+        }
+      }
     }
 
     // Floating mist beneath procedural diorama only
@@ -1847,6 +1947,12 @@ export class HD2DRenderer {
 
     const size = engine.state.gridSize;
     const pulse = Math.sin(time * 4.2);
+
+    // Persistent scorch decals & spinning runes drawn beneath units (above painted floor)
+    if (paintedCfg) {
+      this.vfx.drawDecals(ctx);
+      this.vfx.drawBack(ctx);
+    }
 
     // 2. Back-to-Front Isometric Diorama (or full multi-layer 3D overlay grid on painted stage!)
     if (paintedCfg) {
@@ -1946,10 +2052,11 @@ export class HD2DRenderer {
         }
         sliceUnits.sort((a, b) => a.sy - b.sy);
         for (const entry of sliceUnits) {
-          this.drawUnit(engine, entry.u, time, dt);
+          this.drawUnit(engine, entry.u, time, dt, input.started);
         }
       }
     } else {
+      // Pass 1: Isometric terrain blocks & tactical tile highlights
       for (let sum = 0; sum <= (size - 1) * 2; sum++) {
         for (let rx = 0; rx < size; rx++) {
           const ry = sum - rx;
@@ -1988,7 +2095,29 @@ export class HD2DRenderer {
           if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
             this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(255, 250, 214, 0.38)', '#ffffff', 0.4);
           }
+        }
+      }
 
+      // Ground decals (scorch marks, spinning runes, shockwaves) right on top of procedural blocks!
+      this.vfx.drawDecals(ctx);
+      this.vfx.drawBack(ctx);
+
+      // Pass 2: Back-to-Front props & units
+      for (let sum = 0; sum <= (size - 1) * 2; sum++) {
+        for (let rx = 0; rx < size; rx++) {
+          const ry = sum - rx;
+          if (ry < 0 || ry >= size) continue;
+          let wx = rx;
+          let wy = ry;
+          const m = size - 1;
+          switch (this.cam.rotation) {
+            case 0: wx = rx; wy = ry; break;
+            case 1: wx = ry; wy = m - rx; break;
+            case 2: wx = m - rx; wy = m - ry; break;
+            case 3: wx = m - ry; wy = rx; break;
+          }
+          const elev = engine.getElev(wx, wy);
+          if (elev < 0) continue;
           const prop = getProp(engine.state, wx, wy);
           if (prop) this.drawProp(engine, wx, wy, elev, prop, time);
         }
@@ -1997,16 +2126,42 @@ export class HD2DRenderer {
           if (!u.alive && !u.falling) continue;
           const v = this.ensureVisual(engine, u);
           if (v.fallT > 0) {
-            if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt);
+            if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt, input.started);
             continue;
           }
           const r = rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
-          if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt);
+          if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt, input.started);
         }
       }
     }
 
-    // 3. Skill preview
+    // 3. Movement path breadcrumbs on hover
+    if (
+      input.started &&
+      !engine.state.ended &&
+      act &&
+      act.team === 'hero' &&
+      !input.busy &&
+      !input.autoMode &&
+      input.mode === 'move' &&
+      input.hoverTile
+    ) {
+      const node = engine.getReachableForActive().find(
+        (n) =>
+          n.x === input.hoverTile!.x &&
+          n.y === input.hoverTile!.y &&
+          (!input.hoverTile!.layerId || n.layerId === input.hoverTile!.layerId)
+      );
+      if (node && node.path.length > 1) {
+        const pts: ScreenPoint[] = node.path.map((step) => {
+          const sp = this.projectRef(engine, step);
+          return { sx: sp.sx, sy: sp.sy };
+        });
+        drawMoveBreadcrumbs(ctx, pts, time, this.cam.zoom);
+      }
+    }
+
+    // 3b. Skill preview
     if (
       input.started &&
       !engine.state.ended &&
@@ -2037,177 +2192,16 @@ export class HD2DRenderer {
       ctx.stroke();
     }
 
-    // 4. Projectiles
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const pr = this.projectiles[i];
-      pr.life -= dt;
-      if (pr.life <= 0) {
-        this.projectiles.splice(i, 1);
-        continue;
-      }
-      const t = 1 - pr.life / pr.max;
-      const x = pr.x1 + (pr.x2 - pr.x1) * t;
-      const y = pr.y1 + (pr.y2 - pr.y1) * t - Math.sin(t * Math.PI) * pr.arc;
-      ctx.save();
-      ctx.strokeStyle = pr.color;
-      ctx.lineWidth = 3 * this.cam.zoom;
-      ctx.beginPath();
-      ctx.moveTo(x - (pr.x2 - pr.x1) * 0.08, y - (pr.y2 - pr.y1) * 0.08);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 5. Slashes / Beams / Rings
-    for (let i = this.slashes.length - 1; i >= 0; i--) {
-      const s = this.slashes[i];
-      s.life -= dt;
-      if (s.life <= 0) {
-        this.slashes.splice(i, 1);
-        continue;
-      }
-      const a = s.life / s.max;
-      ctx.save();
-      ctx.globalAlpha = a;
-      if (s.kind === 'slash') {
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = 6 * a * this.cam.zoom;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, -Math.PI * 0.85, Math.PI * 0.25);
-        ctx.stroke();
-      } else if (s.kind === 'beam') {
-        const bw = 26 * a * this.cam.zoom;
-        const g = ctx.createLinearGradient(s.x - bw, s.y - 240, s.x + bw, s.y + 35);
-        g.addColorStop(0, 'rgba(255,255,240,0)');
-        g.addColorStop(0.5, s.color);
-        g.addColorStop(1, 'rgba(255,255,240,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(s.x - bw / 2, s.y - 260, bw, 290);
-      } else {
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = 4 * a;
-        ctx.beginPath();
-        ctx.ellipse(s.x, s.y, s.r * (1.2 - a * 0.7), s.r * 0.55 * (1.2 - a * 0.7), 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 6. Particles
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const pt = this.particles[i];
-      pt.life -= dt;
-      if (pt.life <= 0) {
-        this.particles.splice(i, 1);
-        continue;
-      }
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.vy += pt.gravity * dt;
-      pt.rot += pt.vrot * dt;
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, (pt.life / pt.max) * 1.4);
-      if (pt.kind === 'feather') {
-        ctx.translate(pt.x, pt.y);
-        ctx.rotate(pt.rot);
-        ctx.fillStyle = pt.color;
-        ctx.strokeStyle = '#3b2e2e';
-        ctx.lineWidth = 0.7;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, pt.size, pt.size * 0.34, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      } else if (pt.kind === 'smoke') {
-        ctx.fillStyle = pt.color;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size * (1.4 - pt.life / pt.max), 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = pt.color;
-        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
-      }
-      ctx.restore();
-    }
-
-    // 7. World-anchored floating texts
-    for (let i = this.floats.length - 1; i >= 0; i--) {
-      const f = this.floats[i];
-      f.life -= dt;
-      f.y -= 32 * dt;
-      if (f.life <= 0) {
-        this.floats.splice(i, 1);
-        continue;
-      }
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, (f.life / f.max) * 1.7);
-      ctx.font = `800 ${f.size}px Inter, system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 4.2;
-      ctx.strokeStyle = '#141724';
-      ctx.strokeText(f.text, f.x, f.y);
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y);
-      if (f.sub) {
-        ctx.font = '700 10.5px Inter, system-ui, sans-serif';
-        ctx.lineWidth = 3;
-        ctx.strokeText(f.sub, f.x, f.y - f.size + 2);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillText(f.sub, f.x, f.y - f.size + 2);
-      }
-      ctx.restore();
-    }
+    // 4. All VFX (projectiles, beams, lightning, slashes, explosions, particles, floating numbers)
+    this.vfx.drawFront(ctx);
 
     ctx.restore();
 
-    // 8. Theme sunlight shafts (god rays!)
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    const rays = ctx.createLinearGradient(0, 0, this.width * 0.65, this.height * 0.65);
-    rays.addColorStop(0, pal.rayStart);
-    rays.addColorStop(0.45, pal.rayMid);
-    rays.addColorStop(1, 'rgba(255, 232, 168, 0)');
-    ctx.fillStyle = rays;
-    ctx.fillRect(0, 0, this.width, this.height);
-    ctx.restore();
+    // 5. Atmosphere foreground (volumetric god rays, DOF feathers/petals, embers, vignette)
+    this.atmosphere.drawInFrontOfBoard(ctx, this.width, this.height, time, theme);
 
-    // 9. Ambient dust & feathers
-    for (const d of this.dust) {
-      d.x += (d.vx + (d.isFeather ? Math.sin(time * 1.8 + d.phase) * 10 : 0)) * dt;
-      d.y += d.vy * dt;
-      if (d.x > this.width + 20) d.x = -20;
-      if (d.y > this.height + 20) d.y = -20;
-      if (d.y < -20) d.y = this.height + 20;
-      ctx.save();
-      ctx.globalAlpha = d.a;
-      if (d.isFeather) {
-        ctx.translate(d.x, d.y);
-        ctx.rotate(Math.sin(time * 1.6 + d.phase) * 0.7 + 0.35);
-        ctx.fillStyle = '#f8f2e4';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, d.r * 1.4, d.r * 0.45, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = pal.dustColor;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    // 10. Theme edge vignette
-    const vig = ctx.createRadialGradient(
-      this.width / 2,
-      this.height / 2,
-      this.width * 0.32,
-      this.width / 2,
-      this.height / 2,
-      this.width * 0.76
-    );
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, pal.vigColor);
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, this.width, this.height);
+    // 6. Screen-space flash & radial speedlines (Ultimates, Explosions, Ring-Outs!)
+    this.vfx.drawScreenOverlay(ctx, this.width, this.height);
   }
 }
 
