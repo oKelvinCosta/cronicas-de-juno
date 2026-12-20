@@ -273,6 +273,10 @@ async function bootstrap(): Promise<void> {
     },
     onRotate: (dir) => {
       sfx.unlock();
+      if (engine.state.stage.paintedBackdrop) {
+        hud.toast('Ângulo fixo no cenário ilustrado.', 1600);
+        return;
+      }
       sfx.rotate();
       renderer.cam.rotation = (((renderer.cam.rotation + dir) % 4) + 4) % 4 as 0 | 1 | 2 | 3;
     },
@@ -385,11 +389,19 @@ async function bootstrap(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     if (!ui.started || ui.treeOpen) return;
     if (e.key === 'q' || e.key === 'Q') {
-      sfx.rotate();
-      renderer.cam.rotation = (((renderer.cam.rotation - 1) % 4) + 4) % 4 as 0 | 1 | 2 | 3;
+      if (engine.state.stage.paintedBackdrop) {
+        hud.toast('Ângulo fixo no cenário ilustrado.', 1500);
+      } else {
+        sfx.rotate();
+        renderer.cam.rotation = (((renderer.cam.rotation - 1) % 4) + 4) % 4 as 0 | 1 | 2 | 3;
+      }
     } else if (e.key === 'e' || e.key === 'E') {
-      sfx.rotate();
-      renderer.cam.rotation = ((renderer.cam.rotation + 1) % 4) as 0 | 1 | 2 | 3;
+      if (engine.state.stage.paintedBackdrop) {
+        hud.toast('Ângulo fixo no cenário ilustrado.', 1500);
+      } else {
+        sfx.rotate();
+        renderer.cam.rotation = ((renderer.cam.rotation + 1) % 4) as 0 | 1 | 2 | 3;
+      }
     } else if (e.key === 'a' || e.key === 'A') {
       toggleHeroSkills();
     } else if (['1', '2', '3', '4'].includes(e.key) && !ui.busy && !ui.autoMode) {

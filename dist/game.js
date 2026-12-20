@@ -1663,127 +1663,64 @@
     ];
   }
   var STAGES = [
-    // ── FASE 1: PENHASCO DAS HARPIAS (14×14 • Manhã Dourada) ──────────────
-    // 3 rotas: Platô elevado oeste (sniper), Ponte central sobre riacho, Flanco leste com barris e abismo!
+    // ── FASE 1: PENHASCO DAS HARPIAS (Pintura fiel ao concept art + grid 3D por cima!) ──
     {
       id: "cliff-of-harpies",
       number: 1,
       name: "Penhasco das Harpias",
-      subtitle: "Plat\xF4 das Ru\xEDnas \u2022 Manh\xE3 Dourada",
+      subtitle: "Cen\xE1rio Ilustrado \u2022 Eleva\xE7\xE3o 3D",
       theme: "morning",
-      turnLimit: 20,
-      gridSize: 14,
+      turnLimit: 15,
+      gridSize: 10,
+      paintedBackdrop: {
+        imageUrl: "./assets/bg/stage1-penhasco-clean.jpg",
+        imageAspect: 16 / 9,
+        originU: 0.4768,
+        originV: 0.3178,
+        vxU: 0.0412,
+        vxV: 0.0282,
+        vyU: -0.0434,
+        vyV: 0.0318,
+        dzV: -0.095,
+        waterfallSpot: { u: 0.49, v: 0.91, widthU: 0.075 }
+      },
       elevMap: [
-        [-1, -1, -1, 0, 1, 1, 2, 2, 2, 1, -1, -1, -1, -1],
-        [-1, -1, 0, 1, 2, 2, 3, 3, 2, 2, 1, -1, -1, -1],
-        [-1, 0, 1, 2, 3, 3, 3, 4, 3, 2, 1, 0, -1, -1],
-        [-1, 1, 2, 3, 3, 2, 3, 3, 3, 2, 1, 1, 0, -1],
-        [0, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 0, 0, -1],
-        [0, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 0, -1, -1],
-        [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, -1, -1],
-        [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1],
-        [-1, 0, 1, 1, 1, 2, 2, 1, 1, 1, 0, -1, -1, -1],
-        [-1, 0, 1, 1, 2, 2, 2, 2, 1, 1, 0, -1, -1, -1],
-        [-1, -1, 0, 1, 2, 2, 2, 1, 1, 0, -1, -1, -1, -1],
-        [-1, -1, 0, 1, 1, 1, 1, 1, 0, -1, -1, -1, -1, -1],
-        [-1, -1, -1, 0, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1],
-        [-1, -1, -1, -1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1]
+        // x=0   1   2   3   4   5   6   7   8   9
+        [-1, -1, -1, -1, -1, -1, 0, 0, -1, -1],
+        // y=0 (terraço dos pilares)
+        [-1, 2, 2, -1, 0, 0, 0, 0, 0, -1],
+        // y=1
+        [2, 2, 2, -1, 0, 0, 0, 0, 0, -1],
+        // y=2 (Arqueiro em 2,2; Sacerdotisa 4,2; Garra 7,2; Rainha 8,2)
+        [2, 2, 2, -1, 0, 0, 0, 0, 0, -1],
+        // y=3 (8,3 = borda do abismo!)
+        [2, 2, 2, 1, 0, 0, 0, 0, -1, -1],
+        // y=4 (escadaria central)
+        [2, 2, 1, 1, 0, 0, 0, 0, -1, -1],
+        // y=5 (Cavaleiro em 2,5)
+        [-1, -1, 1, 1, 0, 0, 0, 0, -1, -1],
+        // y=6
+        [-1, -1, -1, 0, 0, 0, 0, -1, -1, -1],
+        // y=7 (caixas/barris laterais)
+        [-1, -1, -1, -1, 0, 0, -1, -1, -1, -1],
+        // y=8
+        [-1, -1, -1, -1, -1, 0, -1, -1, -1, -1]
+        // y=9 (ponte de pedra)
       ],
-      waterTiles: [
-        { x: 0, y: 6 },
-        { x: 1, y: 6 },
-        { x: 2, y: 6 },
-        { x: 3, y: 6 },
-        { x: 4, y: 6 },
-        { x: 5, y: 6 },
-        { x: 6, y: 6 },
-        { x: 7, y: 6 },
-        { x: 8, y: 6 },
-        { x: 9, y: 6 },
-        { x: 10, y: 6 },
-        { x: 11, y: 6 }
-      ],
-      bridges: [
-        { x: 4, y: 6, axis: "y", style: "wood" },
-        { x: 5, y: 6, axis: "y", style: "stone" },
-        { x: 6, y: 6, axis: "y", style: "stone" },
-        { x: 9, y: 6, axis: "y", style: "wood" }
-      ],
-      stairs: [
-        { x: 4, y: 8, dir: "E" },
-        { x: 6, y: 10, dir: "N" },
-        { x: 3, y: 4, dir: "N" },
-        { x: 5, y: 3, dir: "N" },
-        { x: 6, y: 2, dir: "E" }
-      ],
-      walls: [
-        { x: 2, y: 1, side: "NW" },
-        { x: 3, y: 0, side: "NW" },
-        { x: 8, y: 2, side: "NE" },
-        { x: 9, y: 3, side: "NE" },
-        { x: 2, y: 9, side: "SW" },
-        { x: 8, y: 9, side: "SE" },
-        { x: 6, y: 11, side: "SE" }
-      ],
-      vines: [
-        { x: 0, y: 7 },
-        { x: 1, y: 9 },
-        { x: 3, y: 12 },
-        { x: 5, y: 13 },
-        { x: 8, y: 11 },
-        { x: 10, y: 8 },
-        { x: 11, y: 7 },
-        { x: 12, y: 3 }
-      ],
-      waterfallEdges: [
-        { x: 11, y: 6, side: "right" },
-        { x: 0, y: 6, side: "left" }
-      ],
-      stoneTiles: [
-        { x: 5, y: 5 },
-        { x: 6, y: 5 },
-        { x: 5, y: 7 },
-        { x: 6, y: 7 },
-        { x: 5, y: 8 },
-        { x: 6, y: 8 },
-        { x: 4, y: 9 },
-        { x: 5, y: 9 },
-        { x: 6, y: 9 },
-        { x: 7, y: 9 },
-        { x: 6, y: 1 },
-        { x: 7, y: 1 },
-        { x: 6, y: 2 },
-        { x: 7, y: 2 },
-        { x: 8, y: 2 },
-        { x: 6, y: 3 },
-        { x: 7, y: 3 },
-        { x: 8, y: 3 },
-        { x: 4, y: 2 },
-        { x: 4, y: 3 }
-      ],
+      waterTiles: [],
+      bridges: [],
+      stairs: [],
+      walls: [],
+      vines: [],
+      waterfallEdges: [],
       props: {
-        "3,2": "pillar",
-        "8,1": "pillar",
-        "9,3": "pillar-broken",
-        "3,9": "pillar-broken",
-        "7,4": "barrel-explosive",
-        "9,5": "barrel-explosive",
-        "10,4": "barrel",
-        "2,4": "crate",
-        "7,8": "crate",
-        "5,4": "shrine",
-        "1,3": "boulder",
-        "10,2": "boulder",
-        "2,8": "grass-tuft",
-        "8,8": "grass-tuft",
-        "3,10": "grass-tuft",
-        "7,10": "grass-tuft",
-        "1,5": "grass-tuft",
-        "10,7": "grass-tuft",
-        "5,1": "grass-tuft"
+        "3,7": "crate",
+        "4,7": "barrel",
+        "5,7": "crate",
+        "7,4": "barrel-explosive"
       },
       spawns: [
-        ...makeHeroes([5, 7], [3, 8], [6, 9]),
+        ...makeHeroes([2, 5], [2, 2], [4, 2]),
         {
           id: "e1",
           name: "Harpia Vento",
@@ -1793,10 +1730,10 @@
           emblem: "\u{1FAB6}",
           emblemBg: "#7e22ce",
           sprite: "harpy-wind",
-          x: 3,
+          x: 6,
           y: 4,
-          facing: "S",
-          maxHp: 78,
+          facing: "W",
+          maxHp: 82,
           maxPa: 2,
           maxPm: 3,
           spd: 12,
@@ -1807,16 +1744,16 @@
         {
           id: "e2",
           name: "Harpia Garra",
-          lvl: 1,
+          lvl: 2,
           team: "enemy",
           role: "Voador \u2022 Fera",
           emblem: "\u{1FAB6}",
           emblemBg: "#9a3412",
           sprite: "harpy-claw",
-          x: 8,
-          y: 4,
-          facing: "S",
-          maxHp: 82,
+          x: 7,
+          y: 2,
+          facing: "W",
+          maxHp: 88,
           maxPa: 2,
           maxPm: 3,
           spd: 15,
@@ -1826,46 +1763,6 @@
         },
         {
           id: "e3",
-          name: "Harpia Vento",
-          lvl: 2,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 10,
-          y: 5,
-          facing: "W",
-          maxHp: 78,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 11,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e4",
-          name: "Harpia Garra",
-          lvl: 2,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 5,
-          y: 2,
-          facing: "S",
-          maxHp: 86,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 10,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e5",
           name: "Harpia Rainha",
           lvl: 3,
           team: "enemy",
@@ -1873,13 +1770,13 @@
           emblem: "\u{1F451}",
           emblemBg: "#991b1b",
           sprite: "harpy-queen",
-          x: 7,
-          y: 2,
-          facing: "S",
+          x: 8,
+          y: 1,
+          facing: "W",
           maxHp: 138,
           maxPa: 2,
           maxPm: 3,
-          spd: 9,
+          spd: 10,
           jump: 2,
           flying: true,
           isBoss: true,
@@ -2562,6 +2459,7 @@
   async function loadAssetBank(onProgress) {
     const bank = {
       bg: new Image(),
+      stageBgs: {},
       textures: {},
       sprites: {},
       spriteFlashes: {},
@@ -2569,7 +2467,7 @@
       portraits: { ...PORTRAIT_URLS },
       ready: false,
       loadedCount: 0,
-      totalCount: 1 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length
+      totalCount: 2 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length
     };
     const bump = () => {
       bank.loadedCount++;
@@ -2579,6 +2477,12 @@
     jobs.push(
       loadImage("./assets/bg/sky-clouds-juno.jpg").then((img) => {
         bank.bg = img;
+        bump();
+      })
+    );
+    jobs.push(
+      loadImage("./assets/bg/stage1-penhasco-clean.jpg").then((img) => {
+        bank.stageBgs["./assets/bg/stage1-penhasco-clean.jpg"] = img;
         bump();
       })
     );
@@ -2613,6 +2517,72 @@
   }
 
   // src/render/iso.ts
+  function getPaintedRect(cfg, cam, canvasW, canvasH) {
+    const baseScale = Math.max(canvasW / cfg.imageAspect, canvasH);
+    const w = baseScale * cfg.imageAspect * cam.zoom;
+    const h = baseScale * cam.zoom;
+    return {
+      x: (canvasW - w) / 2 + cam.panX,
+      y: (canvasH - h) / 2 + cam.panY,
+      w,
+      h
+    };
+  }
+  function paintedProject(x, y, z, cfg, rect) {
+    const u = cfg.originU + x * cfg.vxU + y * cfg.vyU;
+    const v = cfg.originV + x * cfg.vxV + y * cfg.vyV + z * cfg.dzV;
+    const pxVx = cfg.vxU * rect.w;
+    const pyVx = cfg.vxV * rect.h;
+    const pxVy = cfg.vyU * rect.w;
+    const pyVy = cfg.vyV * rect.h;
+    const tw = Math.abs(pxVx - pxVy);
+    const th = Math.abs(pyVx + pyVy);
+    const eh = Math.abs(cfg.dzV * rect.h);
+    return {
+      sx: rect.x + u * rect.w,
+      sy: rect.y + v * rect.h,
+      tw,
+      th,
+      eh
+    };
+  }
+  function paintedTileCorners(x, y, z, cfg, rect) {
+    const p0 = paintedProject(x - 0.5, y - 0.5, z, cfg, rect);
+    const p1 = paintedProject(x + 0.5, y - 0.5, z, cfg, rect);
+    const p2 = paintedProject(x + 0.5, y + 0.5, z, cfg, rect);
+    const p3 = paintedProject(x - 0.5, y + 0.5, z, cfg, rect);
+    return [
+      { x: p0.sx, y: p0.sy },
+      { x: p1.sx, y: p1.sy },
+      { x: p2.sx, y: p2.sy },
+      { x: p3.sx, y: p3.sy }
+    ];
+  }
+  function pointInQuad(px, py, q) {
+    let pos = 0;
+    let neg = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i];
+      const b = q[(i + 1) % 4];
+      const cross = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
+      if (cross >= 0) pos++;
+      if (cross <= 0) neg++;
+    }
+    return pos === 4 || neg === 4;
+  }
+  function paintedScreenToTile(mx, my, size, cfg, rect, getElev2) {
+    for (let sum = (size - 1) * 2; sum >= 0; sum--) {
+      for (let x = size - 1; x >= 0; x--) {
+        const y = sum - x;
+        if (y < 0 || y >= size) continue;
+        const elev = getElev2(x, y);
+        if (elev < 0) continue;
+        const quad = paintedTileCorners(x, y, elev, cfg, rect);
+        if (pointInQuad(mx, my, quad)) return { x, y };
+      }
+    }
+    return null;
+  }
   function rotateGrid(x, y, size, rot) {
     const m = size - 1;
     switch (rot) {
@@ -2811,7 +2781,7 @@
       this.slashes = [];
       this.projectiles = [];
       this.cam.panX = 0;
-      this.cam.panY = -Math.round(this.height * 0.04);
+      this.cam.panY = engine.state.stage.paintedBackdrop ? 0 : -Math.round(this.height * 0.04);
       this.cam.zoom = 1;
       this.cam.rotation = 0;
       engine.state.units.forEach((u, i) => this.ensureVisual(engine, u, i * 0.85));
@@ -2836,6 +2806,11 @@
       return v;
     }
     pickTile(engine, mx, my) {
+      const cfg = engine.state.stage.paintedBackdrop;
+      if (cfg) {
+        const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
+        return paintedScreenToTile(mx, my, engine.state.gridSize, cfg, rect, (x, y) => engine.getElev(x, y));
+      }
       return screenToTile(
         mx,
         my,
@@ -2847,6 +2822,11 @@
       );
     }
     project(engine, x, y, z) {
+      const cfg = engine.state.stage.paintedBackdrop;
+      if (cfg) {
+        const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
+        return paintedProject(x, y, z, cfg, rect);
+      }
       return isoProject(x, y, z, engine.state.gridSize, this.cam, this.width, this.height);
     }
     shake(mag = 6, dur = 0.2) {
@@ -3669,6 +3649,50 @@
       ctx.lineTo(x2, sy + hh);
       ctx.stroke();
     }
+    drawPaintedTileQuad(engine, x, y, elev, fill, stroke, lw = 1.4, inset = 1, extrude3D = false) {
+      const cfg = engine.state.stage.paintedBackdrop;
+      if (!cfg) return;
+      const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
+      const raw = paintedTileCorners(x, y, elev, cfg, rect);
+      const center = paintedProject(x, y, elev, cfg, rect);
+      const q = inset === 1 ? raw : raw.map((pt) => ({
+        x: center.sx + (pt.x - center.sx) * inset,
+        y: center.sy + (pt.y - center.sy) * inset
+      }));
+      const ctx = this.ctx;
+      ctx.save();
+      if (extrude3D && elev > 0) {
+        const skirtH = Math.min(18, 8 * this.cam.zoom);
+        const drawSkirt = (a, b, col) => {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.lineTo(b.x, b.y + skirtH);
+          ctx.lineTo(a.x, a.y + skirtH);
+          ctx.closePath();
+          ctx.fillStyle = col;
+          ctx.fill();
+        };
+        if (engine.getElev(x, y + 1) < elev) drawSkirt(q[3], q[2], "rgba(220, 195, 130, 0.24)");
+        if (engine.getElev(x + 1, y) < elev) drawSkirt(q[2], q[1], "rgba(54, 62, 82, 0.34)");
+      }
+      ctx.beginPath();
+      ctx.moveTo(q[0].x, q[0].y);
+      ctx.lineTo(q[1].x, q[1].y);
+      ctx.lineTo(q[2].x, q[2].y);
+      ctx.lineTo(q[3].x, q[3].y);
+      ctx.closePath();
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     drawTileHighlight(sx, sy, tw, th, fill, stroke, pulse = 0) {
       const ctx = this.ctx;
       const sc = 0.84 + pulse * 0.025;
@@ -3874,15 +3898,29 @@
         if (e < 0) continue;
         const p = this.project(engine, c.x, c.y, e);
         const isHeal = sk.kind === "heal" || sk.kind === "buff";
-        this.drawTileHighlight(
-          p.sx,
-          p.sy,
-          p.tw,
-          p.th,
-          isHeal ? "rgba(74, 222, 128, 0.34)" : "rgba(249, 115, 22, 0.34)",
-          isHeal ? "rgba(187, 247, 208, 0.95)" : "rgba(254, 215, 170, 0.95)",
-          Math.sin(time * 8)
-        );
+        if (engine.state.stage.paintedBackdrop) {
+          this.drawPaintedTileQuad(
+            engine,
+            c.x,
+            c.y,
+            e,
+            isHeal ? "rgba(74, 222, 128, 0.34)" : "rgba(249, 115, 22, 0.36)",
+            isHeal ? "rgba(187, 247, 208, 0.96)" : "rgba(254, 215, 170, 0.96)",
+            2.2 * this.cam.zoom,
+            0.9 + Math.sin(time * 8) * 0.025,
+            true
+          );
+        } else {
+          this.drawTileHighlight(
+            p.sx,
+            p.sy,
+            p.tw,
+            p.th,
+            isHeal ? "rgba(74, 222, 128, 0.34)" : "rgba(249, 115, 22, 0.34)",
+            isHeal ? "rgba(187, 247, 208, 0.95)" : "rgba(254, 215, 170, 0.95)",
+            Math.sin(time * 8)
+          );
+        }
         if (getProp(engine.state, c.x, c.y) === "barrel-explosive") {
           ctx.save();
           ctx.font = `800 ${Math.round(11 * this.cam.zoom)}px sans-serif`;
@@ -3987,37 +4025,62 @@
       }
       const ctx = this.ctx;
       const pal = THEME_PALETTES[engine.state.stage.theme] ?? THEME_PALETTES.morning;
+      const paintedCfg = engine.state.stage.paintedBackdrop;
       ctx.clearRect(0, 0, this.width, this.height);
-      if (this.bank.bg && this.bank.bg.complete && this.bank.bg.naturalWidth > 0) {
-        const iw = this.bank.bg.naturalWidth;
-        const ih = this.bank.bg.naturalHeight;
-        const scale = Math.max(this.width / iw, this.height / ih) * 1.08;
-        const dw = iw * scale;
-        const dh = ih * scale;
-        const px = (this.width - dw) / 2 + this.cam.panX * 0.08;
-        const py = (this.height - dh) / 2 + this.cam.panY * 0.06;
-        ctx.drawImage(this.bank.bg, px, py, dw, dh);
-      }
-      ctx.fillStyle = pal.skyOverlay;
-      ctx.fillRect(0, 0, this.width, this.height);
-      for (const c of this.clouds) {
-        c.x += c.speed * dt;
-        if (c.x - c.w > this.width) c.x = -c.w;
-        const cx = c.x + c.w * 0.5;
-        const cy = c.y + c.h * 0.5;
-        const rx = c.w * 0.5;
-        const cg = ctx.createRadialGradient(cx, cy, rx * 0.08, cx, cy, rx);
-        cg.addColorStop(0, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.55})`));
-        cg.addColorStop(0.55, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.2})`));
-        cg.addColorStop(1, "rgba(244, 242, 236, 0)");
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(1, 0.34);
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.arc(0, 0, rx, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+      if (paintedCfg) {
+        const stageImg = this.bank.stageBgs[paintedCfg.imageUrl] ?? this.bank.bg;
+        const rect = getPaintedRect(paintedCfg, this.cam, this.width, this.height);
+        if (stageImg && stageImg.complete && stageImg.naturalWidth > 0) {
+          ctx.drawImage(stageImg, rect.x, rect.y, rect.w, rect.h);
+        }
+        if (paintedCfg.waterfallSpot) {
+          const wx = rect.x + paintedCfg.waterfallSpot.u * rect.w;
+          const wy = rect.y + paintedCfg.waterfallSpot.v * rect.h;
+          const ww = paintedCfg.waterfallSpot.widthU * rect.w;
+          for (let i = 0; i < 4; i++) {
+            const drift = Math.sin(time * 1.9 + i * 1.7) * 6;
+            const r = ww * (0.45 + i % 2 * 0.25);
+            const mg = ctx.createRadialGradient(wx + (i - 1.5) * ww * 0.22 + drift, wy + (time * 18 + i * 12) % 34, 2, wx + (i - 1.5) * ww * 0.22 + drift, wy + (time * 18 + i * 12) % 34, r);
+            mg.addColorStop(0, "rgba(240, 252, 255, 0.28)");
+            mg.addColorStop(1, "rgba(240, 252, 255, 0)");
+            ctx.fillStyle = mg;
+            ctx.beginPath();
+            ctx.arc(wx + (i - 1.5) * ww * 0.22 + drift, wy + (time * 18 + i * 12) % 34, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        if (this.bank.bg && this.bank.bg.complete && this.bank.bg.naturalWidth > 0) {
+          const iw = this.bank.bg.naturalWidth;
+          const ih = this.bank.bg.naturalHeight;
+          const scale = Math.max(this.width / iw, this.height / ih) * 1.08;
+          const dw = iw * scale;
+          const dh = ih * scale;
+          const px = (this.width - dw) / 2 + this.cam.panX * 0.08;
+          const py = (this.height - dh) / 2 + this.cam.panY * 0.06;
+          ctx.drawImage(this.bank.bg, px, py, dw, dh);
+        }
+        ctx.fillStyle = pal.skyOverlay;
+        ctx.fillRect(0, 0, this.width, this.height);
+        for (const c of this.clouds) {
+          c.x += c.speed * dt;
+          if (c.x - c.w > this.width) c.x = -c.w;
+          const cx = c.x + c.w * 0.5;
+          const cy = c.y + c.h * 0.5;
+          const rx = c.w * 0.5;
+          const cg = ctx.createRadialGradient(cx, cy, rx * 0.08, cx, cy, rx);
+          cg.addColorStop(0, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.55})`));
+          cg.addColorStop(0.55, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.2})`));
+          cg.addColorStop(1, "rgba(244, 242, 236, 0)");
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(1, 0.34);
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(0, 0, rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
       ctx.save();
       if (this.shakeT > 0) {
@@ -4027,7 +4090,9 @@
           (Math.random() - 0.5) * this.shakeMag * 2
         );
       }
-      this.drawIslandUnderbelly(engine, pal);
+      if (!paintedCfg) {
+        this.drawIslandUnderbelly(engine, pal);
+      }
       const act = engine.getActive();
       const moveSet = /* @__PURE__ */ new Set();
       const atkSet = /* @__PURE__ */ new Set();
@@ -4047,48 +4112,95 @@
           if (ry < 0 || ry >= size) continue;
           let wx = rx;
           let wy = ry;
-          const m = size - 1;
-          switch (this.cam.rotation) {
-            case 0:
-              wx = rx;
-              wy = ry;
-              break;
-            case 1:
-              wx = ry;
-              wy = m - rx;
-              break;
-            case 2:
-              wx = m - rx;
-              wy = m - ry;
-              break;
-            case 3:
-              wx = m - ry;
-              wy = rx;
-              break;
+          if (!paintedCfg) {
+            const m = size - 1;
+            switch (this.cam.rotation) {
+              case 0:
+                wx = rx;
+                wy = ry;
+                break;
+              case 1:
+                wx = ry;
+                wy = m - rx;
+                break;
+              case 2:
+                wx = m - rx;
+                wy = m - ry;
+                break;
+              case 3:
+                wx = m - ry;
+                wy = rx;
+                break;
+            }
           }
           const elev = engine.getElev(wx, wy);
           if (elev < 0) continue;
-          this.drawBlock(engine, wx, wy, elev, time, pal);
           const k = `${wx},${wy}`;
-          const p = this.project(engine, wx, wy, elev);
-          if (moveSet.has(k)) {
-            this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, "rgba(246, 200, 74, 0.34)", "rgba(255, 246, 178, 0.94)", pulse);
-          }
-          if (atkSet.has(k) && activeSkill) {
-            const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff";
-            const isLeap = activeSkill.kind === "leap";
-            this.drawTileHighlight(
-              p.sx,
-              p.sy,
-              p.tw,
-              p.th,
-              isHeal ? "rgba(74, 222, 128, 0.30)" : isLeap ? "rgba(56, 189, 248, 0.30)" : "rgba(220, 74, 68, 0.32)",
-              isHeal ? "rgba(187, 247, 208, 0.92)" : isLeap ? "rgba(186, 230, 253, 0.92)" : "rgba(254, 202, 202, 0.94)",
-              pulse
+          if (paintedCfg) {
+            this.drawPaintedTileQuad(
+              engine,
+              wx,
+              wy,
+              elev,
+              null,
+              elev === 2 ? "rgba(186, 252, 186, 0.22)" : elev === 1 ? "rgba(186, 234, 255, 0.22)" : "rgba(255, 246, 206, 0.16)",
+              1.1,
+              0.96,
+              true
             );
-          }
-          if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
-            this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, "rgba(255, 250, 214, 0.38)", "#ffffff", 0.4);
+            if (moveSet.has(k)) {
+              this.drawPaintedTileQuad(
+                engine,
+                wx,
+                wy,
+                elev,
+                "rgba(246, 200, 74, 0.34)",
+                "rgba(255, 246, 178, 0.96)",
+                2.2 * this.cam.zoom,
+                0.88 + pulse * 0.025,
+                true
+              );
+            }
+            if (atkSet.has(k) && activeSkill) {
+              const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff";
+              const isLeap = activeSkill.kind === "leap";
+              this.drawPaintedTileQuad(
+                engine,
+                wx,
+                wy,
+                elev,
+                isHeal ? "rgba(74, 222, 128, 0.32)" : isLeap ? "rgba(56, 189, 248, 0.32)" : "rgba(220, 74, 68, 0.36)",
+                isHeal ? "rgba(187, 247, 208, 0.96)" : isLeap ? "rgba(186, 230, 253, 0.96)" : "rgba(254, 202, 202, 0.96)",
+                2.2 * this.cam.zoom,
+                0.88 + pulse * 0.025,
+                true
+              );
+            }
+            if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
+              this.drawPaintedTileQuad(engine, wx, wy, elev, "rgba(255, 252, 224, 0.36)", "#ffffff", 2.4 * this.cam.zoom, 0.92, true);
+            }
+          } else {
+            this.drawBlock(engine, wx, wy, elev, time, pal);
+            const p = this.project(engine, wx, wy, elev);
+            if (moveSet.has(k)) {
+              this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, "rgba(246, 200, 74, 0.34)", "rgba(255, 246, 178, 0.94)", pulse);
+            }
+            if (atkSet.has(k) && activeSkill) {
+              const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff";
+              const isLeap = activeSkill.kind === "leap";
+              this.drawTileHighlight(
+                p.sx,
+                p.sy,
+                p.tw,
+                p.th,
+                isHeal ? "rgba(74, 222, 128, 0.30)" : isLeap ? "rgba(56, 189, 248, 0.30)" : "rgba(220, 74, 68, 0.32)",
+                isHeal ? "rgba(187, 247, 208, 0.92)" : isLeap ? "rgba(186, 230, 253, 0.92)" : "rgba(254, 202, 202, 0.94)",
+                pulse
+              );
+            }
+            if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
+              this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, "rgba(255, 250, 214, 0.38)", "#ffffff", 0.4);
+            }
           }
           const prop = getProp(engine.state, wx, wy);
           if (prop) this.drawProp(engine, wx, wy, elev, prop, time);
@@ -4100,7 +4212,7 @@
             if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt);
             continue;
           }
-          const r = rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
+          const r = paintedCfg ? { x: Math.round(v.x), y: Math.round(v.y) } : rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
           if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt);
         }
       }
@@ -4491,6 +4603,11 @@
       el("autoLabel").textContent = ui.autoMode ? "Auto" : "Manual";
       el("autoBtn").classList.toggle("auto-on", ui.autoMode);
       el("muteBtn").textContent = ui.muted ? "\u{1F507}" : "\u{1F50A}";
+      const isPainted = Boolean(engine.state.stage.paintedBackdrop);
+      el("rotLeftBtn").disabled = isPainted;
+      el("rotRightBtn").disabled = isPainted;
+      el("rotLeftBtn").style.opacity = isPainted ? "0.35" : "1";
+      el("rotRightBtn").style.opacity = isPainted ? "0.35" : "1";
       this.updateTileInfo(engine, ui);
       const ribbon = el("turnRibbon");
       ribbon.innerHTML = "";
@@ -4902,6 +5019,10 @@
       },
       onRotate: (dir) => {
         sfx.unlock();
+        if (engine.state.stage.paintedBackdrop) {
+          hud.toast("\xC2ngulo fixo no cen\xE1rio ilustrado.", 1600);
+          return;
+        }
         sfx.rotate();
         renderer.cam.rotation = ((renderer.cam.rotation + dir) % 4 + 4) % 4;
       },
@@ -5002,11 +5123,19 @@
     window.addEventListener("keydown", (e) => {
       if (!ui.started || ui.treeOpen) return;
       if (e.key === "q" || e.key === "Q") {
-        sfx.rotate();
-        renderer.cam.rotation = ((renderer.cam.rotation - 1) % 4 + 4) % 4;
+        if (engine.state.stage.paintedBackdrop) {
+          hud.toast("\xC2ngulo fixo no cen\xE1rio ilustrado.", 1500);
+        } else {
+          sfx.rotate();
+          renderer.cam.rotation = ((renderer.cam.rotation - 1) % 4 + 4) % 4;
+        }
       } else if (e.key === "e" || e.key === "E") {
-        sfx.rotate();
-        renderer.cam.rotation = (renderer.cam.rotation + 1) % 4;
+        if (engine.state.stage.paintedBackdrop) {
+          hud.toast("\xC2ngulo fixo no cen\xE1rio ilustrado.", 1500);
+        } else {
+          sfx.rotate();
+          renderer.cam.rotation = (renderer.cam.rotation + 1) % 4;
+        }
       } else if (e.key === "a" || e.key === "A") {
         toggleHeroSkills();
       } else if (["1", "2", "3", "4"].includes(e.key) && !ui.busy && !ui.autoMode) {

@@ -241,16 +241,16 @@
     .soc-diamond-btn.active > .inner { background: linear-gradient(145deg, rgba(196, 134, 30, 0.98), rgba(124, 74, 16, 0.98)); }
     .soc-diamond-btn:disabled { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.65); }
 
-    /* TOAST */
+    /* TOAST (cleanly centered inside top bar gap so units are never covered!) */
     #combatToast {
       position: fixed;
-      top: 88px;
+      top: 12px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 35;
-      padding: 6px 16px;
+      padding: 6px 15px;
       border-radius: 999px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       color: #fff6dc;
       pointer-events: none;

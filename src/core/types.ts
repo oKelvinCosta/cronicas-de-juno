@@ -201,6 +201,19 @@ export interface StageUnitSpawn {
   passiveId?: string;
 }
 
+export interface PaintedBackdropConfig {
+  imageUrl: string;
+  imageAspect: number; // width / height (16/9)
+  originU: number;     // normalized u of tile (0,0) center at elev 0
+  originV: number;     // normalized v of tile (0,0) center at elev 0
+  vxU: number;         // step along +x in normalized u
+  vxV: number;         // step along +x in normalized v
+  vyU: number;         // step along +y in normalized u
+  vyV: number;         // step along +y in normalized v
+  dzV: number;         // vertical lift per elevation level in normalized v (negative = up)
+  waterfallSpot?: { u: number; v: number; widthU: number };
+}
+
 export interface StageDef {
   id: string;
   number: number;
@@ -209,6 +222,7 @@ export interface StageDef {
   theme: StageTheme;
   turnLimit: number;
   gridSize: number;
+  paintedBackdrop?: PaintedBackdropConfig;
   elevMap: number[][];
   waterTiles: Coord[];
   stoneTiles?: Coord[];

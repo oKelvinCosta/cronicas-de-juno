@@ -1,4 +1,109 @@
-import type { Coord, Direction } from '../core/types.ts';
+import type { Coord, Direction, PaintedBackdropConfig } from '../core/types.ts';
+
+export interface PaintedRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function getPaintedRect(
+  cfg: PaintedBackdropConfig,
+  cam: CameraState,
+  canvasW: number,
+  canvasH: number
+): PaintedRect {
+  // Cover viewport cleanly (keeping full playable area visible) with pan & zoom
+  const baseScale = Math.max(canvasW / cfg.imageAspect, canvasH);
+  const w = baseScale * cfg.imageAspect * cam.zoom;
+  const h = baseScale * cam.zoom;
+  return {
+    x: (canvasW - w) / 2 + cam.panX,
+    y: (canvasH - h) / 2 + cam.panY,
+    w,
+    h,
+  };
+}
+
+export function paintedProject(
+  x: number,
+  y: number,
+  z: number,
+  cfg: PaintedBackdropConfig,
+  rect: PaintedRect
+): IsoPoint {
+  const u = cfg.originU + x * cfg.vxU + y * cfg.vyU;
+  const v = cfg.originV + x * cfg.vxV + y * cfg.vyV + z * cfg.dzV;
+  const pxVx = cfg.vxU * rect.w;
+  const pyVx = cfg.vxV * rect.h;
+  const pxVy = cfg.vyU * rect.w;
+  const pyVy = cfg.vyV * rect.h;
+  // Approximate diamond bounding dimensions for sprites/bars/shadows
+  const tw = Math.abs(pxVx - pxVy);
+  const th = Math.abs(pyVx + pyVy);
+  const eh = Math.abs(cfg.dzV * rect.h);
+  return {
+    sx: rect.x + u * rect.w,
+    sy: rect.y + v * rect.h,
+    tw,
+    th,
+    eh,
+  };
+}
+
+export function paintedTileCorners(
+  x: number,
+  y: number,
+  z: number,
+  cfg: PaintedBackdropConfig,
+  rect: PaintedRect
+): [Coord, Coord, Coord, Coord] {
+  const p0 = paintedProject(x - 0.5, y - 0.5, z, cfg, rect); // top
+  const p1 = paintedProject(x + 0.5, y - 0.5, z, cfg, rect); // right
+  const p2 = paintedProject(x + 0.5, y + 0.5, z, cfg, rect); // bottom
+  const p3 = paintedProject(x - 0.5, y + 0.5, z, cfg, rect); // left
+  return [
+    { x: p0.sx, y: p0.sy },
+    { x: p1.sx, y: p1.sy },
+    { x: p2.sx, y: p2.sy },
+    { x: p3.sx, y: p3.sy },
+  ];
+}
+
+function pointInQuad(px: number, py: number, q: [Coord, Coord, Coord, Coord]): boolean {
+  let pos = 0;
+  let neg = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i];
+    const b = q[(i + 1) % 4];
+    const cross = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
+    if (cross >= 0) pos++;
+    if (cross <= 0) neg++;
+  }
+  return pos === 4 || neg === 4;
+}
+
+export function paintedScreenToTile(
+  mx: number,
+  my: number,
+  size: number,
+  cfg: PaintedBackdropConfig,
+  rect: PaintedRect,
+  getElev: (x: number, y: number) => number
+): Coord | null {
+  // Check front-to-back (higher x+y first, and higher elevation first)
+  for (let sum = (size - 1) * 2; sum >= 0; sum--) {
+    for (let x = size - 1; x >= 0; x--) {
+      const y = sum - x;
+      if (y < 0 || y >= size) continue;
+      const elev = getElev(x, y);
+      if (elev < 0) continue;
+      const quad = paintedTileCorners(x, y, elev, cfg, rect);
+      if (pointInQuad(mx, my, quad)) return { x, y };
+    }
+  }
+  return null;
+}
 
 export interface CameraState {
   zoom: number;

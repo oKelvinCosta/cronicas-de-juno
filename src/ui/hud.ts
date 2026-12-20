@@ -275,6 +275,11 @@ export class GameHUD {
     el('autoLabel').textContent = ui.autoMode ? 'Auto' : 'Manual';
     el('autoBtn').classList.toggle('auto-on', ui.autoMode);
     el('muteBtn').textContent = ui.muted ? '🔇' : '🔊';
+    const isPainted = Boolean(engine.state.stage.paintedBackdrop);
+    el<HTMLButtonElement>('rotLeftBtn').disabled = isPainted;
+    el<HTMLButtonElement>('rotRightBtn').disabled = isPainted;
+    el<HTMLButtonElement>('rotLeftBtn').style.opacity = isPainted ? '0.35' : '1';
+    el<HTMLButtonElement>('rotRightBtn').style.opacity = isPainted ? '0.35' : '1';
 
     this.updateTileInfo(engine, ui);
 

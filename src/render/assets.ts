@@ -4,6 +4,7 @@ export type TextureKey = 'stone' | 'grass' | 'sand' | 'water' | 'cliff';
 
 export interface AssetBank {
   bg: HTMLImageElement;
+  stageBgs: Record<string, HTMLImageElement>;
   textures: Record<TextureKey, HTMLImageElement>;
   sprites: Record<SpriteId, HTMLImageElement>;
   spriteFlashes: Record<SpriteId, HTMLCanvasElement>;
@@ -79,6 +80,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 export async function loadAssetBank(onProgress?: (loaded: number, total: number) => void): Promise<AssetBank> {
   const bank: AssetBank = {
     bg: new Image(),
+    stageBgs: {},
     textures: {} as Record<TextureKey, HTMLImageElement>,
     sprites: {} as Record<SpriteId, HTMLImageElement>,
     spriteFlashes: {} as Record<SpriteId, HTMLCanvasElement>,
@@ -86,7 +88,7 @@ export async function loadAssetBank(onProgress?: (loaded: number, total: number)
     portraits: { ...PORTRAIT_URLS },
     ready: false,
     loadedCount: 0,
-    totalCount: 1 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length,
+    totalCount: 2 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length,
   };
 
   const bump = () => {
@@ -99,6 +101,13 @@ export async function loadAssetBank(onProgress?: (loaded: number, total: number)
   jobs.push(
     loadImage('./assets/bg/sky-clouds-juno.jpg').then((img) => {
       bank.bg = img;
+      bump();
+    })
+  );
+
+  jobs.push(
+    loadImage('./assets/bg/stage1-penhasco-clean.jpg').then((img) => {
+      bank.stageBgs['./assets/bg/stage1-penhasco-clean.jpg'] = img;
       bump();
     })
   );

@@ -17,7 +17,11 @@ import {
   type CameraState,
   facingIsScreenRight,
   facingToScreenOffset,
+  getPaintedRect,
   isoProject,
+  paintedProject,
+  paintedScreenToTile,
+  paintedTileCorners,
   rotateGrid,
   screenToTile,
 } from './iso.ts';
@@ -251,7 +255,7 @@ export class HD2DRenderer {
     this.slashes = [];
     this.projectiles = [];
     this.cam.panX = 0;
-    this.cam.panY = -Math.round(this.height * 0.04);
+    this.cam.panY = engine.state.stage.paintedBackdrop ? 0 : -Math.round(this.height * 0.04);
     this.cam.zoom = 1.0;
     this.cam.rotation = 0;
     engine.state.units.forEach((u, i) => this.ensureVisual(engine, u, i * 0.85));
@@ -278,6 +282,11 @@ export class HD2DRenderer {
   }
 
   pickTile(engine: TacticalEngine, mx: number, my: number): Coord | null {
+    const cfg = engine.state.stage.paintedBackdrop;
+    if (cfg) {
+      const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
+      return paintedScreenToTile(mx, my, engine.state.gridSize, cfg, rect, (x, y) => engine.getElev(x, y));
+    }
     return screenToTile(
       mx,
       my,
@@ -290,6 +299,11 @@ export class HD2DRenderer {
   }
 
   private project(engine: TacticalEngine, x: number, y: number, z: number) {
+    const cfg = engine.state.stage.paintedBackdrop;
+    if (cfg) {
+      const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
+      return paintedProject(x, y, z, cfg, rect);
+    }
     return isoProject(x, y, z, engine.state.gridSize, this.cam, this.width, this.height);
   }
 
@@ -1171,6 +1185,67 @@ export class HD2DRenderer {
     ctx.stroke();
   }
 
+  private drawPaintedTileQuad(
+    engine: TacticalEngine,
+    x: number,
+    y: number,
+    elev: number,
+    fill: string | null,
+    stroke: string | null,
+    lw = 1.4,
+    inset = 1.0,
+    extrude3D = false
+  ): void {
+    const cfg = engine.state.stage.paintedBackdrop;
+    if (!cfg) return;
+    const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
+    const raw = paintedTileCorners(x, y, elev, cfg, rect);
+    const center = paintedProject(x, y, elev, cfg, rect);
+    const q = inset === 1.0
+      ? raw
+      : (raw.map((pt) => ({
+          x: center.sx + (pt.x - center.sx) * inset,
+          y: center.sy + (pt.y - center.sy) * inset,
+        })) as [Coord, Coord, Coord, Coord]);
+
+    const ctx = this.ctx;
+    ctx.save();
+    // Subtle 3D extruded translucent side-skirt on elevated tiles (makes elevation pop in 3D over the painting!)
+    if (extrude3D && elev > 0) {
+      const skirtH = Math.min(18, 8 * this.cam.zoom);
+      const drawSkirt = (a: Coord, b: Coord, col: string) => {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(b.x, b.y + skirtH);
+        ctx.lineTo(a.x, a.y + skirtH);
+        ctx.closePath();
+        ctx.fillStyle = col;
+        ctx.fill();
+      };
+      // Front-left edge (q[3] -> q[2]) & front-right edge (q[2] -> q[1])
+      if (engine.getElev(x, y + 1) < elev) drawSkirt(q[3], q[2], 'rgba(220, 195, 130, 0.24)');
+      if (engine.getElev(x + 1, y) < elev) drawSkirt(q[2], q[1], 'rgba(54, 62, 82, 0.34)');
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(q[0].x, q[0].y);
+    ctx.lineTo(q[1].x, q[1].y);
+    ctx.lineTo(q[2].x, q[2].y);
+    ctx.lineTo(q[3].x, q[3].y);
+    ctx.closePath();
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   private drawTileHighlight(sx: number, sy: number, tw: number, th: number, fill: string, stroke: string, pulse = 0): void {
     const ctx = this.ctx;
     const sc = 0.84 + pulse * 0.025;
@@ -1406,15 +1481,29 @@ export class HD2DRenderer {
       if (e < 0) continue;
       const p = this.project(engine, c.x, c.y, e);
       const isHeal = sk.kind === 'heal' || sk.kind === 'buff';
-      this.drawTileHighlight(
-        p.sx,
-        p.sy,
-        p.tw,
-        p.th,
-        isHeal ? 'rgba(74, 222, 128, 0.34)' : 'rgba(249, 115, 22, 0.34)',
-        isHeal ? 'rgba(187, 247, 208, 0.95)' : 'rgba(254, 215, 170, 0.95)',
-        Math.sin(time * 8)
-      );
+      if (engine.state.stage.paintedBackdrop) {
+        this.drawPaintedTileQuad(
+          engine,
+          c.x,
+          c.y,
+          e,
+          isHeal ? 'rgba(74, 222, 128, 0.34)' : 'rgba(249, 115, 22, 0.36)',
+          isHeal ? 'rgba(187, 247, 208, 0.96)' : 'rgba(254, 215, 170, 0.96)',
+          2.2 * this.cam.zoom,
+          0.9 + Math.sin(time * 8) * 0.025,
+          true
+        );
+      } else {
+        this.drawTileHighlight(
+          p.sx,
+          p.sy,
+          p.tw,
+          p.th,
+          isHeal ? 'rgba(74, 222, 128, 0.34)' : 'rgba(249, 115, 22, 0.34)',
+          isHeal ? 'rgba(187, 247, 208, 0.95)' : 'rgba(254, 215, 170, 0.95)',
+          Math.sin(time * 8)
+        );
+      }
       if (getProp(engine.state, c.x, c.y) === 'barrel-explosive') {
         ctx.save();
         ctx.font = `800 ${Math.round(11 * this.cam.zoom)}px sans-serif`;
@@ -1528,41 +1617,67 @@ export class HD2DRenderer {
 
     const ctx = this.ctx;
     const pal = THEME_PALETTES[engine.state.stage.theme] ?? THEME_PALETTES.morning;
+    const paintedCfg = engine.state.stage.paintedBackdrop;
     ctx.clearRect(0, 0, this.width, this.height);
 
-    // 1. Sky backdrop + theme weather tint
-    if (this.bank.bg && this.bank.bg.complete && this.bank.bg.naturalWidth > 0) {
-      const iw = this.bank.bg.naturalWidth;
-      const ih = this.bank.bg.naturalHeight;
-      const scale = Math.max(this.width / iw, this.height / ih) * 1.08;
-      const dw = iw * scale;
-      const dh = ih * scale;
-      const px = (this.width - dw) / 2 + this.cam.panX * 0.08;
-      const py = (this.height - dh) / 2 + this.cam.panY * 0.06;
-      ctx.drawImage(this.bank.bg, px, py, dw, dh);
-    }
-    ctx.fillStyle = pal.skyOverlay;
-    ctx.fillRect(0, 0, this.width, this.height);
+    // 1. Background (full painted concept battlefield OR sky/clouds backdrop!)
+    if (paintedCfg) {
+      const stageImg = this.bank.stageBgs[paintedCfg.imageUrl] ?? this.bank.bg;
+      const rect = getPaintedRect(paintedCfg, this.cam, this.width, this.height);
+      if (stageImg && stageImg.complete && stageImg.naturalWidth > 0) {
+        ctx.drawImage(stageImg, rect.x, rect.y, rect.w, rect.h);
+      }
+      // Subtle animated waterfall shimmer & rising mist on the painted waterfall lip!
+      if (paintedCfg.waterfallSpot) {
+        const wx = rect.x + paintedCfg.waterfallSpot.u * rect.w;
+        const wy = rect.y + paintedCfg.waterfallSpot.v * rect.h;
+        const ww = paintedCfg.waterfallSpot.widthU * rect.w;
+        for (let i = 0; i < 4; i++) {
+          const drift = Math.sin(time * 1.9 + i * 1.7) * 6;
+          const r = ww * (0.45 + (i % 2) * 0.25);
+          const mg = ctx.createRadialGradient(wx + (i - 1.5) * ww * 0.22 + drift, wy + ((time * 18 + i * 12) % 34), 2, wx + (i - 1.5) * ww * 0.22 + drift, wy + ((time * 18 + i * 12) % 34), r);
+          mg.addColorStop(0, 'rgba(240, 252, 255, 0.28)');
+          mg.addColorStop(1, 'rgba(240, 252, 255, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(wx + (i - 1.5) * ww * 0.22 + drift, wy + ((time * 18 + i * 12) % 34), r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      if (this.bank.bg && this.bank.bg.complete && this.bank.bg.naturalWidth > 0) {
+        const iw = this.bank.bg.naturalWidth;
+        const ih = this.bank.bg.naturalHeight;
+        const scale = Math.max(this.width / iw, this.height / ih) * 1.08;
+        const dw = iw * scale;
+        const dh = ih * scale;
+        const px = (this.width - dw) / 2 + this.cam.panX * 0.08;
+        const py = (this.height - dh) / 2 + this.cam.panY * 0.06;
+        ctx.drawImage(this.bank.bg, px, py, dw, dh);
+      }
+      ctx.fillStyle = pal.skyOverlay;
+      ctx.fillRect(0, 0, this.width, this.height);
 
-    // Feathered mist wisps behind diorama (zero pill edges!)
-    for (const c of this.clouds) {
-      c.x += c.speed * dt;
-      if (c.x - c.w > this.width) c.x = -c.w;
-      const cx = c.x + c.w * 0.5;
-      const cy = c.y + c.h * 0.5;
-      const rx = c.w * 0.5;
-      const cg = ctx.createRadialGradient(cx, cy, rx * 0.08, cx, cy, rx);
-      cg.addColorStop(0, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.55})`));
-      cg.addColorStop(0.55, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.2})`));
-      cg.addColorStop(1, 'rgba(244, 242, 236, 0)');
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(1, 0.34);
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(0, 0, rx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // Feathered mist wisps behind diorama (zero pill edges!)
+      for (const c of this.clouds) {
+        c.x += c.speed * dt;
+        if (c.x - c.w > this.width) c.x = -c.w;
+        const cx = c.x + c.w * 0.5;
+        const cy = c.y + c.h * 0.5;
+        const rx = c.w * 0.5;
+        const cg = ctx.createRadialGradient(cx, cy, rx * 0.08, cx, cy, rx);
+        cg.addColorStop(0, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.55})`));
+        cg.addColorStop(0.55, pal.mistTint.replace(/[\d.]+\)$/, `${c.a * 0.2})`));
+        cg.addColorStop(1, 'rgba(244, 242, 236, 0)');
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, 0.34);
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     ctx.save();
@@ -1574,8 +1689,10 @@ export class HD2DRenderer {
       );
     }
 
-    // Floating rocky mountain base beneath island!
-    this.drawIslandUnderbelly(engine, pal);
+    // Floating mist beneath procedural diorama only
+    if (!paintedCfg) {
+      this.drawIslandUnderbelly(engine, pal);
+    }
 
     const act = engine.getActive();
     const moveSet = new Set<string>();
@@ -1593,45 +1710,92 @@ export class HD2DRenderer {
     const size = engine.state.gridSize;
     const pulse = Math.sin(time * 4.2);
 
-    // 2. Back-to-Front Isometric Diorama
+    // 2. Back-to-Front Isometric Diorama (or calibrated 3D overlay grid on painted stage!)
     for (let sum = 0; sum <= (size - 1) * 2; sum++) {
       for (let rx = 0; rx < size; rx++) {
         const ry = sum - rx;
         if (ry < 0 || ry >= size) continue;
         let wx = rx;
         let wy = ry;
-        const m = size - 1;
-        switch (this.cam.rotation) {
-          case 0: wx = rx; wy = ry; break;
-          case 1: wx = ry; wy = m - rx; break;
-          case 2: wx = m - rx; wy = m - ry; break;
-          case 3: wx = m - ry; wy = rx; break;
+        if (!paintedCfg) {
+          const m = size - 1;
+          switch (this.cam.rotation) {
+            case 0: wx = rx; wy = ry; break;
+            case 1: wx = ry; wy = m - rx; break;
+            case 2: wx = m - rx; wy = m - ry; break;
+            case 3: wx = m - ry; wy = rx; break;
+          }
         }
         const elev = engine.getElev(wx, wy);
         if (elev < 0) continue;
 
-        this.drawBlock(engine, wx, wy, elev, time, pal);
-
         const k = `${wx},${wy}`;
-        const p = this.project(engine, wx, wy, elev);
-        if (moveSet.has(k)) {
-          this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(246, 200, 74, 0.34)', 'rgba(255, 246, 178, 0.94)', pulse);
-        }
-        if (atkSet.has(k) && activeSkill) {
-          const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff';
-          const isLeap = activeSkill.kind === 'leap';
-          this.drawTileHighlight(
-            p.sx,
-            p.sy,
-            p.tw,
-            p.th,
-            isHeal ? 'rgba(74, 222, 128, 0.30)' : isLeap ? 'rgba(56, 189, 248, 0.30)' : 'rgba(220, 74, 68, 0.32)',
-            isHeal ? 'rgba(187, 247, 208, 0.92)' : isLeap ? 'rgba(186, 230, 253, 0.92)' : 'rgba(254, 202, 202, 0.94)',
-            pulse
+        if (paintedCfg) {
+          // Ultra-clean 3D tactical wireframe + glowing extruded highlight tiles over painted stones!
+          this.drawPaintedTileQuad(
+            engine,
+            wx,
+            wy,
+            elev,
+            null,
+            elev === 2 ? 'rgba(186, 252, 186, 0.22)' : elev === 1 ? 'rgba(186, 234, 255, 0.22)' : 'rgba(255, 246, 206, 0.16)',
+            1.1,
+            0.96,
+            true
           );
-        }
-        if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
-          this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(255, 250, 214, 0.38)', '#ffffff', 0.4);
+          if (moveSet.has(k)) {
+            this.drawPaintedTileQuad(
+              engine,
+              wx,
+              wy,
+              elev,
+              'rgba(246, 200, 74, 0.34)',
+              'rgba(255, 246, 178, 0.96)',
+              2.2 * this.cam.zoom,
+              0.88 + pulse * 0.025,
+              true
+            );
+          }
+          if (atkSet.has(k) && activeSkill) {
+            const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff';
+            const isLeap = activeSkill.kind === 'leap';
+            this.drawPaintedTileQuad(
+              engine,
+              wx,
+              wy,
+              elev,
+              isHeal ? 'rgba(74, 222, 128, 0.32)' : isLeap ? 'rgba(56, 189, 248, 0.32)' : 'rgba(220, 74, 68, 0.36)',
+              isHeal ? 'rgba(187, 247, 208, 0.96)' : isLeap ? 'rgba(186, 230, 253, 0.96)' : 'rgba(254, 202, 202, 0.96)',
+              2.2 * this.cam.zoom,
+              0.88 + pulse * 0.025,
+              true
+            );
+          }
+          if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
+            this.drawPaintedTileQuad(engine, wx, wy, elev, 'rgba(255, 252, 224, 0.36)', '#ffffff', 2.4 * this.cam.zoom, 0.92, true);
+          }
+        } else {
+          this.drawBlock(engine, wx, wy, elev, time, pal);
+          const p = this.project(engine, wx, wy, elev);
+          if (moveSet.has(k)) {
+            this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(246, 200, 74, 0.34)', 'rgba(255, 246, 178, 0.94)', pulse);
+          }
+          if (atkSet.has(k) && activeSkill) {
+            const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff';
+            const isLeap = activeSkill.kind === 'leap';
+            this.drawTileHighlight(
+              p.sx,
+              p.sy,
+              p.tw,
+              p.th,
+              isHeal ? 'rgba(74, 222, 128, 0.30)' : isLeap ? 'rgba(56, 189, 248, 0.30)' : 'rgba(220, 74, 68, 0.32)',
+              isHeal ? 'rgba(187, 247, 208, 0.92)' : isLeap ? 'rgba(186, 230, 253, 0.92)' : 'rgba(254, 202, 202, 0.94)',
+              pulse
+            );
+          }
+          if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
+            this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(255, 250, 214, 0.38)', '#ffffff', 0.4);
+          }
         }
 
         const prop = getProp(engine.state, wx, wy);
@@ -1645,7 +1809,7 @@ export class HD2DRenderer {
           if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt);
           continue;
         }
-        const r = rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
+        const r = paintedCfg ? { x: Math.round(v.x), y: Math.round(v.y) } : rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
         if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt);
       }
     }
