@@ -1,0 +1,191 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TacticalEngine } from '../src/core/engine.ts';
+import { createDefaultSave, upgradeHeroSkill } from '../src/core/progression.ts';
+import { SKILLS, resolveSkill } from '../src/data/skills.ts';
+import { STAGES } from '../src/data/stages.ts';
+import { calcSkillDamage, getEffectiveMaxRange, getProp, getTerrain, predictKnockback } from '../src/core/rules.ts';
+import { createInitialState, executeSkill, startActiveTurn } from '../src/core/combat.ts';
+
+test('all 3 stages are 14x14 with valid dry, unblocked spawns and in-bounds features', () => {
+  assert.equal(STAGES.length, 3);
+  for (const st of STAGES) {
+    assert.equal(st.gridSize, 14, `${st.id} must be 14x14`);
+    assert.equal(st.elevMap.length, 14);
+    const state = createInitialState(st);
+    const seen = new Set<string>();
+    for (const u of state.units) {
+      const k = `${u.x},${u.y}`;
+      assert.ok(!seen.has(k), `${st.id}: duplicate spawn at ${k}`);
+      seen.add(k);
+      assert.ok(u.x >= 0 && u.y >= 0 && u.x < 14 && u.y < 14, `${st.id}: ${u.id} OOB`);
+      assert.ok(state.elevMap[u.y][u.x] >= 0, `${st.id}: ${u.id} spawned on abyss`);
+      assert.equal(getProp(state, u.x, u.y), null, `${st.id}: ${u.id} overlaps prop`);
+      assert.notEqual(getTerrain(state, u.x, u.y), 'water', `${st.id}: ${u.id} spawned in water`);
+    }
+    for (const br of st.bridges) {
+      assert.ok(state.elevMap[br.y][br.x] >= 0, `${st.id}: bridge (${br.x},${br.y}) must be walkable elev >= 0`);
+    }
+    for (const s of st.stairs) {
+      assert.ok(state.elevMap[s.y][s.x] >= 0, `${st.id}: stair (${s.x},${s.y}) must sit on ground`);
+    }
+  }
+});
+
+test('hero can cast a skill or pass turn immediately WITHOUT moving first', () => {
+  const eng = new TacticalEngine(STAGES[0], SKILLS, createDefaultSave());
+  const archer = eng.getActive()!;
+  assert.equal(archer.id, 'h2');
+  const startPos = { x: archer.x, y: archer.y };
+
+  // Pass turn without moving -> advances to next unit (e2, spd 15)
+  const evPass = eng.endTurn();
+  assert.ok(evPass.some((e) => e.type === 'turn-start'));
+  assert.notEqual(eng.getActive()?.id, 'h2');
+
+  // Fresh stage: cast skill without moving first
+  eng.loadStage(STAGES[0]);
+  const a2 = eng.getActive()!;
+  const target = eng.state.units.find((u) => u.id === 'e1')!;
+  // Put e1 at empty tile (1, 8) — 2 tiles left of Archer (3, 8)
+  target.x = a2.x - 2;
+  target.y = a2.y;
+  const oldHp = target.hp;
+  const evCast = eng.castSkill('tiro_repulsor', { x: target.x, y: target.y });
+  assert.ok(evCast.some((e) => e.type === 'attack'));
+  assert.ok(target.hp < oldHp);
+  assert.equal(a2.x, startPos.x);
+  assert.equal(a2.y, startPos.y);
+  assert.equal(a2.pa, a2.maxPa - 1);
+});
+
+test('movement respects jump height and undo restores position & PM', () => {
+  const eng = new TacticalEngine(STAGES[0], SKILLS, createDefaultSave());
+  const hero = eng.getActive()!;
+  const startX = hero.x;
+  const startY = hero.y;
+  const startPm = hero.pm;
+
+  const reach = eng.getReachableForActive();
+  assert.ok(reach.length > 0);
+  for (const n of reach) {
+    assert.ok(eng.getElev(n.x, n.y) >= 0);
+    assert.equal(eng.getUnitAt(n.x, n.y), null);
+  }
+
+  const dest = reach[0];
+  assert.equal(eng.moveActive({ x: dest.x, y: dest.y })[0].type, 'move');
+  assert.equal(hero.x, dest.x);
+  assert.ok(hero.pm < startPm);
+  assert.equal(eng.canUndoMove(), true);
+
+  assert.equal(eng.undoMove()[0].type, 'undo');
+  assert.equal(hero.x, startX);
+  assert.equal(hero.y, startY);
+  assert.equal(hero.pm, startPm);
+});
+
+test('skill tree upgrades up to Lv 3, unlocks passives & KB 2 breakpoint', () => {
+  const save = createDefaultSave();
+  assert.equal(save.heroes.h1.skillPoints, 2);
+  assert.equal(save.heroes.h1.skills.impacto, 1);
+
+  assert.equal(upgradeHeroSkill(save, 'h1', 'impacto'), true);
+  assert.equal(save.heroes.h1.skills.impacto, 2);
+  assert.equal(upgradeHeroSkill(save, 'h1', 'impacto'), true);
+  assert.equal(save.heroes.h1.skills.impacto, 3);
+  assert.equal(save.heroes.h1.skillPoints, 0);
+  // Cannot upgrade without points
+  assert.equal(upgradeHeroSkill(save, 'h1', 'estocada'), false);
+
+  const impactoLv3 = resolveSkill(SKILLS.impacto, 3);
+  assert.equal(impactoLv3.kb, 2);
+  assert.equal(impactoLv3.dmg, 38);
+
+  // Cannot exceed Lv 3 even with extra points
+  save.heroes.h1.skillPoints = 5;
+  assert.equal(upgradeHeroSkill(save, 'h1', 'impacto'), false);
+
+  // Upgrade passive to Lv 3 and verify Knight starts turn with +20 shield
+  save.heroes.h1.skills.baluarte_juno = 3;
+  const eng = new TacticalEngine(STAGES[0], SKILLS, save);
+  eng.state.activeIdx = eng.state.turnOrder.indexOf('h1');
+  const startEvs = startActiveTurn(eng.state, save);
+  assert.ok(startEvs.some((e) => e.type === 'shield' && e.amount === 20));
+});
+
+test('archer passive Olho da Altitude boosts range & high-ground damage', () => {
+  const save = createDefaultSave();
+  save.heroes.h2.skills.olho_altitude = 3;
+  const state = createInitialState(STAGES[0], save);
+  const archer = state.units.find((u) => u.id === 'h2')!;
+  const harpy = state.units.find((u) => u.id === 'e1')!;
+
+  archer.x = 7; archer.y = 2; // elev 4
+  harpy.x = 7; harpy.y = 5; harpy.facing = 'S'; // elev 1 (diff 3)
+  const sk = resolveSkill(SKILLS.flecha_alta, 1);
+  assert.equal(getEffectiveMaxRange(state, archer, sk), 6); // 4 base + 1 elev>=3 + 1 passive Lv 3
+
+  const calc = calcSkillDamage(state, archer, harpy, sk);
+  assert.equal(calc.elevModPct, 60); // 30% base cap + 30% Olho da Altitude Lv 3
+  assert.equal(calc.facingTag, 'backstab');
+  assert.equal(calc.facingModPct, 48); // 30% backstab + 18% passive Lv 3
+});
+
+test('KB 2 steps tile-by-tile, triggers Ring-Out and grants XP / Level Up', () => {
+  const save = createDefaultSave();
+  save.heroes.h1.skills.impacto = 3; // KB 2!
+  const state = createInitialState(STAGES[0], save);
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  const queen = state.units.find((u) => u.id === 'e5')!;
+
+  // Stage 1 row y=2: (10,2)=1, (11,2)=0, (12,2)=-1 (abyss!)
+  knight.x = 9; knight.y = 2;
+  queen.x = 10; queen.y = 2;
+  queen.hp = 138;
+
+  const sk = resolveSkill(SKILLS.impacto, 3);
+  const pv = predictKnockback(state, knight, queen, sk.kb!, knight);
+  assert.equal(pv.outcome, 'ringout');
+
+  const events = executeSkill(state, knight, sk, { x: queen.x, y: queen.y }, save);
+  assert.ok(events.some((e) => e.type === 'ringout'));
+  assert.equal(queen.alive, false);
+  assert.ok(save.heroes.h1.level >= 2, 'Boss Ring-Out + victory bonus should level up Knight');
+  assert.ok(save.heroes.h1.skillPoints >= 3, 'Leveling up must award skill points');
+});
+
+test('knockback into explosive barrel detonates & deals collateral damage', () => {
+  const save = createDefaultSave();
+  const state = createInitialState(STAGES[0], save);
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  const harpy = state.units.find((u) => u.id === 'e2')!;
+  // Stage 1 has '7,4': 'barrel-explosive'
+  knight.x = 5; knight.y = 4;
+  harpy.x = 6; harpy.y = 4;
+  const startHp = harpy.hp;
+
+  const sk = resolveSkill(SKILLS.impacto, 1);
+  const pv = predictKnockback(state, knight, harpy, sk.kb!, knight);
+  assert.equal(pv.outcome, 'barrel-boom');
+
+  const events = executeSkill(state, knight, sk, { x: harpy.x, y: harpy.y }, save);
+  assert.ok(events.some((e) => e.type === 'barrel-explode'));
+  assert.equal(state.props['7,4'], undefined);
+  assert.ok(harpy.hp < startHp - 40);
+});
+
+test('AI prioritizes Ring-Out kill over regular strike', () => {
+  const save = createDefaultSave();
+  const eng = new TacticalEngine(STAGES[0], SKILLS, save);
+  const knight = eng.state.units.find((u) => u.id === 'h1')!;
+  const e1 = eng.state.units.find((u) => u.id === 'e1')!;
+  eng.state.activeIdx = eng.state.turnOrder.indexOf('h1');
+  knight.x = 10; knight.y = 2; knight.pa = 3; knight.pm = 4;
+  e1.x = 11; e1.y = 2; e1.hp = 100;
+  eng.state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
+
+  const decision = eng.decideAI();
+  assert.equal(decision.skill?.id, 'impacto');
+  assert.deepEqual(decision.targetCoord, { x: 11, y: 2 });
+});

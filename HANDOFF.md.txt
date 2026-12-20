@@ -1,0 +1,16 @@
+# Handoff — Crônicas de Juno: Penhasco das Harpias
+
+## Direção aprovada
+- Estilo visual: HD-2D isométrico inspirado em *Sword of Convallaria* (referência em `assets/concept/juno-hd2d-concept.jpg`).
+- Ambientação: platôs de Juno (calcário claro, musgo, grama dourada/oliva, riachos azul-esverdeados, pilares quebrados, barris, abismo com nuvens e morte por queda / Ring-Out).
+- HUD: vidro escuro + borda dourada, PT-BR, sem caixas grandes no centro.
+- Combate: turnos com PA/PM, elevação, knockback e Ring-Out.
+
+## Estado atual
+- `index.html` contém o protótipo jogável com desenho procedural.
+- O concept art da Fase 1 já foi aprovado.
+
+## Próximas etapas (executar nesta ordem)
+1. Gerar e salvar em `assets/` os sprites chibi/pixel-art (Cavaleiro, Arqueiro, Sacerdotisa, Harpia, Harpia Rainha), retratos e tiles/props limpos.
+2. Separar regras de combate (TS puro) de renderização (Canvas/PixiJS) mantendo compatibilidade com o fluxo atual.
+3. Integrar os assets salvos na pasta ao jogo e validar movimento, elevação, knockback e Ring-Out.

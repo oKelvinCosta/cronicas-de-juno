@@ -1,0 +1,447 @@
+import type { Coord, ResolvedSkill, Unit } from '../core/types.ts';
+import type { TacticalEngine } from '../core/engine.ts';
+import { HERO_SKILL_TREES } from '../data/skills.ts';
+import { MAX_SKILL_LEVEL, xpForNextLevel } from '../core/progression.ts';
+import { PORTRAIT_URLS } from '../render/assets.ts';
+
+export interface HudCallbacks {
+  onSelectStage: (idx: number) => void;
+  onStartBattle: () => void;
+  onResetStage: () => void;
+  onNextStage: () => void;
+  onOpenSkillTree: () => void;
+  onCloseSkillTree: () => void;
+  onSelectTreeHero: (heroId: string) => void;
+  onUpgradeSkill: (heroId: string, skillId: string) => void;
+  onResetSave: () => void;
+  onToggleAuto: () => void;
+  onToggleMute: () => void;
+  onRotate: (dir: -1 | 1) => void;
+  onToggleSkills: () => void;
+  onSelectSkill: (skillId: string) => void;
+  onReturnOrPass: () => void;
+}
+
+export interface HudState {
+  started: boolean;
+  busy: boolean;
+  autoMode: boolean;
+  muted: boolean;
+  mode: 'move' | 'skill';
+  showSkills: boolean;
+  selectedSkillId: string | null;
+  hoverTile: Coord | null;
+  stageIndex: number;
+  totalStages: number;
+  treeOpen: boolean;
+  selectedTreeHero: string;
+}
+
+const HERO_META: Record<string, { name: string; role: string; sprite: keyof typeof PORTRAIT_URLS }> = {
+  h1: { name: 'Cavaleiro Sagrado', role: 'Guardião • Luz', sprite: 'knight' },
+  h2: { name: 'Arqueiro Real', role: 'Atirador • Vento', sprite: 'archer' },
+  h3: { name: 'Sacerdotisa', role: 'Celeste • Luz', sprite: 'priestess' },
+};
+
+const TERRAIN_LABEL: Record<string, string> = {
+  stone: 'Calcário',
+  grass: 'Grama Dourada',
+  sand: 'Lajota Antiga',
+  water: 'Riacho (2 PM)',
+  bridge: 'Ponte (1 PM)',
+  abyss: 'Abismo',
+};
+
+function el<T extends HTMLElement = HTMLElement>(id: string): T {
+  return document.getElementById(id) as T;
+}
+
+export class GameHUD {
+  private toastTimer: number | null = null;
+  private resetArmed = false;
+  private cb: HudCallbacks;
+
+  constructor(callbacks: HudCallbacks) {
+    this.cb = callbacks;
+    el('startBtn').onclick = () => this.cb.onStartBattle();
+    el('openTreeTitleBtn').onclick = () => this.cb.onOpenSkillTree();
+    el('openTreeEndBtn').onclick = () => this.cb.onOpenSkillTree();
+    el('closeTreeBtn').onclick = () => this.cb.onCloseSkillTree();
+    el('resetSaveBtn').onclick = () => {
+      if (!this.resetArmed) {
+        this.resetArmed = true;
+        el('resetSaveBtn').textContent = 'Confirmar Reset?';
+        window.setTimeout(() => {
+          this.resetArmed = false;
+          el('resetSaveBtn').textContent = 'Resetar Save';
+        }, 3200);
+        return;
+      }
+      this.resetArmed = false;
+      el('resetSaveBtn').textContent = 'Resetar Save';
+      this.cb.onResetSave();
+    };
+    el('restartBtn').onclick = () => this.cb.onResetStage();
+    el('nextStageBtn').onclick = () => this.cb.onNextStage();
+    el('menuResetBtn').onclick = () => this.cb.onResetStage();
+    el('autoBtn').onclick = () => this.cb.onToggleAuto();
+    el('muteBtn').onclick = () => this.cb.onToggleMute();
+    el('rotLeftBtn').onclick = () => this.cb.onRotate(-1);
+    el('rotRightBtn').onclick = () => this.cb.onRotate(1);
+    el('actionBtn').onclick = () => this.cb.onToggleSkills();
+    el('returnBtn').onclick = () => this.cb.onReturnOrPass();
+  }
+
+  renderStageChips(names: string[], completedIds: string[], stageIds: string[], activeIdx: number): void {
+    const box = el('stageChips');
+    box.innerHTML = '';
+    names.forEach((n, i) => {
+      const b = document.createElement('button');
+      const done = completedIds.includes(stageIds[i]);
+      b.className = `stage-chip ${i === activeIdx ? 'active' : ''} ${done ? 'done' : ''}`;
+      b.textContent = `${done ? '✓ ' : ''}${i + 1}. ${n}`;
+      b.onclick = () => this.cb.onSelectStage(i);
+      box.appendChild(b);
+    });
+  }
+
+  updateTitlePointsBadge(engine: TacticalEngine): void {
+    const totalPts = Object.values(engine.save.heroes).reduce((acc, h) => acc + h.skillPoints, 0);
+    const badge = el('titlePtsBadge');
+    if (totalPts > 0) {
+      badge.textContent = `${totalPts} pts`;
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+    const endBadge = el('endPtsBadge');
+    if (totalPts > 0) {
+      endBadge.textContent = `${totalPts} pts`;
+      endBadge.classList.remove('hidden');
+    } else {
+      endBadge.classList.add('hidden');
+    }
+  }
+
+  showBattleHUD(visible: boolean): void {
+    el('titleOverlay').classList.toggle('hidden', visible);
+    el('topLeftHud').classList.toggle('hidden', !visible);
+    el('turnRibbon').classList.toggle('hidden', !visible);
+    el('bottomLeftHud').classList.toggle('hidden', !visible);
+    el('bottomRightHud').classList.toggle('hidden', !visible);
+    if (!visible) {
+      el('skillMenu').classList.add('hidden');
+      el('targetHud').classList.add('hidden');
+    }
+  }
+
+  hideEndModal(): void {
+    el('endModal').classList.add('hidden');
+  }
+
+  showEndModal(engine: TacticalEngine, stageIdx: number, totalStages: number): void {
+    const win = engine.state.winner === 'hero';
+    el('endIcon').textContent = win ? '🏆' : '💀';
+    el('endTitle').textContent = win ? 'Vitória em Juno!' : 'Derrota no Penhasco';
+    el('endSubtitle').textContent = win
+      ? stageIdx + 1 < totalStages
+        ? `Fase ${stageIdx + 1} concluída! Distribua pontos antes do próximo platô.`
+        : 'Você conquistou os céus de Juno e derrotou a Matriarca!'
+      : 'Use altitude, pontes, barris explosivos e o abismo a seu favor.';
+    el('statTurns').textContent = String(engine.state.turnNumber);
+    el('statFalls').textContent = String(engine.state.fallKills);
+    el('statColl').textContent = String(engine.state.collisionDamageTotal);
+    el('statBarrels').textContent = String(engine.state.barrelExplosions);
+
+    // XP gained summary per hero
+    const xpBox = el('xpSummaryList');
+    xpBox.innerHTML = '';
+    for (const s of engine.getBattleXpSummaries()) {
+      const row = document.createElement('div');
+      row.className = 'xp-row';
+      row.innerHTML = `
+        <img src="${PORTRAIT_URLS[s.sprite]}" alt="${s.name}" />
+        <div class="xp-row-meta">
+          <div class="xp-row-name">${s.name} <span>Nvl ${s.newLevel}</span></div>
+          <div class="xp-row-gain">+${s.xpGained} XP ${s.levelsGained > 0 ? `<strong class="lvl-pill">↑ +${s.levelsGained} pt</strong>` : ''}</div>
+        </div>
+      `;
+      xpBox.appendChild(row);
+    }
+
+    this.updateTitlePointsBadge(engine);
+    const nextBtn = el<HTMLButtonElement>('nextStageBtn');
+    nextBtn.classList.toggle('hidden', !(win && stageIdx + 1 < totalStages));
+    el('endModal').classList.remove('hidden');
+  }
+
+  renderSkillTree(engine: TacticalEngine, ui: HudState): void {
+    const modal = el('skillTreeModal');
+    if (!ui.treeOpen) {
+      modal.classList.add('hidden');
+      return;
+    }
+    modal.classList.remove('hidden');
+
+    const tabs = el('treeHeroTabs');
+    tabs.innerHTML = '';
+    for (const hid of ['h1', 'h2', 'h3']) {
+      const meta = HERO_META[hid];
+      const prog = engine.save.heroes[hid];
+      const tab = document.createElement('button');
+      tab.className = `tree-tab ${ui.selectedTreeHero === hid ? 'active' : ''}`;
+      tab.innerHTML = `
+        <img src="${PORTRAIT_URLS[meta.sprite]}" alt="${meta.name}" />
+        <div class="tree-tab-info">
+          <span class="tree-tab-name">${meta.name}</span>
+          <span class="tree-tab-sub">Nvl ${prog.level}${prog.skillPoints > 0 ? ` • <b>${prog.skillPoints} pt</b>` : ''}</span>
+        </div>
+      `;
+      tab.onclick = () => this.cb.onSelectTreeHero(hid);
+      tabs.appendChild(tab);
+    }
+
+    const hid = ui.selectedTreeHero;
+    const meta = HERO_META[hid];
+    const prog = engine.save.heroes[hid];
+    const needXp = xpForNextLevel(prog.level);
+
+    el<HTMLImageElement>('treeHeroPortrait').src = PORTRAIT_URLS[meta.sprite];
+    el('treeHeroName').textContent = meta.name;
+    el('treeHeroRole').textContent = `${meta.role} • Nível ${prog.level}`;
+    el('treeHeroXpText').textContent = `${prog.xp}/${needXp} XP`;
+    el('treeHeroXpBar').style.width = `${Math.min(100, (prog.xp / needXp) * 100)}%`;
+    el('treePointsCount').textContent = String(prog.skillPoints);
+
+    const grid = el('treeSkillsGrid');
+    grid.innerHTML = '';
+    for (const sid of HERO_SKILL_TREES[hid]) {
+      const def = engine.getSkillDef(sid);
+      if (!def) continue;
+      const lvl = prog.skills[sid] ?? 0;
+      const maxed = lvl >= MAX_SKILL_LEVEL;
+      const canUp = prog.skillPoints > 0 && !maxed;
+
+      let pips = '';
+      for (let i = 0; i < MAX_SKILL_LEVEL; i++) {
+        pips += `<span class="sk-pip ${i < lvl ? 'on' : ''}"></span>`;
+      }
+
+      const curTxt = lvl > 0 ? def.levels[lvl - 1].summary : 'Bloqueada — invista 1 ponto para desbloquear';
+      const nextTxt = !maxed
+        ? `${lvl === 2 ? '★ Lv 3' : `Lv ${lvl + 1}`}: ${def.levels[lvl].summary}`
+        : 'Nível Máximo!';
+
+      const card = document.createElement('div');
+      card.className = `tree-skill-card ${lvl > 0 ? 'unlocked' : 'locked'} ${def.isPassive ? 'passive' : ''}`;
+      card.innerHTML = `
+        <div class="tsc-top">
+          <div class="tsc-icon">${def.icon}</div>
+          <div class="tsc-title-wrap">
+            <div class="tsc-name">${def.name}</div>
+            <div class="tsc-kind-row">
+              <span class="tsc-tag ${def.isPassive ? 'pas' : 'act'}">${def.isPassive ? 'Passiva' : 'Ativa'}</span>
+              <span class="sk-pips">${pips}</span>
+              <span class="tsc-lvl-txt">Lv ${lvl}/3</span>
+            </div>
+          </div>
+        </div>
+        <div class="tsc-desc">${def.desc}</div>
+        <div class="tsc-cur">${curTxt}</div>
+        <div class="tsc-next ${maxed ? 'max' : ''}">${nextTxt}</div>
+        <button class="tsc-up-btn" ${canUp ? '' : 'disabled'}>${maxed ? 'MAX' : '+ Evoluir'}</button>
+      `;
+      const btn = card.querySelector('.tsc-up-btn') as HTMLButtonElement;
+      btn.onclick = () => this.cb.onUpgradeSkill(hid, sid);
+      grid.appendChild(card);
+    }
+
+    this.updateTitlePointsBadge(engine);
+  }
+
+  toast(msg: string, ms = 2100): void {
+    const box = el('combatToast');
+    box.textContent = msg;
+    box.classList.remove('hidden');
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => box.classList.add('hidden'), ms);
+  }
+
+  update(engine: TacticalEngine, ui: HudState): void {
+    if (!ui.started) return;
+
+    el('turnNum').textContent = `${String(engine.state.turnNumber).padStart(2, '0')}/${engine.state.stage.turnLimit}`;
+    el('stageBadge').textContent = `Fase ${ui.stageIndex + 1}`;
+    el('autoLabel').textContent = ui.autoMode ? 'Auto' : 'Manual';
+    el('autoBtn').classList.toggle('auto-on', ui.autoMode);
+    el('muteBtn').textContent = ui.muted ? '🔇' : '🔊';
+
+    this.updateTileInfo(engine, ui);
+
+    // Turn order CT ribbon
+    const ribbon = el('turnRibbon');
+    ribbon.innerHTML = '';
+    engine.getTurnRibbon(6).forEach((u, i) => {
+      const chip = document.createElement('div');
+      chip.className = `ct-chip ${u.team} ${i === 0 ? 'active' : ''}`;
+      chip.title = `${u.name} (Vel ${u.spd})`;
+      chip.innerHTML = `<img src="${PORTRAIT_URLS[u.sprite]}" alt="${u.name}" />`;
+      ribbon.appendChild(chip);
+    });
+
+    const act = engine.getActive();
+    if (!act) return;
+
+    const portrait = el<HTMLImageElement>('cardPortrait');
+    portrait.src = PORTRAIT_URLS[act.sprite];
+    portrait.alt = act.name;
+    el('cardEmblem').style.background = act.emblemBg;
+    el('cardEmblemIcon').textContent = act.emblem;
+    el('cardName').textContent = act.name;
+    el('cardLvl').textContent = `Nvl ${act.lvl}`;
+    el('cardHpText').textContent = `${act.hp}/${act.maxHp}`;
+    el('cardShieldText').textContent = act.statuses.shield > 0 ? `+${act.statuses.shield}` : '';
+    el('cardPmText').textContent = `PM ${act.pm}`;
+    el('cardHpBar').style.width = `${Math.max(0, (act.hp / act.maxHp) * 100)}%`;
+    el('cardShieldBar').style.width = `${Math.min(100, (act.statuses.shield / act.maxHp) * 100)}%`;
+
+    // Micro XP bar for heroes
+    const xpWrap = el('cardXpTrack');
+    if (act.team === 'hero') {
+      xpWrap.classList.remove('hidden');
+      const need = xpForNextLevel(act.lvl);
+      el('cardXpBar').style.width = `${Math.min(100, (act.xp / need) * 100)}%`;
+    } else {
+      xpWrap.classList.add('hidden');
+    }
+
+    const paBox = el('cardPaDiamonds');
+    paBox.innerHTML = '';
+    for (let i = 0; i < act.maxPa; i++) {
+      const d = document.createElement('span');
+      d.className = `pa-gem ${i < act.pa ? 'on' : ''}`;
+      paBox.appendChild(d);
+    }
+
+    const isHero = act.team === 'hero' && !ui.busy && !ui.autoMode && !engine.state.ended;
+    const canUndo = isHero && engine.canUndoMove() && ui.mode === 'move' && !ui.showSkills;
+    el<HTMLButtonElement>('actionBtn').disabled = !isHero;
+    el<HTMLButtonElement>('actionBtn').classList.toggle('active', isHero && (ui.showSkills || ui.mode === 'skill'));
+
+    el<HTMLButtonElement>('returnBtn').disabled = !isHero;
+    if (ui.mode === 'skill' || ui.showSkills) {
+      el('returnLabel').textContent = 'Voltar';
+      el('returnIcon').textContent = '↩';
+    } else if (canUndo) {
+      el('returnLabel').textContent = 'Desfazer';
+      el('returnIcon').textContent = '↶';
+    } else {
+      el('returnLabel').textContent = 'Passar';
+      el('returnIcon').textContent = '⏭';
+    }
+
+    // Skill menu (only active unlocked skills Lv >= 1)
+    const menu = el('skillMenu');
+    menu.innerHTML = '';
+    if (isHero && ui.showSkills) {
+      menu.classList.remove('hidden');
+      act.skills.forEach((sid, idx) => {
+        const sk = engine.getActiveSkill(sid);
+        if (!sk) return;
+        const btn = this.makeSkillButton(sk, act, ui.selectedSkillId === sid, idx + 1);
+        menu.appendChild(btn);
+      });
+      if (act.skills.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'soc-glass';
+        empty.style.cssText = 'padding:8px 14px;border-radius:10px;font-size:12px;';
+        empty.textContent = 'Nenhuma habilidade ativa desbloqueada.';
+        menu.appendChild(empty);
+      }
+    } else {
+      menu.classList.add('hidden');
+    }
+
+    this.updateTargetHUD(engine, ui);
+  }
+
+  updateTileInfo(engine: TacticalEngine, ui: HudState): void {
+    const tileBadge = el('tileInfo');
+    if (ui.hoverTile) {
+      const elev = engine.getElev(ui.hoverTile.x, ui.hoverTile.y);
+      if (elev >= 0) {
+        const terr = TERRAIN_LABEL[engine.getTerrain(ui.hoverTile.x, ui.hoverTile.y)] ?? 'Pedra';
+        const prop = engine.getProp(ui.hoverTile.x, ui.hoverTile.y);
+        const propTag =
+          prop === 'barrel-explosive'
+            ? ' • Barril Explosivo'
+            : prop === 'shrine'
+            ? ' • Santuário (+12 HP)'
+            : prop === 'crate'
+            ? ' • Caixa Destrutível'
+            : '';
+        tileBadge.textContent = `${terr} • Elev ${elev}${propTag}`;
+      } else {
+        tileBadge.textContent = 'Abismo (Ring-Out!)';
+      }
+    } else {
+      tileBadge.textContent = 'A: Skills • Z: Desfazer • Espaço: Passar';
+    }
+  }
+
+  private makeSkillButton(sk: ResolvedSkill, act: Unit, selected: boolean, hotkey: number): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.className = `soc-skill-pill ${selected ? 'active' : ''}`;
+    b.disabled = act.pa < sk.pa;
+    const badges: string[] = [];
+    if (sk.kb) badges.push(`<span class="badge kb">⇄ KB${sk.kb}</span>`);
+    if (sk.aoe === 'cross') badges.push('<span class="badge aoe">AoE</span>');
+    if (sk.element === 'light') badges.push('<span class="badge light">Luz</span>');
+    b.innerHTML = `
+      <span class="sk-icon">${sk.icon}</span>
+      <span class="sk-meta">
+        <span class="sk-name">[${hotkey}] ${sk.name} <em class="sk-lvl-em">Lv${sk.level}</em></span>
+        <span class="sk-sub">${sk.pa} PA • Alc ${sk.minRange}–${sk.maxRange}</span>
+      </span>
+      <span class="sk-badges">${badges.join('')}</span>
+    `;
+    b.onclick = () => this.cb.onSelectSkill(sk.id);
+    return b;
+  }
+
+  updateTargetHUD(engine: TacticalEngine, ui: HudState): void {
+    const box = el('targetHud');
+    let target: Unit | null = null;
+    if (ui.hoverTile) {
+      const u = engine.getUnitAt(ui.hoverTile.x, ui.hoverTile.y);
+      if (u && u.team === 'enemy') target = u;
+    }
+    if (!target) target = engine.getBoss();
+    if (!target) {
+      box.classList.add('hidden');
+      return;
+    }
+
+    el('targetLvl').textContent = `Nvl ${target.lvl}`;
+    el('targetName').textContent = target.name;
+    el('targetHpText').textContent = `${target.hp}/${target.maxHp} HP`;
+    el('targetHpBar').style.width = `${Math.max(0, (target.hp / target.maxHp) * 100)}%`;
+    el('targetType').textContent = target.role;
+    el<HTMLImageElement>('targetPortrait').src = PORTRAIT_URLS[target.sprite];
+
+    let prevText = '';
+    const act = engine.getActive();
+    if (act && act.team === 'hero' && ui.mode === 'skill' && ui.selectedSkillId && ui.hoverTile) {
+      const pv = engine.preview(ui.selectedSkillId, ui.hoverTile);
+      if (pv && pv.valid) {
+        const ro = pv.knockbacks.find((k) => k.targetId === target!.id && k.outcome === 'ringout');
+        const boom = pv.triggersBarrel;
+        if (ro) prevText = '💀 QUEDA NO ABISMO!';
+        else if (boom) prevText = `🔥 EXPLOSÃO + ~${pv.dmg ?? 0}`;
+        else if (pv.dmg) prevText = `Prev: -${pv.dmg}${pv.facingTag === 'backstab' ? ' ★' : ''}`;
+      }
+    }
+    el('targetPreview').textContent = prevText;
+    box.classList.remove('hidden');
+  }
+}

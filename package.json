@@ -1,0 +1,16 @@
+{
+  "name": "cronicas-de-juno",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Crônicas de Juno — HD-2D Tactical RPG inspired by Sword of Convallaria, Ragnarok Tactics PSP, and Dofus.",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --format=iife --target=es2020 --outfile=dist/game.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/combat.test.ts"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

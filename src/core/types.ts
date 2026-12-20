@@ -1,0 +1,305 @@
+export type Team = 'hero' | 'enemy';
+
+export type Direction = 'N' | 'E' | 'S' | 'W';
+
+export type TerrainType = 'abyss' | 'stone' | 'grass' | 'sand' | 'water' | 'bridge';
+
+export type StageTheme = 'morning' | 'breezy' | 'sunset';
+
+export type PropType =
+  | 'pillar'
+  | 'pillar-broken'
+  | 'crate'
+  | 'barrel'
+  | 'barrel-explosive'
+  | 'grass-tuft'
+  | 'boulder'
+  | 'shrine';
+
+export type SpriteId =
+  | 'knight'
+  | 'archer'
+  | 'priestess'
+  | 'harpy-wind'
+  | 'harpy-claw'
+  | 'harpy-storm'
+  | 'harpy-queen';
+
+export type ElementType = 'physical' | 'light' | 'wind' | 'fire' | 'storm';
+
+export type AoePattern = 'single' | 'cross';
+
+export type SkillKind = 'damage' | 'heal' | 'buff' | 'dash' | 'leap' | 'passive';
+
+export interface Coord {
+  x: number;
+  y: number;
+}
+
+export interface StairDef {
+  x: number;
+  y: number;
+  dir: Direction; // direction pointing UP the stairs (toward higher tile)
+}
+
+export interface BridgeDef {
+  x: number;
+  y: number;
+  axis: 'x' | 'y';
+  style: 'wood' | 'stone';
+}
+
+export interface WallDef {
+  x: number;
+  y: number;
+  side: 'NW' | 'NE' | 'SW' | 'SE';
+}
+
+export interface StatusEffects {
+  burn: number;       // turns left: deals 8 fire dmg at turn start
+  vulnerable: number; // turns left: +25% incoming dmg
+  shield: number;     // flat HP barrier absorbed before HP
+  bonusPm: number;    // extra PM granted this turn
+}
+
+export interface SkillLevelSpec {
+  pa: number;
+  minRange: number;
+  maxRange: number;
+  dmg?: number;
+  heal?: number;
+  shield?: number;
+  grantPm?: number;
+  kb?: number;
+  aoe?: AoePattern;
+  cleanseBurn?: boolean;
+  appliesVulnerable?: number;
+  appliesBurn?: number;
+  bonusVsFlying?: number; // multiplier e.g. 0.25
+  extraElevPct?: number;  // archer passive extra high-ground %
+  extraBackstabPct?: number;
+  extraRangeHigh?: number;
+  dmgReductionPct?: number; // knight passive damage reduction %
+  turnStartShield?: number;
+  collisionBonusPct?: number;
+  auraHeal?: number;        // priestess passive aura heal
+  auraShield?: number;
+  auraVsFlyingPct?: number;
+  summary: string;
+}
+
+export interface SkillDef {
+  id: string;
+  name: string;
+  icon: string;
+  kind: SkillKind;
+  element: ElementType;
+  isPassive?: boolean;
+  requiresLine?: boolean;
+  requiresLoS?: boolean;
+  arcShot?: boolean;
+  selfCastOnly?: boolean;
+  color: string;
+  desc: string;
+  levels: [SkillLevelSpec, SkillLevelSpec, SkillLevelSpec];
+}
+
+export interface ResolvedSkill {
+  id: string;
+  name: string;
+  icon: string;
+  kind: SkillKind;
+  element: ElementType;
+  isPassive: boolean;
+  level: number; // 1..3
+  pa: number;
+  minRange: number;
+  maxRange: number;
+  dmg?: number;
+  heal?: number;
+  shield?: number;
+  grantPm?: number;
+  kb?: number;
+  aoe?: AoePattern;
+  cleanseBurn?: boolean;
+  appliesVulnerable?: number;
+  appliesBurn?: number;
+  requiresLine?: boolean;
+  requiresLoS?: boolean;
+  arcShot?: boolean;
+  selfCastOnly?: boolean;
+  bonusVsFlying?: number;
+  color: string;
+  desc: string;
+  summary: string;
+}
+
+export interface HeroProgress {
+  level: number;
+  xp: number;
+  skillPoints: number;
+  skills: Record<string, number>; // skillId -> 0..3
+}
+
+export interface SaveData {
+  version: number;
+  completedStages: string[];
+  heroes: Record<string, HeroProgress>;
+}
+
+export interface Unit {
+  id: string;
+  name: string;
+  lvl: number;
+  xp: number;
+  team: Team;
+  role: string;
+  emblem: string;
+  emblemBg: string;
+  sprite: SpriteId;
+  x: number;
+  y: number;
+  facing: Direction;
+  hp: number;
+  maxHp: number;
+  pa: number;
+  maxPa: number;
+  pm: number;
+  maxPm: number;
+  spd: number;
+  jump: number;
+  flying: boolean;
+  isBoss?: boolean;
+  skills: string[];          // active skills currently unlocked (Lv >= 1)
+  passiveId?: string;        // passive skill id (if unlocked)
+  skillLevels: Record<string, number>; // skillId -> 0..3
+  alive: boolean;
+  falling: boolean;
+  statuses: StatusEffects;
+}
+
+export interface StageUnitSpawn {
+  id: string;
+  name: string;
+  lvl: number;
+  team: Team;
+  role: string;
+  emblem: string;
+  emblemBg: string;
+  sprite: SpriteId;
+  x: number;
+  y: number;
+  facing: Direction;
+  maxHp: number;
+  maxPa: number;
+  maxPm: number;
+  spd: number;
+  jump: number;
+  flying: boolean;
+  isBoss?: boolean;
+  skills: string[];
+  passiveId?: string;
+}
+
+export interface StageDef {
+  id: string;
+  number: number;
+  name: string;
+  subtitle: string;
+  theme: StageTheme;
+  turnLimit: number;
+  gridSize: number;
+  elevMap: number[][];
+  waterTiles: Coord[];
+  stoneTiles?: Coord[];
+  grassTiles?: Coord[];
+  sandTiles?: Coord[];
+  stairs: StairDef[];
+  bridges: BridgeDef[];
+  walls: WallDef[];
+  vines: Coord[];
+  waterfallEdges: Array<{ x: number; y: number; side: 'left' | 'right' }>;
+  props: Record<string, PropType>;
+  spawns: StageUnitSpawn[];
+}
+
+export interface MoveUndoSnapshot {
+  x: number;
+  y: number;
+  pm: number;
+  facing: Direction;
+}
+
+export interface BattleXpSummary {
+  unitId: string;
+  name: string;
+  sprite: SpriteId;
+  xpGained: number;
+  levelsGained: number;
+  newLevel: number;
+  skillPointsEarned: number;
+}
+
+export interface GameState {
+  stage: StageDef;
+  gridSize: number;
+  elevMap: number[][];
+  props: Record<string, PropType>;
+  units: Unit[];
+  turnOrder: string[];
+  activeIdx: number;
+  turnNumber: number;
+  fallKills: number;
+  collisionDamageTotal: number;
+  barrelExplosions: number;
+  xpEarnedThisBattle: Record<string, number>;
+  levelsGainedThisBattle: Record<string, number>;
+  undoStack: MoveUndoSnapshot[];
+  ended: boolean;
+  winner: Team | null;
+}
+
+export interface KnockbackPreview {
+  targetId: string;
+  from: Coord;
+  to: Coord;
+  destElev: number;
+  outcome: 'slide' | 'ringout' | 'collision-unit' | 'collision-prop' | 'barrel-boom' | 'fall-drop';
+  blockerId?: string;
+  propType?: PropType;
+  collisionDmg: number;
+  fallDmg: number;
+}
+
+export interface SkillPreview {
+  valid: boolean;
+  reason?: string;
+  affectedTiles: Coord[];
+  dmg?: number;
+  heal?: number;
+  shield?: number;
+  elevModPct: number;
+  facingTag: 'frontal' | 'flank' | 'backstab';
+  facingModPct: number;
+  lightBonus: boolean;
+  knockbacks: KnockbackPreview[];
+  triggersBarrel: boolean;
+}
+
+export type CombatEvent =
+  | { type: 'move'; unitId: string; path: Coord[]; facing: Direction }
+  | { type: 'undo'; unitId: string; to: Coord; facing: Direction }
+  | { type: 'attack'; casterId: string; skillId: string; targetCoord: Coord; color: string }
+  | { type: 'damage'; unitId: string; amount: number; absorbed: number; at: Coord; color: string; tag?: string }
+  | { type: 'heal'; unitId: string; amount: number; at: Coord }
+  | { type: 'shield'; unitId: string; amount: number; at: Coord }
+  | { type: 'status'; unitId: string; status: 'burn' | 'vulnerable' | 'pm' | 'cleanse'; label: string; at: Coord }
+  | { type: 'push'; unitId: string; from: Coord; to: Coord; kind: 'slide' | 'drop' }
+  | { type: 'ringout'; unitId: string; at: Coord }
+  | { type: 'collision'; unitId: string; blockerId?: string; amount: number; at: Coord }
+  | { type: 'prop-destroy'; at: Coord; prop: PropType }
+  | { type: 'barrel-explode'; at: Coord }
+  | { type: 'death'; unitId: string; at: Coord; ringout: boolean }
+  | { type: 'xp'; unitId: string; amount: number; newLevel: number; leveledUp: boolean; at: Coord }
+  | { type: 'turn-start'; unitId: string; turnNumber: number }
+  | { type: 'end'; winner: Team };
