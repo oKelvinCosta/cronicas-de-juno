@@ -1,23 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { TacticalEngine } from '../src/core/engine.ts';
 import { createDefaultSave, setHeroAIRole, upgradeHeroSkill } from '../src/core/progression.ts';
 import { SKILLS, resolveSkill } from '../src/data/skills.ts';
 import { STAGES } from '../src/data/stages.ts';
-import { calcSkillDamage, getEffectiveMaxRange, getProp, getReachable, getTerrain, hasLineOfSight, isTileBlocked, predictKnockback } from '../src/core/rules.ts';
+import { calcSkillDamage, getEffectiveMaxRange, getProp, getReachable, getTerrain, getUnitAt, getUnitElev, getUnitTile, hasLineOfSight, isTileBlocked, predictKnockback } from '../src/core/rules.ts';
 import { createInitialState, executeSkill, startActiveTurn } from '../src/core/combat.ts';
 import {
   createBlankStage,
   createLayer,
+  deleteLayerProp,
   ensureStageLayers,
+  ensureUniqueLayerMesh,
+  getAllStageTiles,
+  getLayerProp,
+  parsePropKey,
   parseStageJson,
   reindexLayersAsFloors,
   serializeStageToTS,
+  setLayerProp,
   syncElevMapFromLayers,
   validateStage,
 } from '../src/core/customStages.ts';
 import { chooseBestAction } from '../src/core/ai.ts';
-import { getEffectiveZ, paintedProject, paintedTileCorners, getPaintedRect } from '../src/render/iso.ts';
+import { getEffectiveZ, paintedProject, paintedScreenToLayerTile, paintedTileCorners, getPaintedRect } from '../src/render/iso.ts';
 
 test('stage 1 matches painted concept (10x10, 3 harpies) and stages 2-3 are 14x14', () => {
   assert.equal(STAGES.length, 3);
@@ -410,4 +417,181 @@ test('auto-battle hero AI roles change combat decisions meaningfully', () => {
   priestess.aiRole = 'aggressive';
   const aggDec = chooseBestAction(state, priestess, SKILLS);
   assert.equal(aggDec.skill?.id, 'onda_solar');
+});
+
+test('cliff-of-harpies.json preserves overlapping layers, exact spawn layerIds, movement, undo and picking', () => {
+  const raw = fs.readFileSync('assets/stages/cliff-of-harpies.json', 'utf8');
+  const parsed = parseStageJson(raw);
+  assert.ok(parsed.stage, parsed.error);
+  const st = parsed.stage!;
+  syncElevMapFromLayers(st);
+
+  const report = validateStage(st);
+  assert.equal(report.errors.length, 0, `Unexpected stage errors: ${report.errors.join('; ')}`);
+
+  const eng = new TacticalEngine(st, SKILLS, createDefaultSave());
+  const knight = eng.state.units.find((u) => u.id === 'h1')!;
+  const priestess = eng.state.units.find((u) => u.id === 'h3')!;
+  const archer = eng.state.units.find((u) => u.id === 'h2')!;
+
+  // Spawns respect layerId (Knight on cyan stair layer-1 z1, NOT overwritten green layer-3 z2!)
+  assert.equal(knight.layerId, 'layer-1');
+  assert.equal(getUnitElev(eng.state, knight), 1);
+  assert.equal(getUnitTile(eng.state, knight)?.offsetZ, 0);
+
+  assert.equal(priestess.layerId, 'layer-3');
+  assert.equal(getUnitElev(eng.state, priestess), 2);
+  assert.equal(getUnitTile(eng.state, priestess)?.offsetZ, -0.03);
+
+  assert.equal(archer.layerId, 'layer-2');
+  assert.equal(getUnitElev(eng.state, archer), 3);
+
+  // Overlapping (9,9) distinguishes Knight on layer-1 from empty tile on layer-3!
+  assert.equal(getUnitAt(eng.state, 9, 9, 'layer-1')?.id, 'h1');
+  assert.equal(getUnitAt(eng.state, 9, 9, 'layer-3'), null);
+
+  // Archer can reach hidden lower overlapping tiles: layer-3:9,9, layer-1:9,7, layer-0:10,7, layer-1:8,7!
+  const archerReach = getReachable(eng.state, archer);
+  assert.ok(archerReach.some((n) => n.x === 9 && n.y === 9 && n.layerId === 'layer-3'), 'layer-3:9,9 must be reachable & empty');
+  assert.ok(archerReach.some((n) => n.x === 9 && n.y === 7 && n.layerId === 'layer-1'), 'layer-1:9,7 stair under layer-2 must be reachable');
+  assert.ok(archerReach.some((n) => n.x === 10 && n.y === 7 && n.layerId === 'layer-0'), 'layer-0:10,7 under layer-2 must be reachable');
+  assert.ok(archerReach.some((n) => n.x === 8 && n.y === 7 && n.layerId === 'layer-1'), 'layer-1:8,7 must stay connected via layer-1:9,7');
+
+  // Move archer onto layer-0:10,7 (exact offsetZ -0.025 preserved!) and undo back to layer-2:9,6
+  const mEv = eng.moveActive({ x: 10, y: 7, layerId: 'layer-0' });
+  assert.equal(mEv[0]?.type, 'move');
+  assert.equal(archer.layerId, 'layer-0');
+  assert.equal(getUnitElev(eng.state, archer), 0);
+  assert.equal(getUnitTile(eng.state, archer)?.offsetZ, -0.025);
+
+  const uEv = eng.undoMove();
+  assert.equal(uEv[0]?.type, 'undo');
+  assert.equal(archer.x, 9);
+  assert.equal(archer.y, 6);
+  assert.equal(archer.layerId, 'layer-2');
+
+  // Knight can walk down the cyan stairs directly to layer-0!
+  const kReach = getReachable(eng.state, knight);
+  assert.ok(kReach.some((n) => n.x === 9 && n.y === 8 && n.layerId === 'layer-1'), 'Knight moves along layer-1 stair');
+  assert.ok(kReach.some((n) => n.x === 10 && n.y === 8 && n.layerId === 'layer-0'), 'Knight steps from layer-1 onto layer-0');
+
+  // Pixel picking accurately selects BOTH overlapping tiles at (9,9) depending on screen coordinate!
+  const cfg = st.paintedBackdrop!;
+  const rect = getPaintedRect(cfg, { panX: 0, panY: 0, zoom: 1, rotation: 0, tileW: 64, tileH: 32, elevH: 18 }, 1280, 720);
+  const allTiles = getAllStageTiles(st, eng.state.elevMap);
+  const pLower = paintedProject(9, 9, 1, cfg, rect, false, 0);
+  const pUpper = paintedProject(9, 9, 2, cfg, rect, false, -0.03);
+  const hitLower = paintedScreenToLayerTile(pLower.sx, pLower.sy, st.gridSize, cfg, rect, allTiles);
+  const hitUpper = paintedScreenToLayerTile(pUpper.sx, pUpper.sy, st.gridSize, cfg, rect, allTiles);
+  assert.deepEqual(hitLower, { x: 9, y: 9, layerId: 'layer-1' });
+  assert.deepEqual(hitUpper, { x: 9, y: 9, layerId: 'layer-3' });
+
+  // Lower overlapping layer-0:10,7 picks separately from upper layer-2:10,7
+  const p0 = paintedProject(10, 7, 0, cfg, rect, false, -0.025);
+  const p3 = paintedProject(10, 7, 3, cfg, rect, false, 0);
+  assert.deepEqual(paintedScreenToLayerTile(p0.sx, p0.sy, st.gridSize, cfg, rect, allTiles), { x: 10, y: 7, layerId: 'layer-0' });
+  assert.deepEqual(paintedScreenToLayerTile(p3.sx, p3.sy, st.gridSize, cfg, rect, allTiles), { x: 10, y: 7, layerId: 'layer-2' });
+});
+
+test('syncElevMapFromLayers respects explicit blocked=false on top layer', () => {
+  const st = createBlankStage(6);
+  const layers = ensureStageLayers(st);
+  st.blockedTiles = [{ x: 2, y: 2 }];
+  layers[0].tiles['2,2'] = { x: 2, y: 2, blocked: false };
+  syncElevMapFromLayers(st);
+  assert.ok(!st.blockedTiles.some((b) => b.x === 2 && b.y === 2));
+});
+
+test('each layer has an isolated tile mesh for props, blocked flags, terrain, and spawns while staying connected', () => {
+  const st = createBlankStage(6);
+  const base = createLayer(0, [], 'Base');
+  const upper = createLayer(1, [base], 'Andar Superior');
+  // Connected walkway across layers: base(1,1)->base(2,1)->upper(2,2)->upper(3,2)
+  // Plus shared coordinate (2,2) present on BOTH layers!
+  base.tiles = {
+    '1,1': { x: 1, y: 1, terrain: 'stone' },
+    '2,1': { x: 2, y: 1, terrain: 'stone' },
+    '2,2': { x: 2, y: 2, terrain: 'water', blocked: true }, // water & blocked ONLY on base!
+  };
+  upper.tiles = {
+    '2,2': { x: 2, y: 2, terrain: 'stone', blocked: false }, // stone & walkable on upper!
+    '3,2': { x: 3, y: 2, terrain: 'stone' },
+  };
+  st.layers = [base, upper];
+  st.spawns = [
+    {
+      id: 'h1', name: 'Cavaleiro', lvl: 1, team: 'hero', role: 'Guardião',
+      emblem: '🛡', emblemBg: '#0369a1', sprite: 'knight', x: 2, y: 1, facing: 'E',
+      maxHp: 145, maxPa: 3, maxPm: 4, spd: 13, jump: 1, flying: false, layerId: base.id,
+      skills: ['impacto'],
+    },
+    {
+      id: 'e1', name: 'Harpia', lvl: 1, team: 'enemy', role: 'Voador',
+      emblem: '🪶', emblemBg: '#7e22ce', sprite: 'harpy-wind', x: 2, y: 2, facing: 'W',
+      maxHp: 82, maxPa: 2, maxPm: 3, spd: 10, jump: 2, flying: true, layerId: upper.id,
+      skills: ['garras'],
+    },
+  ];
+  st.props = {};
+
+  // Place completely different props on the SAME (2,2) coordinate in each layer!
+  setLayerProp(st, 2, 2, base.id, 'barrel-explosive');
+  setLayerProp(st, 2, 2, upper.id, 'grass-tuft');
+  assert.equal(getLayerProp(st.props, st, 2, 2, base.id)?.prop, 'barrel-explosive');
+  assert.equal(getLayerProp(st.props, st, 2, 2, upper.id)?.prop, 'grass-tuft');
+
+  // Deleting prop from base leaves upper intact
+  assert.equal(deleteLayerProp(st, 2, 2, base.id), true);
+  assert.equal(getLayerProp(st.props, st, 2, 2, base.id), null);
+  assert.equal(getLayerProp(st.props, st, 2, 2, upper.id)?.prop, 'grass-tuft');
+
+  // Put blocking crate on base(2,2) only; enemy on upper(2,2) must STILL validate cleanly!
+  setLayerProp(st, 2, 2, base.id, 'crate');
+  base.tiles['2,2'].blocked = false;
+  syncElevMapFromLayers(st);
+  const rep = validateStage(st);
+  assert.equal(rep.errors.length, 0, `Unexpected errors: ${rep.errors.join('; ')}`);
+
+  // Runtime: Knight on base(2,1) walks onto upper(3,2) passing right through upper(2,2) if empty,
+  // and sees base(2,2) blocked by crate while upper(2,2) stays unblocked!
+  const eng = new TacticalEngine(st, SKILLS, createDefaultSave());
+  const knight = eng.state.units.find((u) => u.id === 'h1')!;
+  const enemy = eng.state.units.find((u) => u.id === 'e1')!;
+  assert.equal(eng.getProp(2, 2, base.id), 'crate');
+  assert.equal(eng.getProp(2, 2, upper.id), 'grass-tuft');
+  assert.equal(eng.getTerrain(2, 2, base.id), 'water');
+  assert.equal(eng.getTerrain(2, 2, upper.id), 'stone');
+
+  // Move enemy out of the way to upper(3,2) and verify Knight can step directly from base(2,1) -> upper(2,2) -> upper(3,2)
+  // AND cannot step onto base(2,2) because of the crate!
+  enemy.x = 3;
+  enemy.y = 2;
+  const kReach = getReachable(eng.state, knight);
+  assert.ok(kReach.some((n) => n.x === 2 && n.y === 2 && n.layerId === upper.id), 'Upper (2,2) is walkable');
+  assert.ok(!kReach.some((n) => n.x === 2 && n.y === 2 && n.layerId === base.id), 'Base (2,2) is blocked by its own crate');
+
+  // Knocking an explosive barrel on base(2,2) must NOT destroy grass-tuft on upper(2,2)!
+  setLayerProp(eng.state.stage, 2, 2, base.id, 'barrel-explosive');
+  eng.state.props = { ...eng.state.stage.props };
+  const boomEvents = executeSkill(eng.state, knight, resolveSkill(SKILLS.impacto, 1), { x: 2, y: 2, layerId: base.id });
+  assert.ok(boomEvents.some((e) => e.type === 'barrel-explode'));
+  assert.equal(eng.getProp(2, 2, base.id), null, 'Base barrel destroyed');
+  assert.equal(eng.getProp(2, 2, upper.id), 'grass-tuft', 'Upper grass-tuft untouched!');
+
+  // ensureUniqueLayerMesh migrates legacy unscoped props & deduplicates layer IDs
+  const realStage = parseStageJson(fs.readFileSync('assets/stages/cliff-of-harpies.json', 'utf8')).stage!;
+  assert.equal(realStage.props['layer-2:9,7'], 'grass-tuft');
+
+  const legacy = parseStageJson(fs.readFileSync('assets/stages/cliff-of-harpies.json', 'utf8')).stage!;
+  delete legacy.props['layer-2:9,7'];
+  legacy.props['9,7'] = 'grass-tuft';
+  legacy.layers!.push({ ...legacy.layers![0], id: legacy.layers![0].id, name: 'Duplicate', tiles: {} });
+  ensureUniqueLayerMesh(legacy);
+  assert.equal(legacy.props['9,7'], undefined);
+  assert.equal(legacy.props['layer-2:9,7'], 'grass-tuft');
+  const ids = legacy.layers!.map((l) => l.id);
+  assert.equal(new Set(ids).size, ids.length, 'Layer IDs must be deduplicated');
+  assert.equal(parsePropKey('layer-2:9,7')?.layerId, 'layer-2');
+  assert.equal(parsePropKey('layer-2:9,7')?.x, 9);
+  assert.equal(parsePropKey('layer-2:9,7')?.y, 7);
 });

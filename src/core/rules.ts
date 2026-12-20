@@ -6,12 +6,22 @@ import type {
   KnockbackPreview,
   PropType,
   ResolvedSkill,
+  ResolvedTile,
   SkillDef,
   SkillPreview,
   TerrainType,
+  TileRef,
   Unit,
 } from './types.ts';
 import { SKILLS, resolveSkill } from '../data/skills.ts';
+import {
+  getAllStageTiles,
+  getLayerProp,
+  getStageTilesAt,
+  hasIndependentLayers,
+  resolveStageTile,
+  tileKey,
+} from './customStages.ts';
 
 export const BLOCKING_PROPS = new Set<PropType>([
   'pillar',
@@ -26,6 +36,10 @@ export const TALL_LOS_PROPS = new Set<PropType>(['pillar', 'pillar-broken', 'bou
 
 export const DESTRUCTIBLE_PROPS = new Set<PropType>(['crate', 'barrel', 'barrel-explosive']);
 
+function refOf(x: number, y: number, layerId?: string): TileRef {
+  return layerId ? { x, y, layerId } : { x, y };
+}
+
 export function keyOf(x: number, y: number): string {
   return `${x},${y}`;
 }
@@ -34,19 +48,75 @@ export function distM(x1: number, y1: number, x2: number, y2: number): number {
   return Math.abs(x1 - x2) + Math.abs(y1 - y2);
 }
 
-export function getElev(state: GameState, x: number, y: number): number {
+export function getTilesAt(state: GameState, x: number, y: number): ResolvedTile[] {
+  return getStageTilesAt(state.stage, x, y, state.elevMap);
+}
+
+export function getTileAt(state: GameState, x: number, y: number, layerId?: string): ResolvedTile | null {
+  return resolveStageTile(state.stage, x, y, layerId, state.elevMap);
+}
+
+export function getUnitTile(state: GameState, u: Unit): ResolvedTile | null {
+  return getTileAt(state, u.x, u.y, u.layerId);
+}
+
+export function getUnitElev(state: GameState, u: Unit): number {
+  return getUnitTile(state, u)?.elev ?? -1;
+}
+
+export function getElev(state: GameState, x: number, y: number, layerId?: string): number {
   if (x < 0 || y < 0 || x >= state.gridSize || y >= state.gridSize) return -1;
+  if (layerId !== undefined && hasIndependentLayers(state.stage)) {
+    const exact = getTilesAt(state, x, y).find((t) => t.layerId === layerId);
+    return exact ? exact.elev : -1;
+  }
   return state.elevMap[y][x];
 }
 
-export function getBridgeAt(state: GameState, x: number, y: number): BridgeDef | null {
+export function pickStepTile(
+  state: GameState,
+  x: number,
+  y: number,
+  refElev: number,
+  preferredLayerId?: string
+): ResolvedTile | null {
+  const tiles = getTilesAt(state, x, y);
+  if (tiles.length === 0) return null;
+  if (tiles.length === 1) return tiles[0];
+  let best = tiles[0];
+  let bestDiff = Math.abs(best.elev - refElev);
+  for (let i = 1; i < tiles.length; i++) {
+    const t = tiles[i];
+    const diff = Math.abs(t.elev - refElev);
+    if (diff < bestDiff) {
+      best = t;
+      bestDiff = diff;
+    } else if (diff === bestDiff) {
+      const tPref = preferredLayerId !== undefined && t.layerId === preferredLayerId;
+      const bPref = preferredLayerId !== undefined && best.layerId === preferredLayerId;
+      if (tPref && !bPref) best = t;
+      else if (tPref === bPref && t.elev < best.elev) best = t;
+      else if (tPref === bPref && t.elev === best.elev && t.score > best.score) best = t;
+    }
+  }
+  return best;
+}
+
+export function getBridgeAt(state: GameState, x: number, y: number, layerId?: string): BridgeDef | null {
+  if (hasIndependentLayers(state.stage)) {
+    const tile = getTileAt(state, x, y, layerId);
+    if (tile?.bridge) return { x, y, axis: tile.bridge.axis, style: tile.bridge.style };
+  }
   return state.stage.bridges.find((b) => b.x === x && b.y === y) ?? null;
 }
 
-export function getTerrain(state: GameState, x: number, y: number): TerrainType {
-  const e = getElev(state, x, y);
+export function getTerrain(state: GameState, x: number, y: number, layerId?: string): TerrainType {
+  const tile = getTileAt(state, x, y, layerId);
+  if (!tile) return 'abyss';
+  const e = tile.elev;
   if (e < 0) return 'abyss';
-  if (getBridgeAt(state, x, y)) return 'bridge';
+  if (tile.bridge || getBridgeAt(state, x, y, layerId)) return 'bridge';
+  if (tile.terrain) return tile.terrain;
   if (state.stage.waterTiles.some((w) => w.x === x && w.y === y)) return 'water';
   if (state.stage.stoneTiles?.some((s) => s.x === x && s.y === y)) return 'stone';
   if (state.stage.grassTiles?.some((g) => g.x === x && g.y === y)) return 'grass';
@@ -56,22 +126,39 @@ export function getTerrain(state: GameState, x: number, y: number): TerrainType 
   return 'sand';
 }
 
-export function getProp(state: GameState, x: number, y: number): PropType | null {
-  return state.props[keyOf(x, y)] ?? null;
+export function getProp(state: GameState, x: number, y: number, layerId?: string): PropType | null {
+  return getLayerProp(state.props, state.stage, x, y, layerId)?.prop ?? null;
 }
 
-export function isTileBlocked(state: GameState, x: number, y: number): boolean {
+export function isTileBlocked(state: GameState, x: number, y: number, layerId?: string): boolean {
+  const tile = getTileAt(state, x, y, layerId);
+  if (tile) return tile.blocked;
   return Boolean(state.stage.blockedTiles?.some((b) => b.x === x && b.y === y));
 }
 
-export function isPropBlocking(state: GameState, x: number, y: number): boolean {
-  if (isTileBlocked(state, x, y)) return true;
-  const p = getProp(state, x, y);
+export function isPropBlocking(state: GameState, x: number, y: number, layerId?: string): boolean {
+  if (isTileBlocked(state, x, y, layerId)) return true;
+  const p = getProp(state, x, y, layerId);
   return p !== null && BLOCKING_PROPS.has(p);
 }
 
-export function getUnitAt(state: GameState, x: number, y: number): Unit | null {
-  return state.units.find((u) => u.alive && !u.falling && u.x === x && u.y === y) ?? null;
+export function getUnitAt(state: GameState, x: number, y: number, layerId?: string): Unit | null {
+  const matches = state.units.filter((u) => u.alive && !u.falling && u.x === x && u.y === y);
+  if (matches.length === 0) return null;
+  if (layerId !== undefined && hasIndependentLayers(state.stage)) {
+    return matches.find((u) => getUnitTile(state, u)?.layerId === layerId) ?? null;
+  }
+  if (matches.length === 1) return matches[0];
+  let best = matches[0];
+  let bestScore = getUnitTile(state, best)?.score ?? -Infinity;
+  for (let i = 1; i < matches.length; i++) {
+    const sc = getUnitTile(state, matches[i])?.score ?? -Infinity;
+    if (sc >= bestScore) {
+      best = matches[i];
+      bestScore = sc;
+    }
+  }
+  return best;
 }
 
 export function getUnitById(state: GameState, id: string): Unit | null {
@@ -150,14 +237,28 @@ export function getFacingTag(
 export interface ReachNode {
   x: number;
   y: number;
+  layerId?: string;
+  elev: number;
   cost: number;
-  path: Coord[];
+  path: TileRef[];
 }
 
 export function getReachable(state: GameState, u: Unit): ReachNode[] {
-  const startKey = keyOf(u.x, u.y);
+  const startTile = getUnitTile(state, u);
+  if (!startTile) return [];
+  const startLayerId = startTile.layerId || undefined;
+  const startKey = tileKey(u.x, u.y, startLayerId);
   const best = new Map<string, number>([[startKey, 0]]);
-  const queue: ReachNode[] = [{ x: u.x, y: u.y, cost: 0, path: [{ x: u.x, y: u.y }] }];
+  const queue: ReachNode[] = [
+    {
+      x: u.x,
+      y: u.y,
+      layerId: startLayerId,
+      elev: startTile.elev,
+      cost: 0,
+      path: [refOf(u.x, u.y, startLayerId)],
+    },
+  ];
   const out: ReachNode[] = [];
   const dirs = [
     [1, 0],
@@ -174,36 +275,47 @@ export function getReachable(state: GameState, u: Unit): ReachNode[] {
     for (const [dx, dy] of dirs) {
       const nx = cur.x + dx;
       const ny = cur.y + dy;
-      const elev = getElev(state, nx, ny);
-      if (elev < 0 || isPropBlocking(state, nx, ny)) continue;
+      const neighborTiles = getTilesAt(state, nx, ny);
+      if (neighborTiles.length === 0) continue;
 
-      const occ = getUnitAt(state, nx, ny);
-      if (occ && occ.team !== u.team) continue;
+      for (const nt of neighborTiles) {
+        const nextLayerId = nt.layerId || undefined;
+        if (isPropBlocking(state, nx, ny, nextLayerId)) continue;
 
-      const curElev = getElev(state, cur.x, cur.y);
-      if (Math.abs(elev - curElev) > u.jump) continue;
+        const occ = getUnitAt(state, nx, ny, nextLayerId);
+        if (occ && occ.team !== u.team) continue;
 
-      const terr = getTerrain(state, nx, ny);
-      const stepCost = !u.flying && terr === 'water' ? 2 : 1;
-      const nextCost = cur.cost + stepCost;
-      if (nextCost > u.pm) continue;
+        if (Math.abs(nt.elev - cur.elev) > u.jump) continue;
 
-      const k = keyOf(nx, ny);
-      const prev = best.get(k);
-      if (prev !== undefined && prev <= nextCost) continue;
-      best.set(k, nextCost);
-      queue.push({ x: nx, y: ny, cost: nextCost, path: [...cur.path, { x: nx, y: ny }] });
+        const terr = getTerrain(state, nx, ny, nextLayerId);
+        const stepCost = !u.flying && terr === 'water' ? 2 : 1;
+        const nextCost = cur.cost + stepCost;
+        if (nextCost > u.pm) continue;
+
+        const k = tileKey(nx, ny, nextLayerId);
+        const prev = best.get(k);
+        if (prev !== undefined && prev <= nextCost) continue;
+        best.set(k, nextCost);
+        queue.push({
+          x: nx,
+          y: ny,
+          layerId: nextLayerId,
+          elev: nt.elev,
+          cost: nextCost,
+          path: [...cur.path, refOf(nx, ny, nextLayerId)],
+        });
+      }
     }
   }
 
-  return out.filter((n) => !getUnitAt(state, n.x, n.y));
+  return out.filter((n) => !getUnitAt(state, n.x, n.y, n.layerId));
 }
 
-export function hasLineOfSight(state: GameState, from: Coord, to: Coord): boolean {
+export function hasLineOfSight(state: GameState, from: TileRef, to: TileRef): boolean {
   const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
   if (steps <= 1) return true;
-  const fromE = getElev(state, from.x, from.y);
-  const toE = getElev(state, to.x, to.y);
+  const fromE = getElev(state, from.x, from.y, from.layerId);
+  const toE = getElev(state, to.x, to.y, to.layerId);
 
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
@@ -211,10 +323,13 @@ export function hasLineOfSight(state: GameState, from: Coord, to: Coord): boolea
     const y = Math.round(from.y + (to.y - from.y) * t);
     if (x === from.x && y === from.y) continue;
     if (x === to.x && y === to.y) continue;
-    const prop = getProp(state, x, y);
-    const e = getElev(state, x, y);
-    if ((isTileBlocked(state, x, y) || (prop && TALL_LOS_PROPS.has(prop))) && e + 1 >= Math.max(fromE, toE)) {
-      return false;
+    const tiles = getTilesAt(state, x, y);
+    for (const tile of tiles) {
+      const lid = tile.layerId || undefined;
+      const prop = getProp(state, x, y, lid);
+      if ((tile.blocked || (prop && TALL_LOS_PROPS.has(prop))) && tile.elev + 1 >= Math.max(fromE, toE)) {
+        return false;
+      }
     }
   }
   return true;
@@ -224,7 +339,7 @@ export function getEffectiveMaxRange(state: GameState, caster: Unit, sk: Resolve
   if (sk.maxRange <= 1 || sk.kind === 'heal' || sk.kind === 'buff' || sk.kind === 'leap') {
     return sk.maxRange;
   }
-  const e = getElev(state, caster.x, caster.y);
+  const e = getUnitElev(state, caster);
   let range = sk.maxRange;
   if (sk.arcShot && e >= 3) range += 1;
   // Arqueiro passive: Olho da Altitude Lv 3 adds +1 range on high ground (elev >= 2)
@@ -235,63 +350,81 @@ export function getEffectiveMaxRange(state: GameState, caster: Unit, sk: Resolve
   return range;
 }
 
-export function getSkillTiles(state: GameState, caster: Unit, sk: ResolvedSkill): Coord[] {
+export function getSkillTiles(state: GameState, caster: Unit, sk: ResolvedSkill): TileRef[] {
+  const casterTile = getUnitTile(state, caster);
+  const casterLayerId = casterTile?.layerId || undefined;
+  const casterElev = casterTile?.elev ?? -1;
+
   if (sk.selfCastOnly || (sk.minRange === 0 && sk.maxRange === 0)) {
-    return [{ x: caster.x, y: caster.y }];
+    return [refOf(caster.x, caster.y, casterLayerId)];
   }
   const maxR = getEffectiveMaxRange(state, caster, sk);
-  const out: Coord[] = [];
+  const out: TileRef[] = [];
+  const allTiles = getAllStageTiles(state.stage, state.elevMap);
 
-  for (let y = 0; y < state.gridSize; y++) {
-    for (let x = 0; x < state.gridSize; x++) {
-      if (getElev(state, x, y) < 0) continue;
-      const d = distM(caster.x, caster.y, x, y);
-      if (d < sk.minRange || d > maxR) continue;
+  for (const tile of allTiles) {
+    const { x, y } = tile;
+    const lid = tile.layerId || undefined;
+    const d = distM(caster.x, caster.y, x, y);
+    if (d < sk.minRange || d > maxR) continue;
 
-      if (sk.requiresLine) {
-        if (x !== caster.x && y !== caster.y) continue;
-        const step = kbVec(caster.x, caster.y, x, y);
-        let blocked = false;
-        for (let i = 1; i < d; i++) {
-          const mx = caster.x + step.x * i;
-          const my = caster.y + step.y * i;
-          if (getElev(state, mx, my) < 0 || isPropBlocking(state, mx, my) || getUnitAt(state, mx, my)) {
-            blocked = true;
-            break;
-          }
+    if (sk.requiresLine) {
+      if (x !== caster.x && y !== caster.y) continue;
+      const step = kbVec(caster.x, caster.y, x, y);
+      let blocked = false;
+      for (let i = 1; i < d; i++) {
+        const mx = caster.x + step.x * i;
+        const my = caster.y + step.y * i;
+        const midTile = pickStepTile(state, mx, my, casterElev, casterLayerId);
+        const midLid = midTile?.layerId || undefined;
+        if (!midTile || isPropBlocking(state, mx, my, midLid) || getUnitAt(state, mx, my, midLid)) {
+          blocked = true;
+          break;
         }
-        if (blocked) continue;
       }
-
-      if (sk.kind === 'leap') {
-        if (getUnitAt(state, x, y) || isPropBlocking(state, x, y)) continue;
-        if (Math.abs(getElev(state, x, y) - getElev(state, caster.x, caster.y)) > 2) continue;
-      }
-
-      if (sk.requiresLoS && !hasLineOfSight(state, { x: caster.x, y: caster.y }, { x, y })) {
-        continue;
-      }
-
-      out.push({ x, y });
+      if (blocked) continue;
     }
+
+    if (sk.kind === 'leap') {
+      if (getUnitAt(state, x, y, lid) || isPropBlocking(state, x, y, lid)) continue;
+      if (Math.abs(tile.elev - casterElev) > 2) continue;
+    }
+
+    if (
+      sk.requiresLoS &&
+      !hasLineOfSight(
+        state,
+        refOf(caster.x, caster.y, casterLayerId),
+        refOf(x, y, lid)
+      )
+    ) {
+      continue;
+    }
+
+    out.push(refOf(x, y, lid));
   }
   return out;
 }
 
-export function getAffectedTiles(state: GameState, sk: ResolvedSkill, target: Coord): Coord[] {
+export function getAffectedTiles(state: GameState, sk: ResolvedSkill, target: TileRef): TileRef[] {
+  const targetTile = getTileAt(state, target.x, target.y, target.layerId);
+  const tRef = refOf(target.x, target.y, (targetTile?.layerId ?? target.layerId) || undefined);
   if (sk.aoe === 'cross') {
+    const refElev = targetTile?.elev ?? 0;
+    const out: TileRef[] = targetTile ? [tRef] : [];
     const offsets = [
-      [0, 0],
       [1, 0],
       [-1, 0],
       [0, 1],
       [0, -1],
     ];
-    return offsets
-      .map(([dx, dy]) => ({ x: target.x + dx, y: target.y + dy }))
-      .filter((c) => getElev(state, c.x, c.y) >= 0);
+    for (const [dx, dy] of offsets) {
+      const nt = pickStepTile(state, target.x + dx, target.y + dy, refElev, tRef.layerId);
+      if (nt) out.push(refOf(nt.x, nt.y, nt.layerId || undefined));
+    }
+    return out;
   }
-  return [target];
+  return [tRef];
 }
 
 export function getCrossNeighbors(state: GameState, c: Coord): Coord[] {
@@ -308,7 +441,7 @@ export function calcSkillDamage(
   caster: Unit,
   target: Unit,
   sk: ResolvedSkill,
-  fromCoord: Coord = { x: caster.x, y: caster.y }
+  fromCoord: TileRef = { x: caster.x, y: caster.y, layerId: getUnitTile(state, caster)?.layerId || undefined }
 ): {
   dmg: number;
   elevModPct: number;
@@ -317,8 +450,8 @@ export function calcSkillDamage(
   lightBonus: boolean;
 } {
   const base = sk.dmg ?? 0;
-  const ce = getElev(state, fromCoord.x, fromCoord.y);
-  const te = getElev(state, target.x, target.y);
+  const ce = getElev(state, fromCoord.x, fromCoord.y, fromCoord.layerId);
+  const te = getUnitElev(state, target);
   const diff = ce - te;
   let elevModPct = diff > 0 ? Math.min(30, diff * 15) : diff < 0 ? -10 : 0;
 
@@ -368,15 +501,19 @@ export function calcSkillDamage(
  */
 export function predictKnockback(
   state: GameState,
-  origin: Coord,
+  origin: TileRef,
   target: Unit,
   amount: number,
   caster?: Unit
 ): KnockbackPreview {
   const dir = kbVec(origin.x, origin.y, target.x, target.y);
+  const startTile = getUnitTile(state, target);
+  const startLayerId = startTile?.layerId || undefined;
   let curX = target.x;
   let curY = target.y;
-  const startElev = getElev(state, target.x, target.y);
+  let curLayerId = startLayerId;
+  let curElev = startTile?.elev ?? getElev(state, target.x, target.y);
+  const startElev = curElev;
   const knightPass = caster ? getPassiveSpec(caster, 'baluarte_juno') : null;
   const collBonusMult = knightPass?.collisionBonusPct ? 1 + knightPass.collisionBonusPct / 100 : 1;
   const collDmg = Math.round(14 * collBonusMult);
@@ -384,14 +521,12 @@ export function predictKnockback(
   for (let step = 1; step <= amount; step++) {
     const nx = curX + dir.x;
     const ny = curY + dir.y;
-    const destElev = getElev(state, nx, ny);
-    const blocker = getUnitAt(state, nx, ny);
-    const prop = getProp(state, nx, ny);
+    const nextTile = pickStepTile(state, nx, ny, curElev, curLayerId);
 
-    if (destElev < 0) {
+    if (!nextTile) {
       return {
         targetId: target.id,
-        from: { x: target.x, y: target.y },
+        from: { x: target.x, y: target.y, layerId: startLayerId },
         to: { x: nx, y: ny },
         destElev: -1,
         outcome: 'ringout',
@@ -399,11 +534,17 @@ export function predictKnockback(
         fallDmg: 0,
       };
     }
+
+    const nextLayerId = nextTile.layerId || undefined;
+    const destElev = nextTile.elev;
+    const blocker = getUnitAt(state, nx, ny, nextLayerId);
+    const prop = getProp(state, nx, ny, nextLayerId);
+
     if (prop === 'barrel-explosive') {
       return {
         targetId: target.id,
-        from: { x: target.x, y: target.y },
-        to: { x: nx, y: ny },
+        from: { x: target.x, y: target.y, layerId: startLayerId },
+        to: { x: nx, y: ny, layerId: nextLayerId },
         destElev,
         outcome: 'barrel-boom',
         propType: prop,
@@ -414,8 +555,8 @@ export function predictKnockback(
     if (blocker && blocker.id !== target.id) {
       return {
         targetId: target.id,
-        from: { x: target.x, y: target.y },
-        to: { x: nx, y: ny },
+        from: { x: target.x, y: target.y, layerId: startLayerId },
+        to: { x: nx, y: ny, layerId: nextLayerId },
         destElev,
         outcome: 'collision-unit',
         blockerId: blocker.id,
@@ -423,29 +564,31 @@ export function predictKnockback(
         fallDmg: 0,
       };
     }
-    if (prop && BLOCKING_PROPS.has(prop)) {
+    if ((prop && BLOCKING_PROPS.has(prop)) || nextTile.blocked) {
       return {
         targetId: target.id,
-        from: { x: target.x, y: target.y },
-        to: { x: nx, y: ny },
+        from: { x: target.x, y: target.y, layerId: startLayerId },
+        to: { x: nx, y: ny, layerId: nextLayerId },
         destElev,
         outcome: 'collision-prop',
-        propType: prop,
+        propType: prop ?? undefined,
         collisionDmg: collDmg,
         fallDmg: 0,
       };
     }
     curX = nx;
     curY = ny;
+    curLayerId = nextLayerId;
+    curElev = destElev;
   }
 
-  const endElev = getElev(state, curX, curY);
+  const endElev = curElev;
   const drop = startElev - endElev;
   if (drop >= 2) {
     return {
       targetId: target.id,
-      from: { x: target.x, y: target.y },
-      to: { x: curX, y: curY },
+      from: { x: target.x, y: target.y, layerId: startLayerId },
+      to: { x: curX, y: curY, layerId: curLayerId },
       destElev: endElev,
       outcome: 'fall-drop',
       collisionDmg: 0,
@@ -454,8 +597,8 @@ export function predictKnockback(
   }
   return {
     targetId: target.id,
-    from: { x: target.x, y: target.y },
-    to: { x: curX, y: curY },
+    from: { x: target.x, y: target.y, layerId: startLayerId },
+    to: { x: curX, y: curY, layerId: curLayerId },
     destElev: endElev,
     outcome: 'slide',
     collisionDmg: 0,
@@ -467,10 +610,12 @@ export function previewSkill(
   state: GameState,
   caster: Unit,
   sk: ResolvedSkill,
-  targetCoord: Coord
+  targetCoord: TileRef
 ): SkillPreview {
   const validTiles = getSkillTiles(state, caster, sk);
-  const inRange = validTiles.some((t) => t.x === targetCoord.x && t.y === targetCoord.y);
+  const inRange = validTiles.some(
+    (t) => t.x === targetCoord.x && t.y === targetCoord.y && (!targetCoord.layerId || t.layerId === targetCoord.layerId)
+  );
   const affectedTiles = getAffectedTiles(state, sk, targetCoord);
 
   if (!inRange) {
@@ -501,21 +646,25 @@ export function previewSkill(
     };
   }
 
-  const fromCoord: Coord =
+  const casterTile = getUnitTile(state, caster);
+  const casterLayerId = casterTile?.layerId || undefined;
+  const fromCoord: TileRef =
     sk.kind === 'dash'
-      ? {
-          x: targetCoord.x - kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y).x,
-          y: targetCoord.y - kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y).y,
-        }
-      : { x: caster.x, y: caster.y };
+      ? (() => {
+          const lx = targetCoord.x - kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y).x;
+          const ly = targetCoord.y - kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y).y;
+          const lt = pickStepTile(state, lx, ly, casterTile?.elev ?? 0, casterLayerId);
+          return { x: lx, y: ly, layerId: lt?.layerId || undefined };
+        })()
+      : { x: caster.x, y: caster.y, layerId: casterLayerId };
 
-  const primaryUnit = getUnitAt(state, targetCoord.x, targetCoord.y);
-  const triggersBarrel = affectedTiles.some((t) => getProp(state, t.x, t.y) === 'barrel-explosive');
+  const primaryUnit = getUnitAt(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
+  const triggersBarrel = affectedTiles.some((t) => getProp(state, t.x, t.y, t.layerId) === 'barrel-explosive');
 
   const knockbacks: KnockbackPreview[] = [];
   if (sk.kb) {
     for (const c of affectedTiles) {
-      const u = getUnitAt(state, c.x, c.y);
+      const u = getUnitAt(state, c.x, c.y, c.layerId);
       if (!u || u.id === caster.id || u.team === caster.team) continue;
       knockbacks.push(predictKnockback(state, fromCoord, u, sk.kb, caster));
     }
@@ -540,11 +689,11 @@ export function previewSkill(
       valid:
         triggersBarrel ||
         affectedTiles.some((c) => {
-          const u = getUnitAt(state, c.x, c.y);
+          const u = getUnitAt(state, c.x, c.y, c.layerId);
           return u !== null && u.team !== caster.team;
         }) ||
         affectedTiles.some((c) => {
-          const p = getProp(state, c.x, c.y);
+          const p = getProp(state, c.x, c.y, c.layerId);
           return p === 'crate' || p === 'barrel';
         }),
       affectedTiles,
@@ -575,7 +724,7 @@ export function previewSkill(
 
   return {
     valid: true,
-    affectedTiles: [targetCoord],
+    affectedTiles: [affectedTiles[0] ?? targetCoord],
     elevModPct: 0,
     facingTag: 'frontal',
     facingModPct: 0,

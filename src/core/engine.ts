@@ -1,7 +1,6 @@
 import type {
   BattleXpSummary,
   CombatEvent,
-  Coord,
   GameState,
   HeroAIRole,
   ResolvedSkill,
@@ -9,6 +8,7 @@ import type {
   SkillDef,
   SkillPreview,
   StageDef,
+  TileRef,
   Unit,
 } from './types.ts';
 import {
@@ -73,20 +73,20 @@ export class TacticalEngine {
     return getActiveUnit(this.state);
   }
 
-  getUnitAt(x: number, y: number): Unit | null {
-    return getUnitAt(this.state, x, y);
+  getUnitAt(x: number, y: number, layerId?: string): Unit | null {
+    return getUnitAt(this.state, x, y, layerId);
   }
 
-  getElev(x: number, y: number): number {
-    return getElev(this.state, x, y);
+  getElev(x: number, y: number, layerId?: string): number {
+    return getElev(this.state, x, y, layerId);
   }
 
-  getTerrain(x: number, y: number) {
-    return getTerrain(this.state, x, y);
+  getTerrain(x: number, y: number, layerId?: string) {
+    return getTerrain(this.state, x, y, layerId);
   }
 
-  getProp(x: number, y: number) {
-    return getProp(this.state, x, y);
+  getProp(x: number, y: number, layerId?: string) {
+    return getProp(this.state, x, y, layerId);
   }
 
   getSkillDef(id: string): SkillDef | null {
@@ -105,7 +105,7 @@ export class TacticalEngine {
     return getReachable(this.state, u);
   }
 
-  getSkillTilesForActive(skillId: string): Coord[] {
+  getSkillTilesForActive(skillId: string): TileRef[] {
     const u = this.getActive();
     if (!u || this.state.ended) return [];
     const sk = getUnitSkill(u, skillId, this.skills);
@@ -113,7 +113,7 @@ export class TacticalEngine {
     return getSkillTiles(this.state, u, sk);
   }
 
-  preview(skillId: string, target: Coord): SkillPreview | null {
+  preview(skillId: string, target: TileRef): SkillPreview | null {
     const u = this.getActive();
     if (!u) return null;
     const sk = getUnitSkill(u, skillId, this.skills);
@@ -125,7 +125,7 @@ export class TacticalEngine {
     return this.state.undoStack.length > 0 && !this.state.ended;
   }
 
-  moveActive(target: Coord): CombatEvent[] {
+  moveActive(target: TileRef): CombatEvent[] {
     return moveActiveUnit(this.state, target);
   }
 
@@ -133,7 +133,7 @@ export class TacticalEngine {
     return undoLastMove(this.state);
   }
 
-  castSkill(skillId: string, target: Coord): CombatEvent[] {
+  castSkill(skillId: string, target: TileRef): CombatEvent[] {
     const u = this.getActive();
     if (!u) return [];
     const sk = getUnitSkill(u, skillId, this.skills);

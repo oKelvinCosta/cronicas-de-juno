@@ -332,6 +332,448 @@
     };
   }
 
+  // src/core/customStages.ts
+  var DRAFT_STAGE_KEY = "cronicas-de-juno-editor-draft-v1";
+  var CUSTOM_STAGES_KEY = "cronicas-de-juno-custom-stages-v1";
+  function hasIndependentLayers(stage) {
+    return Array.isArray(stage.layers) && stage.layers.length > 0;
+  }
+  function tileKey(x, y, layerId) {
+    return layerId ? `${layerId}:${x},${y}` : `${x},${y}`;
+  }
+  function getLayerTileElev(layer, tile) {
+    return tile.elev ?? layer.elev;
+  }
+  function getLayerTileOffsetZ(layer, tile) {
+    return (layer.offsetZ ?? 0) + (tile.offsetZ ?? 0);
+  }
+  function getLayerTileScore(elev, offsetZ, dzV, layerIdx) {
+    const dzScale = Math.abs(dzV ?? -0.075) || 0.075;
+    return elev - offsetZ / dzScale + layerIdx * 1e-4;
+  }
+  function getStageTilesAt(stage, x, y, elevMapOverride) {
+    const size = stage.gridSize;
+    if (x < 0 || y < 0 || x >= size || y >= size) return [];
+    const k = `${x},${y}`;
+    const legacyBlocked = Boolean(stage.blockedTiles?.some((b) => b.x === x && b.y === y));
+    if (hasIndependentLayers(stage)) {
+      const out = [];
+      const dzV = stage.paintedBackdrop?.dzV;
+      stage.layers.forEach((layer, layerIdx) => {
+        const tile = layer.tiles?.[k];
+        if (!tile) return;
+        const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
+        const offsetZ = getLayerTileOffsetZ(layer, tile);
+        out.push({
+          x,
+          y,
+          layerId: layer.id,
+          layerName: layer.name,
+          layerIdx,
+          elev: effElev,
+          offsetZ,
+          score: getLayerTileScore(effElev, offsetZ, dzV, layerIdx),
+          // Legacy blockedTiles only applies below as a top-tile fallback when undefined
+          blocked: tile.blocked === true,
+          terrain: tile.terrain,
+          bridge: tile.bridge,
+          stair: tile.stair
+        });
+      });
+      if (out.length > 1) out.sort((a, b) => a.score - b.score);
+      if (out.length > 0 && legacyBlocked) {
+        const top = out[out.length - 1];
+        const topLayer = stage.layers[top.layerIdx];
+        const rawTopTile = topLayer?.tiles?.[k];
+        if (rawTopTile && rawTopTile.blocked === void 0) {
+          top.blocked = true;
+        }
+      }
+      return out;
+    }
+    const map = elevMapOverride ?? stage.elevMap;
+    const e = map[y]?.[x] ?? -1;
+    if (e < 0) return [];
+    const cfg = stage.paintedBackdrop;
+    const offZ = cfg ? (cfg.elevOffsets?.[e] ?? 0) + (cfg.tileHeightOffsets?.[k] ?? 0) : 0;
+    return [
+      {
+        x,
+        y,
+        layerId: "",
+        layerName: stage.floorNames?.[e]?.trim() || `Andar ${e}`,
+        layerIdx: 0,
+        elev: e,
+        offsetZ: offZ,
+        score: getLayerTileScore(e, offZ, cfg?.dzV, 0),
+        blocked: legacyBlocked
+      }
+    ];
+  }
+  function getAllStageTiles(stage, elevMapOverride) {
+    const size = stage.gridSize;
+    const out = [];
+    if (hasIndependentLayers(stage)) {
+      const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
+      const dzV = stage.paintedBackdrop?.dzV;
+      const topByXY = /* @__PURE__ */ new Map();
+      stage.layers.forEach((layer, layerIdx) => {
+        if (!layer.tiles) return;
+        for (const tile of Object.values(layer.tiles)) {
+          const { x, y } = tile;
+          if (x < 0 || y < 0 || x >= size || y >= size) continue;
+          const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
+          const offsetZ = getLayerTileOffsetZ(layer, tile);
+          const resolved = {
+            x,
+            y,
+            layerId: layer.id,
+            layerName: layer.name,
+            layerIdx,
+            elev: effElev,
+            offsetZ,
+            score: getLayerTileScore(effElev, offsetZ, dzV, layerIdx),
+            blocked: tile.blocked === true,
+            terrain: tile.terrain,
+            bridge: tile.bridge,
+            stair: tile.stair
+          };
+          out.push(resolved);
+          const xy = `${x},${y}`;
+          const prevTop = topByXY.get(xy);
+          if (!prevTop || resolved.score >= prevTop.score) topByXY.set(xy, resolved);
+        }
+      });
+      if (legacyBlocked.size > 0) {
+        for (const xy of legacyBlocked) {
+          const top = topByXY.get(xy);
+          if (!top) continue;
+          const rawTile = stage.layers[top.layerIdx]?.tiles?.[xy];
+          if (rawTile && rawTile.blocked === void 0) top.blocked = true;
+        }
+      }
+      return out;
+    }
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const tiles = getStageTilesAt(stage, x, y, elevMapOverride);
+        if (tiles.length > 0) out.push(tiles[0]);
+      }
+    }
+    return out;
+  }
+  function resolveStageTile(stage, x, y, layerId, elevMapOverride) {
+    const tiles = getStageTilesAt(stage, x, y, elevMapOverride);
+    if (tiles.length === 0) return null;
+    if (layerId) {
+      const exact = tiles.find((t) => t.layerId === layerId);
+      if (exact) return exact;
+    }
+    return tiles[tiles.length - 1];
+  }
+  function getLayerProp(props, stage, x, y, layerId) {
+    if (hasIndependentLayers(stage)) {
+      const targetLayerId = layerId || resolveStageTile(stage, x, y)?.layerId;
+      if (targetLayerId) {
+        const scopedKey = tileKey(x, y, targetLayerId);
+        const scopedProp = props[scopedKey];
+        if (scopedProp) return { key: scopedKey, prop: scopedProp };
+      }
+      const legacyKey = `${x},${y}`;
+      const legacyProp = props[legacyKey];
+      if (!legacyProp) return null;
+      if (!targetLayerId) return { key: legacyKey, prop: legacyProp };
+      const top = resolveStageTile(stage, x, y);
+      if (top && top.layerId === targetLayerId) {
+        return { key: legacyKey, prop: legacyProp };
+      }
+      return null;
+    }
+    const k = `${x},${y}`;
+    const prop = props[k];
+    return prop ? { key: k, prop } : null;
+  }
+  function ensureStageLayers(stage) {
+    if (Array.isArray(stage.layers) && stage.layers.length > 0) {
+      for (const l of stage.layers) {
+        if (!l.tiles || typeof l.tiles !== "object") l.tiles = {};
+        if (l.visible === void 0) l.visible = true;
+        if (l.locked === void 0) l.locked = false;
+      }
+      return stage.layers;
+    }
+    const size = stage.gridSize;
+    const byElev = /* @__PURE__ */ new Map();
+    byElev.set(0, {});
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const e = stage.elevMap[y]?.[x] ?? -1;
+        if (e < 0) continue;
+        if (!byElev.has(e)) byElev.set(e, {});
+        const k = `${x},${y}`;
+        const tileOff = stage.paintedBackdrop?.tileHeightOffsets?.[k];
+        byElev.get(e)[k] = {
+          x,
+          y,
+          ...tileOff ? { offsetZ: tileOff } : {}
+        };
+      }
+    }
+    const layers = Array.from(byElev.entries()).sort(([a], [b]) => a - b).map(([elev, tiles]) => {
+      const offZ = stage.paintedBackdrop?.elevOffsets?.[elev];
+      return {
+        id: `layer-${elev}`,
+        name: stage.floorNames?.[elev]?.trim() || `Layer ${elev}`,
+        elev,
+        ...offZ ? { offsetZ: offZ } : {},
+        visible: true,
+        locked: false,
+        tiles
+      };
+    });
+    stage.layers = layers;
+    return layers;
+  }
+  function syncElevMapFromLayers(stage) {
+    const layers = ensureStageLayers(stage);
+    const size = stage.gridSize;
+    const nextMap = [];
+    const nextTopOffsets = {};
+    const nextTopElev = [];
+    const nextTopScore = [];
+    const nextTopBlocked = [];
+    for (let y = 0; y < size; y++) {
+      nextMap.push(Array(size).fill(-1));
+      nextTopElev.push(Array(size).fill(-1));
+      nextTopScore.push(Array(size).fill(-Infinity));
+      nextTopBlocked.push(Array(size).fill(void 0));
+    }
+    const dzV = stage.paintedBackdrop?.dzV;
+    layers.forEach((layer, layerIdx) => {
+      for (const tile of Object.values(layer.tiles)) {
+        const { x, y } = tile;
+        if (x < 0 || y < 0 || x >= size || y >= size) continue;
+        const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
+        const offZ = getLayerTileOffsetZ(layer, tile);
+        const score = getLayerTileScore(effElev, offZ, dzV, layerIdx);
+        if (score >= nextTopScore[y][x]) {
+          nextTopScore[y][x] = score;
+          nextTopElev[y][x] = effElev;
+          nextMap[y][x] = effElev;
+          nextTopBlocked[y][x] = tile.blocked;
+          const k = `${x},${y}`;
+          if (Math.abs(offZ) >= 1e-4) nextTopOffsets[k] = offZ;
+          else delete nextTopOffsets[k];
+        }
+      }
+    });
+    stage.elevMap = nextMap;
+    if (stage.paintedBackdrop) {
+      stage.paintedBackdrop.elevOffsets = {};
+      stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
+    }
+    const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
+    const mergedBlocked = [];
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (nextMap[y][x] < 0) continue;
+        const k = `${x},${y}`;
+        const explicit = nextTopBlocked[y][x];
+        if (explicit === true || explicit === void 0 && legacyBlocked.has(k)) {
+          mergedBlocked.push({ x, y });
+        }
+      }
+    }
+    stage.blockedTiles = mergedBlocked;
+  }
+  function validateStage(stage) {
+    const errors = [];
+    const warnings = [];
+    const size = stage.gridSize;
+    const waterSet = new Set((stage.waterTiles ?? []).map((w) => `${w.x},${w.y}`));
+    const bridgeSet = new Set((stage.bridges ?? []).map((b) => `${b.x},${b.y}`));
+    const layered = hasIndependentLayers(stage);
+    let walkableTiles = 0;
+    let ringoutEdgeTiles = 0;
+    const allTiles = getAllStageTiles(stage);
+    for (const t of allTiles) {
+      if (!t.blocked) {
+        walkableTiles++;
+        if (getStageTilesAt(stage, t.x + 1, t.y).length === 0 || getStageTilesAt(stage, t.x - 1, t.y).length === 0 || getStageTilesAt(stage, t.x, t.y + 1).length === 0 || getStageTilesAt(stage, t.x, t.y - 1).length === 0) {
+          ringoutEdgeTiles++;
+        }
+      }
+    }
+    const seenSpawns = /* @__PURE__ */ new Set();
+    const heroes = stage.spawns.filter((s) => s.team === "hero");
+    const enemies = stage.spawns.filter((s) => s.team === "enemy");
+    if (heroes.length === 0) errors.push("Adicione pelo menos 1 her\xF3i.");
+    if (enemies.length === 0) errors.push("Adicione pelo menos 1 inimigo.");
+    if (walkableTiles === 0) errors.push("Nenhum tile caminh\xE1vel (elev >= 0) definido.");
+    for (const s of stage.spawns) {
+      const k = `${s.x},${s.y}`;
+      const tile = resolveStageTile(stage, s.x, s.y, s.layerId);
+      if (s.layerId && layered && tile && tile.layerId !== s.layerId) {
+        warnings.push(`${s.name} referencia layer "${s.layerId}" ausente em (${s.x},${s.y}); usando "${tile.layerName}".`);
+      }
+      const sk = tileKey(s.x, s.y, layered ? tile?.layerId : void 0);
+      if (seenSpawns.has(sk)) errors.push(`Spawn duplicado em (${s.x},${s.y}) [${s.name}].`);
+      seenSpawns.add(sk);
+      if (!tile) errors.push(`${s.name} est\xE1 em abismo (${s.x},${s.y}).`);
+      else if (tile.blocked) errors.push(`${s.name} est\xE1 em tile bloqueado (${s.x},${s.y}).`);
+      else if ((tile.terrain === "water" || !tile.terrain && waterSet.has(k)) && !tile.bridge && !bridgeSet.has(k) && !s.flying) {
+        warnings.push(`${s.name} inicia dentro da \xE1gua (${s.x},${s.y}).`);
+      }
+      const propMatch = getLayerProp(stage.props, stage, s.x, s.y, tile?.layerId);
+      const p = propMatch?.prop;
+      if (p && ["pillar", "pillar-broken", "crate", "barrel", "barrel-explosive", "boulder"].includes(p)) {
+        errors.push(`${s.name} est\xE1 sobre o prop "${p}" (${s.x},${s.y}).`);
+      }
+    }
+    if (heroes.length > 0 && enemies.length > 0) {
+      const startHero = heroes[0];
+      const startTile = resolveStageTile(stage, startHero.x, startHero.y, startHero.layerId);
+      if (startTile) {
+        const startKey = tileKey(startTile.x, startTile.y, startTile.layerId);
+        const visited = /* @__PURE__ */ new Set([startKey]);
+        const q = [startTile];
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        while (q.length > 0) {
+          const cur = q.shift();
+          for (const [dx, dy] of dirs) {
+            const nx = cur.x + dx;
+            const ny = cur.y + dy;
+            if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+            for (const nt of getStageTilesAt(stage, nx, ny)) {
+              if (nt.blocked || Math.abs(nt.elev - cur.elev) > 1) continue;
+              const nk = tileKey(nt.x, nt.y, nt.layerId);
+              if (visited.has(nk)) continue;
+              visited.add(nk);
+              q.push(nt);
+            }
+          }
+        }
+        const reachableEnemies = enemies.filter((e) => {
+          const et = resolveStageTile(stage, e.x, e.y, e.layerId);
+          return et ? visited.has(tileKey(et.x, et.y, et.layerId)) : false;
+        });
+        if (reachableEnemies.length === 0) {
+          warnings.push("Nenhum inimigo \xE9 alcan\xE7\xE1vel a p\xE9 (\u0394\u22641) pelo 1\xBA her\xF3i (verifique escadas/desn\xEDveis).");
+        }
+      }
+    }
+    const barrelCount = Object.values(stage.props).filter((p) => p === "barrel-explosive").length;
+    return {
+      walkableTiles,
+      ringoutEdgeTiles,
+      heroCount: heroes.length,
+      enemyCount: enemies.length,
+      barrelCount,
+      errors,
+      warnings
+    };
+  }
+  function parseStageJson(raw) {
+    try {
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object") return { error: "JSON inv\xE1lido." };
+      if (typeof data.gridSize !== "number" || data.gridSize < 4 || data.gridSize > 24) {
+        return { error: 'Campo "gridSize" ausente ou fora do intervalo (4\u201324).' };
+      }
+      if (!Array.isArray(data.elevMap) || data.elevMap.length !== data.gridSize) {
+        return { error: 'Campo "elevMap" precisa ser uma matriz gridSize \xD7 gridSize.' };
+      }
+      if (!Array.isArray(data.spawns)) {
+        return { error: 'Campo "spawns" precisa ser uma lista de unidades.' };
+      }
+      const stage = {
+        id: typeof data.id === "string" && data.id.trim() ? data.id.trim() : `import-${Date.now().toString(36)}`,
+        number: typeof data.number === "number" ? data.number : 99,
+        name: typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Fase Importada",
+        subtitle: typeof data.subtitle === "string" ? data.subtitle : "Importada via JSON",
+        theme: data.theme === "breezy" || data.theme === "sunset" ? data.theme : "morning",
+        turnLimit: typeof data.turnLimit === "number" ? Math.max(5, Math.floor(data.turnLimit)) : 15,
+        gridSize: Math.floor(data.gridSize),
+        skyBackgroundUrl: typeof data.skyBackgroundUrl === "string" ? data.skyBackgroundUrl : "./assets/bg/sky-clouds-juno.jpg",
+        paintedBackdrop: data.paintedBackdrop ? { ...data.paintedBackdrop } : void 0,
+        blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
+        floorNames: data.floorNames && typeof data.floorNames === "object" ? { ...data.floorNames } : {},
+        layers: Array.isArray(data.layers) ? data.layers.map((l) => {
+          const clonedTiles = {};
+          if (l.tiles && typeof l.tiles === "object") {
+            for (const [k, t] of Object.entries(l.tiles)) {
+              if (t && typeof t === "object") clonedTiles[k] = { ...t };
+            }
+          }
+          return { ...l, tiles: clonedTiles };
+        }) : void 0,
+        elevMap: data.elevMap.map((r) => Array.isArray(r) ? r.map((v) => typeof v === "number" ? Math.floor(v) : -1) : []),
+        waterTiles: Array.isArray(data.waterTiles) ? data.waterTiles : [],
+        stoneTiles: Array.isArray(data.stoneTiles) ? data.stoneTiles : [],
+        grassTiles: Array.isArray(data.grassTiles) ? data.grassTiles : [],
+        sandTiles: Array.isArray(data.sandTiles) ? data.sandTiles : [],
+        stairs: Array.isArray(data.stairs) ? data.stairs : [],
+        bridges: Array.isArray(data.bridges) ? data.bridges : [],
+        walls: Array.isArray(data.walls) ? data.walls : [],
+        vines: Array.isArray(data.vines) ? data.vines : [],
+        waterfallEdges: Array.isArray(data.waterfallEdges) ? data.waterfallEdges : [],
+        props: data.props && typeof data.props === "object" ? { ...data.props } : {},
+        spawns: data.spawns.map((s) => ({ ...s }))
+      };
+      return { stage };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Erro ao interpretar JSON." };
+    }
+  }
+  function loadDraftStage() {
+    try {
+      if (typeof localStorage === "undefined") return null;
+      const raw = localStorage.getItem(DRAFT_STAGE_KEY);
+      if (!raw) return null;
+      return parseStageJson(raw).stage ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function clearDraftStage() {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.removeItem(DRAFT_STAGE_KEY);
+    } catch {
+    }
+  }
+  function loadCustomStages() {
+    try {
+      if (typeof localStorage === "undefined") return [];
+      const raw = localStorage.getItem(CUSTOM_STAGES_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr.map((item) => parseStageJson(JSON.stringify(item)).stage).filter((s) => Boolean(s));
+    } catch {
+      return [];
+    }
+  }
+  function upsertCustomStage(stage) {
+    try {
+      if (typeof localStorage === "undefined") return { ok: false, error: "localStorage indispon\xEDvel." };
+      const list = loadCustomStages().filter((s) => s.id !== stage.id);
+      list.push(stage);
+      localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(list));
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: "Limite do localStorage atingido (~5 MB). Exporte o JSON ou reduza a imagem."
+      };
+    }
+  }
+  function clearCustomStages() {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.removeItem(CUSTOM_STAGES_KEY);
+    } catch {
+    }
+  }
+
   // src/core/rules.ts
   var BLOCKING_PROPS = /* @__PURE__ */ new Set([
     "pillar",
@@ -343,23 +785,68 @@
   ]);
   var TALL_LOS_PROPS = /* @__PURE__ */ new Set(["pillar", "pillar-broken", "boulder"]);
   var DESTRUCTIBLE_PROPS = /* @__PURE__ */ new Set(["crate", "barrel", "barrel-explosive"]);
-  function keyOf(x, y) {
-    return `${x},${y}`;
+  function refOf(x, y, layerId) {
+    return layerId ? { x, y, layerId } : { x, y };
   }
   function distM(x1, y1, x2, y2) {
     return Math.abs(x1 - x2) + Math.abs(y1 - y2);
   }
-  function getElev(state, x, y) {
+  function getTilesAt(state, x, y) {
+    return getStageTilesAt(state.stage, x, y, state.elevMap);
+  }
+  function getTileAt(state, x, y, layerId) {
+    return resolveStageTile(state.stage, x, y, layerId, state.elevMap);
+  }
+  function getUnitTile(state, u) {
+    return getTileAt(state, u.x, u.y, u.layerId);
+  }
+  function getUnitElev(state, u) {
+    return getUnitTile(state, u)?.elev ?? -1;
+  }
+  function getElev(state, x, y, layerId) {
     if (x < 0 || y < 0 || x >= state.gridSize || y >= state.gridSize) return -1;
+    if (layerId !== void 0 && hasIndependentLayers(state.stage)) {
+      const exact = getTilesAt(state, x, y).find((t) => t.layerId === layerId);
+      return exact ? exact.elev : -1;
+    }
     return state.elevMap[y][x];
   }
-  function getBridgeAt(state, x, y) {
+  function pickStepTile(state, x, y, refElev, preferredLayerId) {
+    const tiles = getTilesAt(state, x, y);
+    if (tiles.length === 0) return null;
+    if (tiles.length === 1) return tiles[0];
+    let best = tiles[0];
+    let bestDiff = Math.abs(best.elev - refElev);
+    for (let i = 1; i < tiles.length; i++) {
+      const t = tiles[i];
+      const diff = Math.abs(t.elev - refElev);
+      if (diff < bestDiff) {
+        best = t;
+        bestDiff = diff;
+      } else if (diff === bestDiff) {
+        const tPref = preferredLayerId !== void 0 && t.layerId === preferredLayerId;
+        const bPref = preferredLayerId !== void 0 && best.layerId === preferredLayerId;
+        if (tPref && !bPref) best = t;
+        else if (tPref === bPref && t.elev < best.elev) best = t;
+        else if (tPref === bPref && t.elev === best.elev && t.score > best.score) best = t;
+      }
+    }
+    return best;
+  }
+  function getBridgeAt(state, x, y, layerId) {
+    if (hasIndependentLayers(state.stage)) {
+      const tile = getTileAt(state, x, y, layerId);
+      if (tile?.bridge) return { x, y, axis: tile.bridge.axis, style: tile.bridge.style };
+    }
     return state.stage.bridges.find((b) => b.x === x && b.y === y) ?? null;
   }
-  function getTerrain(state, x, y) {
-    const e = getElev(state, x, y);
+  function getTerrain(state, x, y, layerId) {
+    const tile = getTileAt(state, x, y, layerId);
+    if (!tile) return "abyss";
+    const e = tile.elev;
     if (e < 0) return "abyss";
-    if (getBridgeAt(state, x, y)) return "bridge";
+    if (tile.bridge || getBridgeAt(state, x, y, layerId)) return "bridge";
+    if (tile.terrain) return tile.terrain;
     if (state.stage.waterTiles.some((w) => w.x === x && w.y === y)) return "water";
     if (state.stage.stoneTiles?.some((s) => s.x === x && s.y === y)) return "stone";
     if (state.stage.grassTiles?.some((g) => g.x === x && g.y === y)) return "grass";
@@ -368,19 +855,36 @@
     if ((x + y) % 3 === 0 || e === 0) return "grass";
     return "sand";
   }
-  function getProp(state, x, y) {
-    return state.props[keyOf(x, y)] ?? null;
+  function getProp(state, x, y, layerId) {
+    return getLayerProp(state.props, state.stage, x, y, layerId)?.prop ?? null;
   }
-  function isTileBlocked(state, x, y) {
+  function isTileBlocked(state, x, y, layerId) {
+    const tile = getTileAt(state, x, y, layerId);
+    if (tile) return tile.blocked;
     return Boolean(state.stage.blockedTiles?.some((b) => b.x === x && b.y === y));
   }
-  function isPropBlocking(state, x, y) {
-    if (isTileBlocked(state, x, y)) return true;
-    const p = getProp(state, x, y);
+  function isPropBlocking(state, x, y, layerId) {
+    if (isTileBlocked(state, x, y, layerId)) return true;
+    const p = getProp(state, x, y, layerId);
     return p !== null && BLOCKING_PROPS.has(p);
   }
-  function getUnitAt(state, x, y) {
-    return state.units.find((u) => u.alive && !u.falling && u.x === x && u.y === y) ?? null;
+  function getUnitAt(state, x, y, layerId) {
+    const matches = state.units.filter((u) => u.alive && !u.falling && u.x === x && u.y === y);
+    if (matches.length === 0) return null;
+    if (layerId !== void 0 && hasIndependentLayers(state.stage)) {
+      return matches.find((u) => getUnitTile(state, u)?.layerId === layerId) ?? null;
+    }
+    if (matches.length === 1) return matches[0];
+    let best = matches[0];
+    let bestScore = getUnitTile(state, best)?.score ?? -Infinity;
+    for (let i = 1; i < matches.length; i++) {
+      const sc = getUnitTile(state, matches[i])?.score ?? -Infinity;
+      if (sc >= bestScore) {
+        best = matches[i];
+        bestScore = sc;
+      }
+    }
+    return best;
   }
   function getUnitById(state, id) {
     return state.units.find((u) => u.id === id) ?? null;
@@ -440,9 +944,21 @@
     return { tag: "frontal", bonusPct: 0 };
   }
   function getReachable(state, u) {
-    const startKey = keyOf(u.x, u.y);
+    const startTile = getUnitTile(state, u);
+    if (!startTile) return [];
+    const startLayerId = startTile.layerId || void 0;
+    const startKey = tileKey(u.x, u.y, startLayerId);
     const best = /* @__PURE__ */ new Map([[startKey, 0]]);
-    const queue = [{ x: u.x, y: u.y, cost: 0, path: [{ x: u.x, y: u.y }] }];
+    const queue = [
+      {
+        x: u.x,
+        y: u.y,
+        layerId: startLayerId,
+        elev: startTile.elev,
+        cost: 0,
+        path: [refOf(u.x, u.y, startLayerId)]
+      }
+    ];
     const out = [];
     const dirs = [
       [1, 0],
@@ -457,40 +973,53 @@
       for (const [dx, dy] of dirs) {
         const nx = cur.x + dx;
         const ny = cur.y + dy;
-        const elev = getElev(state, nx, ny);
-        if (elev < 0 || isPropBlocking(state, nx, ny)) continue;
-        const occ = getUnitAt(state, nx, ny);
-        if (occ && occ.team !== u.team) continue;
-        const curElev = getElev(state, cur.x, cur.y);
-        if (Math.abs(elev - curElev) > u.jump) continue;
-        const terr = getTerrain(state, nx, ny);
-        const stepCost = !u.flying && terr === "water" ? 2 : 1;
-        const nextCost = cur.cost + stepCost;
-        if (nextCost > u.pm) continue;
-        const k = keyOf(nx, ny);
-        const prev = best.get(k);
-        if (prev !== void 0 && prev <= nextCost) continue;
-        best.set(k, nextCost);
-        queue.push({ x: nx, y: ny, cost: nextCost, path: [...cur.path, { x: nx, y: ny }] });
+        const neighborTiles = getTilesAt(state, nx, ny);
+        if (neighborTiles.length === 0) continue;
+        for (const nt of neighborTiles) {
+          const nextLayerId = nt.layerId || void 0;
+          if (isPropBlocking(state, nx, ny, nextLayerId)) continue;
+          const occ = getUnitAt(state, nx, ny, nextLayerId);
+          if (occ && occ.team !== u.team) continue;
+          if (Math.abs(nt.elev - cur.elev) > u.jump) continue;
+          const terr = getTerrain(state, nx, ny, nextLayerId);
+          const stepCost = !u.flying && terr === "water" ? 2 : 1;
+          const nextCost = cur.cost + stepCost;
+          if (nextCost > u.pm) continue;
+          const k = tileKey(nx, ny, nextLayerId);
+          const prev = best.get(k);
+          if (prev !== void 0 && prev <= nextCost) continue;
+          best.set(k, nextCost);
+          queue.push({
+            x: nx,
+            y: ny,
+            layerId: nextLayerId,
+            elev: nt.elev,
+            cost: nextCost,
+            path: [...cur.path, refOf(nx, ny, nextLayerId)]
+          });
+        }
       }
     }
-    return out.filter((n) => !getUnitAt(state, n.x, n.y));
+    return out.filter((n) => !getUnitAt(state, n.x, n.y, n.layerId));
   }
   function hasLineOfSight(state, from, to) {
     const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
     if (steps <= 1) return true;
-    const fromE = getElev(state, from.x, from.y);
-    const toE = getElev(state, to.x, to.y);
+    const fromE = getElev(state, from.x, from.y, from.layerId);
+    const toE = getElev(state, to.x, to.y, to.layerId);
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
       const x = Math.round(from.x + (to.x - from.x) * t);
       const y = Math.round(from.y + (to.y - from.y) * t);
       if (x === from.x && y === from.y) continue;
       if (x === to.x && y === to.y) continue;
-      const prop = getProp(state, x, y);
-      const e = getElev(state, x, y);
-      if ((isTileBlocked(state, x, y) || prop && TALL_LOS_PROPS.has(prop)) && e + 1 >= Math.max(fromE, toE)) {
-        return false;
+      const tiles = getTilesAt(state, x, y);
+      for (const tile of tiles) {
+        const lid = tile.layerId || void 0;
+        const prop = getProp(state, x, y, lid);
+        if ((tile.blocked || prop && TALL_LOS_PROPS.has(prop)) && tile.elev + 1 >= Math.max(fromE, toE)) {
+          return false;
+        }
       }
     }
     return true;
@@ -499,7 +1028,7 @@
     if (sk.maxRange <= 1 || sk.kind === "heal" || sk.kind === "buff" || sk.kind === "leap") {
       return sk.maxRange;
     }
-    const e = getElev(state, caster.x, caster.y);
+    const e = getUnitElev(state, caster);
     let range = sk.maxRange;
     if (sk.arcShot && e >= 3) range += 1;
     const archPass = getPassiveSpec(caster, "olho_altitude");
@@ -509,54 +1038,70 @@
     return range;
   }
   function getSkillTiles(state, caster, sk) {
+    const casterTile = getUnitTile(state, caster);
+    const casterLayerId = casterTile?.layerId || void 0;
+    const casterElev = casterTile?.elev ?? -1;
     if (sk.selfCastOnly || sk.minRange === 0 && sk.maxRange === 0) {
-      return [{ x: caster.x, y: caster.y }];
+      return [refOf(caster.x, caster.y, casterLayerId)];
     }
     const maxR = getEffectiveMaxRange(state, caster, sk);
     const out = [];
-    for (let y = 0; y < state.gridSize; y++) {
-      for (let x = 0; x < state.gridSize; x++) {
-        if (getElev(state, x, y) < 0) continue;
-        const d = distM(caster.x, caster.y, x, y);
-        if (d < sk.minRange || d > maxR) continue;
-        if (sk.requiresLine) {
-          if (x !== caster.x && y !== caster.y) continue;
-          const step = kbVec(caster.x, caster.y, x, y);
-          let blocked = false;
-          for (let i = 1; i < d; i++) {
-            const mx = caster.x + step.x * i;
-            const my = caster.y + step.y * i;
-            if (getElev(state, mx, my) < 0 || isPropBlocking(state, mx, my) || getUnitAt(state, mx, my)) {
-              blocked = true;
-              break;
-            }
+    const allTiles = getAllStageTiles(state.stage, state.elevMap);
+    for (const tile of allTiles) {
+      const { x, y } = tile;
+      const lid = tile.layerId || void 0;
+      const d = distM(caster.x, caster.y, x, y);
+      if (d < sk.minRange || d > maxR) continue;
+      if (sk.requiresLine) {
+        if (x !== caster.x && y !== caster.y) continue;
+        const step = kbVec(caster.x, caster.y, x, y);
+        let blocked = false;
+        for (let i = 1; i < d; i++) {
+          const mx = caster.x + step.x * i;
+          const my = caster.y + step.y * i;
+          const midTile = pickStepTile(state, mx, my, casterElev, casterLayerId);
+          const midLid = midTile?.layerId || void 0;
+          if (!midTile || isPropBlocking(state, mx, my, midLid) || getUnitAt(state, mx, my, midLid)) {
+            blocked = true;
+            break;
           }
-          if (blocked) continue;
         }
-        if (sk.kind === "leap") {
-          if (getUnitAt(state, x, y) || isPropBlocking(state, x, y)) continue;
-          if (Math.abs(getElev(state, x, y) - getElev(state, caster.x, caster.y)) > 2) continue;
-        }
-        if (sk.requiresLoS && !hasLineOfSight(state, { x: caster.x, y: caster.y }, { x, y })) {
-          continue;
-        }
-        out.push({ x, y });
+        if (blocked) continue;
       }
+      if (sk.kind === "leap") {
+        if (getUnitAt(state, x, y, lid) || isPropBlocking(state, x, y, lid)) continue;
+        if (Math.abs(tile.elev - casterElev) > 2) continue;
+      }
+      if (sk.requiresLoS && !hasLineOfSight(
+        state,
+        refOf(caster.x, caster.y, casterLayerId),
+        refOf(x, y, lid)
+      )) {
+        continue;
+      }
+      out.push(refOf(x, y, lid));
     }
     return out;
   }
   function getAffectedTiles(state, sk, target) {
+    const targetTile = getTileAt(state, target.x, target.y, target.layerId);
+    const tRef = refOf(target.x, target.y, (targetTile?.layerId ?? target.layerId) || void 0);
     if (sk.aoe === "cross") {
+      const refElev = targetTile?.elev ?? 0;
+      const out = targetTile ? [tRef] : [];
       const offsets = [
-        [0, 0],
         [1, 0],
         [-1, 0],
         [0, 1],
         [0, -1]
       ];
-      return offsets.map(([dx, dy]) => ({ x: target.x + dx, y: target.y + dy })).filter((c) => getElev(state, c.x, c.y) >= 0);
+      for (const [dx, dy] of offsets) {
+        const nt = pickStepTile(state, target.x + dx, target.y + dy, refElev, tRef.layerId);
+        if (nt) out.push(refOf(nt.x, nt.y, nt.layerId || void 0));
+      }
+      return out;
     }
-    return [target];
+    return [tRef];
   }
   function getCrossNeighbors(state, c) {
     return [
@@ -566,10 +1111,10 @@
       { x: c.x, y: c.y - 1 }
     ].filter((n) => n.x >= 0 && n.y >= 0 && n.x < state.gridSize && n.y < state.gridSize);
   }
-  function calcSkillDamage(state, caster, target, sk, fromCoord = { x: caster.x, y: caster.y }) {
+  function calcSkillDamage(state, caster, target, sk, fromCoord = { x: caster.x, y: caster.y, layerId: getUnitTile(state, caster)?.layerId || void 0 }) {
     const base = sk.dmg ?? 0;
-    const ce = getElev(state, fromCoord.x, fromCoord.y);
-    const te = getElev(state, target.x, target.y);
+    const ce = getElev(state, fromCoord.x, fromCoord.y, fromCoord.layerId);
+    const te = getUnitElev(state, target);
     const diff = ce - te;
     let elevModPct = diff > 0 ? Math.min(30, diff * 15) : diff < 0 ? -10 : 0;
     const archPass = getPassiveSpec(caster, "olho_altitude");
@@ -606,22 +1151,24 @@
   }
   function predictKnockback(state, origin, target, amount, caster) {
     const dir = kbVec(origin.x, origin.y, target.x, target.y);
+    const startTile = getUnitTile(state, target);
+    const startLayerId = startTile?.layerId || void 0;
     let curX = target.x;
     let curY = target.y;
-    const startElev = getElev(state, target.x, target.y);
+    let curLayerId = startLayerId;
+    let curElev = startTile?.elev ?? getElev(state, target.x, target.y);
+    const startElev = curElev;
     const knightPass = caster ? getPassiveSpec(caster, "baluarte_juno") : null;
     const collBonusMult = knightPass?.collisionBonusPct ? 1 + knightPass.collisionBonusPct / 100 : 1;
     const collDmg = Math.round(14 * collBonusMult);
     for (let step = 1; step <= amount; step++) {
       const nx = curX + dir.x;
       const ny = curY + dir.y;
-      const destElev = getElev(state, nx, ny);
-      const blocker = getUnitAt(state, nx, ny);
-      const prop = getProp(state, nx, ny);
-      if (destElev < 0) {
+      const nextTile = pickStepTile(state, nx, ny, curElev, curLayerId);
+      if (!nextTile) {
         return {
           targetId: target.id,
-          from: { x: target.x, y: target.y },
+          from: { x: target.x, y: target.y, layerId: startLayerId },
           to: { x: nx, y: ny },
           destElev: -1,
           outcome: "ringout",
@@ -629,11 +1176,15 @@
           fallDmg: 0
         };
       }
+      const nextLayerId = nextTile.layerId || void 0;
+      const destElev = nextTile.elev;
+      const blocker = getUnitAt(state, nx, ny, nextLayerId);
+      const prop = getProp(state, nx, ny, nextLayerId);
       if (prop === "barrel-explosive") {
         return {
           targetId: target.id,
-          from: { x: target.x, y: target.y },
-          to: { x: nx, y: ny },
+          from: { x: target.x, y: target.y, layerId: startLayerId },
+          to: { x: nx, y: ny, layerId: nextLayerId },
           destElev,
           outcome: "barrel-boom",
           propType: prop,
@@ -644,8 +1195,8 @@
       if (blocker && blocker.id !== target.id) {
         return {
           targetId: target.id,
-          from: { x: target.x, y: target.y },
-          to: { x: nx, y: ny },
+          from: { x: target.x, y: target.y, layerId: startLayerId },
+          to: { x: nx, y: ny, layerId: nextLayerId },
           destElev,
           outcome: "collision-unit",
           blockerId: blocker.id,
@@ -653,28 +1204,30 @@
           fallDmg: 0
         };
       }
-      if (prop && BLOCKING_PROPS.has(prop)) {
+      if (prop && BLOCKING_PROPS.has(prop) || nextTile.blocked) {
         return {
           targetId: target.id,
-          from: { x: target.x, y: target.y },
-          to: { x: nx, y: ny },
+          from: { x: target.x, y: target.y, layerId: startLayerId },
+          to: { x: nx, y: ny, layerId: nextLayerId },
           destElev,
           outcome: "collision-prop",
-          propType: prop,
+          propType: prop ?? void 0,
           collisionDmg: collDmg,
           fallDmg: 0
         };
       }
       curX = nx;
       curY = ny;
+      curLayerId = nextLayerId;
+      curElev = destElev;
     }
-    const endElev = getElev(state, curX, curY);
+    const endElev = curElev;
     const drop = startElev - endElev;
     if (drop >= 2) {
       return {
         targetId: target.id,
-        from: { x: target.x, y: target.y },
-        to: { x: curX, y: curY },
+        from: { x: target.x, y: target.y, layerId: startLayerId },
+        to: { x: curX, y: curY, layerId: curLayerId },
         destElev: endElev,
         outcome: "fall-drop",
         collisionDmg: 0,
@@ -683,8 +1236,8 @@
     }
     return {
       targetId: target.id,
-      from: { x: target.x, y: target.y },
-      to: { x: curX, y: curY },
+      from: { x: target.x, y: target.y, layerId: startLayerId },
+      to: { x: curX, y: curY, layerId: curLayerId },
       destElev: endElev,
       outcome: "slide",
       collisionDmg: 0,
@@ -693,7 +1246,9 @@
   }
   function previewSkill(state, caster, sk, targetCoord) {
     const validTiles = getSkillTiles(state, caster, sk);
-    const inRange = validTiles.some((t) => t.x === targetCoord.x && t.y === targetCoord.y);
+    const inRange = validTiles.some(
+      (t) => t.x === targetCoord.x && t.y === targetCoord.y && (!targetCoord.layerId || t.layerId === targetCoord.layerId)
+    );
     const affectedTiles = getAffectedTiles(state, sk, targetCoord);
     if (!inRange) {
       return {
@@ -721,16 +1276,20 @@
         triggersBarrel: false
       };
     }
-    const fromCoord = sk.kind === "dash" ? {
-      x: targetCoord.x - kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y).x,
-      y: targetCoord.y - kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y).y
-    } : { x: caster.x, y: caster.y };
-    const primaryUnit = getUnitAt(state, targetCoord.x, targetCoord.y);
-    const triggersBarrel = affectedTiles.some((t) => getProp(state, t.x, t.y) === "barrel-explosive");
+    const casterTile = getUnitTile(state, caster);
+    const casterLayerId = casterTile?.layerId || void 0;
+    const fromCoord = sk.kind === "dash" ? (() => {
+      const lx = targetCoord.x - kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y).x;
+      const ly = targetCoord.y - kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y).y;
+      const lt = pickStepTile(state, lx, ly, casterTile?.elev ?? 0, casterLayerId);
+      return { x: lx, y: ly, layerId: lt?.layerId || void 0 };
+    })() : { x: caster.x, y: caster.y, layerId: casterLayerId };
+    const primaryUnit = getUnitAt(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
+    const triggersBarrel = affectedTiles.some((t) => getProp(state, t.x, t.y, t.layerId) === "barrel-explosive");
     const knockbacks = [];
     if (sk.kb) {
       for (const c of affectedTiles) {
-        const u = getUnitAt(state, c.x, c.y);
+        const u = getUnitAt(state, c.x, c.y, c.layerId);
         if (!u || u.id === caster.id || u.team === caster.team) continue;
         knockbacks.push(predictKnockback(state, fromCoord, u, sk.kb, caster));
       }
@@ -752,10 +1311,10 @@
       }
       return {
         valid: triggersBarrel || affectedTiles.some((c) => {
-          const u = getUnitAt(state, c.x, c.y);
+          const u = getUnitAt(state, c.x, c.y, c.layerId);
           return u !== null && u.team !== caster.team;
         }) || affectedTiles.some((c) => {
-          const p = getProp(state, c.x, c.y);
+          const p = getProp(state, c.x, c.y, c.layerId);
           return p === "crate" || p === "barrel";
         }),
         affectedTiles,
@@ -784,7 +1343,7 @@
     }
     return {
       valid: true,
-      affectedTiles: [targetCoord],
+      affectedTiles: [affectedTiles[0] ?? targetCoord],
       elevModPct: 0,
       facingTag: "frontal",
       facingModPct: 0,
@@ -896,287 +1455,6 @@
     return { levelsGained, newLevel: hp.level };
   }
 
-  // src/core/customStages.ts
-  var DRAFT_STAGE_KEY = "cronicas-de-juno-editor-draft-v1";
-  var CUSTOM_STAGES_KEY = "cronicas-de-juno-custom-stages-v1";
-  function getLayerTileElev(layer, tile) {
-    return tile.elev ?? layer.elev;
-  }
-  function getLayerTileOffsetZ(layer, tile) {
-    return (layer.offsetZ ?? 0) + (tile.offsetZ ?? 0);
-  }
-  function ensureStageLayers(stage) {
-    if (Array.isArray(stage.layers) && stage.layers.length > 0) {
-      for (const l of stage.layers) {
-        if (!l.tiles || typeof l.tiles !== "object") l.tiles = {};
-        if (l.visible === void 0) l.visible = true;
-        if (l.locked === void 0) l.locked = false;
-      }
-      return stage.layers;
-    }
-    const size = stage.gridSize;
-    const byElev = /* @__PURE__ */ new Map();
-    byElev.set(0, {});
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const e = stage.elevMap[y]?.[x] ?? -1;
-        if (e < 0) continue;
-        if (!byElev.has(e)) byElev.set(e, {});
-        const k = `${x},${y}`;
-        const tileOff = stage.paintedBackdrop?.tileHeightOffsets?.[k];
-        byElev.get(e)[k] = {
-          x,
-          y,
-          ...tileOff ? { offsetZ: tileOff } : {}
-        };
-      }
-    }
-    const layers = Array.from(byElev.entries()).sort(([a], [b]) => a - b).map(([elev, tiles]) => {
-      const offZ = stage.paintedBackdrop?.elevOffsets?.[elev];
-      return {
-        id: `layer-${elev}`,
-        name: stage.floorNames?.[elev]?.trim() || `Layer ${elev}`,
-        elev,
-        ...offZ ? { offsetZ: offZ } : {},
-        visible: true,
-        locked: false,
-        tiles
-      };
-    });
-    stage.layers = layers;
-    return layers;
-  }
-  function syncElevMapFromLayers(stage) {
-    const layers = ensureStageLayers(stage);
-    const size = stage.gridSize;
-    const nextMap = [];
-    const nextTopOffsets = {};
-    const nextTopElev = [];
-    const nextTopScore = [];
-    const nextTopBlocked = [];
-    for (let y = 0; y < size; y++) {
-      nextMap.push(Array(size).fill(-1));
-      nextTopElev.push(Array(size).fill(-1));
-      nextTopScore.push(Array(size).fill(-Infinity));
-      nextTopBlocked.push(Array(size).fill(false));
-    }
-    const dzScale = Math.abs(stage.paintedBackdrop?.dzV ?? -0.075) || 0.075;
-    layers.forEach((layer, layerIdx) => {
-      for (const tile of Object.values(layer.tiles)) {
-        const { x, y } = tile;
-        if (x < 0 || y < 0 || x >= size || y >= size) continue;
-        const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
-        const offZ = getLayerTileOffsetZ(layer, tile);
-        const score = effElev - offZ / dzScale + layerIdx * 1e-4;
-        if (score >= nextTopScore[y][x]) {
-          nextTopScore[y][x] = score;
-          nextTopElev[y][x] = effElev;
-          nextMap[y][x] = effElev;
-          nextTopBlocked[y][x] = Boolean(tile.blocked);
-          const k = `${x},${y}`;
-          if (Math.abs(offZ) >= 1e-4) nextTopOffsets[k] = offZ;
-          else delete nextTopOffsets[k];
-        }
-      }
-    });
-    stage.elevMap = nextMap;
-    if (stage.paintedBackdrop) {
-      stage.paintedBackdrop.elevOffsets = {};
-      stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
-    }
-    const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
-    const mergedBlocked = [];
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        if (nextMap[y][x] < 0) continue;
-        const k = `${x},${y}`;
-        if (nextTopBlocked[y][x] || legacyBlocked.has(k)) {
-          mergedBlocked.push({ x, y });
-        }
-      }
-    }
-    stage.blockedTiles = mergedBlocked;
-  }
-  function validateStage(stage) {
-    const errors = [];
-    const warnings = [];
-    const size = stage.gridSize;
-    const blockedSet = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
-    const waterSet = new Set((stage.waterTiles ?? []).map((w) => `${w.x},${w.y}`));
-    const bridgeSet = new Set((stage.bridges ?? []).map((b) => `${b.x},${b.y}`));
-    let walkableTiles = 0;
-    let ringoutEdgeTiles = 0;
-    const getE = (x, y) => {
-      if (x < 0 || y < 0 || x >= size || y >= size) return -1;
-      return stage.elevMap[y]?.[x] ?? -1;
-    };
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const e = getE(x, y);
-        if (e < 0) continue;
-        if (!blockedSet.has(`${x},${y}`)) {
-          walkableTiles++;
-          if (getE(x + 1, y) < 0 || getE(x - 1, y) < 0 || getE(x, y + 1) < 0 || getE(x, y - 1) < 0) {
-            ringoutEdgeTiles++;
-          }
-        }
-      }
-    }
-    const seenSpawns = /* @__PURE__ */ new Set();
-    const heroes = stage.spawns.filter((s) => s.team === "hero");
-    const enemies = stage.spawns.filter((s) => s.team === "enemy");
-    if (heroes.length === 0) errors.push("Adicione pelo menos 1 her\xF3i.");
-    if (enemies.length === 0) errors.push("Adicione pelo menos 1 inimigo.");
-    if (walkableTiles === 0) errors.push("Nenhum tile caminh\xE1vel (elev >= 0) definido.");
-    for (const s of stage.spawns) {
-      const k = `${s.x},${s.y}`;
-      if (seenSpawns.has(k)) errors.push(`Spawn duplicado em (${s.x},${s.y}) [${s.name}].`);
-      seenSpawns.add(k);
-      const e = getE(s.x, s.y);
-      if (e < 0) errors.push(`${s.name} est\xE1 em abismo (${s.x},${s.y}).`);
-      else if (blockedSet.has(k)) errors.push(`${s.name} est\xE1 em tile bloqueado (${s.x},${s.y}).`);
-      else if (waterSet.has(k) && !bridgeSet.has(k) && !s.flying) {
-        warnings.push(`${s.name} inicia dentro da \xE1gua (${s.x},${s.y}).`);
-      }
-      const p = stage.props[k];
-      if (p && ["pillar", "pillar-broken", "crate", "barrel", "barrel-explosive", "boulder"].includes(p)) {
-        errors.push(`${s.name} est\xE1 sobre o prop "${p}" (${s.x},${s.y}).`);
-      }
-    }
-    if (heroes.length > 0 && enemies.length > 0) {
-      const start = heroes[0];
-      if (getE(start.x, start.y) >= 0) {
-        const visited = /* @__PURE__ */ new Set([`${start.x},${start.y}`]);
-        const q = [{ x: start.x, y: start.y }];
-        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-        while (q.length > 0) {
-          const cur = q.shift();
-          const ce = getE(cur.x, cur.y);
-          for (const [dx, dy] of dirs) {
-            const nx = cur.x + dx;
-            const ny = cur.y + dy;
-            const nk = `${nx},${ny}`;
-            if (visited.has(nk)) continue;
-            const ne = getE(nx, ny);
-            if (ne < 0 || blockedSet.has(nk)) continue;
-            if (Math.abs(ne - ce) > 1) continue;
-            visited.add(nk);
-            q.push({ x: nx, y: ny });
-          }
-        }
-        const reachableEnemies = enemies.filter((e) => visited.has(`${e.x},${e.y}`));
-        if (reachableEnemies.length === 0) {
-          warnings.push("Nenhum inimigo \xE9 alcan\xE7\xE1vel a p\xE9 (\u0394\u22641) pelo 1\xBA her\xF3i (verifique escadas/desn\xEDveis).");
-        }
-      }
-    }
-    const barrelCount = Object.values(stage.props).filter((p) => p === "barrel-explosive").length;
-    return {
-      walkableTiles,
-      ringoutEdgeTiles,
-      heroCount: heroes.length,
-      enemyCount: enemies.length,
-      barrelCount,
-      errors,
-      warnings
-    };
-  }
-  function parseStageJson(raw) {
-    try {
-      const data = JSON.parse(raw);
-      if (!data || typeof data !== "object") return { error: "JSON inv\xE1lido." };
-      if (typeof data.gridSize !== "number" || data.gridSize < 4 || data.gridSize > 24) {
-        return { error: 'Campo "gridSize" ausente ou fora do intervalo (4\u201324).' };
-      }
-      if (!Array.isArray(data.elevMap) || data.elevMap.length !== data.gridSize) {
-        return { error: 'Campo "elevMap" precisa ser uma matriz gridSize \xD7 gridSize.' };
-      }
-      if (!Array.isArray(data.spawns)) {
-        return { error: 'Campo "spawns" precisa ser uma lista de unidades.' };
-      }
-      const stage = {
-        id: typeof data.id === "string" && data.id.trim() ? data.id.trim() : `import-${Date.now().toString(36)}`,
-        number: typeof data.number === "number" ? data.number : 99,
-        name: typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Fase Importada",
-        subtitle: typeof data.subtitle === "string" ? data.subtitle : "Importada via JSON",
-        theme: data.theme === "breezy" || data.theme === "sunset" ? data.theme : "morning",
-        turnLimit: typeof data.turnLimit === "number" ? Math.max(5, Math.floor(data.turnLimit)) : 15,
-        gridSize: Math.floor(data.gridSize),
-        skyBackgroundUrl: typeof data.skyBackgroundUrl === "string" ? data.skyBackgroundUrl : "./assets/bg/sky-clouds-juno.jpg",
-        paintedBackdrop: data.paintedBackdrop ? { ...data.paintedBackdrop } : void 0,
-        blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
-        floorNames: data.floorNames && typeof data.floorNames === "object" ? { ...data.floorNames } : {},
-        layers: Array.isArray(data.layers) ? data.layers.map((l) => ({
-          ...l,
-          tiles: l.tiles && typeof l.tiles === "object" ? { ...l.tiles } : {}
-        })) : void 0,
-        elevMap: data.elevMap.map((r) => Array.isArray(r) ? r.map((v) => typeof v === "number" ? Math.floor(v) : -1) : []),
-        waterTiles: Array.isArray(data.waterTiles) ? data.waterTiles : [],
-        stoneTiles: Array.isArray(data.stoneTiles) ? data.stoneTiles : [],
-        grassTiles: Array.isArray(data.grassTiles) ? data.grassTiles : [],
-        sandTiles: Array.isArray(data.sandTiles) ? data.sandTiles : [],
-        stairs: Array.isArray(data.stairs) ? data.stairs : [],
-        bridges: Array.isArray(data.bridges) ? data.bridges : [],
-        walls: Array.isArray(data.walls) ? data.walls : [],
-        vines: Array.isArray(data.vines) ? data.vines : [],
-        waterfallEdges: Array.isArray(data.waterfallEdges) ? data.waterfallEdges : [],
-        props: data.props && typeof data.props === "object" ? { ...data.props } : {},
-        spawns: data.spawns.map((s) => ({ ...s }))
-      };
-      return { stage };
-    } catch (err) {
-      return { error: err instanceof Error ? err.message : "Erro ao interpretar JSON." };
-    }
-  }
-  function loadDraftStage() {
-    try {
-      if (typeof localStorage === "undefined") return null;
-      const raw = localStorage.getItem(DRAFT_STAGE_KEY);
-      if (!raw) return null;
-      return parseStageJson(raw).stage ?? null;
-    } catch {
-      return null;
-    }
-  }
-  function clearDraftStage() {
-    try {
-      if (typeof localStorage !== "undefined") localStorage.removeItem(DRAFT_STAGE_KEY);
-    } catch {
-    }
-  }
-  function loadCustomStages() {
-    try {
-      if (typeof localStorage === "undefined") return [];
-      const raw = localStorage.getItem(CUSTOM_STAGES_KEY);
-      if (!raw) return [];
-      const arr = JSON.parse(raw);
-      if (!Array.isArray(arr)) return [];
-      return arr.map((item) => parseStageJson(JSON.stringify(item)).stage).filter((s) => Boolean(s));
-    } catch {
-      return [];
-    }
-  }
-  function upsertCustomStage(stage) {
-    try {
-      if (typeof localStorage === "undefined") return { ok: false, error: "localStorage indispon\xEDvel." };
-      const list = loadCustomStages().filter((s) => s.id !== stage.id);
-      list.push(stage);
-      localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(list));
-      return { ok: true };
-    } catch {
-      return {
-        ok: false,
-        error: "Limite do localStorage atingido (~5 MB). Exporte o JSON ou reduza a imagem."
-      };
-    }
-  }
-  function clearCustomStages() {
-    try {
-      if (typeof localStorage !== "undefined") localStorage.removeItem(CUSTOM_STAGES_KEY);
-    } catch {
-    }
-  }
-
   // src/core/combat.ts
   function createInitialState(stage, save) {
     if (stage.layers && stage.layers.length > 0) {
@@ -1196,6 +1474,8 @@
         if (s.passiveId) skillLevels[s.passiveId] = 1;
       }
       const activeSkills = s.skills.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+      const spawnTile = resolveStageTile(stage, s.x, s.y, s.layerId);
+      const resolvedLayerId = spawnTile?.layerId || void 0;
       return {
         id: s.id,
         name: s.name,
@@ -1208,6 +1488,7 @@
         sprite: s.sprite,
         x: s.x,
         y: s.y,
+        layerId: resolvedLayerId,
         facing: s.facing,
         hp: s.maxHp + hpBonus,
         maxHp: s.maxHp + hpBonus,
@@ -1268,7 +1549,7 @@
         amount,
         newLevel: unit.lvl,
         leveledUp: res.levelsGained > 0,
-        at: { x: unit.x, y: unit.y }
+        at: { x: unit.x, y: unit.y, layerId: unit.layerId }
       });
     } else {
       events.push({
@@ -1277,7 +1558,7 @@
         amount,
         newLevel: unit.lvl,
         leveledUp: false,
-        at: { x: unit.x, y: unit.y }
+        at: { x: unit.x, y: unit.y, layerId: unit.layerId }
       });
     }
   }
@@ -1296,13 +1577,13 @@
       unitId: target.id,
       amount: dmg,
       absorbed,
-      at: { x: target.x, y: target.y },
+      at: { x: target.x, y: target.y, layerId: target.layerId },
       color,
       tag
     });
     if (target.hp <= 0) {
       target.alive = false;
-      events.push({ type: "death", unitId: target.id, at: { x: target.x, y: target.y }, ringout: false });
+      events.push({ type: "death", unitId: target.id, at: { x: target.x, y: target.y, layerId: target.layerId }, ringout: false });
       if (attacker && attacker.team === "hero" && target.team === "enemy") {
         grantXp(state, attacker, target.isBoss ? 68 : 42, events, save);
       }
@@ -1355,7 +1636,7 @@
     const knightPass = getPassiveSpec(u, "baluarte_juno");
     if (knightPass?.turnStartShield) {
       u.statuses.shield += knightPass.turnStartShield;
-      events.push({ type: "shield", unitId: u.id, amount: knightPass.turnStartShield, at: { x: u.x, y: u.y } });
+      events.push({ type: "shield", unitId: u.id, amount: knightPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
     }
     const auraPass = getPassiveSpec(u, "aura_celestial");
     if (auraPass?.auraHeal) {
@@ -1365,11 +1646,11 @@
           if (ally.hp < ally.maxHp) {
             const amt = Math.min(auraPass.auraHeal, ally.maxHp - ally.hp);
             ally.hp += amt;
-            events.push({ type: "heal", unitId: ally.id, amount: amt, at: { x: ally.x, y: ally.y } });
+            events.push({ type: "heal", unitId: ally.id, amount: amt, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
           }
           if (auraPass.auraShield) {
             ally.statuses.shield += auraPass.auraShield;
-            events.push({ type: "shield", unitId: ally.id, amount: auraPass.auraShield, at: { x: ally.x, y: ally.y } });
+            events.push({ type: "shield", unitId: ally.id, amount: auraPass.auraShield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
           }
         }
       }
@@ -1382,11 +1663,15 @@
     if (u.statuses.vulnerable > 0) {
       u.statuses.vulnerable--;
     }
-    const nearShrine = getProp(state, u.x, u.y) === "shrine" || getCrossNeighbors(state, { x: u.x, y: u.y }).some((c) => getProp(state, c.x, c.y) === "shrine");
+    const uTile = getUnitTile(state, u);
+    const nearShrine = getProp(state, u.x, u.y, u.layerId) === "shrine" || getCrossNeighbors(state, { x: u.x, y: u.y }).some((c) => {
+      const nt = pickStepTile(state, c.x, c.y, uTile?.elev ?? 0, u.layerId);
+      return nt ? getProp(state, nt.x, nt.y, nt.layerId || void 0) === "shrine" : false;
+    });
     if (nearShrine && u.alive && u.hp < u.maxHp) {
       const amt = Math.min(12, u.maxHp - u.hp);
       u.hp += amt;
-      events.push({ type: "heal", unitId: u.id, amount: amt, at: { x: u.x, y: u.y } });
+      events.push({ type: "heal", unitId: u.id, amount: amt, at: { x: u.x, y: u.y, layerId: u.layerId } });
     }
     return events;
   }
@@ -1401,13 +1686,16 @@
     const events = [];
     const u = getActiveUnit(state);
     if (!u || !u.alive || state.ended) return events;
-    const node = getReachable(state, u).find((n) => n.x === target.x && n.y === target.y);
+    const node = getReachable(state, u).find(
+      (n) => n.x === target.x && n.y === target.y && (!target.layerId || n.layerId === target.layerId)
+    );
     if (!node) return events;
-    state.undoStack.push({ x: u.x, y: u.y, pm: u.pm, facing: u.facing });
+    state.undoStack.push({ x: u.x, y: u.y, layerId: u.layerId, pm: u.pm, facing: u.facing });
     const lastStep = node.path[node.path.length - 2] ?? { x: u.x, y: u.y };
     u.facing = vecToDir(target.x - lastStep.x, target.y - lastStep.y, u.facing);
-    u.x = target.x;
-    u.y = target.y;
+    u.x = node.x;
+    u.y = node.y;
+    u.layerId = node.layerId;
     u.pm = Math.max(0, u.pm - node.cost);
     events.push({ type: "move", unitId: u.id, path: node.path, facing: u.facing });
     return events;
@@ -1420,49 +1708,58 @@
     if (!snap) return events;
     u.x = snap.x;
     u.y = snap.y;
+    u.layerId = snap.layerId;
     u.pm = snap.pm;
     u.facing = snap.facing;
-    events.push({ type: "undo", unitId: u.id, to: { x: u.x, y: u.y }, facing: u.facing });
+    events.push({ type: "undo", unitId: u.id, to: { x: u.x, y: u.y, layerId: u.layerId }, facing: u.facing });
     return events;
   }
   function triggerBarrelExplosion(state, origin, events, sourceTeam, visitedBarrels, caster, save) {
-    const k = keyOf(origin.x, origin.y);
-    if (visitedBarrels.has(k)) return;
-    visitedBarrels.add(k);
-    if (state.props[k] !== "barrel-explosive") return;
-    delete state.props[k];
+    const found = getLayerProp(state.props, state.stage, origin.x, origin.y, origin.layerId);
+    if (!found || found.prop !== "barrel-explosive") return;
+    if (visitedBarrels.has(found.key)) return;
+    visitedBarrels.add(found.key);
+    const originTile = getTileAt(state, origin.x, origin.y, origin.layerId);
+    const originRef = {
+      x: origin.x,
+      y: origin.y,
+      layerId: (originTile?.layerId ?? origin.layerId) || void 0
+    };
+    delete state.props[found.key];
     state.barrelExplosions++;
-    events.push({ type: "barrel-explode", at: { ...origin } });
-    events.push({ type: "prop-destroy", at: { ...origin }, prop: "barrel-explosive" });
+    events.push({ type: "barrel-explode", at: { ...originRef } });
+    events.push({ type: "prop-destroy", at: { ...originRef }, prop: "barrel-explosive" });
     if (caster && sourceTeam === "hero") grantXp(state, caster, 18, events, save);
-    const blast = [{ ...origin }, ...getCrossNeighbors(state, origin)];
+    const blast = [originRef];
+    for (const n of getCrossNeighbors(state, originRef)) {
+      const nt = pickStepTile(state, n.x, n.y, originTile?.elev ?? 0, originRef.layerId);
+      if (nt) blast.push({ x: nt.x, y: nt.y, layerId: nt.layerId || void 0 });
+    }
     const pushedTargets = [];
     for (const c of blast) {
-      if (getElev(state, c.x, c.y) < 0) continue;
-      const ck = keyOf(c.x, c.y);
-      const prop = state.props[ck];
-      if (prop === "barrel-explosive" && !visitedBarrels.has(ck)) {
+      const propMatch = getLayerProp(state.props, state.stage, c.x, c.y, c.layerId);
+      if (propMatch?.prop === "barrel-explosive" && !visitedBarrels.has(propMatch.key)) {
         triggerBarrelExplosion(state, c, events, sourceTeam, visitedBarrels, caster, save);
         continue;
       }
-      if (prop && DESTRUCTIBLE_PROPS.has(prop)) {
-        delete state.props[ck];
-        events.push({ type: "prop-destroy", at: { ...c }, prop });
+      if (propMatch && DESTRUCTIBLE_PROPS.has(propMatch.prop)) {
+        delete state.props[propMatch.key];
+        events.push({ type: "prop-destroy", at: { ...c }, prop: propMatch.prop });
       }
-      const u = getUnitAt(state, c.x, c.y);
+      const u = getUnitAt(state, c.x, c.y, c.layerId);
       if (u) {
         applyDamage(state, u, 28, "#fb923c", events, "EXPLOS\xC3O", caster, save);
         if (u.alive) {
           u.statuses.burn = Math.max(u.statuses.burn, 2);
-          events.push({ type: "status", unitId: u.id, status: "burn", label: "QUEIMANDO", at: { x: u.x, y: u.y } });
+          events.push({ type: "status", unitId: u.id, status: "burn", label: "QUEIMANDO", at: { x: u.x, y: u.y, layerId: u.layerId } });
           pushedTargets.push(u);
         }
       }
     }
     for (const u of pushedTargets) {
       if (!u.alive || u.falling) continue;
-      if (u.x === origin.x && u.y === origin.y) continue;
-      applyKnockback(state, origin, u, 1, events, sourceTeam, visitedBarrels, caster, save);
+      if (u.x === originRef.x && u.y === originRef.y && (!originRef.layerId || u.layerId === originRef.layerId)) continue;
+      applyKnockback(state, originRef, u, 1, events, sourceTeam, visitedBarrels, caster, save);
     }
   }
   function applyKnockback(state, origin, target, amount, events, sourceTeam, visitedBarrels = /* @__PURE__ */ new Set(), caster, save) {
@@ -1486,9 +1783,11 @@
       const dir = kbVec(origin.x, origin.y, target.x, target.y);
       const stopX = pv.to.x - dir.x;
       const stopY = pv.to.y - dir.y;
-      if ((stopX !== target.x || stopY !== target.y) && getElev(state, stopX, stopY) >= 0) {
+      const stopTile = pickStepTile(state, stopX, stopY, pv.destElev >= 0 ? pv.destElev : 0, target.layerId);
+      if ((stopX !== target.x || stopY !== target.y) && stopTile) {
         target.x = stopX;
         target.y = stopY;
+        target.layerId = stopTile.layerId || void 0;
       }
       triggerBarrelExplosion(state, pv.to, events, sourceTeam, visitedBarrels, caster, save);
       if (target.alive) {
@@ -1501,11 +1800,14 @@
       const dir = kbVec(origin.x, origin.y, target.x, target.y);
       const stopX = pv.to.x - dir.x;
       const stopY = pv.to.y - dir.y;
-      if ((stopX !== target.x || stopY !== target.y) && getElev(state, stopX, stopY) >= 0 && !getUnitAt(state, stopX, stopY)) {
-        const from2 = { x: target.x, y: target.y };
+      const stopTile = pickStepTile(state, stopX, stopY, pv.destElev >= 0 ? pv.destElev : 0, target.layerId);
+      const stopLayerId = stopTile?.layerId || void 0;
+      if ((stopX !== target.x || stopY !== target.y) && stopTile && !getUnitAt(state, stopX, stopY, stopLayerId)) {
+        const from2 = { x: target.x, y: target.y, layerId: target.layerId };
         target.x = stopX;
         target.y = stopY;
-        events.push({ type: "push", unitId: target.id, from: from2, to: { x: stopX, y: stopY }, kind: "slide" });
+        target.layerId = stopLayerId;
+        events.push({ type: "push", unitId: target.id, from: from2, to: { x: stopX, y: stopY, layerId: stopLayerId }, kind: "slide" });
       }
       const blocker = pv.blockerId ? getUnitById(state, pv.blockerId) : null;
       events.push({ type: "collision", unitId: target.id, blockerId: pv.blockerId, amount: pv.collisionDmg, at: { ...pv.to } });
@@ -1522,26 +1824,32 @@
       const dir = kbVec(origin.x, origin.y, target.x, target.y);
       const stopX = pv.to.x - dir.x;
       const stopY = pv.to.y - dir.y;
-      if ((stopX !== target.x || stopY !== target.y) && getElev(state, stopX, stopY) >= 0 && !getUnitAt(state, stopX, stopY)) {
-        const from2 = { x: target.x, y: target.y };
+      const stopTile = pickStepTile(state, stopX, stopY, pv.destElev >= 0 ? pv.destElev : 0, target.layerId);
+      const stopLayerId = stopTile?.layerId || void 0;
+      if ((stopX !== target.x || stopY !== target.y) && stopTile && !getUnitAt(state, stopX, stopY, stopLayerId)) {
+        const from2 = { x: target.x, y: target.y, layerId: target.layerId };
         target.x = stopX;
         target.y = stopY;
-        events.push({ type: "push", unitId: target.id, from: from2, to: { x: stopX, y: stopY }, kind: "slide" });
+        target.layerId = stopLayerId;
+        events.push({ type: "push", unitId: target.id, from: from2, to: { x: stopX, y: stopY, layerId: stopLayerId }, kind: "slide" });
       }
       events.push({ type: "collision", unitId: target.id, amount: pv.collisionDmg, at: { ...pv.to } });
       applyDamage(state, target, pv.collisionDmg, "#fde047", events, "COLIS\xC3O", caster, save);
       state.collisionDamageTotal += pv.collisionDmg;
       if (pv.propType === "crate" || pv.propType === "barrel") {
-        const pk = keyOf(pv.to.x, pv.to.y);
-        delete state.props[pk];
-        events.push({ type: "prop-destroy", at: { ...pv.to }, prop: pv.propType });
+        const propMatch = getLayerProp(state.props, state.stage, pv.to.x, pv.to.y, pv.to.layerId);
+        if (propMatch) {
+          delete state.props[propMatch.key];
+          events.push({ type: "prop-destroy", at: { ...pv.to }, prop: pv.propType });
+        }
       }
       if (caster && sourceTeam === "hero") grantXp(state, caster, 12, events, save);
       return false;
     }
-    const from = { x: target.x, y: target.y };
+    const from = { x: target.x, y: target.y, layerId: target.layerId };
     target.x = pv.to.x;
     target.y = pv.to.y;
+    target.layerId = pv.to.layerId;
     if (pv.outcome === "fall-drop") {
       events.push({ type: "push", unitId: target.id, from, to: { ...pv.to }, kind: "drop" });
       applyDamage(state, target, pv.fallDmg, "#fb923c", events, "QUEDA", caster, save);
@@ -1555,70 +1863,82 @@
     const events = [];
     if (state.ended || !caster.alive || caster.falling) return events;
     const validTiles = getSkillTiles(state, caster, sk);
-    if (!validTiles.some((t) => t.x === targetCoord.x && t.y === targetCoord.y)) return events;
+    const matched = validTiles.find(
+      (t) => t.x === targetCoord.x && t.y === targetCoord.y && (!targetCoord.layerId || t.layerId === targetCoord.layerId)
+    );
+    if (!matched) return events;
     if (caster.pa < sk.pa) return events;
+    const resolvedTarget = { x: matched.x, y: matched.y, layerId: matched.layerId };
+    const casterTile = getUnitTile(state, caster);
     caster.pa -= sk.pa;
     state.undoStack = [];
-    caster.facing = vecToDir(targetCoord.x - caster.x, targetCoord.y - caster.y, caster.facing);
+    caster.facing = vecToDir(resolvedTarget.x - caster.x, resolvedTarget.y - caster.y, caster.facing);
     events.push({
       type: "attack",
       casterId: caster.id,
       skillId: sk.id,
-      targetCoord: { ...targetCoord },
+      targetCoord: { ...resolvedTarget },
       color: sk.color
     });
     if (sk.kind === "leap") {
-      const path = [{ x: caster.x, y: caster.y }, { ...targetCoord }];
-      caster.x = targetCoord.x;
-      caster.y = targetCoord.y;
+      const path = [{ x: caster.x, y: caster.y, layerId: caster.layerId }, { ...resolvedTarget }];
+      caster.x = resolvedTarget.x;
+      caster.y = resolvedTarget.y;
+      caster.layerId = resolvedTarget.layerId;
       events.push({ type: "move", unitId: caster.id, path, facing: caster.facing });
       if (sk.shield) {
         caster.statuses.shield += sk.shield;
-        events.push({ type: "shield", unitId: caster.id, amount: sk.shield, at: { x: caster.x, y: caster.y } });
+        events.push({ type: "shield", unitId: caster.id, amount: sk.shield, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
       }
       if (sk.grantPm) {
         caster.pm += sk.grantPm;
-        events.push({ type: "status", unitId: caster.id, status: "pm", label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y } });
+        events.push({ type: "status", unitId: caster.id, status: "pm", label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
       }
       grantXp(state, caster, 12, events, save);
       return events;
     }
-    let attackOrigin = { x: caster.x, y: caster.y };
+    let attackOrigin = { x: caster.x, y: caster.y, layerId: casterTile?.layerId || void 0 };
     if (sk.kind === "dash") {
-      const dir = kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y);
-      const landX = targetCoord.x - dir.x;
-      const landY = targetCoord.y - dir.y;
+      const dir = kbVec(caster.x, caster.y, resolvedTarget.x, resolvedTarget.y);
+      const landX = resolvedTarget.x - dir.x;
+      const landY = resolvedTarget.y - dir.y;
       if (landX !== caster.x || landY !== caster.y) {
-        const path = [{ x: caster.x, y: caster.y }, { x: landX, y: landY }];
+        const landTile = pickStepTile(state, landX, landY, casterTile?.elev ?? 0, caster.layerId);
+        const landLayerId = landTile?.layerId || void 0;
+        const path = [
+          { x: caster.x, y: caster.y, layerId: caster.layerId },
+          { x: landX, y: landY, layerId: landLayerId }
+        ];
         caster.x = landX;
         caster.y = landY;
+        caster.layerId = landLayerId;
         events.push({ type: "move", unitId: caster.id, path, facing: caster.facing });
       }
-      attackOrigin = { x: caster.x, y: caster.y };
+      attackOrigin = { x: caster.x, y: caster.y, layerId: caster.layerId };
     }
-    const affected = getAffectedTiles(state, sk, targetCoord);
+    const affected = getAffectedTiles(state, sk, resolvedTarget);
     if (sk.kind === "heal" || sk.kind === "buff") {
       let acted = false;
       for (const c of affected) {
-        const ally = getUnitAt(state, c.x, c.y);
+        const ally = getUnitAt(state, c.x, c.y, c.layerId);
         if (!ally || ally.team !== caster.team) continue;
         acted = true;
         if (sk.heal) {
           const amt = Math.min(sk.heal, ally.maxHp - ally.hp);
           ally.hp = Math.min(ally.maxHp, ally.hp + sk.heal);
-          events.push({ type: "heal", unitId: ally.id, amount: amt || sk.heal, at: { x: ally.x, y: ally.y } });
+          events.push({ type: "heal", unitId: ally.id, amount: amt || sk.heal, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
         }
         if (sk.cleanseBurn && ally.statuses.burn > 0) {
           ally.statuses.burn = 0;
-          events.push({ type: "status", unitId: ally.id, status: "cleanse", label: "PURIFICADO", at: { x: ally.x, y: ally.y } });
+          events.push({ type: "status", unitId: ally.id, status: "cleanse", label: "PURIFICADO", at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
         }
         if (sk.shield) {
           ally.statuses.shield += sk.shield;
-          events.push({ type: "shield", unitId: ally.id, amount: sk.shield, at: { x: ally.x, y: ally.y } });
+          events.push({ type: "shield", unitId: ally.id, amount: sk.shield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
         }
         if (sk.grantPm) {
           ally.pm += sk.grantPm;
-          events.push({ type: "status", unitId: ally.id, status: "pm", label: `+${sk.grantPm} PM`, at: { x: ally.x, y: ally.y } });
+          events.push({ type: "status", unitId: ally.id, status: "pm", label: `+${sk.grantPm} PM`, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
         }
       }
       if (acted) grantXp(state, caster, 18, events, save);
@@ -1628,7 +1948,7 @@
     const knockTargets = [];
     let hitAny = false;
     for (const c of affected) {
-      const target = getUnitAt(state, c.x, c.y);
+      const target = getUnitAt(state, c.x, c.y, c.layerId);
       if (target && target.id !== caster.id && target.team !== caster.team) {
         hitAny = true;
         const calc = calcSkillDamage(state, caster, target, sk, attackOrigin);
@@ -1645,7 +1965,7 @@
             unitId: target.id,
             status: "vulnerable",
             label: "VULNER\xC1VEL",
-            at: { x: target.x, y: target.y }
+            at: { x: target.x, y: target.y, layerId: target.layerId }
           });
         }
         if (target.alive && sk.appliesBurn) {
@@ -1655,7 +1975,7 @@
             unitId: target.id,
             status: "burn",
             label: "QUEIMANDO",
-            at: { x: target.x, y: target.y }
+            at: { x: target.x, y: target.y, layerId: target.layerId }
           });
         }
         if (target.alive && sk.kb) {
@@ -1665,14 +1985,13 @@
     }
     if (hitAny) grantXp(state, caster, 18, events, save);
     for (const c of affected) {
-      const ck = keyOf(c.x, c.y);
-      const prop = state.props[ck];
-      if (!prop) continue;
-      if (prop === "barrel-explosive") {
+      const propMatch = getLayerProp(state.props, state.stage, c.x, c.y, c.layerId);
+      if (!propMatch) continue;
+      if (propMatch.prop === "barrel-explosive") {
         triggerBarrelExplosion(state, c, events, caster.team, visitedBarrels, caster, save);
-      } else if (prop === "crate" || prop === "barrel") {
-        delete state.props[ck];
-        events.push({ type: "prop-destroy", at: { ...c }, prop });
+      } else if (propMatch.prop === "crate" || propMatch.prop === "barrel") {
+        delete state.props[propMatch.key];
+        events.push({ type: "prop-destroy", at: { ...c }, prop: propMatch.prop });
       }
     }
     for (const kt of knockTargets) {
@@ -1784,7 +2103,7 @@
     const w = ROLE_WEIGHTS[role];
     const moveCandidates = [
       null,
-      ...getReachable(state, u).map((n) => ({ x: n.x, y: n.y }))
+      ...getReachable(state, u).map((n) => ({ x: n.x, y: n.y, layerId: n.layerId }))
     ];
     const skillList = u.skills.map((id) => getUnitSkill(u, id, skillsMap)).filter((s) => s !== null).filter((s) => !s.isPassive && s.pa <= u.pa && s.kind !== "leap");
     const isRangedUnit = skillList.some((s) => s.kind === "damage" && s.maxRange >= 3);
@@ -1794,11 +2113,13 @@
     for (const pos of moveCandidates) {
       const oldX = u.x;
       const oldY = u.y;
+      const oldLayerId = u.layerId;
       if (pos) {
         u.x = pos.x;
         u.y = pos.y;
+        u.layerId = pos.layerId;
       }
-      const myElev = getElev(state, u.x, u.y);
+      const myElev = getUnitElev(state, u);
       const nearestFoeDist = Math.min(...foes.map((f) => distM(u.x, u.y, f.x, f.y)));
       let distScore = -nearestFoeDist * w.distPull;
       if (w.preferRangeBand && (isRangedUnit || role === "support")) {
@@ -1829,7 +2150,7 @@
           if (!pv.valid) continue;
           let score = basePosScore;
           if (sk.kind === "heal") {
-            const ally = getUnitAt(state, tc.x, tc.y);
+            const ally = getUnitAt(state, tc.x, tc.y, tc.layerId);
             if (ally && ally.team === u.team && ally.hp < ally.maxHp * w.healThreshold) {
               const missing = ally.maxHp - ally.hp;
               score += Math.min(missing, sk.heal ?? 0) * w.healMult + (ally.hp < ally.maxHp * 0.5 ? w.healCritBonus : 0);
@@ -1838,7 +2159,7 @@
             }
           } else if (sk.kind === "buff") {
             const hasAllyTarget = pv.affectedTiles.some((t) => {
-              const a = getUnitAt(state, t.x, t.y);
+              const a = getUnitAt(state, t.x, t.y, t.layerId);
               return a && a.team === u.team && a.id !== u.id;
             });
             const wantShield = u.hp < u.maxHp * w.buffHpThreshold || role === "guardian" && u.statuses.shield < 12 || role === "support" && hasAllyTarget;
@@ -1847,7 +2168,7 @@
           } else {
             let hitAnyFoe = false;
             for (const tile of pv.affectedTiles) {
-              const occ = getUnitAt(state, tile.x, tile.y);
+              const occ = getUnitAt(state, tile.x, tile.y, tile.layerId);
               if (!occ) continue;
               if (occ.team !== u.team) {
                 hitAnyFoe = true;
@@ -1883,6 +2204,7 @@
       }
       u.x = oldX;
       u.y = oldY;
+      u.layerId = oldLayerId;
     }
     return best;
   }
@@ -1918,17 +2240,17 @@
     getActive() {
       return getActiveUnit(this.state);
     }
-    getUnitAt(x, y) {
-      return getUnitAt(this.state, x, y);
+    getUnitAt(x, y, layerId) {
+      return getUnitAt(this.state, x, y, layerId);
     }
-    getElev(x, y) {
-      return getElev(this.state, x, y);
+    getElev(x, y, layerId) {
+      return getElev(this.state, x, y, layerId);
     }
-    getTerrain(x, y) {
-      return getTerrain(this.state, x, y);
+    getTerrain(x, y, layerId) {
+      return getTerrain(this.state, x, y, layerId);
     }
-    getProp(x, y) {
-      return getProp(this.state, x, y);
+    getProp(x, y, layerId) {
+      return getProp(this.state, x, y, layerId);
     }
     getSkillDef(id) {
       return this.skills[id] ?? null;
@@ -3052,15 +3374,39 @@
     }
     return pos === 4 || neg === 4;
   }
-  function paintedScreenToTile(mx, my, size, cfg, rect, getElev2) {
+  function paintedScreenToTile(mx, my, size, cfg, rect, getElev3) {
     for (let sum = (size - 1) * 2; sum >= 0; sum--) {
       for (let x = size - 1; x >= 0; x--) {
         const y = sum - x;
         if (y < 0 || y >= size) continue;
-        const elev = getElev2(x, y);
+        const elev = getElev3(x, y);
         if (elev < 0) continue;
         const quad = paintedTileCorners(x, y, elev, cfg, rect);
         if (pointInQuad(mx, my, quad)) return { x, y };
+      }
+    }
+    return null;
+  }
+  function paintedScreenToLayerTile(mx, my, size, cfg, rect, tiles) {
+    const buckets = /* @__PURE__ */ new Map();
+    for (const t of tiles) {
+      const s = t.x + t.y;
+      let slice = buckets.get(s);
+      if (!slice) {
+        slice = [];
+        buckets.set(s, slice);
+      }
+      slice.push(t);
+    }
+    for (let sum = (size - 1) * 2; sum >= 0; sum--) {
+      const slice = buckets.get(sum);
+      if (!slice) continue;
+      slice.sort((a, b) => b.score - a.score);
+      for (const t of slice) {
+        const quad = paintedTileCorners(t.x, t.y, t.elev, cfg, rect, t.offsetZ);
+        if (pointInQuad(mx, my, quad)) {
+          return t.layerId ? { x: t.x, y: t.y, layerId: t.layerId } : { x: t.x, y: t.y };
+        }
       }
     }
     return null;
@@ -3112,13 +3458,13 @@
       eh
     };
   }
-  function screenToTile(mx, my, size, cam, canvasW, canvasH, getElev2) {
+  function screenToTile(mx, my, size, cam, canvasW, canvasH, getElev3) {
     for (let sum = (size - 1) * 2; sum >= 0; sum--) {
       for (let rx = 0; rx < size; rx++) {
         const ry = sum - rx;
         if (ry < 0 || ry >= size) continue;
         const w = unrotateGrid(rx, ry, size, cam.rotation);
-        const elev = getElev2(w.x, w.y);
+        const elev = getElev3(w.x, w.y);
         if (elev < 0) continue;
         const p = isoProject(w.x, w.y, elev, size, cam, canvasW, canvasH);
         const manhattan = Math.abs(mx - p.sx) / (p.tw / 2) + Math.abs(my - p.sy) / (p.th / 2);
@@ -3271,10 +3617,12 @@
     ensureVisual(engine, u, seed = 0) {
       let v = this.visuals.get(u.id);
       if (!v) {
+        const tile = getUnitTile(engine.state, u);
         v = {
           x: u.x,
           y: u.y,
-          z: Math.max(0, engine.getElev(u.x, u.y)),
+          z: Math.max(0, tile?.elev ?? engine.getElev(u.x, u.y)),
+          offZ: tile?.offsetZ ?? 0,
           pathQueue: [],
           hopT: 0,
           lungeX: 0,
@@ -3291,6 +3639,10 @@
       const cfg = engine.state.stage.paintedBackdrop;
       if (cfg) {
         const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
+        if (hasIndependentLayers(engine.state.stage)) {
+          const tiles = getAllStageTiles(engine.state.stage, engine.state.elevMap);
+          return paintedScreenToLayerTile(mx, my, engine.state.gridSize, cfg, rect, tiles);
+        }
         return paintedScreenToTile(mx, my, engine.state.gridSize, cfg, rect, (x, y) => engine.getElev(x, y));
       }
       return screenToTile(
@@ -3303,13 +3655,19 @@
         (x, y) => engine.getElev(x, y)
       );
     }
-    project(engine, x, y, z) {
+    project(engine, x, y, z, extraOffsetZ) {
       const cfg = engine.state.stage.paintedBackdrop;
       if (cfg) {
         const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
-        return paintedProject(x, y, z, cfg, rect);
+        return paintedProject(x, y, z, cfg, rect, extraOffsetZ === void 0, extraOffsetZ);
       }
       return isoProject(x, y, z, engine.state.gridSize, this.cam, this.width, this.height);
+    }
+    projectRef(engine, ref, fallbackElev = 0) {
+      const tile = getTileAt(engine.state, ref.x, ref.y, ref.layerId);
+      const z = tile ? tile.elev : Math.max(0, fallbackElev);
+      const offZ = engine.state.stage.paintedBackdrop ? tile?.offsetZ ?? 0 : void 0;
+      return this.project(engine, ref.x, ref.y, z, offZ);
     }
     shake(mag = 6, dur = 0.2) {
       this.shakeMag = Math.max(this.shakeMag, mag);
@@ -3335,7 +3693,7 @@
             v.pathQueue = ev.path.slice(1);
             v.hopT = 0;
             const last = ev.path[ev.path.length - 1];
-            const p = this.project(engine, last.x, last.y, Math.max(0, engine.getElev(last.x, last.y)));
+            const p = this.projectRef(engine, last);
             this.spawnSparks(p.sx, p.sy, "#f6e7be", 5, 45);
             break;
           }
@@ -3343,9 +3701,11 @@
             const u = engine.state.units.find((x) => x.id === ev.unitId);
             if (!u) break;
             const v = this.ensureVisual(engine, u);
+            const tile = getTileAt(engine.state, ev.to.x, ev.to.y, ev.to.layerId);
             v.x = ev.to.x;
             v.y = ev.to.y;
-            v.z = Math.max(0, engine.getElev(ev.to.x, ev.to.y));
+            v.z = Math.max(0, tile?.elev ?? engine.getElev(ev.to.x, ev.to.y));
+            v.offZ = tile?.offsetZ ?? 0;
             v.pathQueue = [];
             break;
           }
@@ -3353,13 +3713,8 @@
             const caster = engine.state.units.find((x) => x.id === ev.casterId);
             if (!caster) break;
             const cv = this.ensureVisual(engine, caster);
-            const cp = this.project(engine, caster.x, caster.y, Math.max(0, engine.getElev(caster.x, caster.y)));
-            const tp = this.project(
-              engine,
-              ev.targetCoord.x,
-              ev.targetCoord.y,
-              Math.max(0, engine.getElev(ev.targetCoord.x, ev.targetCoord.y))
-            );
+            const cp = this.projectRef(engine, { x: caster.x, y: caster.y, layerId: caster.layerId });
+            const tp = this.projectRef(engine, ev.targetCoord);
             const d = Math.hypot(tp.sx - cp.sx, tp.sy - cp.sy) || 1;
             cv.lungeX = (tp.sx - cp.sx) / d * 14 * this.cam.zoom;
             cv.lungeY = (tp.sy - cp.sy) / d * 10 * this.cam.zoom;
@@ -3404,8 +3759,7 @@
               const v = this.ensureVisual(engine, u);
               v.flash = 0.22;
             }
-            const e = Math.max(0, engine.getElev(ev.at.x, ev.at.y));
-            const p = this.project(engine, ev.at.x, ev.at.y, e);
+            const p = this.projectRef(engine, ev.at);
             this.pushFloat(
               p.sx,
               p.sy - p.tw * 0.82,
@@ -3429,20 +3783,20 @@
             break;
           }
           case "heal": {
-            const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+            const p = this.projectRef(engine, ev.at);
             this.pushFloat(p.sx, p.sy - p.tw * 0.82, `+${ev.amount}`, "#6ee7b7", 20, 1.1);
             this.spawnSparks(p.sx, p.sy - p.tw * 0.4, "#a7f3d0", 11, 72);
             this.slashes.push({ x: p.sx, y: p.sy, r: p.tw * 0.5, color: "#6ee7b7", life: 0.38, max: 0.38, kind: "ring" });
             break;
           }
           case "shield": {
-            const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+            const p = this.projectRef(engine, ev.at);
             this.pushFloat(p.sx, p.sy - p.tw * 0.78, `+${ev.amount} ESC`, "#7dd3fc", 16, 1);
             this.slashes.push({ x: p.sx, y: p.sy - p.tw * 0.2, r: p.tw * 0.48, color: "#7dd3fc", life: 0.34, max: 0.34, kind: "ring" });
             break;
           }
           case "status": {
-            const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+            const p = this.projectRef(engine, ev.at);
             this.pushFloat(
               p.sx,
               p.sy - p.tw * 0.98,
@@ -3455,7 +3809,7 @@
           }
           case "xp": {
             if (ev.leveledUp) {
-              const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+              const p = this.projectRef(engine, ev.at);
               this.pushFloat(p.sx, p.sy - p.tw * 1.18, `LEVEL UP! Nvl ${ev.newLevel}`, "#fef08a", 17, 1.55, "+1 Ponto de Skill");
               this.spawnSparks(p.sx, p.sy - p.tw * 0.45, "#fef08a", 18, 125);
             }
@@ -3467,19 +3821,19 @@
             const v = this.ensureVisual(engine, u);
             v.pathQueue = [ev.to];
             v.hopT = 0;
-            const p = this.project(engine, ev.to.x, ev.to.y, Math.max(0, engine.getElev(ev.to.x, ev.to.y)));
+            const p = this.projectRef(engine, ev.to);
             this.pushFloat(p.sx, p.sy - p.tw * 0.92, ev.kind === "drop" ? "QUEDA!" : "EMPURRADO!", "#fdba74", 14, 0.9);
             this.spawnSparks(p.sx, p.sy - 8, "#fde68a", 9, 95);
             break;
           }
           case "collision": {
-            const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+            const p = this.projectRef(engine, ev.at);
             this.spawnSparks(p.sx, p.sy - p.tw * 0.3, "#fde047", 16, 150);
             this.shake(8, 0.24);
             break;
           }
           case "barrel-explode": {
-            const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+            const p = this.projectRef(engine, ev.at);
             this.slashes.push({ x: p.sx, y: p.sy - 8, r: p.tw * 1.2, color: "#fb923c", life: 0.45, max: 0.45, kind: "ring" });
             this.spawnSparks(p.sx, p.sy - 14, "#fef08a", 18, 185);
             this.spawnSparks(p.sx, p.sy - 14, "#f97316", 22, 150);
@@ -3490,7 +3844,7 @@
             break;
           }
           case "prop-destroy": {
-            const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+            const p = this.projectRef(engine, ev.at);
             this.spawnSparks(p.sx, p.sy - 14, "#c29258", 11, 105);
             break;
           }
@@ -3501,7 +3855,7 @@
               v.fallT = 1e-3;
               v.pathQueue = [];
             }
-            const p = this.project(engine, ev.at.x, ev.at.y, 0);
+            const p = this.projectRef(engine, ev.at, 0);
             this.pushFloat(p.sx, p.sy - 46, "QUEDA NO ABISMO!", "#fb923c", 22, 1.45);
             this.spawnFeathers(p.sx, p.sy - 18, "#f8f2e4", 18);
             this.shake(13, 0.48);
@@ -4152,7 +4506,7 @@
       }
       ctx.closePath();
     }
-    drawPaintedTileQuad(engine, x, y, elev, fill, stroke, lw = 1.4, inset = 1, extrude3D = false, extraOffsetZ) {
+    drawPaintedTileQuad(engine, x, y, elev, fill, stroke, lw = 1.4, inset = 1, extrude3D = false, extraOffsetZ, skirtColor, hasNeighborAtOrAbove) {
       const cfg = engine.state.stage.paintedBackdrop;
       if (!cfg) return;
       const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
@@ -4176,8 +4530,11 @@
           ctx.fillStyle = col;
           ctx.fill();
         };
-        if (engine.getElev(x, y + 1) < elev) drawSkirt(q[3], q[2], "rgba(220, 195, 130, 0.24)");
-        if (engine.getElev(x + 1, y) < elev) drawSkirt(q[2], q[1], "rgba(54, 62, 82, 0.34)");
+        const checkNeighbor = hasNeighborAtOrAbove ?? ((nx, ny, e) => engine.getElev(nx, ny) >= e);
+        const leftCol = skirtColor ? `rgba(${Math.round(skirtColor[0] * 0.62)}, ${Math.round(skirtColor[1] * 0.62)}, ${Math.round(skirtColor[2] * 0.62)}, 0.28)` : "rgba(220, 195, 130, 0.24)";
+        const rightCol = skirtColor ? `rgba(${Math.round(skirtColor[0] * 0.36)}, ${Math.round(skirtColor[1] * 0.36)}, ${Math.round(skirtColor[2] * 0.36)}, 0.34)` : "rgba(54, 62, 82, 0.34)";
+        if (!checkNeighbor(x, y + 1, elev)) drawSkirt(q[3], q[2], leftCol);
+        if (!checkNeighbor(x + 1, y, elev)) drawSkirt(q[2], q[1], rightCol);
       }
       this.traceRoundedPoly(q, 0.15);
       if (fill) {
@@ -4213,9 +4570,9 @@
       ctx.stroke();
       ctx.restore();
     }
-    drawProp(engine, x, y, elev, prop, time) {
+    drawProp(engine, x, y, elev, prop, time, extraOffsetZ) {
       const ctx = this.ctx;
-      const { sx, sy, tw, th } = this.project(engine, x, y, elev);
+      const { sx, sy, tw, th } = this.project(engine, x, y, elev, extraOffsetZ);
       const img = this.bank.props[prop];
       if (!img || !img.complete || img.naturalWidth === 0) return;
       ctx.save();
@@ -4273,30 +4630,43 @@
       const v = this.ensureVisual(engine, u);
       if (v.pathQueue.length > 0) {
         const next = v.pathQueue[0];
-        const targetZ = Math.max(0, engine.getElev(next.x, next.y));
+        const nextTile = getTileAt(engine.state, next.x, next.y, next.layerId);
+        const targetZ = Math.max(0, nextTile?.elev ?? engine.getElev(next.x, next.y));
+        const targetOffZ = nextTile?.offsetZ ?? 0;
         v.hopT += dt * 6;
         if (v.hopT >= 1) {
           v.x = next.x;
           v.y = next.y;
           v.z = targetZ;
+          v.offZ = targetOffZ;
           v.hopT = 0;
           v.pathQueue.shift();
         } else {
           v.x += (next.x - v.x) * Math.min(1, dt * 15);
           v.y += (next.y - v.y) * Math.min(1, dt * 15);
           v.z += (targetZ - v.z) * Math.min(1, dt * 15);
+          v.offZ += (targetOffZ - v.offZ) * Math.min(1, dt * 15);
         }
       } else if (!u.falling) {
+        const unitTile = getUnitTile(engine.state, u);
+        const tz = Math.max(0, unitTile?.elev ?? engine.getElev(u.x, u.y));
+        const tOffZ = unitTile?.offsetZ ?? 0;
         v.x += (u.x - v.x) * Math.min(1, dt * 15);
         v.y += (u.y - v.y) * Math.min(1, dt * 15);
-        const tz = Math.max(0, engine.getElev(u.x, u.y));
         v.z += (tz - v.z) * Math.min(1, dt * 15);
+        v.offZ += (tOffZ - v.offZ) * Math.min(1, dt * 15);
       }
       v.lungeX *= Math.pow(0.01, dt);
       v.lungeY *= Math.pow(0.01, dt);
       if (v.flash > 0) v.flash = Math.max(0, v.flash - dt);
       const hopArc = v.pathQueue.length > 0 ? Math.sin(v.hopT * Math.PI) * 14 * this.cam.zoom : 0;
-      const p = this.project(engine, v.x, v.y, v.z);
+      const p = this.project(
+        engine,
+        v.x,
+        v.y,
+        v.z,
+        engine.state.stage.paintedBackdrop ? v.offZ : void 0
+      );
       const bobSpeed = u.flying ? 5.2 : 3;
       const bobAmp = u.flying ? 5.2 : 1.6;
       const bob = Math.sin(time * bobSpeed + v.bobSeed) * bobAmp * this.cam.zoom;
@@ -4436,9 +4806,11 @@
     drawKnockbackAndPreview(engine, act, sk, pv, time) {
       const ctx = this.ctx;
       for (const c of pv.affectedTiles) {
-        const e = engine.getElev(c.x, c.y);
-        if (e < 0) continue;
-        const p = this.project(engine, c.x, c.y, e);
+        const tile = getTileAt(engine.state, c.x, c.y, c.layerId);
+        if (!tile) continue;
+        const e = tile.elev;
+        const offZ = engine.state.stage.paintedBackdrop ? tile.offsetZ : void 0;
+        const p = this.project(engine, c.x, c.y, e, offZ);
         const isHeal = sk.kind === "heal" || sk.kind === "buff";
         if (engine.state.stage.paintedBackdrop) {
           this.drawPaintedTileQuad(
@@ -4450,7 +4822,8 @@
             isHeal ? "rgba(187, 247, 208, 0.96)" : "rgba(254, 215, 170, 0.96)",
             2.2 * this.cam.zoom,
             0.9 + Math.sin(time * 8) * 0.025,
-            true
+            false,
+            offZ
           );
         } else {
           this.drawTileHighlight(
@@ -4463,7 +4836,7 @@
             Math.sin(time * 8)
           );
         }
-        if (getProp(engine.state, c.x, c.y) === "barrel-explosive") {
+        if (getProp(engine.state, c.x, c.y, c.layerId) === "barrel-explosive") {
           ctx.save();
           ctx.font = `800 ${Math.round(11 * this.cam.zoom)}px sans-serif`;
           ctx.textAlign = "center";
@@ -4476,10 +4849,10 @@
         }
       }
       for (const kb of pv.knockbacks) {
-        const e1 = Math.max(0, engine.getElev(kb.from.x, kb.from.y));
-        const e2 = kb.destElev < 0 ? Math.max(0, e1 - 1) : kb.destElev;
-        const p1 = this.project(engine, kb.from.x, kb.from.y, e1);
-        const p2 = this.project(engine, kb.to.x, kb.to.y, e2);
+        const fromTile = getTileAt(engine.state, kb.from.x, kb.from.y, kb.from.layerId);
+        const e1 = Math.max(0, fromTile?.elev ?? engine.getElev(kb.from.x, kb.from.y));
+        const p1 = this.project(engine, kb.from.x, kb.from.y, e1, engine.state.stage.paintedBackdrop ? fromTile?.offsetZ ?? 0 : void 0);
+        const p2 = kb.destElev < 0 ? this.project(engine, kb.to.x, kb.to.y, Math.max(0, e1 - 1), engine.state.stage.paintedBackdrop ? 0 : void 0) : this.projectRef(engine, kb.to, kb.destElev);
         const mx = (p1.sx + p2.sx) / 2;
         const my = Math.min(p1.sy, p2.sy) - 34 * this.cam.zoom;
         ctx.save();
@@ -4534,9 +4907,10 @@
         }
         ctx.restore();
       }
-      const targetUnit = getUnitAt(engine.state, pv.affectedTiles[0]?.x ?? -1, pv.affectedTiles[0]?.y ?? -1);
+      const targetRef = pv.affectedTiles[0];
+      const targetUnit = targetRef ? getUnitAt(engine.state, targetRef.x, targetRef.y, targetRef.layerId) : null;
       if (targetUnit && targetUnit.team !== act.team && (pv.facingTag !== "frontal" || pv.elevModPct > 0 || pv.lightBonus)) {
-        const tp = this.project(engine, targetUnit.x, targetUnit.y, Math.max(0, engine.getElev(targetUnit.x, targetUnit.y)));
+        const tp = this.projectRef(engine, { x: targetUnit.x, y: targetUnit.y, layerId: targetUnit.layerId });
         const parts = [];
         if (pv.facingTag === "backstab") parts.push("COSTAS +30%");
         else if (pv.facingTag === "flank") parts.push("FLANCO +15%");
@@ -4647,20 +5021,109 @@
       const activeSkill = input.selectedSkillId ? engine.getActiveSkill(input.selectedSkillId) : null;
       if (input.started && !engine.state.ended && act && act.team === "hero" && !input.busy && !input.autoMode) {
         if (input.mode === "move" && act.pm > 0) {
-          engine.getReachableForActive().forEach((t) => moveSet.add(`${t.x},${t.y}`));
+          engine.getReachableForActive().forEach((t) => moveSet.add(tileKey(t.x, t.y, t.layerId)));
         } else if (input.mode === "skill" && activeSkill) {
-          engine.getSkillTilesForActive(activeSkill.id).forEach((t) => atkSet.add(`${t.x},${t.y}`));
+          engine.getSkillTilesForActive(activeSkill.id).forEach((t) => atkSet.add(tileKey(t.x, t.y, t.layerId)));
         }
       }
       const size = engine.state.gridSize;
       const pulse = Math.sin(time * 4.2);
-      for (let sum = 0; sum <= (size - 1) * 2; sum++) {
-        for (let rx = 0; rx < size; rx++) {
-          const ry = sum - rx;
-          if (ry < 0 || ry >= size) continue;
-          let wx = rx;
-          let wy = ry;
-          if (!paintedCfg) {
+      if (paintedCfg) {
+        const allTiles = getAllStageTiles(engine.state.stage, engine.state.elevMap);
+        const buckets = /* @__PURE__ */ new Map();
+        for (const t of allTiles) {
+          const s = t.x + t.y;
+          let slice = buckets.get(s);
+          if (!slice) {
+            slice = [];
+            buckets.set(s, slice);
+          }
+          slice.push(t);
+        }
+        for (let sum = 0; sum <= (size - 1) * 2; sum++) {
+          const slice = buckets.get(sum);
+          if (slice) {
+            slice.sort((a, b) => a.score - b.score);
+            for (const tile of slice) {
+              const { x: wx, y: wy, elev, offsetZ } = tile;
+              const lid = tile.layerId || void 0;
+              const tk = tileKey(wx, wy, lid);
+              if (moveSet.has(tk)) {
+                this.drawPaintedTileQuad(
+                  engine,
+                  wx,
+                  wy,
+                  elev,
+                  "rgba(56, 152, 248, 0.34)",
+                  "rgba(186, 230, 253, 0.96)",
+                  2.2 * this.cam.zoom,
+                  0.88 + pulse * 0.025,
+                  false,
+                  offsetZ
+                );
+              }
+              if (atkSet.has(tk) && activeSkill) {
+                const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff";
+                const isLeap = activeSkill.kind === "leap";
+                this.drawPaintedTileQuad(
+                  engine,
+                  wx,
+                  wy,
+                  elev,
+                  isHeal ? "rgba(74, 222, 128, 0.32)" : isLeap ? "rgba(56, 189, 248, 0.32)" : "rgba(220, 74, 68, 0.36)",
+                  isHeal ? "rgba(187, 247, 208, 0.96)" : isLeap ? "rgba(186, 230, 253, 0.96)" : "rgba(254, 202, 202, 0.96)",
+                  2.2 * this.cam.zoom,
+                  0.88 + pulse * 0.025,
+                  false,
+                  offsetZ
+                );
+              }
+              if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy && (!input.hoverTile.layerId || input.hoverTile.layerId === lid)) {
+                this.drawPaintedTileQuad(
+                  engine,
+                  wx,
+                  wy,
+                  elev,
+                  "rgba(255, 252, 224, 0.36)",
+                  "#ffffff",
+                  2.4 * this.cam.zoom,
+                  0.92,
+                  false,
+                  offsetZ
+                );
+              }
+            }
+            for (const tile of slice) {
+              const lid = tile.layerId || void 0;
+              const prop = getProp(engine.state, tile.x, tile.y, lid);
+              if (prop) this.drawProp(engine, tile.x, tile.y, tile.elev, prop, time, tile.offsetZ);
+            }
+          }
+          const sliceUnits = [];
+          for (const u of engine.state.units) {
+            if (!u.alive && !u.falling) continue;
+            const v = this.ensureVisual(engine, u);
+            if (v.fallT > 0) {
+              if (sum === (size - 1) * 2) sliceUnits.push({ u, sy: Infinity });
+              continue;
+            }
+            if (Math.round(v.x) + Math.round(v.y) === sum) {
+              const p = this.project(engine, v.x, v.y, v.z, v.offZ);
+              sliceUnits.push({ u, sy: p.sy });
+            }
+          }
+          sliceUnits.sort((a, b) => a.sy - b.sy);
+          for (const entry of sliceUnits) {
+            this.drawUnit(engine, entry.u, time, dt);
+          }
+        }
+      } else {
+        for (let sum = 0; sum <= (size - 1) * 2; sum++) {
+          for (let rx = 0; rx < size; rx++) {
+            const ry = sum - rx;
+            if (ry < 0 || ry >= size) continue;
+            let wx = rx;
+            let wy = ry;
             const m = size - 1;
             switch (this.cam.rotation) {
               case 0:
@@ -4680,83 +5143,13 @@
                 wy = rx;
                 break;
             }
-          }
-          const elev = engine.getElev(wx, wy);
-          if (elev < 0) continue;
-          const k = `${wx},${wy}`;
-          if (paintedCfg) {
-            const stageLayers = engine.state.stage.layers;
-            if (stageLayers && stageLayers.length > 1) {
-              const dz = Math.abs(paintedCfg.dzV || -0.075) || 0.075;
-              const stacked = stageLayers.filter((l) => l.visible !== false && l.tiles[k]).map((l) => {
-                const lt = l.tiles[k];
-                const le = lt.elev ?? l.elev;
-                const lo = (l.offsetZ ?? 0) + (lt.offsetZ ?? 0);
-                return { le, lo, score: le - lo / dz };
-              }).sort((a, b) => a.score - b.score);
-              for (let si = 0; si < stacked.length - 1; si++) {
-                const sub = stacked[si];
-                this.drawPaintedTileQuad(
-                  engine,
-                  wx,
-                  wy,
-                  sub.le,
-                  "rgba(180, 198, 220, 0.12)",
-                  "rgba(255, 246, 206, 0.14)",
-                  0.9,
-                  0.96,
-                  true,
-                  sub.lo
-                );
-              }
-            }
-            this.drawPaintedTileQuad(
-              engine,
-              wx,
-              wy,
-              elev,
-              null,
-              elev === 2 ? "rgba(186, 252, 186, 0.22)" : elev === 1 ? "rgba(186, 234, 255, 0.22)" : "rgba(255, 246, 206, 0.16)",
-              1.1,
-              0.96,
-              true
-            );
-            if (moveSet.has(k)) {
-              this.drawPaintedTileQuad(
-                engine,
-                wx,
-                wy,
-                elev,
-                "rgba(246, 200, 74, 0.34)",
-                "rgba(255, 246, 178, 0.96)",
-                2.2 * this.cam.zoom,
-                0.88 + pulse * 0.025,
-                true
-              );
-            }
-            if (atkSet.has(k) && activeSkill) {
-              const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff";
-              const isLeap = activeSkill.kind === "leap";
-              this.drawPaintedTileQuad(
-                engine,
-                wx,
-                wy,
-                elev,
-                isHeal ? "rgba(74, 222, 128, 0.32)" : isLeap ? "rgba(56, 189, 248, 0.32)" : "rgba(220, 74, 68, 0.36)",
-                isHeal ? "rgba(187, 247, 208, 0.96)" : isLeap ? "rgba(186, 230, 253, 0.96)" : "rgba(254, 202, 202, 0.96)",
-                2.2 * this.cam.zoom,
-                0.88 + pulse * 0.025,
-                true
-              );
-            }
-            if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
-              this.drawPaintedTileQuad(engine, wx, wy, elev, "rgba(255, 252, 224, 0.36)", "#ffffff", 2.4 * this.cam.zoom, 0.92, true);
-            }
-          } else {
+            const elev = engine.getElev(wx, wy);
+            if (elev < 0) continue;
+            const k = `${wx},${wy}`;
             this.drawBlock(engine, wx, wy, elev, time, pal);
             const p = this.project(engine, wx, wy, elev);
             if (moveSet.has(k)) {
-              this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, "rgba(246, 200, 74, 0.34)", "rgba(255, 246, 178, 0.94)", pulse);
+              this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, "rgba(56, 152, 248, 0.34)", "rgba(186, 230, 253, 0.96)", pulse);
             }
             if (atkSet.has(k) && activeSkill) {
               const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff";
@@ -4774,27 +5167,27 @@
             if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
               this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, "rgba(255, 250, 214, 0.38)", "#ffffff", 0.4);
             }
+            const prop = getProp(engine.state, wx, wy);
+            if (prop) this.drawProp(engine, wx, wy, elev, prop, time);
           }
-          const prop = getProp(engine.state, wx, wy);
-          if (prop) this.drawProp(engine, wx, wy, elev, prop, time);
-        }
-        for (const u of engine.state.units) {
-          if (!u.alive && !u.falling) continue;
-          const v = this.ensureVisual(engine, u);
-          if (v.fallT > 0) {
-            if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt);
-            continue;
+          for (const u of engine.state.units) {
+            if (!u.alive && !u.falling) continue;
+            const v = this.ensureVisual(engine, u);
+            if (v.fallT > 0) {
+              if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt);
+              continue;
+            }
+            const r = rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
+            if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt);
           }
-          const r = paintedCfg ? { x: Math.round(v.x), y: Math.round(v.y) } : rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
-          if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt);
         }
       }
       if (input.started && !engine.state.ended && act && act.team === "hero" && !input.busy && !input.autoMode && input.mode === "skill" && activeSkill && input.hoverTile) {
         const pv = engine.preview(activeSkill.id, input.hoverTile);
         if (pv) this.drawKnockbackAndPreview(engine, act, activeSkill, pv, time);
       }
-      if (input.started && input.hoverTile && engine.getElev(input.hoverTile.x, input.hoverTile.y) >= 0 && !input.busy) {
-        const p = this.project(engine, input.hoverTile.x, input.hoverTile.y, engine.getElev(input.hoverTile.x, input.hoverTile.y));
+      if (input.started && input.hoverTile && engine.getElev(input.hoverTile.x, input.hoverTile.y, input.hoverTile.layerId) >= 0 && !input.busy) {
+        const p = this.projectRef(engine, input.hoverTile);
         const cy = p.sy - 12 * this.cam.zoom + Math.sin(time * 6) * 2.5;
         ctx.fillStyle = "#fffdf2";
         ctx.strokeStyle = "#3b2e26";
@@ -5344,15 +5737,12 @@
     updateTileInfo(engine, ui) {
       const tileBadge = el("tileInfo");
       if (ui.hoverTile) {
-        const elev = engine.getElev(ui.hoverTile.x, ui.hoverTile.y);
+        const { x, y, layerId } = ui.hoverTile;
+        const elev = engine.getElev(x, y, layerId);
         if (elev >= 0) {
-          const isBlocked = Boolean(
-            engine.state.stage.blockedTiles?.some(
-              (b) => b.x === ui.hoverTile.x && b.y === ui.hoverTile.y
-            )
-          );
-          const terr = TERRAIN_LABEL[engine.getTerrain(ui.hoverTile.x, ui.hoverTile.y)] ?? "Pedra";
-          const prop = engine.getProp(ui.hoverTile.x, ui.hoverTile.y);
+          const isBlocked = isTileBlocked(engine.state, x, y, layerId);
+          const terr = TERRAIN_LABEL[engine.getTerrain(x, y, layerId)] ?? "Pedra";
+          const prop = engine.getProp(x, y, layerId);
           const propTag = isBlocked ? " \u2022 Bloqueado" : prop === "barrel-explosive" ? " \u2022 Barril Explosivo" : prop === "shrine" ? " \u2022 Santu\xE1rio (+12 HP)" : prop === "crate" ? " \u2022 Caixa Destrut\xEDvel" : "";
           tileBadge.textContent = `${terr} \u2022 Elev ${elev}${propTag}`;
         } else {
@@ -5385,7 +5775,7 @@
       const box = el("targetHud");
       let target = null;
       if (ui.hoverTile) {
-        const u = engine.getUnitAt(ui.hoverTile.x, ui.hoverTile.y);
+        const u = engine.getUnitAt(ui.hoverTile.x, ui.hoverTile.y, ui.hoverTile.layerId);
         if (u && u.team === "enemy") target = u;
       }
       if (!target) target = engine.getBoss();
@@ -5420,17 +5810,24 @@
   async function bootstrap() {
     const canvas = document.getElementById("gameCanvas");
     const sfx = new SoundEngine();
-    const builtInCount = STAGES.length;
     const projectLoad = await loadProjectStages();
-    const seenIds = new Set(STAGES.map((s) => s.id));
-    const mergedExtras = [];
-    for (const st of [...projectLoad.stages, ...loadCustomStages()]) {
-      if (seenIds.has(st.id)) continue;
-      seenIds.add(st.id);
+    const builtInIds = new Set(STAGES.map((s) => s.id));
+    const stageList = STAGES.map((s) => s);
+    const projectIds = /* @__PURE__ */ new Set();
+    for (const st of projectLoad.stages) {
       if (st.layers?.length) syncElevMapFromLayers(st);
-      mergedExtras.push(st);
+      projectIds.add(st.id);
+      const existingIdx = stageList.findIndex((s) => s.id === st.id);
+      if (existingIdx >= 0) stageList[existingIdx] = st;
+      else stageList.push(st);
     }
-    let stageList = [...STAGES, ...mergedExtras];
+    for (const st of loadCustomStages()) {
+      if (projectIds.has(st.id) || builtInIds.has(st.id)) continue;
+      if (stageList.some((s) => s.id === st.id)) continue;
+      if (st.layers?.length) syncElevMapFromLayers(st);
+      stageList.push(st);
+    }
+    let stagesRef = stageList;
     let draftStageId = null;
     const params = new URLSearchParams(window.location.search);
     const wantDraft = params.get("stage") === "draft";
@@ -5439,13 +5836,13 @@
       if (draft) {
         if (draft.layers?.length) syncElevMapFromLayers(draft);
         draftStageId = draft.id;
-        stageList = [...stageList.filter((s) => s.id !== draft.id), draft];
+        stagesRef = [...stagesRef.filter((s) => s.id !== draft.id), draft];
       }
     }
-    let stageIdx = wantDraft && draftStageId ? stageList.findIndex((s) => s.id === draftStageId) : 0;
+    let stageIdx = wantDraft && draftStageId ? stagesRef.findIndex((s) => s.id === draftStageId) : 0;
     if (stageIdx < 0) stageIdx = 0;
     const save = loadSave();
-    const engine = new TacticalEngine(stageList[stageIdx], SKILLS, save);
+    const engine = new TacticalEngine(stagesRef[stageIdx], SKILLS, save);
     const bank = await loadAssetBank();
     const renderer = new HD2DRenderer(canvas, bank);
     renderer.resetVisuals(engine);
@@ -5460,14 +5857,14 @@
       selectedSkillId: null,
       hoverTile: null,
       stageIndex: stageIdx,
-      totalStages: stageList.length,
+      totalStages: stagesRef.length,
       treeOpen: false,
       selectedTreeHero: "h1"
     };
     let aiToken = 0;
     function isCustomIndex(idx) {
-      const st = stageList[idx];
-      return Boolean(st && (idx >= builtInCount || st.id === draftStageId));
+      const st = stagesRef[idx];
+      return Boolean(st && (!builtInIds.has(st.id) || st.id === draftStageId));
     }
     async function preloadStageLayers(stage) {
       const tasks = [];
@@ -5530,18 +5927,18 @@
       if (events.some((e) => e.type === "end")) {
         ui.busy = true;
         window.setTimeout(() => {
-          hud.showEndModal(engine, stageIdx, stageList.length, isCustomIndex(stageIdx));
+          hud.showEndModal(engine, stageIdx, stagesRef.length, isCustomIndex(stageIdx));
         }, 680);
       }
     }
     function refreshStageChips() {
-      ui.totalStages = stageList.length;
+      ui.totalStages = stagesRef.length;
       hud.renderStageChips(
-        stageList.map((s) => s.id === draftStageId ? `Rascunho: ${s.name}` : s.name),
+        stagesRef.map((s) => s.id === draftStageId ? `Rascunho: ${s.name}` : s.name),
         engine.save.completedStages,
-        stageList.map((s) => s.id),
+        stagesRef.map((s) => s.id),
         stageIdx,
-        stageList.map((_, i) => isCustomIndex(i))
+        stagesRef.map((_, i) => isCustomIndex(i))
       );
       hud.updateTitlePointsBadge(engine);
     }
@@ -5604,10 +6001,10 @@
     function startStage(idx, showHud = true) {
       aiToken++;
       sfx.unlock();
-      stageIdx = Math.max(0, Math.min(stageList.length - 1, idx));
-      const stage = stageList[stageIdx];
+      stageIdx = Math.max(0, Math.min(stagesRef.length - 1, idx));
+      const stage = stagesRef[stageIdx];
       ui.stageIndex = stageIdx;
-      ui.totalStages = stageList.length;
+      ui.totalStages = stagesRef.length;
       ui.busy = false;
       ui.autoMode = false;
       ui.mode = "move";
@@ -5649,7 +6046,7 @@
       if (sk.selfCastOnly && sk.kind === "buff") {
         const act = engine.getActive();
         if (act && act.pa >= sk.pa) {
-          applyEvents(engine.castSkill(skillId, { x: act.x, y: act.y }));
+          applyEvents(engine.castSkill(skillId, { x: act.x, y: act.y, layerId: act.layerId }));
           ui.mode = "move";
           ui.selectedSkillId = null;
           ui.showSkills = false;
@@ -5784,14 +6181,15 @@
             return;
           }
           const st = res.stage;
+          if (st.layers?.length) syncElevMapFromLayers(st);
           const report = validateStage(st);
           if (report.errors.length > 0) {
             hud.toast(`Fase com erro: ${report.errors[0]}`, 3800);
             return;
           }
           const saved = upsertCustomStage(st);
-          stageList = [...stageList.filter((s) => s.id !== st.id), st];
-          const newIdx = stageList.findIndex((s) => s.id === st.id);
+          stagesRef = [...stagesRef.filter((s) => s.id !== st.id), st];
+          const newIdx = stagesRef.findIndex((s) => s.id === st.id);
           startStage(newIdx, false);
           hud.toast(
             saved.ok ? `Fase "${st.name}" importada e salva!` : `Fase "${st.name}" carregada (localStorage cheio).`,
@@ -5806,19 +6204,19 @@
         clearCustomStages();
         clearDraftStage();
         draftStageId = null;
-        stageList = [...STAGES];
+        stagesRef = [...STAGES];
         startStage(0, false);
         hud.toast("Fases customizadas e rascunho removidos.", 2400);
       }
     });
     if (wantDraft && draftStageId) {
-      await preloadStageLayers(stageList[stageIdx]);
+      await preloadStageLayers(stagesRef[stageIdx]);
       startStage(stageIdx, true);
-      hud.toast(`Testando rascunho: ${stageList[stageIdx].name}`, 2600);
+      hud.toast(`Testando rascunho: ${stagesRef[stageIdx].name}`, 2600);
     } else {
       refreshStageChips();
       hud.showBattleHUD(false);
-      void preloadStageLayers(stageList[stageIdx]);
+      void preloadStageLayers(stagesRef[stageIdx]);
     }
     let dragging = false;
     let dragMoved = false;
@@ -5858,19 +6256,23 @@
       if (!act || act.team !== "hero") return;
       const tile = renderer.pickTile(engine, e.clientX, e.clientY);
       if (!tile) return;
-      if (ui.mode === "move" && tile.x === act.x && tile.y === act.y) {
+      if (ui.mode === "move" && tile.x === act.x && tile.y === act.y && (!tile.layerId || !act.layerId || tile.layerId === act.layerId)) {
         toggleHeroSkills();
         return;
       }
       if (ui.mode === "move") {
         const reach = engine.getReachableForActive();
-        if (reach.some((r) => r.x === tile.x && r.y === tile.y)) {
+        if (reach.some(
+          (r) => r.x === tile.x && r.y === tile.y && (!tile.layerId || !r.layerId || r.layerId === tile.layerId)
+        )) {
           applyEvents(engine.moveActive(tile));
           hud.update(engine, ui);
         }
       } else if (ui.mode === "skill" && ui.selectedSkillId) {
         const valid = engine.getSkillTilesForActive(ui.selectedSkillId);
-        if (valid.some((t) => t.x === tile.x && t.y === tile.y)) {
+        if (valid.some(
+          (t) => t.x === tile.x && t.y === tile.y && (!tile.layerId || !t.layerId || t.layerId === tile.layerId)
+        )) {
           const events = engine.castSkill(ui.selectedSkillId, tile);
           if (events.length > 0) {
             applyEvents(events);

@@ -5,13 +5,25 @@ import type {
   Direction,
   PropType,
   ResolvedSkill,
+  ResolvedTile,
   SkillPreview,
   StageTheme,
+  TileRef,
   Unit,
   WallDef,
 } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
-import { getBridgeAt, getElev, getProp, getTerrain, getUnitAt, kbVec } from '../core/rules.ts';
+import {
+  getBridgeAt,
+  getElev,
+  getProp,
+  getTerrain,
+  getTileAt,
+  getUnitAt,
+  getUnitTile,
+  kbVec,
+} from '../core/rules.ts';
+import { getAllStageTiles, hasIndependentLayers, tileKey } from '../core/customStages.ts';
 import type { AssetBank, TextureKey } from './assets.ts';
 import {
   type CameraState,
@@ -20,6 +32,7 @@ import {
   getPaintedRect,
   isoProject,
   paintedProject,
+  paintedScreenToLayerTile,
   paintedScreenToTile,
   paintedTileCorners,
   rotateGrid,
@@ -30,7 +43,8 @@ interface UnitVisual {
   x: number;
   y: number;
   z: number;
-  pathQueue: Coord[];
+  offZ: number;
+  pathQueue: TileRef[];
   hopT: number;
   lungeX: number;
   lungeY: number;
@@ -160,7 +174,7 @@ export interface RenderInputState {
   autoMode: boolean;
   mode: 'move' | 'skill';
   selectedSkillId: string | null;
-  hoverTile: Coord | null;
+  hoverTile: TileRef | null;
 }
 
 export class HD2DRenderer {
@@ -264,10 +278,12 @@ export class HD2DRenderer {
   private ensureVisual(engine: TacticalEngine, u: Unit, seed = 0): UnitVisual {
     let v = this.visuals.get(u.id);
     if (!v) {
+      const tile = getUnitTile(engine.state, u);
       v = {
         x: u.x,
         y: u.y,
-        z: Math.max(0, engine.getElev(u.x, u.y)),
+        z: Math.max(0, tile?.elev ?? engine.getElev(u.x, u.y)),
+        offZ: tile?.offsetZ ?? 0,
         pathQueue: [],
         hopT: 0,
         lungeX: 0,
@@ -281,10 +297,14 @@ export class HD2DRenderer {
     return v;
   }
 
-  pickTile(engine: TacticalEngine, mx: number, my: number): Coord | null {
+  pickTile(engine: TacticalEngine, mx: number, my: number): TileRef | null {
     const cfg = engine.state.stage.paintedBackdrop;
     if (cfg) {
       const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
+      if (hasIndependentLayers(engine.state.stage)) {
+        const tiles = getAllStageTiles(engine.state.stage, engine.state.elevMap);
+        return paintedScreenToLayerTile(mx, my, engine.state.gridSize, cfg, rect, tiles);
+      }
       return paintedScreenToTile(mx, my, engine.state.gridSize, cfg, rect, (x, y) => engine.getElev(x, y));
     }
     return screenToTile(
@@ -298,13 +318,20 @@ export class HD2DRenderer {
     );
   }
 
-  private project(engine: TacticalEngine, x: number, y: number, z: number) {
+  private project(engine: TacticalEngine, x: number, y: number, z: number, extraOffsetZ?: number) {
     const cfg = engine.state.stage.paintedBackdrop;
     if (cfg) {
       const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
-      return paintedProject(x, y, z, cfg, rect);
+      return paintedProject(x, y, z, cfg, rect, extraOffsetZ === undefined, extraOffsetZ);
     }
     return isoProject(x, y, z, engine.state.gridSize, this.cam, this.width, this.height);
+  }
+
+  private projectRef(engine: TacticalEngine, ref: TileRef, fallbackElev = 0) {
+    const tile = getTileAt(engine.state, ref.x, ref.y, ref.layerId);
+    const z = tile ? tile.elev : Math.max(0, fallbackElev);
+    const offZ = engine.state.stage.paintedBackdrop ? (tile?.offsetZ ?? 0) : undefined;
+    return this.project(engine, ref.x, ref.y, z, offZ);
   }
 
   shake(mag = 6, dur = 0.2): void {
@@ -333,7 +360,7 @@ export class HD2DRenderer {
           v.pathQueue = ev.path.slice(1);
           v.hopT = 0;
           const last = ev.path[ev.path.length - 1];
-          const p = this.project(engine, last.x, last.y, Math.max(0, engine.getElev(last.x, last.y)));
+          const p = this.projectRef(engine, last);
           this.spawnSparks(p.sx, p.sy, '#f6e7be', 5, 45);
           break;
         }
@@ -341,9 +368,11 @@ export class HD2DRenderer {
           const u = engine.state.units.find((x) => x.id === ev.unitId);
           if (!u) break;
           const v = this.ensureVisual(engine, u);
+          const tile = getTileAt(engine.state, ev.to.x, ev.to.y, ev.to.layerId);
           v.x = ev.to.x;
           v.y = ev.to.y;
-          v.z = Math.max(0, engine.getElev(ev.to.x, ev.to.y));
+          v.z = Math.max(0, tile?.elev ?? engine.getElev(ev.to.x, ev.to.y));
+          v.offZ = tile?.offsetZ ?? 0;
           v.pathQueue = [];
           break;
         }
@@ -351,13 +380,8 @@ export class HD2DRenderer {
           const caster = engine.state.units.find((x) => x.id === ev.casterId);
           if (!caster) break;
           const cv = this.ensureVisual(engine, caster);
-          const cp = this.project(engine, caster.x, caster.y, Math.max(0, engine.getElev(caster.x, caster.y)));
-          const tp = this.project(
-            engine,
-            ev.targetCoord.x,
-            ev.targetCoord.y,
-            Math.max(0, engine.getElev(ev.targetCoord.x, ev.targetCoord.y))
-          );
+          const cp = this.projectRef(engine, { x: caster.x, y: caster.y, layerId: caster.layerId });
+          const tp = this.projectRef(engine, ev.targetCoord);
           const d = Math.hypot(tp.sx - cp.sx, tp.sy - cp.sy) || 1;
           cv.lungeX = ((tp.sx - cp.sx) / d) * 14 * this.cam.zoom;
           cv.lungeY = ((tp.sy - cp.sy) / d) * 10 * this.cam.zoom;
@@ -403,8 +427,7 @@ export class HD2DRenderer {
             const v = this.ensureVisual(engine, u);
             v.flash = 0.22;
           }
-          const e = Math.max(0, engine.getElev(ev.at.x, ev.at.y));
-          const p = this.project(engine, ev.at.x, ev.at.y, e);
+          const p = this.projectRef(engine, ev.at);
           this.pushFloat(
             p.sx,
             p.sy - p.tw * 0.82,
@@ -428,20 +451,20 @@ export class HD2DRenderer {
           break;
         }
         case 'heal': {
-          const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+          const p = this.projectRef(engine, ev.at);
           this.pushFloat(p.sx, p.sy - p.tw * 0.82, `+${ev.amount}`, '#6ee7b7', 20, 1.1);
           this.spawnSparks(p.sx, p.sy - p.tw * 0.4, '#a7f3d0', 11, 72);
           this.slashes.push({ x: p.sx, y: p.sy, r: p.tw * 0.5, color: '#6ee7b7', life: 0.38, max: 0.38, kind: 'ring' });
           break;
         }
         case 'shield': {
-          const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+          const p = this.projectRef(engine, ev.at);
           this.pushFloat(p.sx, p.sy - p.tw * 0.78, `+${ev.amount} ESC`, '#7dd3fc', 16, 1.0);
           this.slashes.push({ x: p.sx, y: p.sy - p.tw * 0.2, r: p.tw * 0.48, color: '#7dd3fc', life: 0.34, max: 0.34, kind: 'ring' });
           break;
         }
         case 'status': {
-          const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+          const p = this.projectRef(engine, ev.at);
           this.pushFloat(
             p.sx,
             p.sy - p.tw * 0.98,
@@ -454,7 +477,7 @@ export class HD2DRenderer {
         }
         case 'xp': {
           if (ev.leveledUp) {
-            const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+            const p = this.projectRef(engine, ev.at);
             this.pushFloat(p.sx, p.sy - p.tw * 1.18, `LEVEL UP! Nvl ${ev.newLevel}`, '#fef08a', 17, 1.55, '+1 Ponto de Skill');
             this.spawnSparks(p.sx, p.sy - p.tw * 0.45, '#fef08a', 18, 125);
           }
@@ -466,19 +489,19 @@ export class HD2DRenderer {
           const v = this.ensureVisual(engine, u);
           v.pathQueue = [ev.to];
           v.hopT = 0;
-          const p = this.project(engine, ev.to.x, ev.to.y, Math.max(0, engine.getElev(ev.to.x, ev.to.y)));
+          const p = this.projectRef(engine, ev.to);
           this.pushFloat(p.sx, p.sy - p.tw * 0.92, ev.kind === 'drop' ? 'QUEDA!' : 'EMPURRADO!', '#fdba74', 14, 0.9);
           this.spawnSparks(p.sx, p.sy - 8, '#fde68a', 9, 95);
           break;
         }
         case 'collision': {
-          const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+          const p = this.projectRef(engine, ev.at);
           this.spawnSparks(p.sx, p.sy - p.tw * 0.3, '#fde047', 16, 150);
           this.shake(8, 0.24);
           break;
         }
         case 'barrel-explode': {
-          const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+          const p = this.projectRef(engine, ev.at);
           this.slashes.push({ x: p.sx, y: p.sy - 8, r: p.tw * 1.2, color: '#fb923c', life: 0.45, max: 0.45, kind: 'ring' });
           this.spawnSparks(p.sx, p.sy - 14, '#fef08a', 18, 185);
           this.spawnSparks(p.sx, p.sy - 14, '#f97316', 22, 150);
@@ -489,7 +512,7 @@ export class HD2DRenderer {
           break;
         }
         case 'prop-destroy': {
-          const p = this.project(engine, ev.at.x, ev.at.y, Math.max(0, engine.getElev(ev.at.x, ev.at.y)));
+          const p = this.projectRef(engine, ev.at);
           this.spawnSparks(p.sx, p.sy - 14, '#c29258', 11, 105);
           break;
         }
@@ -500,7 +523,7 @@ export class HD2DRenderer {
             v.fallT = 0.001;
             v.pathQueue = [];
           }
-          const p = this.project(engine, ev.at.x, ev.at.y, 0);
+          const p = this.projectRef(engine, ev.at, 0);
           this.pushFloat(p.sx, p.sy - 46, 'QUEDA NO ABISMO!', '#fb923c', 22, 1.45);
           this.spawnFeathers(p.sx, p.sy - 18, '#f8f2e4', 18);
           this.shake(13, 0.48);
@@ -1217,7 +1240,9 @@ export class HD2DRenderer {
     lw = 1.4,
     inset = 1.0,
     extrude3D = false,
-    extraOffsetZ?: number
+    extraOffsetZ?: number,
+    skirtColor?: [number, number, number],
+    hasNeighborAtOrAbove?: (nx: number, ny: number, elev: number) => boolean
   ): void {
     const cfg = engine.state.stage.paintedBackdrop;
     if (!cfg) return;
@@ -1246,9 +1271,16 @@ export class HD2DRenderer {
         ctx.fillStyle = col;
         ctx.fill();
       };
+      const checkNeighbor = hasNeighborAtOrAbove ?? ((nx, ny, e) => engine.getElev(nx, ny) >= e);
+      const leftCol = skirtColor
+        ? `rgba(${Math.round(skirtColor[0] * 0.62)}, ${Math.round(skirtColor[1] * 0.62)}, ${Math.round(skirtColor[2] * 0.62)}, 0.28)`
+        : 'rgba(220, 195, 130, 0.24)';
+      const rightCol = skirtColor
+        ? `rgba(${Math.round(skirtColor[0] * 0.36)}, ${Math.round(skirtColor[1] * 0.36)}, ${Math.round(skirtColor[2] * 0.36)}, 0.34)`
+        : 'rgba(54, 62, 82, 0.34)';
       // Front-left edge (q[3] -> q[2]) & front-right edge (q[2] -> q[1])
-      if (engine.getElev(x, y + 1) < elev) drawSkirt(q[3], q[2], 'rgba(220, 195, 130, 0.24)');
-      if (engine.getElev(x + 1, y) < elev) drawSkirt(q[2], q[1], 'rgba(54, 62, 82, 0.34)');
+      if (!checkNeighbor(x, y + 1, elev)) drawSkirt(q[3], q[2], leftCol);
+      if (!checkNeighbor(x + 1, y, elev)) drawSkirt(q[2], q[1], rightCol);
     }
 
     // Subtle rounded border-radius on tiles (Sword of Convallaria style!)
@@ -1288,9 +1320,17 @@ export class HD2DRenderer {
     ctx.restore();
   }
 
-  private drawProp(engine: TacticalEngine, x: number, y: number, elev: number, prop: PropType, time: number): void {
+  private drawProp(
+    engine: TacticalEngine,
+    x: number,
+    y: number,
+    elev: number,
+    prop: PropType,
+    time: number,
+    extraOffsetZ?: number
+  ): void {
     const ctx = this.ctx;
-    const { sx, sy, tw, th } = this.project(engine, x, y, elev);
+    const { sx, sy, tw, th } = this.project(engine, x, y, elev, extraOffsetZ);
     const img = this.bank.props[prop];
     if (!img || !img.complete || img.naturalWidth === 0) return;
 
@@ -1353,24 +1393,31 @@ export class HD2DRenderer {
 
     if (v.pathQueue.length > 0) {
       const next = v.pathQueue[0];
-      const targetZ = Math.max(0, engine.getElev(next.x, next.y));
+      const nextTile = getTileAt(engine.state, next.x, next.y, next.layerId);
+      const targetZ = Math.max(0, nextTile?.elev ?? engine.getElev(next.x, next.y));
+      const targetOffZ = nextTile?.offsetZ ?? 0;
       v.hopT += dt * 6.0;
       if (v.hopT >= 1) {
         v.x = next.x;
         v.y = next.y;
         v.z = targetZ;
+        v.offZ = targetOffZ;
         v.hopT = 0;
         v.pathQueue.shift();
       } else {
         v.x += (next.x - v.x) * Math.min(1, dt * 15);
         v.y += (next.y - v.y) * Math.min(1, dt * 15);
         v.z += (targetZ - v.z) * Math.min(1, dt * 15);
+        v.offZ += (targetOffZ - v.offZ) * Math.min(1, dt * 15);
       }
     } else if (!u.falling) {
+      const unitTile = getUnitTile(engine.state, u);
+      const tz = Math.max(0, unitTile?.elev ?? engine.getElev(u.x, u.y));
+      const tOffZ = unitTile?.offsetZ ?? 0;
       v.x += (u.x - v.x) * Math.min(1, dt * 15);
       v.y += (u.y - v.y) * Math.min(1, dt * 15);
-      const tz = Math.max(0, engine.getElev(u.x, u.y));
       v.z += (tz - v.z) * Math.min(1, dt * 15);
+      v.offZ += (tOffZ - v.offZ) * Math.min(1, dt * 15);
     }
 
     v.lungeX *= Math.pow(0.01, dt);
@@ -1378,7 +1425,13 @@ export class HD2DRenderer {
     if (v.flash > 0) v.flash = Math.max(0, v.flash - dt);
 
     const hopArc = v.pathQueue.length > 0 ? Math.sin(v.hopT * Math.PI) * 14 * this.cam.zoom : 0;
-    const p = this.project(engine, v.x, v.y, v.z);
+    const p = this.project(
+      engine,
+      v.x,
+      v.y,
+      v.z,
+      engine.state.stage.paintedBackdrop ? v.offZ : undefined
+    );
     const bobSpeed = u.flying ? 5.2 : 3.0;
     const bobAmp = u.flying ? 5.2 : 1.6;
     const bob = Math.sin(time * bobSpeed + v.bobSeed) * bobAmp * this.cam.zoom;
@@ -1548,9 +1601,11 @@ export class HD2DRenderer {
     const ctx = this.ctx;
 
     for (const c of pv.affectedTiles) {
-      const e = engine.getElev(c.x, c.y);
-      if (e < 0) continue;
-      const p = this.project(engine, c.x, c.y, e);
+      const tile = getTileAt(engine.state, c.x, c.y, c.layerId);
+      if (!tile) continue;
+      const e = tile.elev;
+      const offZ = engine.state.stage.paintedBackdrop ? tile.offsetZ : undefined;
+      const p = this.project(engine, c.x, c.y, e, offZ);
       const isHeal = sk.kind === 'heal' || sk.kind === 'buff';
       if (engine.state.stage.paintedBackdrop) {
         this.drawPaintedTileQuad(
@@ -1562,7 +1617,8 @@ export class HD2DRenderer {
           isHeal ? 'rgba(187, 247, 208, 0.96)' : 'rgba(254, 215, 170, 0.96)',
           2.2 * this.cam.zoom,
           0.9 + Math.sin(time * 8) * 0.025,
-          true
+          false,
+          offZ
         );
       } else {
         this.drawTileHighlight(
@@ -1575,7 +1631,7 @@ export class HD2DRenderer {
           Math.sin(time * 8)
         );
       }
-      if (getProp(engine.state, c.x, c.y) === 'barrel-explosive') {
+      if (getProp(engine.state, c.x, c.y, c.layerId) === 'barrel-explosive') {
         ctx.save();
         ctx.font = `800 ${Math.round(11 * this.cam.zoom)}px sans-serif`;
         ctx.textAlign = 'center';
@@ -1589,10 +1645,12 @@ export class HD2DRenderer {
     }
 
     for (const kb of pv.knockbacks) {
-      const e1 = Math.max(0, engine.getElev(kb.from.x, kb.from.y));
-      const e2 = kb.destElev < 0 ? Math.max(0, e1 - 1) : kb.destElev;
-      const p1 = this.project(engine, kb.from.x, kb.from.y, e1);
-      const p2 = this.project(engine, kb.to.x, kb.to.y, e2);
+      const fromTile = getTileAt(engine.state, kb.from.x, kb.from.y, kb.from.layerId);
+      const e1 = Math.max(0, fromTile?.elev ?? engine.getElev(kb.from.x, kb.from.y));
+      const p1 = this.project(engine, kb.from.x, kb.from.y, e1, engine.state.stage.paintedBackdrop ? (fromTile?.offsetZ ?? 0) : undefined);
+      const p2 = kb.destElev < 0
+        ? this.project(engine, kb.to.x, kb.to.y, Math.max(0, e1 - 1), engine.state.stage.paintedBackdrop ? 0 : undefined)
+        : this.projectRef(engine, kb.to, kb.destElev);
 
       const mx = (p1.sx + p2.sx) / 2;
       const my = Math.min(p1.sy, p2.sy) - 34 * this.cam.zoom;
@@ -1652,9 +1710,10 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
-    const targetUnit = getUnitAt(engine.state, pv.affectedTiles[0]?.x ?? -1, pv.affectedTiles[0]?.y ?? -1);
+    const targetRef = pv.affectedTiles[0];
+    const targetUnit = targetRef ? getUnitAt(engine.state, targetRef.x, targetRef.y, targetRef.layerId) : null;
     if (targetUnit && targetUnit.team !== act.team && (pv.facingTag !== 'frontal' || pv.elevModPct > 0 || pv.lightBonus)) {
-      const tp = this.project(engine, targetUnit.x, targetUnit.y, Math.max(0, engine.getElev(targetUnit.x, targetUnit.y)));
+      const tp = this.projectRef(engine, { x: targetUnit.x, y: targetUnit.y, layerId: targetUnit.layerId });
       const parts: string[] = [];
       if (pv.facingTag === 'backstab') parts.push('COSTAS +30%');
       else if (pv.facingTag === 'flank') parts.push('FLANCO +15%');
@@ -1780,23 +1839,123 @@ export class HD2DRenderer {
 
     if (input.started && !engine.state.ended && act && act.team === 'hero' && !input.busy && !input.autoMode) {
       if (input.mode === 'move' && act.pm > 0) {
-        engine.getReachableForActive().forEach((t) => moveSet.add(`${t.x},${t.y}`));
+        engine.getReachableForActive().forEach((t) => moveSet.add(tileKey(t.x, t.y, t.layerId)));
       } else if (input.mode === 'skill' && activeSkill) {
-        engine.getSkillTilesForActive(activeSkill.id).forEach((t) => atkSet.add(`${t.x},${t.y}`));
+        engine.getSkillTilesForActive(activeSkill.id).forEach((t) => atkSet.add(tileKey(t.x, t.y, t.layerId)));
       }
     }
 
     const size = engine.state.gridSize;
     const pulse = Math.sin(time * 4.2);
 
-    // 2. Back-to-Front Isometric Diorama (or calibrated 3D overlay grid on painted stage!)
-    for (let sum = 0; sum <= (size - 1) * 2; sum++) {
-      for (let rx = 0; rx < size; rx++) {
-        const ry = sum - rx;
-        if (ry < 0 || ry >= size) continue;
-        let wx = rx;
-        let wy = ry;
-        if (!paintedCfg) {
+    // 2. Back-to-Front Isometric Diorama (or full multi-layer 3D overlay grid on painted stage!)
+    if (paintedCfg) {
+      const allTiles = getAllStageTiles(engine.state.stage, engine.state.elevMap);
+      const buckets = new Map<number, ResolvedTile[]>();
+      for (const t of allTiles) {
+        const s = t.x + t.y;
+        let slice = buckets.get(s);
+        if (!slice) {
+          slice = [];
+          buckets.set(s, slice);
+        }
+        slice.push(t);
+      }
+
+      for (let sum = 0; sum <= (size - 1) * 2; sum++) {
+        const slice = buckets.get(sum);
+        if (slice) {
+          slice.sort((a, b) => a.score - b.score);
+          for (const tile of slice) {
+            const { x: wx, y: wy, elev, offsetZ } = tile;
+            const lid = tile.layerId || undefined;
+            const tk = tileKey(wx, wy, lid);
+
+            if (moveSet.has(tk)) {
+              this.drawPaintedTileQuad(
+                engine,
+                wx,
+                wy,
+                elev,
+                'rgba(56, 152, 248, 0.34)',
+                'rgba(186, 230, 253, 0.96)',
+                2.2 * this.cam.zoom,
+                0.88 + pulse * 0.025,
+                false,
+                offsetZ
+              );
+            }
+            if (atkSet.has(tk) && activeSkill) {
+              const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff';
+              const isLeap = activeSkill.kind === 'leap';
+              this.drawPaintedTileQuad(
+                engine,
+                wx,
+                wy,
+                elev,
+                isHeal ? 'rgba(74, 222, 128, 0.32)' : isLeap ? 'rgba(56, 189, 248, 0.32)' : 'rgba(220, 74, 68, 0.36)',
+                isHeal ? 'rgba(187, 247, 208, 0.96)' : isLeap ? 'rgba(186, 230, 253, 0.96)' : 'rgba(254, 202, 202, 0.96)',
+                2.2 * this.cam.zoom,
+                0.88 + pulse * 0.025,
+                false,
+                offsetZ
+              );
+            }
+            if (
+              input.hoverTile &&
+              input.hoverTile.x === wx &&
+              input.hoverTile.y === wy &&
+              (!input.hoverTile.layerId || input.hoverTile.layerId === lid)
+            ) {
+              this.drawPaintedTileQuad(
+                engine,
+                wx,
+                wy,
+                elev,
+                'rgba(255, 252, 224, 0.36)',
+                '#ffffff',
+                2.4 * this.cam.zoom,
+                0.92,
+                false,
+                offsetZ
+              );
+            }
+          }
+
+          // Props render strictly on their owning layer tile in painter's order
+          for (const tile of slice) {
+            const lid = tile.layerId || undefined;
+            const prop = getProp(engine.state, tile.x, tile.y, lid);
+            if (prop) this.drawProp(engine, tile.x, tile.y, tile.elev, prop, time, tile.offsetZ);
+          }
+        }
+
+        // Sort units within the same diagonal slice by screen Y ascending so closer/lower units render in front
+        const sliceUnits: Array<{ u: Unit; sy: number }> = [];
+        for (const u of engine.state.units) {
+          if (!u.alive && !u.falling) continue;
+          const v = this.ensureVisual(engine, u);
+          if (v.fallT > 0) {
+            if (sum === (size - 1) * 2) sliceUnits.push({ u, sy: Infinity });
+            continue;
+          }
+          if (Math.round(v.x) + Math.round(v.y) === sum) {
+            const p = this.project(engine, v.x, v.y, v.z, v.offZ);
+            sliceUnits.push({ u, sy: p.sy });
+          }
+        }
+        sliceUnits.sort((a, b) => a.sy - b.sy);
+        for (const entry of sliceUnits) {
+          this.drawUnit(engine, entry.u, time, dt);
+        }
+      }
+    } else {
+      for (let sum = 0; sum <= (size - 1) * 2; sum++) {
+        for (let rx = 0; rx < size; rx++) {
+          const ry = sum - rx;
+          if (ry < 0 || ry >= size) continue;
+          let wx = rx;
+          let wy = ry;
           const m = size - 1;
           switch (this.cam.rotation) {
             case 0: wx = rx; wy = ry; break;
@@ -1804,89 +1963,14 @@ export class HD2DRenderer {
             case 2: wx = m - rx; wy = m - ry; break;
             case 3: wx = m - ry; wy = rx; break;
           }
-        }
-        const elev = engine.getElev(wx, wy);
-        if (elev < 0) continue;
+          const elev = engine.getElev(wx, wy);
+          if (elev < 0) continue;
 
-        const k = `${wx},${wy}`;
-        if (paintedCfg) {
-          // If stage has independent overlapping layers, render lower stacked tiles underneath first!
-          const stageLayers = engine.state.stage.layers;
-          if (stageLayers && stageLayers.length > 1) {
-            const dz = Math.abs(paintedCfg.dzV || -0.075) || 0.075;
-            const stacked = stageLayers
-              .filter((l) => l.visible !== false && l.tiles[k])
-              .map((l) => {
-                const lt = l.tiles[k];
-                const le = lt.elev ?? l.elev;
-                const lo = (l.offsetZ ?? 0) + (lt.offsetZ ?? 0);
-                return { le, lo, score: le - lo / dz };
-              })
-              .sort((a, b) => a.score - b.score);
-            for (let si = 0; si < stacked.length - 1; si++) {
-              const sub = stacked[si];
-              this.drawPaintedTileQuad(
-                engine,
-                wx,
-                wy,
-                sub.le,
-                'rgba(180, 198, 220, 0.12)',
-                'rgba(255, 246, 206, 0.14)',
-                0.9,
-                0.96,
-                true,
-                sub.lo
-              );
-            }
-          }
-          // Ultra-clean 3D tactical wireframe + glowing extruded highlight tiles over painted stones!
-          this.drawPaintedTileQuad(
-            engine,
-            wx,
-            wy,
-            elev,
-            null,
-            elev === 2 ? 'rgba(186, 252, 186, 0.22)' : elev === 1 ? 'rgba(186, 234, 255, 0.22)' : 'rgba(255, 246, 206, 0.16)',
-            1.1,
-            0.96,
-            true
-          );
-          if (moveSet.has(k)) {
-            this.drawPaintedTileQuad(
-              engine,
-              wx,
-              wy,
-              elev,
-              'rgba(246, 200, 74, 0.34)',
-              'rgba(255, 246, 178, 0.96)',
-              2.2 * this.cam.zoom,
-              0.88 + pulse * 0.025,
-              true
-            );
-          }
-          if (atkSet.has(k) && activeSkill) {
-            const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff';
-            const isLeap = activeSkill.kind === 'leap';
-            this.drawPaintedTileQuad(
-              engine,
-              wx,
-              wy,
-              elev,
-              isHeal ? 'rgba(74, 222, 128, 0.32)' : isLeap ? 'rgba(56, 189, 248, 0.32)' : 'rgba(220, 74, 68, 0.36)',
-              isHeal ? 'rgba(187, 247, 208, 0.96)' : isLeap ? 'rgba(186, 230, 253, 0.96)' : 'rgba(254, 202, 202, 0.96)',
-              2.2 * this.cam.zoom,
-              0.88 + pulse * 0.025,
-              true
-            );
-          }
-          if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
-            this.drawPaintedTileQuad(engine, wx, wy, elev, 'rgba(255, 252, 224, 0.36)', '#ffffff', 2.4 * this.cam.zoom, 0.92, true);
-          }
-        } else {
+          const k = `${wx},${wy}`;
           this.drawBlock(engine, wx, wy, elev, time, pal);
           const p = this.project(engine, wx, wy, elev);
           if (moveSet.has(k)) {
-            this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(246, 200, 74, 0.34)', 'rgba(255, 246, 178, 0.94)', pulse);
+            this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(56, 152, 248, 0.34)', 'rgba(186, 230, 253, 0.96)', pulse);
           }
           if (atkSet.has(k) && activeSkill) {
             const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff';
@@ -1904,21 +1988,21 @@ export class HD2DRenderer {
           if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
             this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(255, 250, 214, 0.38)', '#ffffff', 0.4);
           }
+
+          const prop = getProp(engine.state, wx, wy);
+          if (prop) this.drawProp(engine, wx, wy, elev, prop, time);
         }
 
-        const prop = getProp(engine.state, wx, wy);
-        if (prop) this.drawProp(engine, wx, wy, elev, prop, time);
-      }
-
-      for (const u of engine.state.units) {
-        if (!u.alive && !u.falling) continue;
-        const v = this.ensureVisual(engine, u);
-        if (v.fallT > 0) {
-          if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt);
-          continue;
+        for (const u of engine.state.units) {
+          if (!u.alive && !u.falling) continue;
+          const v = this.ensureVisual(engine, u);
+          if (v.fallT > 0) {
+            if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt);
+            continue;
+          }
+          const r = rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
+          if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt);
         }
-        const r = paintedCfg ? { x: Math.round(v.x), y: Math.round(v.y) } : rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
-        if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt);
       }
     }
 
@@ -1938,8 +2022,8 @@ export class HD2DRenderer {
       if (pv) this.drawKnockbackAndPreview(engine, act, activeSkill, pv, time);
     }
 
-    if (input.started && input.hoverTile && engine.getElev(input.hoverTile.x, input.hoverTile.y) >= 0 && !input.busy) {
-      const p = this.project(engine, input.hoverTile.x, input.hoverTile.y, engine.getElev(input.hoverTile.x, input.hoverTile.y));
+    if (input.started && input.hoverTile && engine.getElev(input.hoverTile.x, input.hoverTile.y, input.hoverTile.layerId) >= 0 && !input.busy) {
+      const p = this.projectRef(engine, input.hoverTile);
       const cy = p.sy - 12 * this.cam.zoom + Math.sin(time * 6) * 2.5;
       ctx.fillStyle = '#fffdf2';
       ctx.strokeStyle = '#3b2e26';

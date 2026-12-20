@@ -1,18 +1,18 @@
-import type { Coord, GameState, HeroAIRole, ResolvedSkill, SkillDef, Unit } from './types.ts';
+import type { GameState, HeroAIRole, ResolvedSkill, SkillDef, TileRef, Unit } from './types.ts';
 import {
   distM,
-  getElev,
   getReachable,
   getSkillTiles,
   getUnitAt,
+  getUnitElev,
   getUnitSkill,
   previewSkill,
 } from './rules.ts';
 
 export interface AIDecision {
-  moveTo?: Coord;
+  moveTo?: TileRef;
   skill?: ResolvedSkill;
-  targetCoord?: Coord;
+  targetCoord?: TileRef;
 }
 
 interface RoleWeights {
@@ -118,9 +118,9 @@ export function chooseBestAction(
   const role: HeroAIRole = u.team === 'hero' ? (u.aiRole ?? 'tactical') : 'aggressive';
   const w = ROLE_WEIGHTS[role];
 
-  const moveCandidates: Array<Coord | null> = [
+  const moveCandidates: Array<TileRef | null> = [
     null,
-    ...getReachable(state, u).map((n) => ({ x: n.x, y: n.y })),
+    ...getReachable(state, u).map((n) => ({ x: n.x, y: n.y, layerId: n.layerId })),
   ];
 
   const skillList: ResolvedSkill[] = u.skills
@@ -137,12 +137,14 @@ export function chooseBestAction(
   for (const pos of moveCandidates) {
     const oldX = u.x;
     const oldY = u.y;
+    const oldLayerId = u.layerId;
     if (pos) {
       u.x = pos.x;
       u.y = pos.y;
+      u.layerId = pos.layerId;
     }
 
-    const myElev = getElev(state, u.x, u.y);
+    const myElev = getUnitElev(state, u);
     const nearestFoeDist = Math.min(...foes.map((f) => distM(u.x, u.y, f.x, f.y)));
     let distScore = -nearestFoeDist * w.distPull;
     if (w.preferRangeBand && (isRangedUnit || role === 'support')) {
@@ -179,7 +181,7 @@ export function chooseBestAction(
         let score = basePosScore;
 
         if (sk.kind === 'heal') {
-          const ally = getUnitAt(state, tc.x, tc.y);
+          const ally = getUnitAt(state, tc.x, tc.y, tc.layerId);
           if (ally && ally.team === u.team && ally.hp < ally.maxHp * w.healThreshold) {
             const missing = ally.maxHp - ally.hp;
             score += Math.min(missing, sk.heal ?? 0) * w.healMult + (ally.hp < ally.maxHp * 0.5 ? w.healCritBonus : 0);
@@ -188,7 +190,7 @@ export function chooseBestAction(
           }
         } else if (sk.kind === 'buff') {
           const hasAllyTarget = pv.affectedTiles.some((t) => {
-            const a = getUnitAt(state, t.x, t.y);
+            const a = getUnitAt(state, t.x, t.y, t.layerId);
             return a && a.team === u.team && a.id !== u.id;
           });
           const wantShield =
@@ -200,7 +202,7 @@ export function chooseBestAction(
         } else {
           let hitAnyFoe = false;
           for (const tile of pv.affectedTiles) {
-            const occ = getUnitAt(state, tile.x, tile.y);
+            const occ = getUnitAt(state, tile.x, tile.y, tile.layerId);
             if (!occ) continue;
             if (occ.team !== u.team) {
               hitAnyFoe = true;
@@ -238,6 +240,7 @@ export function chooseBestAction(
 
     u.x = oldX;
     u.y = oldY;
+    u.layerId = oldLayerId;
   }
 
   return best;

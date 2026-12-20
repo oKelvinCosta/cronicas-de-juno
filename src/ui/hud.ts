@@ -1,5 +1,6 @@
-import type { Coord, HeroAIRole, ResolvedSkill, Unit } from '../core/types.ts';
+import type { HeroAIRole, ResolvedSkill, TileRef, Unit } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
+import { isTileBlocked } from '../core/rules.ts';
 import { HERO_SKILL_TREES } from '../data/skills.ts';
 import { DEFAULT_HERO_AI_ROLES, MAX_SKILL_LEVEL, xpForNextLevel } from '../core/progression.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
@@ -42,7 +43,7 @@ export interface HudState {
   mode: 'move' | 'skill';
   showSkills: boolean;
   selectedSkillId: string | null;
-  hoverTile: Coord | null;
+  hoverTile: TileRef | null;
   stageIndex: number;
   totalStages: number;
   treeOpen: boolean;
@@ -476,15 +477,12 @@ export class GameHUD {
   updateTileInfo(engine: TacticalEngine, ui: HudState): void {
     const tileBadge = el('tileInfo');
     if (ui.hoverTile) {
-      const elev = engine.getElev(ui.hoverTile.x, ui.hoverTile.y);
+      const { x, y, layerId } = ui.hoverTile;
+      const elev = engine.getElev(x, y, layerId);
       if (elev >= 0) {
-        const isBlocked = Boolean(
-          engine.state.stage.blockedTiles?.some(
-            (b) => b.x === ui.hoverTile!.x && b.y === ui.hoverTile!.y
-          )
-        );
-        const terr = TERRAIN_LABEL[engine.getTerrain(ui.hoverTile.x, ui.hoverTile.y)] ?? 'Pedra';
-        const prop = engine.getProp(ui.hoverTile.x, ui.hoverTile.y);
+        const isBlocked = isTileBlocked(engine.state, x, y, layerId);
+        const terr = TERRAIN_LABEL[engine.getTerrain(x, y, layerId)] ?? 'Pedra';
+        const prop = engine.getProp(x, y, layerId);
         const propTag =
           isBlocked
             ? ' • Bloqueado'
@@ -528,7 +526,7 @@ export class GameHUD {
     const box = el('targetHud');
     let target: Unit | null = null;
     if (ui.hoverTile) {
-      const u = engine.getUnitAt(ui.hoverTile.x, ui.hoverTile.y);
+      const u = engine.getUnitAt(ui.hoverTile.x, ui.hoverTile.y, ui.hoverTile.layerId);
       if (u && u.team === 'enemy') target = u;
     }
     if (!target) target = engine.getBoss();

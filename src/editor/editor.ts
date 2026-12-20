@@ -13,19 +13,27 @@ import {
   cloneStage,
   createBlankStage,
   createLayer,
+  deleteLayerProp,
   downloadStageJson,
   ensureStageLayers,
+  ensureUniqueLayerMesh,
+  getLayerProp,
   getLayerTileElev,
   getLayerTileOffsetZ,
+  getLayerTileScore,
   loadCustomStages,
   loadDraftStage,
   loadSelectedStageRef,
+  parsePropKey,
   parseStageJson,
   reindexLayersAsFloors,
+  resolveStageTile,
   saveDraftStage,
   saveSelectedStageRef,
   serializeStageToTS,
+  setLayerProp,
   syncElevMapFromLayers,
+  tileKey,
   upsertCustomStage,
   validateStage,
 } from '../core/customStages.ts';
@@ -181,6 +189,7 @@ function defaultBackdropForStage(stage: StageDef): void {
   if (!stage.blockedTiles) stage.blockedTiles = [];
   if (!stage.floorNames) stage.floorNames = {};
   ensureStageLayers(stage);
+  ensureUniqueLayerMesh(stage);
   syncElevMapFromLayers(stage);
 }
 
@@ -391,10 +400,12 @@ async function runEditor(): Promise<void> {
   }
 
   function getVisualScore(layer: StageLayerDef, tile: StageLayerTile, layerIdx: number): number {
-    const dz = Math.abs(stage.paintedBackdrop?.dzV ?? -0.075) || 0.075;
-    const effElev = getLayerTileElev(layer, tile);
-    const offZ = getLayerTileOffsetZ(layer, tile);
-    return effElev - offZ / dz + layerIdx * 0.0001;
+    return getLayerTileScore(
+      getLayerTileElev(layer, tile),
+      getLayerTileOffsetZ(layer, tile),
+      stage.paintedBackdrop?.dzV,
+      layerIdx
+    );
   }
 
   function resize(): void {
@@ -831,6 +842,12 @@ async function runEditor(): Promise<void> {
         deleteArmedLayerId = null;
         pushUndo();
         stage.layers = layers.filter((l) => l.id !== layer.id);
+        for (const k of Object.keys(stage.props)) {
+          if (parsePropKey(k)?.layerId === layer.id) delete stage.props[k];
+        }
+        for (const s of stage.spawns) {
+          if (s.layerId === layer.id) s.layerId = undefined;
+        }
         reindexLayersAsFloors(stage);
         if (selectedTile?.layerId === layer.id) selectedTile = null;
         if (activeLayerId === layer.id) activeLayerId = stage.layers[0].id;
@@ -947,9 +964,7 @@ async function runEditor(): Promise<void> {
     el<HTMLInputElement>('inspOffNum').disabled = false;
     el<HTMLInputElement>('inspOffRange').value = String(Math.max(-0.4, Math.min(0.4, v)));
     syncNumInput(el<HTMLInputElement>('inspOffNum'), v, 3);
-    el<HTMLInputElement>('inspBlocked').checked = Boolean(
-      tile.blocked || stage.blockedTiles?.some((b) => b.x === tile.x && b.y === tile.y)
-    );
+    el<HTMLInputElement>('inspBlocked').checked = Boolean(tile.blocked);
     el<HTMLInputElement>('inspBlocked').disabled = false;
   }
 
@@ -957,24 +972,23 @@ async function runEditor(): Promise<void> {
     const box = el('spawnsList');
     box.innerHTML = '';
     for (const s of stage.spawns) {
-      const layerRef = s.layerId ? getLayerById(s.layerId) : undefined;
-      const effZ = layerRef?.tiles[`${s.x},${s.y}`]
-        ? getLayerTileElev(layerRef, layerRef.tiles[`${s.x},${s.y}`])
-        : getElev(s.x, s.y);
+      const resolved = resolveStageTile(stage, s.x, s.y, s.layerId);
+      const effZ = resolved ? resolved.elev : getElev(s.x, s.y);
+      const layerTag = resolved?.layerName ? ` • ${resolved.layerName}` : '';
       const row = document.createElement('div');
       row.className = `spawn-row ${s.team}`;
       row.innerHTML = `
         <img src="./assets/portraits/${s.sprite}.png" alt="${s.name}" />
         <div class="sr-meta">
           <strong>${s.name}${s.isBoss ? ' 👑' : ''}</strong>
-          <span>(${s.x}, ${s.y}) • Z${effZ} • Salto ${s.jump} • ${s.facing}</span>
+          <span>(${s.x}, ${s.y}) • Z${effZ}${layerTag} • Salto ${s.jump} • ${s.facing}</span>
         </div>
         <button type="button" class="sr-del" title="Remover">✕</button>
       `;
       row.onclick = () => {
-        const layers = getLayers();
-        const hit = [...layers].reverse().find((l) => l.tiles[`${s.x},${s.y}`]);
-        if (hit) selectedTile = { layerId: hit.id, x: s.x, y: s.y };
+        if (resolved?.layerId) {
+          selectedTile = { layerId: resolved.layerId, x: s.x, y: s.y };
+        }
         syncSelectedTilePanel();
       };
       (row.querySelector('.sr-del') as HTMLButtonElement).onclick = (e) => {
@@ -1044,6 +1058,7 @@ async function runEditor(): Promise<void> {
       if (layer.locked) { warnLocked(layer.name); return false; }
       if (!layer.tiles[k]) return false;
       delete layer.tiles[k];
+      deleteLayerProp(stage, x, y, layer.id);
       if (selectedTile?.layerId === layer.id && selectedTile.x === x && selectedTile.y === y) {
         selectedTile = null;
       }
@@ -1073,77 +1088,68 @@ async function runEditor(): Promise<void> {
       return true;
     }
 
-    // Terrain tools (ensure tile exists in active layer if empty)
+    // Terrain tools (strictly scoped to this layer's tile mesh!)
     if (tool === 'terr-stone' || tool === 'terr-grass' || tool === 'terr-sand' || tool === 'terr-water') {
       if (layer.locked) { warnLocked(layer.name); return false; }
-      if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
-      stage.waterTiles = stage.waterTiles.filter((t) => t.x !== x || t.y !== y);
-      stage.stoneTiles = (stage.stoneTiles ?? []).filter((t) => t.x !== x || t.y !== y);
-      stage.grassTiles = (stage.grassTiles ?? []).filter((t) => t.x !== x || t.y !== y);
-      stage.sandTiles = (stage.sandTiles ?? []).filter((t) => t.x !== x || t.y !== y);
-      stage.bridges = stage.bridges.filter((t) => t.x !== x || t.y !== y);
-      if (tool === 'terr-water') stage.waterTiles.push({ x, y });
-      if (tool === 'terr-stone') stage.stoneTiles!.push({ x, y });
-      if (tool === 'terr-grass') stage.grassTiles!.push({ x, y });
-      if (tool === 'terr-sand') stage.sandTiles!.push({ x, y });
+      if (!layer.tiles[k]) layer.tiles[k] = { x, y };
+      const t = layer.tiles[k];
+      delete t.bridge;
+      t.terrain = tool === 'terr-water' ? 'water' : tool === 'terr-stone' ? 'stone' : tool === 'terr-grass' ? 'grass' : 'sand';
       return true;
     }
 
     if (tool === 'bridge-wood' || tool === 'bridge-stone') {
       if (layer.locked) { warnLocked(layer.name); return false; }
-      if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
-      stage.bridges = stage.bridges.filter((b) => b.x !== x || b.y !== y);
-      stage.bridges.push({ x, y, axis: 'y', style: tool === 'bridge-wood' ? 'wood' : 'stone' });
+      if (!layer.tiles[k]) layer.tiles[k] = { x, y };
+      layer.tiles[k].bridge = { axis: 'y', style: tool === 'bridge-wood' ? 'wood' : 'stone' };
       return true;
     }
 
     if (tool === 'stair') {
       if (layer.locked) { warnLocked(layer.name); return false; }
-      if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
-      stage.stairs = stage.stairs.filter((s) => s.x !== x || s.y !== y);
-      stage.stairs.push({ x, y, dir: stairDir });
+      if (!layer.tiles[k]) layer.tiles[k] = { x, y };
+      layer.tiles[k].stair = stairDir;
       return true;
     }
 
     if (tool === 'blocked') {
       if (layer.locked) { warnLocked(layer.name); return false; }
-      if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
-      if (!(stage.blockedTiles ?? []).some((b) => b.x === x && b.y === y)) {
-        stage.blockedTiles = [...(stage.blockedTiles ?? []), { x, y }];
-      }
-      if (layer.tiles[k]) layer.tiles[k].blocked = true;
+      if (!layer.tiles[k]) layer.tiles[k] = { x, y };
+      layer.tiles[k].blocked = true;
       return true;
     }
 
     if (tool === 'clear-meta') {
       if (layer.locked) { warnLocked(layer.name); return false; }
-      stage.blockedTiles = (stage.blockedTiles ?? []).filter((b) => b.x !== x || b.y !== y);
-      stage.stairs = stage.stairs.filter((s) => s.x !== x || s.y !== y);
-      stage.bridges = stage.bridges.filter((b) => b.x !== x || b.y !== y);
-      stage.waterTiles = stage.waterTiles.filter((w) => w.x !== x || w.y !== y);
-      if (layer.tiles[k]) delete layer.tiles[k].blocked;
+      const t = layer.tiles[k];
+      if (!t) return false;
+      t.blocked = false;
+      delete t.terrain;
+      delete t.bridge;
+      delete t.stair;
       return true;
     }
 
     if (tool.startsWith('prop-')) {
-      if (layer.locked && entPlacementMode === 'active-layer') { warnLocked(layer.name); return false; }
-      if (tool === 'prop-erase') delete stage.props[k];
-      else {
-        if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
-        stage.props[k] = tool.replace('prop-', '') as PropType;
+      if (layer.locked) { warnLocked(layer.name); return false; }
+      if (tool === 'prop-erase') {
+        return deleteLayerProp(stage, x, y, layer.id);
       }
+      if (!layer.tiles[k]) layer.tiles[k] = { x, y };
+      setLayerProp(stage, x, y, layer.id, tool.replace('prop-', '') as PropType);
       return true;
     }
 
     if (tool === 'spawn-erase') {
-      stage.spawns = stage.spawns.filter((s) => s.x !== x || s.y !== y);
+      const before = stage.spawns.length;
+      stage.spawns = stage.spawns.filter((s) => !spawnOccupiesLayerTile(s, x, y, layer.id));
       syncSpawnsList();
-      return true;
+      return stage.spawns.length !== before;
     }
 
     if (tool.startsWith('spawn-')) {
-      if (layer.locked && entPlacementMode === 'active-layer') { warnLocked(layer.name); return false; }
-      if (!layer.tiles[k] && getElev(x, y) < 0) layer.tiles[k] = { x, y };
+      if (layer.locked) { warnLocked(layer.name); return false; }
+      if (!layer.tiles[k]) layer.tiles[k] = { x, y };
       placeSpawn(tool, x, y, layer.id);
       syncSpawnsList();
       return true;
@@ -1200,10 +1206,14 @@ async function runEditor(): Promise<void> {
     }
     const isEntTool = tool.startsWith('prop-') || tool.startsWith('spawn-');
     let targetLayerId: string | undefined;
-    if (isEntTool && px !== undefined && py !== undefined) {
-      const picked = pickEditorRef(px, py);
-      targetLayerId = picked.ref?.layerId ?? getActiveLayer().id;
-      if (picked.ref) { cx = picked.ref.x; cy = picked.ref.y; }
+    if (isEntTool) {
+      if (entPlacementMode === 'active-layer') {
+        targetLayerId = getActiveLayer().id;
+      } else if (px !== undefined && py !== undefined) {
+        const picked = pickEditorRef(px, py);
+        targetLayerId = picked.ref?.layerId ?? getActiveLayer().id;
+        if (picked.ref) { cx = picked.ref.x; cy = picked.ref.y; }
+      }
     }
     const usesBrush =
       tool === 'tile-add' ||
@@ -1233,6 +1243,13 @@ async function runEditor(): Promise<void> {
     }
   }
 
+  function spawnOccupiesLayerTile(s: StageUnitSpawn, x: number, y: number, layerId?: string): boolean {
+    if (s.x !== x || s.y !== y) return false;
+    if (!layerId) return true;
+    const resolved = resolveStageTile(stage, s.x, s.y, s.layerId)?.layerId ?? s.layerId;
+    return resolved === layerId;
+  }
+
   function placeSpawn(toolId: string, x: number, y: number, layerId?: string): void {
     const heroDefs: Record<string, StageUnitSpawn> = {
       'spawn-h1': {
@@ -1255,7 +1272,9 @@ async function runEditor(): Promise<void> {
       },
     };
     if (heroDefs[toolId]) {
-      stage.spawns = stage.spawns.filter((s) => s.id !== heroDefs[toolId].id && !(s.x === x && s.y === y));
+      stage.spawns = stage.spawns.filter(
+        (s) => s.id !== heroDefs[toolId].id && !spawnOccupiesLayerTile(s, x, y, layerId)
+      );
       stage.spawns.push(heroDefs[toolId]);
       return;
     }
@@ -1268,7 +1287,7 @@ async function runEditor(): Promise<void> {
     };
     const e = enemyMap[toolId];
     if (!e) return;
-    stage.spawns = stage.spawns.filter((s) => !(s.x === x && s.y === y));
+    stage.spawns = stage.spawns.filter((s) => !spawnOccupiesLayerTile(s, x, y, layerId));
     let n = 1;
     while (stage.spawns.some((s) => s.id === `e${n}`)) n++;
     stage.spawns.push({
@@ -1306,8 +1325,10 @@ async function runEditor(): Promise<void> {
 
     const nextProps: Record<string, PropType> = {};
     for (const [k, v] of Object.entries(stage.props)) {
-      const [px, py] = k.split(',').map(Number);
-      if (px >= 0 && py >= 0 && px < size && py < size) nextProps[k] = v;
+      const parsed = parsePropKey(k);
+      if (parsed && parsed.x >= 0 && parsed.y >= 0 && parsed.x < size && parsed.y < size) {
+        nextProps[k] = v;
+      }
     }
     stage.props = nextProps;
     syncElevMapFromLayers(stage);
@@ -1452,8 +1473,12 @@ async function runEditor(): Promise<void> {
           const isLocked = Boolean(layer.locked);
           const isDimmed = activeTab === 'tiles' && view.dimInactive && layer.id !== active.id && !view.soloFloor;
           const opMult = isDimmed ? 0.36 : 1.0;
-          const isBlocked = Boolean(tile.blocked || blockedSet.has(k));
+          const isBlocked = tile.blocked === true;
           const isSelected = selectedTile?.layerId === layer.id && selectedTile.x === x && selectedTile.y === y;
+          const tileTerr = tile.terrain;
+          const isWater = tileTerr === 'water';
+          const isBridge = Boolean(tile.bridge);
+          const isStair = Boolean(tile.stair);
 
           // 3D side skirts
           if (view.skirts3D && (elev > 0 || Math.abs(offZ) > 0.01)) {
@@ -1476,12 +1501,12 @@ async function runEditor(): Promise<void> {
             let fillA = 0.32 * view.gridOpacity * opMult;
             let r = rgb[0], g = rgb[1], b = rgb[2];
             if (activeTab === 'terrain') {
-              if (stoneSet.has(k)) { r = 203; g = 213; b = 225; fillA = 0.42 * view.gridOpacity; }
-              if (grassSet.has(k)) { r = 132; g = 204; b = 22; fillA = 0.42 * view.gridOpacity; }
-              if (sandSet.has(k)) { r = 234; g = 197; b = 132; fillA = 0.42 * view.gridOpacity; }
+              if (tileTerr === 'stone') { r = 203; g = 213; b = 225; fillA = 0.42 * view.gridOpacity; }
+              if (tileTerr === 'grass') { r = 132; g = 204; b = 22; fillA = 0.42 * view.gridOpacity; }
+              if (tileTerr === 'sand') { r = 234; g = 197; b = 132; fillA = 0.42 * view.gridOpacity; }
             }
-            if (waterSet.has(k) && !bridgeSet.has(k)) { r = 56; g = 189; b = 248; fillA = 0.44 * view.gridOpacity * opMult; }
-            if (bridgeSet.has(k)) { r = 217; g = 152; b = 78; fillA = 0.44 * view.gridOpacity * opMult; }
+            if (isWater && !isBridge) { r = 56; g = 189; b = 248; fillA = 0.44 * view.gridOpacity * opMult; }
+            if (isBridge) { r = 217; g = 152; b = 78; fillA = 0.44 * view.gridOpacity * opMult; }
             if (isBlocked) { r = 239; g = 68; b = 68; fillA = 0.48 * view.gridOpacity * opMult; }
             ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${fillA})`;
             ctx.fill();
@@ -1525,7 +1550,7 @@ async function runEditor(): Promise<void> {
               ? `🔒${elev}`
               : isBlocked
               ? 'BLK'
-              : stage.stairs.some((st) => st.x === x && st.y === y)
+              : isStair
               ? `↕${elev}`
               : Math.abs(tile.offsetZ ?? 0) > 0.0005 || tile.elev !== undefined
               ? `${elev}*`
@@ -1538,39 +1563,51 @@ async function runEditor(): Promise<void> {
         }
       }
 
-      // Draw props & units on the top synthesized surface of this diagonal slice
+      // Draw props & units strictly on their owning layer tile in painter's order
       if (view.showEntities) {
-        for (let x = 0; x < size; x++) {
-          const y = sum - x;
-          if (y < 0 || y >= size) continue;
-          const k = `${x},${y}`;
-          const prop = stage.props[k];
-          if (prop && bank.props[prop]) {
-            const topE = getElev(x, y);
-            if (topE >= 0) {
-              const pImg = bank.props[prop];
-              const c = paintedProject(x, y, topE, cfg, rect, true);
-              const s = c.tw * (prop === 'pillar' ? 1.0 : prop === 'pillar-broken' ? 0.9 : 0.72);
-              ctx.drawImage(pImg, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.14, s, s);
-            }
+        if (slice) {
+          for (const item of slice) {
+            const { layer, tile } = item;
+            const propMatch = getLayerProp(stage.props, stage, tile.x, tile.y, layer.id);
+            if (!propMatch || !bank.props[propMatch.prop]) continue;
+            const elev = getLayerTileElev(layer, tile);
+            const offZ = getLayerTileOffsetZ(layer, tile);
+            const pImg = bank.props[propMatch.prop];
+            const c = paintedProject(tile.x, tile.y, elev, cfg, rect, false, offZ);
+            const s = c.tw * (propMatch.prop === 'pillar' ? 1.0 : propMatch.prop === 'pillar-broken' ? 0.9 : 0.72);
+            const isDimmed = activeTab === 'tiles' && view.dimInactive && layer.id !== active.id && !view.soloFloor;
+            ctx.save();
+            if (isDimmed) ctx.globalAlpha = 0.42;
+            ctx.drawImage(pImg, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.14, s, s);
+            ctx.restore();
           }
         }
 
+        const sliceSpawns: Array<{ u: StageUnitSpawn; c: ReturnType<typeof paintedProject>; layer?: StageLayerDef }> = [];
         for (const u of stage.spawns) {
           if (u.x + u.y !== sum) continue;
-          const uLayer = u.layerId ? getLayerById(u.layerId) : undefined;
-          const uTile = uLayer?.tiles[`${u.x},${u.y}`];
-          const c = uLayer && uTile
-            ? paintedProject(u.x, u.y, getLayerTileElev(uLayer, uTile), cfg, rect, false, getLayerTileOffsetZ(uLayer, uTile))
+          const resolved = resolveStageTile(stage, u.x, u.y, u.layerId);
+          const uLayer = resolved?.layerId ? getLayerById(resolved.layerId) : undefined;
+          if (uLayer && !isLayerVisible(uLayer)) continue;
+          const c = resolved
+            ? paintedProject(u.x, u.y, resolved.elev, cfg, rect, false, resolved.offsetZ)
             : paintedProject(u.x, u.y, Math.max(0, getElev(u.x, u.y)), cfg, rect, true);
+          sliceSpawns.push({ u, c, layer: uLayer });
+        }
+        sliceSpawns.sort((a, b) => a.c.sy - b.c.sy);
+        for (const { u, c, layer: uLayer } of sliceSpawns) {
           const spr = bank.sprites[u.sprite];
           if (!spr) continue;
           const s = c.tw * (u.isBoss ? 1.15 : u.flying ? 1.06 : 0.95);
+          const isDimmed = uLayer && activeTab === 'tiles' && view.dimInactive && uLayer.id !== active.id && !view.soloFloor;
+          ctx.save();
+          if (isDimmed) ctx.globalAlpha = 0.42;
           ctx.fillStyle = 'rgba(16, 22, 36, 0.32)';
           ctx.beginPath();
           ctx.ellipse(c.sx, c.sy + 2, c.tw * 0.25, c.th * 0.2, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.drawImage(spr, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.12 - (u.flying ? 8 * cam.zoom : 0), s, s);
+          ctx.restore();
         }
       }
     }
@@ -2063,6 +2100,7 @@ async function runEditor(): Promise<void> {
     if (layer.locked) { warnLocked(layer.name); return; }
     pushUndo();
     delete layer.tiles[`${selectedTile.x},${selectedTile.y}`];
+    deleteLayerProp(stage, selectedTile.x, selectedTile.y, layer.id);
     selectedTile = null;
     syncElevMapFromLayers(stage);
     renderLayersPanel(); syncSelectedTilePanel(); updateValidationBar(); autoSave();
@@ -2076,8 +2114,7 @@ async function runEditor(): Promise<void> {
     const chk = (e.target as HTMLInputElement).checked;
     pushUndo();
     tile.blocked = chk;
-    stage.blockedTiles = (stage.blockedTiles ?? []).filter((b) => b.x !== tile.x || b.y !== tile.y);
-    if (chk) stage.blockedTiles.push({ x: tile.x, y: tile.y });
+    syncElevMapFromLayers(stage);
     updateValidationBar(); autoSave();
   };
 
@@ -2105,7 +2142,12 @@ async function runEditor(): Promise<void> {
   el('clearAllTilesBtn').onclick = () => {
     pushUndo();
     for (const l of getLayers()) {
-      if (!l.locked) l.tiles = {};
+      if (!l.locked) {
+        l.tiles = {};
+        for (const k of Object.keys(stage.props)) {
+          if (parsePropKey(k)?.layerId === l.id) delete stage.props[k];
+        }
+      }
     }
     selectedTile = null;
     syncElevMapFromLayers(stage);
@@ -2183,6 +2225,9 @@ async function runEditor(): Promise<void> {
     pushUndo();
     const count = Object.keys(active.tiles).length;
     active.tiles = {};
+    for (const k of Object.keys(stage.props)) {
+      if (parsePropKey(k)?.layerId === active.id) delete stage.props[k];
+    }
     if (selectedTile?.layerId === active.id) selectedTile = null;
     syncElevMapFromLayers(stage);
     syncFormsFromStage(); autoSave();
@@ -2247,7 +2292,7 @@ async function runEditor(): Promise<void> {
     }
     if (tool !== 'tile-select') pushUndo();
     painting = tool !== 'tile-fill' && tool !== 'tile-select';
-    lastPaintedKey = `${picked.coord.x},${picked.coord.y}`;
+    lastPaintedKey = tileKey(picked.coord.x, picked.coord.y, picked.ref?.layerId ?? getActiveLayer().id);
     applyToolAt(picked.coord.x, picked.coord.y, pt.x, pt.y);
   });
 
@@ -2289,7 +2334,7 @@ async function runEditor(): Promise<void> {
     }
 
     if (painting && hoverTile && !tool.startsWith('spawn-') && tool !== 'elev-up' && tool !== 'elev-down') {
-      const k = `${hoverTile.x},${hoverTile.y}`;
+      const k = tileKey(hoverTile.x, hoverTile.y, hoverRef?.layerId ?? getActiveLayer().id);
       if (k !== lastPaintedKey) {
         lastPaintedKey = k;
         applyToolAt(hoverTile.x, hoverTile.y, pt.x, pt.y);

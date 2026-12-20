@@ -23,17 +23,27 @@ async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
   const sfx = new SoundEngine();
 
-  const builtInCount = STAGES.length;
   const projectLoad = await loadProjectStages();
-  const seenIds = new Set<string>(STAGES.map((s) => s.id));
-  const mergedExtras: StageDef[] = [];
-  for (const st of [...projectLoad.stages, ...loadCustomStages()]) {
-    if (seenIds.has(st.id)) continue;
-    seenIds.add(st.id);
+  const builtInIds = new Set<string>(STAGES.map((s) => s.id));
+  const stageList: StageDef[] = STAGES.map((s) => s);
+  const projectIds = new Set<string>();
+
+  // Project stages saved in assets/stages/*.json override built-in stages with the same id
+  // so edits saved via the Editor show up immediately in index.html too.
+  for (const st of projectLoad.stages) {
     if (st.layers?.length) syncElevMapFromLayers(st);
-    mergedExtras.push(st);
+    projectIds.add(st.id);
+    const existingIdx = stageList.findIndex((s) => s.id === st.id);
+    if (existingIdx >= 0) stageList[existingIdx] = st;
+    else stageList.push(st);
   }
-  let stageList: StageDef[] = [...STAGES, ...mergedExtras];
+  for (const st of loadCustomStages()) {
+    if (projectIds.has(st.id) || builtInIds.has(st.id)) continue;
+    if (stageList.some((s) => s.id === st.id)) continue;
+    if (st.layers?.length) syncElevMapFromLayers(st);
+    stageList.push(st);
+  }
+  let stagesRef: StageDef[] = stageList;
   let draftStageId: string | null = null;
 
   const params = new URLSearchParams(window.location.search);
@@ -43,15 +53,15 @@ async function bootstrap(): Promise<void> {
     if (draft) {
       if (draft.layers?.length) syncElevMapFromLayers(draft);
       draftStageId = draft.id;
-      stageList = [...stageList.filter((s) => s.id !== draft.id), draft];
+      stagesRef = [...stagesRef.filter((s) => s.id !== draft.id), draft];
     }
   }
 
-  let stageIdx = wantDraft && draftStageId ? stageList.findIndex((s) => s.id === draftStageId) : 0;
+  let stageIdx = wantDraft && draftStageId ? stagesRef.findIndex((s) => s.id === draftStageId) : 0;
   if (stageIdx < 0) stageIdx = 0;
 
   const save = loadSave();
-  const engine = new TacticalEngine(stageList[stageIdx], SKILLS, save);
+  const engine = new TacticalEngine(stagesRef[stageIdx], SKILLS, save);
   const bank = await loadAssetBank();
   const renderer = new HD2DRenderer(canvas, bank);
   renderer.resetVisuals(engine);
@@ -67,7 +77,7 @@ async function bootstrap(): Promise<void> {
     selectedSkillId: null,
     hoverTile: null,
     stageIndex: stageIdx,
-    totalStages: stageList.length,
+    totalStages: stagesRef.length,
     treeOpen: false,
     selectedTreeHero: 'h1',
   };
@@ -75,8 +85,8 @@ async function bootstrap(): Promise<void> {
   let aiToken = 0;
 
   function isCustomIndex(idx: number): boolean {
-    const st = stageList[idx];
-    return Boolean(st && (idx >= builtInCount || st.id === draftStageId));
+    const st = stagesRef[idx];
+    return Boolean(st && (!builtInIds.has(st.id) || st.id === draftStageId));
   }
 
   async function preloadStageLayers(stage: StageDef): Promise<void> {
@@ -126,19 +136,19 @@ async function bootstrap(): Promise<void> {
     if (events.some((e) => e.type === 'end')) {
       ui.busy = true;
       window.setTimeout(() => {
-        hud.showEndModal(engine, stageIdx, stageList.length, isCustomIndex(stageIdx));
+        hud.showEndModal(engine, stageIdx, stagesRef.length, isCustomIndex(stageIdx));
       }, 680);
     }
   }
 
   function refreshStageChips(): void {
-    ui.totalStages = stageList.length;
+    ui.totalStages = stagesRef.length;
     hud.renderStageChips(
-      stageList.map((s) => (s.id === draftStageId ? `Rascunho: ${s.name}` : s.name)),
+      stagesRef.map((s) => (s.id === draftStageId ? `Rascunho: ${s.name}` : s.name)),
       engine.save.completedStages,
-      stageList.map((s) => s.id),
+      stagesRef.map((s) => s.id),
       stageIdx,
-      stageList.map((_, i) => isCustomIndex(i))
+      stagesRef.map((_, i) => isCustomIndex(i))
     );
     hud.updateTitlePointsBadge(engine);
   }
@@ -207,10 +217,10 @@ async function bootstrap(): Promise<void> {
   function startStage(idx: number, showHud = true): void {
     aiToken++;
     sfx.unlock();
-    stageIdx = Math.max(0, Math.min(stageList.length - 1, idx));
-    const stage = stageList[stageIdx];
+    stageIdx = Math.max(0, Math.min(stagesRef.length - 1, idx));
+    const stage = stagesRef[stageIdx];
     ui.stageIndex = stageIdx;
-    ui.totalStages = stageList.length;
+    ui.totalStages = stagesRef.length;
     ui.busy = false;
     ui.autoMode = false;
     ui.mode = 'move';
@@ -255,7 +265,7 @@ async function bootstrap(): Promise<void> {
     if (sk.selfCastOnly && sk.kind === 'buff') {
       const act = engine.getActive();
       if (act && act.pa >= sk.pa) {
-        applyEvents(engine.castSkill(skillId, { x: act.x, y: act.y }));
+        applyEvents(engine.castSkill(skillId, { x: act.x, y: act.y, layerId: act.layerId }));
         ui.mode = 'move';
         ui.selectedSkillId = null;
         ui.showSkills = false;
@@ -393,14 +403,15 @@ async function bootstrap(): Promise<void> {
           return;
         }
         const st = res.stage;
+        if (st.layers?.length) syncElevMapFromLayers(st);
         const report = validateStage(st);
         if (report.errors.length > 0) {
           hud.toast(`Fase com erro: ${report.errors[0]}`, 3800);
           return;
         }
         const saved = upsertCustomStage(st);
-        stageList = [...stageList.filter((s) => s.id !== st.id), st];
-        const newIdx = stageList.findIndex((s) => s.id === st.id);
+        stagesRef = [...stagesRef.filter((s) => s.id !== st.id), st];
+        const newIdx = stagesRef.findIndex((s) => s.id === st.id);
         startStage(newIdx, false);
         hud.toast(
           saved.ok
@@ -417,20 +428,20 @@ async function bootstrap(): Promise<void> {
       clearCustomStages();
       clearDraftStage();
       draftStageId = null;
-      stageList = [...STAGES];
+      stagesRef = [...STAGES];
       startStage(0, false);
       hud.toast('Fases customizadas e rascunho removidos.', 2400);
     },
   });
 
   if (wantDraft && draftStageId) {
-    await preloadStageLayers(stageList[stageIdx]);
+    await preloadStageLayers(stagesRef[stageIdx]);
     startStage(stageIdx, true);
-    hud.toast(`Testando rascunho: ${stageList[stageIdx].name}`, 2600);
+    hud.toast(`Testando rascunho: ${stagesRef[stageIdx].name}`, 2600);
   } else {
     refreshStageChips();
     hud.showBattleHUD(false);
-    void preloadStageLayers(stageList[stageIdx]);
+    void preloadStageLayers(stagesRef[stageIdx]);
   }
 
   // Input handling
@@ -477,20 +488,33 @@ async function bootstrap(): Promise<void> {
     if (!tile) return;
 
     // Intuitive: clicking the active hero opens/closes skill menu even without moving!
-    if (ui.mode === 'move' && tile.x === act.x && tile.y === act.y) {
+    if (
+      ui.mode === 'move' &&
+      tile.x === act.x &&
+      tile.y === act.y &&
+      (!tile.layerId || !act.layerId || tile.layerId === act.layerId)
+    ) {
       toggleHeroSkills();
       return;
     }
 
     if (ui.mode === 'move') {
       const reach = engine.getReachableForActive();
-      if (reach.some((r) => r.x === tile.x && r.y === tile.y)) {
+      if (
+        reach.some(
+          (r) => r.x === tile.x && r.y === tile.y && (!tile.layerId || !r.layerId || r.layerId === tile.layerId)
+        )
+      ) {
         applyEvents(engine.moveActive(tile));
         hud.update(engine, ui);
       }
     } else if (ui.mode === 'skill' && ui.selectedSkillId) {
       const valid = engine.getSkillTilesForActive(ui.selectedSkillId);
-      if (valid.some((t) => t.x === tile.x && t.y === tile.y)) {
+      if (
+        valid.some(
+          (t) => t.x === tile.x && t.y === tile.y && (!tile.layerId || !t.layerId || t.layerId === tile.layerId)
+        )
+      ) {
         const events = engine.castSkill(ui.selectedSkillId, tile);
         if (events.length > 0) {
           applyEvents(events);

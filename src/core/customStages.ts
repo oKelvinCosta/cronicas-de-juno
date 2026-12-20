@@ -1,8 +1,28 @@
-import type { Coord, StageDef, StageLayerDef, StageLayerTile } from './types.ts';
+import type { Coord, PropType, ResolvedTile, StageDef, StageLayerDef, StageLayerTile } from './types.ts';
 
 export const DRAFT_STAGE_KEY = 'cronicas-de-juno-editor-draft-v1';
 export const CUSTOM_STAGES_KEY = 'cronicas-de-juno-custom-stages-v1';
 export const SELECTED_STAGE_KEY = 'cronicas-de-juno-editor-selected-v1';
+
+export function hasIndependentLayers(stage: StageDef): boolean {
+  return Array.isArray(stage.layers) && stage.layers.length > 0;
+}
+
+export function tileKey(x: number, y: number, layerId?: string): string {
+  return layerId ? `${layerId}:${x},${y}` : `${x},${y}`;
+}
+
+/** Parses either a scoped prop key ("layerId:x,y") or a legacy key ("x,y"). */
+export function parsePropKey(key: string): { layerId?: string; x: number; y: number } | null {
+  const colonIdx = key.lastIndexOf(':');
+  const coordPart = colonIdx >= 0 ? key.slice(colonIdx + 1) : key;
+  const parts = coordPart.split(',');
+  if (parts.length !== 2) return null;
+  const x = Number(parts[0]);
+  const y = Number(parts[1]);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return colonIdx >= 0 ? { layerId: key.slice(0, colonIdx), x, y } : { x, y };
+}
 
 export function getLayerTileElev(layer: StageLayerDef, tile: StageLayerTile): number {
   return tile.elev ?? layer.elev;
@@ -10,6 +30,343 @@ export function getLayerTileElev(layer: StageLayerDef, tile: StageLayerTile): nu
 
 export function getLayerTileOffsetZ(layer: StageLayerDef, tile: StageLayerTile): number {
   return (layer.offsetZ ?? 0) + (tile.offsetZ ?? 0);
+}
+
+/** Unified visual height score shared by editor, renderer, picking and elevMap sync. */
+export function getLayerTileScore(
+  elev: number,
+  offsetZ: number,
+  dzV: number | undefined,
+  layerIdx: number
+): number {
+  const dzScale = Math.abs(dzV ?? -0.075) || 0.075;
+  // Negative offsetZ lifts a tile UP visually, so subtracting offsetZ / dzScale increases score.
+  return elev - offsetZ / dzScale + layerIdx * 0.0001;
+}
+
+/**
+ * Returns every independent tile stacked at (x, y), sorted bottom-to-top (ascending score).
+ * Falls back cleanly to a single synthesized tile from elevMap for legacy stages without layers.
+ */
+export function getStageTilesAt(
+  stage: StageDef,
+  x: number,
+  y: number,
+  elevMapOverride?: number[][]
+): ResolvedTile[] {
+  const size = stage.gridSize;
+  if (x < 0 || y < 0 || x >= size || y >= size) return [];
+
+  const k = `${x},${y}`;
+  const legacyBlocked = Boolean(stage.blockedTiles?.some((b) => b.x === x && b.y === y));
+
+  if (hasIndependentLayers(stage)) {
+    const out: ResolvedTile[] = [];
+    const dzV = stage.paintedBackdrop?.dzV;
+    stage.layers!.forEach((layer, layerIdx) => {
+      const tile = layer.tiles?.[k];
+      if (!tile) return;
+      const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
+      const offsetZ = getLayerTileOffsetZ(layer, tile);
+      out.push({
+        x,
+        y,
+        layerId: layer.id,
+        layerName: layer.name,
+        layerIdx,
+        elev: effElev,
+        offsetZ,
+        score: getLayerTileScore(effElev, offsetZ, dzV, layerIdx),
+        // Legacy blockedTiles only applies below as a top-tile fallback when undefined
+        blocked: tile.blocked === true,
+        terrain: tile.terrain,
+        bridge: tile.bridge,
+        stair: tile.stair,
+      });
+    });
+    if (out.length > 1) out.sort((a, b) => a.score - b.score);
+    // Apply legacy blockedTiles ONLY to the topmost tile when its explicit flag is undefined
+    if (out.length > 0 && legacyBlocked) {
+      const top = out[out.length - 1];
+      const topLayer = stage.layers![top.layerIdx];
+      const rawTopTile = topLayer?.tiles?.[k];
+      if (rawTopTile && rawTopTile.blocked === undefined) {
+        top.blocked = true;
+      }
+    }
+    return out;
+  }
+
+  const map = elevMapOverride ?? stage.elevMap;
+  const e = map[y]?.[x] ?? -1;
+  if (e < 0) return [];
+  const cfg = stage.paintedBackdrop;
+  const offZ = cfg ? (cfg.elevOffsets?.[e] ?? 0) + (cfg.tileHeightOffsets?.[k] ?? 0) : 0;
+  return [
+    {
+      x,
+      y,
+      layerId: '',
+      layerName: stage.floorNames?.[e]?.trim() || `Andar ${e}`,
+      layerIdx: 0,
+      elev: e,
+      offsetZ: offZ,
+      score: getLayerTileScore(e, offZ, cfg?.dzV, 0),
+      blocked: legacyBlocked,
+    },
+  ];
+}
+
+/** Returns every walkable/placed tile across all layers of the stage. */
+export function getAllStageTiles(stage: StageDef, elevMapOverride?: number[][]): ResolvedTile[] {
+  const size = stage.gridSize;
+  const out: ResolvedTile[] = [];
+  if (hasIndependentLayers(stage)) {
+    const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
+    const dzV = stage.paintedBackdrop?.dzV;
+    const topByXY = new Map<string, ResolvedTile>();
+    stage.layers!.forEach((layer, layerIdx) => {
+      if (!layer.tiles) return;
+      for (const tile of Object.values(layer.tiles)) {
+        const { x, y } = tile;
+        if (x < 0 || y < 0 || x >= size || y >= size) continue;
+        const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
+        const offsetZ = getLayerTileOffsetZ(layer, tile);
+        const resolved: ResolvedTile = {
+          x,
+          y,
+          layerId: layer.id,
+          layerName: layer.name,
+          layerIdx,
+          elev: effElev,
+          offsetZ,
+          score: getLayerTileScore(effElev, offsetZ, dzV, layerIdx),
+          blocked: tile.blocked === true,
+          terrain: tile.terrain,
+          bridge: tile.bridge,
+          stair: tile.stair,
+        };
+        out.push(resolved);
+        const xy = `${x},${y}`;
+        const prevTop = topByXY.get(xy);
+        if (!prevTop || resolved.score >= prevTop.score) topByXY.set(xy, resolved);
+      }
+    });
+    if (legacyBlocked.size > 0) {
+      for (const xy of legacyBlocked) {
+        const top = topByXY.get(xy);
+        if (!top) continue;
+        const rawTile = stage.layers![top.layerIdx]?.tiles?.[xy];
+        if (rawTile && rawTile.blocked === undefined) top.blocked = true;
+      }
+    }
+    return out;
+  }
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const tiles = getStageTilesAt(stage, x, y, elevMapOverride);
+      if (tiles.length > 0) out.push(tiles[0]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Resolves a specific (x, y, layerId?) tile. If layerId is provided and exists at (x, y),
+ * returns that exact layer's tile; otherwise falls back to the topmost tile at (x, y).
+ */
+export function resolveStageTile(
+  stage: StageDef,
+  x: number,
+  y: number,
+  layerId?: string,
+  elevMapOverride?: number[][]
+): ResolvedTile | null {
+  const tiles = getStageTilesAt(stage, x, y, elevMapOverride);
+  if (tiles.length === 0) return null;
+  if (layerId) {
+    const exact = tiles.find((t) => t.layerId === layerId);
+    if (exact) return exact;
+  }
+  return tiles[tiles.length - 1];
+}
+
+/**
+ * Looks up a prop strictly for the given layer tile, with backwards compatibility for
+ * legacy unscoped "x,y" prop keys (which belong to the topmost tile at (x, y)).
+ */
+export function getLayerProp(
+  props: Record<string, PropType>,
+  stage: StageDef,
+  x: number,
+  y: number,
+  layerId?: string
+): { key: string; prop: PropType } | null {
+  if (hasIndependentLayers(stage)) {
+    const targetLayerId = layerId || resolveStageTile(stage, x, y)?.layerId;
+    if (targetLayerId) {
+      const scopedKey = tileKey(x, y, targetLayerId);
+      const scopedProp = props[scopedKey];
+      if (scopedProp) return { key: scopedKey, prop: scopedProp };
+    }
+    const legacyKey = `${x},${y}`;
+    const legacyProp = props[legacyKey];
+    if (!legacyProp) return null;
+    if (!targetLayerId) return { key: legacyKey, prop: legacyProp };
+    const top = resolveStageTile(stage, x, y);
+    if (top && top.layerId === targetLayerId) {
+      return { key: legacyKey, prop: legacyProp };
+    }
+    return null;
+  }
+  const k = `${x},${y}`;
+  const prop = props[k];
+  return prop ? { key: k, prop } : null;
+}
+
+/** Writes a prop strictly onto the given layer tile's unique key without overwriting other layers. */
+export function setLayerProp(
+  stage: StageDef,
+  x: number,
+  y: number,
+  layerId: string,
+  prop: PropType
+): void {
+  const legacyKey = `${x},${y}`;
+  if (hasIndependentLayers(stage)) {
+    // If migrating a legacy top-layer prop, move it explicitly to its layer key first
+    if (stage.props[legacyKey]) {
+      const top = resolveStageTile(stage, x, y);
+      if (top) {
+        if (top.layerId !== layerId) {
+          const topScoped = tileKey(x, y, top.layerId);
+          if (!stage.props[topScoped]) stage.props[topScoped] = stage.props[legacyKey];
+        }
+        delete stage.props[legacyKey];
+      }
+    }
+    stage.props[tileKey(x, y, layerId)] = prop;
+  } else {
+    stage.props[legacyKey] = prop;
+  }
+}
+
+/** Deletes a prop strictly from the given layer tile without touching other layers at (x, y). */
+export function deleteLayerProp(
+  stage: StageDef,
+  x: number,
+  y: number,
+  layerId: string
+): boolean {
+  const legacyKey = `${x},${y}`;
+  if (hasIndependentLayers(stage)) {
+    const scopedKey = tileKey(x, y, layerId);
+    if (stage.props[scopedKey]) {
+      delete stage.props[scopedKey];
+      return true;
+    }
+    if (stage.props[legacyKey]) {
+      const top = resolveStageTile(stage, x, y);
+      if (top && top.layerId === layerId) {
+        delete stage.props[legacyKey];
+        return true;
+      }
+    }
+    return false;
+  }
+  if (stage.props[legacyKey]) {
+    delete stage.props[legacyKey];
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Guarantees every layer has a unique id and migrates any legacy unscoped "x,y" props,
+ * blockedTiles, terrain arrays, bridges and stairs onto their exact owning layer tile
+ * so layers never collide when adding or removing entities.
+ */
+export function ensureUniqueLayerMesh(stage: StageDef): void {
+  const layers = ensureStageLayers(stage);
+  const usedIds = new Set<string>();
+  const renamed = new Map<string, string>();
+  for (let i = 0; i < layers.length; i++) {
+    const l = layers[i];
+    const orig = l.id && l.id.trim() ? l.id.trim() : `layer-${i}`;
+    let next = orig;
+    let suffix = 1;
+    while (usedIds.has(next)) {
+      next = `${orig}-${suffix++}`;
+    }
+    if (next !== l.id) {
+      renamed.set(l.id, next);
+      l.id = next;
+    }
+    usedIds.add(next);
+  }
+  if (renamed.size > 0) {
+    for (const s of stage.spawns) {
+      if (s.layerId && renamed.has(s.layerId)) s.layerId = renamed.get(s.layerId);
+    }
+  }
+
+  // Migrate legacy unscoped props ("x,y") onto the topmost tile's unique key ("layerId:x,y")
+  const nextProps: Record<string, PropType> = {};
+  for (const [k, prop] of Object.entries(stage.props ?? {})) {
+    const parsed = parsePropKey(k);
+    if (!parsed) {
+      nextProps[k] = prop;
+      continue;
+    }
+    if (parsed.layerId) {
+      const lid = renamed.get(parsed.layerId) ?? parsed.layerId;
+      nextProps[tileKey(parsed.x, parsed.y, lid)] = prop;
+    } else {
+      const top = resolveStageTile(stage, parsed.x, parsed.y);
+      if (top?.layerId) {
+        const scoped = tileKey(parsed.x, parsed.y, top.layerId);
+        if (!nextProps[scoped]) nextProps[scoped] = prop;
+      } else {
+        nextProps[k] = prop;
+      }
+    }
+  }
+  stage.props = nextProps;
+
+  // Migrate legacy blockedTiles onto the topmost tile when undefined
+  for (const b of stage.blockedTiles ?? []) {
+    const top = resolveStageTile(stage, b.x, b.y);
+    if (!top?.layerId) continue;
+    const rawTile = layers[top.layerIdx]?.tiles?.[`${b.x},${b.y}`];
+    if (rawTile && rawTile.blocked === undefined) rawTile.blocked = true;
+  }
+
+  // Migrate legacy terrain, bridge and stair entries onto the topmost matching tile when undefined
+  const applyTerrain = (list: Coord[] | undefined, terr: 'stone' | 'grass' | 'sand' | 'water') => {
+    for (const c of list ?? []) {
+      const top = resolveStageTile(stage, c.x, c.y);
+      if (!top?.layerId) continue;
+      const rawTile = layers[top.layerIdx]?.tiles?.[`${c.x},${c.y}`];
+      if (rawTile && rawTile.terrain === undefined) rawTile.terrain = terr;
+    }
+  };
+  applyTerrain(stage.waterTiles, 'water');
+  applyTerrain(stage.stoneTiles, 'stone');
+  applyTerrain(stage.grassTiles, 'grass');
+  applyTerrain(stage.sandTiles, 'sand');
+  for (const br of stage.bridges ?? []) {
+    const top = resolveStageTile(stage, br.x, br.y);
+    if (!top?.layerId) continue;
+    const rawTile = layers[top.layerIdx]?.tiles?.[`${br.x},${br.y}`];
+    if (rawTile && rawTile.bridge === undefined) rawTile.bridge = { axis: br.axis, style: br.style };
+  }
+  for (const st of stage.stairs ?? []) {
+    const top = resolveStageTile(stage, st.x, st.y);
+    if (!top?.layerId) continue;
+    const rawTile = layers[top.layerIdx]?.tiles?.[`${st.x},${st.y}`];
+    if (rawTile && rawTile.stair === undefined) rawTile.stair = st.dir;
+  }
 }
 
 /**
@@ -100,30 +457,29 @@ export function syncElevMapFromLayers(stage: StageDef): void {
   const nextTopOffsets: Record<string, number> = {};
   const nextTopElev: number[][] = [];
   const nextTopScore: number[][] = [];
-  const nextTopBlocked: boolean[][] = [];
+  const nextTopBlocked: Array<Array<boolean | undefined>> = [];
 
   for (let y = 0; y < size; y++) {
     nextMap.push(Array(size).fill(-1));
     nextTopElev.push(Array(size).fill(-1));
     nextTopScore.push(Array(size).fill(-Infinity));
-    nextTopBlocked.push(Array(size).fill(false));
+    nextTopBlocked.push(Array(size).fill(undefined));
   }
 
-  // Higher effective height (elev + lifted offset) wins as the walkable top surface
-  const dzScale = Math.abs(stage.paintedBackdrop?.dzV ?? -0.075) || 0.075;
+  // Higher effective height (elev + lifted offset) wins as the legacy 2D fallback top surface
+  const dzV = stage.paintedBackdrop?.dzV;
   layers.forEach((layer, layerIdx) => {
     for (const tile of Object.values(layer.tiles)) {
       const { x, y } = tile;
       if (x < 0 || y < 0 || x >= size || y >= size) continue;
       const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
       const offZ = getLayerTileOffsetZ(layer, tile);
-      // Higher effective vertical height (remember negative offsetZ is UP!) wins
-      const score = effElev - offZ / dzScale + layerIdx * 0.0001;
+      const score = getLayerTileScore(effElev, offZ, dzV, layerIdx);
       if (score >= nextTopScore[y][x]) {
         nextTopScore[y][x] = score;
         nextTopElev[y][x] = effElev;
         nextMap[y][x] = effElev;
-        nextTopBlocked[y][x] = Boolean(tile.blocked);
+        nextTopBlocked[y][x] = tile.blocked;
         const k = `${x},${y}`;
         if (Math.abs(offZ) >= 0.0001) nextTopOffsets[k] = offZ;
         else delete nextTopOffsets[k];
@@ -136,16 +492,16 @@ export function syncElevMapFromLayers(stage: StageDef): void {
     stage.paintedBackdrop.elevOffsets = {};
     stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
   }
-  // Keep global blockedTiles consistent with any layer tile explicitly marked blocked
+  // Keep global blockedTiles consistent with the top tile's explicit boolean when defined;
+  // otherwise preserve legacy blockedTiles entries.
   const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
   const mergedBlocked: Coord[] = [];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       if (nextMap[y][x] < 0) continue;
       const k = `${x},${y}`;
-      // If any layer defines tiles at (x,y), respect the top tile's explicit boolean when defined;
-      // otherwise preserve legacy blockedTiles entries.
-      if (nextTopBlocked[y][x] || legacyBlocked.has(k)) {
+      const explicit = nextTopBlocked[y][x];
+      if (explicit === true || (explicit === undefined && legacyBlocked.has(k))) {
         mergedBlocked.push({ x, y });
       }
     }
@@ -327,26 +683,24 @@ export function validateStage(stage: StageDef): StageValidationReport {
   const errors: string[] = [];
   const warnings: string[] = [];
   const size = stage.gridSize;
-  const blockedSet = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
   const waterSet = new Set((stage.waterTiles ?? []).map((w) => `${w.x},${w.y}`));
   const bridgeSet = new Set((stage.bridges ?? []).map((b) => `${b.x},${b.y}`));
+  const layered = hasIndependentLayers(stage);
 
   let walkableTiles = 0;
   let ringoutEdgeTiles = 0;
-  const getE = (x: number, y: number): number => {
-    if (x < 0 || y < 0 || x >= size || y >= size) return -1;
-    return stage.elevMap[y]?.[x] ?? -1;
-  };
+  const allTiles = getAllStageTiles(stage);
 
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const e = getE(x, y);
-      if (e < 0) continue;
-      if (!blockedSet.has(`${x},${y}`)) {
-        walkableTiles++;
-        if (getE(x + 1, y) < 0 || getE(x - 1, y) < 0 || getE(x, y + 1) < 0 || getE(x, y - 1) < 0) {
-          ringoutEdgeTiles++;
-        }
+  for (const t of allTiles) {
+    if (!t.blocked) {
+      walkableTiles++;
+      if (
+        getStageTilesAt(stage, t.x + 1, t.y).length === 0 ||
+        getStageTilesAt(stage, t.x - 1, t.y).length === 0 ||
+        getStageTilesAt(stage, t.x, t.y + 1).length === 0 ||
+        getStageTilesAt(stage, t.x, t.y - 1).length === 0
+      ) {
+        ringoutEdgeTiles++;
       }
     }
   }
@@ -361,44 +715,54 @@ export function validateStage(stage: StageDef): StageValidationReport {
 
   for (const s of stage.spawns) {
     const k = `${s.x},${s.y}`;
-    if (seenSpawns.has(k)) errors.push(`Spawn duplicado em (${s.x},${s.y}) [${s.name}].`);
-    seenSpawns.add(k);
+    const tile = resolveStageTile(stage, s.x, s.y, s.layerId);
+    if (s.layerId && layered && tile && tile.layerId !== s.layerId) {
+      warnings.push(`${s.name} referencia layer "${s.layerId}" ausente em (${s.x},${s.y}); usando "${tile.layerName}".`);
+    }
+    const sk = tileKey(s.x, s.y, layered ? tile?.layerId : undefined);
+    if (seenSpawns.has(sk)) errors.push(`Spawn duplicado em (${s.x},${s.y}) [${s.name}].`);
+    seenSpawns.add(sk);
 
-    const e = getE(s.x, s.y);
-    if (e < 0) errors.push(`${s.name} está em abismo (${s.x},${s.y}).`);
-    else if (blockedSet.has(k)) errors.push(`${s.name} está em tile bloqueado (${s.x},${s.y}).`);
-    else if (waterSet.has(k) && !bridgeSet.has(k) && !s.flying) {
+    if (!tile) errors.push(`${s.name} está em abismo (${s.x},${s.y}).`);
+    else if (tile.blocked) errors.push(`${s.name} está em tile bloqueado (${s.x},${s.y}).`);
+    else if (((tile.terrain === 'water') || (!tile.terrain && waterSet.has(k))) && !tile.bridge && !bridgeSet.has(k) && !s.flying) {
       warnings.push(`${s.name} inicia dentro da água (${s.x},${s.y}).`);
     }
-    const p = stage.props[k];
+    const propMatch = getLayerProp(stage.props, stage, s.x, s.y, tile?.layerId);
+    const p = propMatch?.prop;
     if (p && ['pillar', 'pillar-broken', 'crate', 'barrel', 'barrel-explosive', 'boulder'].includes(p)) {
       errors.push(`${s.name} está sobre o prop "${p}" (${s.x},${s.y}).`);
     }
   }
 
-  // BFS connectivity check from first hero for ground units (Δ <= 1)
+  // BFS connectivity check from first hero across all stacked layers (Δ <= 1)
   if (heroes.length > 0 && enemies.length > 0) {
-    const start = heroes[0];
-    if (getE(start.x, start.y) >= 0) {
-      const visited = new Set<string>([`${start.x},${start.y}`]);
-      const q: Coord[] = [{ x: start.x, y: start.y }];
+    const startHero = heroes[0];
+    const startTile = resolveStageTile(stage, startHero.x, startHero.y, startHero.layerId);
+    if (startTile) {
+      const startKey = tileKey(startTile.x, startTile.y, startTile.layerId);
+      const visited = new Set<string>([startKey]);
+      const q: ResolvedTile[] = [startTile];
       const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
       while (q.length > 0) {
         const cur = q.shift()!;
-        const ce = getE(cur.x, cur.y);
         for (const [dx, dy] of dirs) {
           const nx = cur.x + dx;
           const ny = cur.y + dy;
-          const nk = `${nx},${ny}`;
-          if (visited.has(nk)) continue;
-          const ne = getE(nx, ny);
-          if (ne < 0 || blockedSet.has(nk)) continue;
-          if (Math.abs(ne - ce) > 1) continue;
-          visited.add(nk);
-          q.push({ x: nx, y: ny });
+          if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+          for (const nt of getStageTilesAt(stage, nx, ny)) {
+            if (nt.blocked || Math.abs(nt.elev - cur.elev) > 1) continue;
+            const nk = tileKey(nt.x, nt.y, nt.layerId);
+            if (visited.has(nk)) continue;
+            visited.add(nk);
+            q.push(nt);
+          }
         }
       }
-      const reachableEnemies = enemies.filter((e) => visited.has(`${e.x},${e.y}`));
+      const reachableEnemies = enemies.filter((e) => {
+        const et = resolveStageTile(stage, e.x, e.y, e.layerId);
+        return et ? visited.has(tileKey(et.x, et.y, et.layerId)) : false;
+      });
       if (reachableEnemies.length === 0) {
         warnings.push('Nenhum inimigo é alcançável a pé (Δ≤1) pelo 1º herói (verifique escadas/desníveis).');
       }
@@ -443,10 +807,15 @@ export function parseStageJson(raw: string): { stage?: StageDef; error?: string 
       blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
       floorNames: data.floorNames && typeof data.floorNames === 'object' ? { ...data.floorNames } : {},
       layers: Array.isArray(data.layers)
-        ? data.layers.map((l) => ({
-            ...l,
-            tiles: l.tiles && typeof l.tiles === 'object' ? { ...l.tiles } : {},
-          }))
+        ? data.layers.map((l) => {
+            const clonedTiles: Record<string, StageLayerTile> = {};
+            if (l.tiles && typeof l.tiles === 'object') {
+              for (const [k, t] of Object.entries(l.tiles)) {
+                if (t && typeof t === 'object') clonedTiles[k] = { ...t };
+              }
+            }
+            return { ...l, tiles: clonedTiles };
+          })
         : undefined,
       elevMap: data.elevMap.map((r) => (Array.isArray(r) ? r.map((v) => (typeof v === 'number' ? Math.floor(v) : -1)) : [])),
       waterTiles: Array.isArray(data.waterTiles) ? data.waterTiles : [],

@@ -1,4 +1,4 @@
-import type { Coord, Direction, PaintedBackdropConfig } from '../core/types.ts';
+import type { Coord, Direction, PaintedBackdropConfig, ResolvedTile, TileRef } from '../core/types.ts';
 
 export interface PaintedRect {
   x: number;
@@ -135,6 +135,42 @@ export function paintedScreenToTile(
       if (elev < 0) continue;
       const quad = paintedTileCorners(x, y, elev, cfg, rect);
       if (pointInQuad(mx, my, quad)) return { x, y };
+    }
+  }
+  return null;
+}
+
+/**
+ * Pixel-accurate picking across independent stacked layers matching painter's draw order:
+ * front-to-back diagonal slice (highest x+y first), topmost visual tile (highest score) first.
+ */
+export function paintedScreenToLayerTile(
+  mx: number,
+  my: number,
+  size: number,
+  cfg: PaintedBackdropConfig,
+  rect: PaintedRect,
+  tiles: ResolvedTile[]
+): TileRef | null {
+  const buckets = new Map<number, ResolvedTile[]>();
+  for (const t of tiles) {
+    const s = t.x + t.y;
+    let slice = buckets.get(s);
+    if (!slice) {
+      slice = [];
+      buckets.set(s, slice);
+    }
+    slice.push(t);
+  }
+  for (let sum = (size - 1) * 2; sum >= 0; sum--) {
+    const slice = buckets.get(sum);
+    if (!slice) continue;
+    slice.sort((a, b) => b.score - a.score);
+    for (const t of slice) {
+      const quad = paintedTileCorners(t.x, t.y, t.elev, cfg, rect, t.offsetZ);
+      if (pointInQuad(mx, my, quad)) {
+        return t.layerId ? { x: t.x, y: t.y, layerId: t.layerId } : { x: t.x, y: t.y };
+      }
     }
   }
   return null;

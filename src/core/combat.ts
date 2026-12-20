@@ -1,11 +1,11 @@
 import type {
   CombatEvent,
-  Coord,
   GameState,
   ResolvedSkill,
   SaveData,
   StageDef,
   Team,
+  TileRef,
   Unit,
 } from './types.ts';
 import {
@@ -20,15 +20,17 @@ import {
   getProp,
   getReachable,
   getSkillTiles,
+  getTileAt,
   getUnitAt,
   getUnitById,
+  getUnitTile,
   kbVec,
-  keyOf,
+  pickStepTile,
   predictKnockback,
   vecToDir,
 } from './rules.ts';
 import { awardHeroXp, DEFAULT_HERO_AI_ROLES, persistSave } from './progression.ts';
-import { syncElevMapFromLayers } from './customStages.ts';
+import { getLayerProp, resolveStageTile, syncElevMapFromLayers } from './customStages.ts';
 
 export function createInitialState(stage: StageDef, save?: SaveData): GameState {
   if (stage.layers && stage.layers.length > 0) {
@@ -52,6 +54,9 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
     // Active skills available during combat are only those unlocked (Lv >= 1)
     const activeSkills = s.skills.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
 
+    const spawnTile = resolveStageTile(stage, s.x, s.y, s.layerId);
+    const resolvedLayerId = spawnTile?.layerId || undefined;
+
     return {
       id: s.id,
       name: s.name,
@@ -64,6 +69,7 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
       sprite: s.sprite,
       x: s.x,
       y: s.y,
+      layerId: resolvedLayerId,
       facing: s.facing,
       hp: s.maxHp + hpBonus,
       maxHp: s.maxHp + hpBonus,
@@ -137,7 +143,7 @@ function grantXp(
       amount,
       newLevel: unit.lvl,
       leveledUp: res.levelsGained > 0,
-      at: { x: unit.x, y: unit.y },
+      at: { x: unit.x, y: unit.y, layerId: unit.layerId },
     });
   } else {
     events.push({
@@ -146,7 +152,7 @@ function grantXp(
       amount,
       newLevel: unit.lvl,
       leveledUp: false,
-      at: { x: unit.x, y: unit.y },
+      at: { x: unit.x, y: unit.y, layerId: unit.layerId },
     });
   }
 }
@@ -177,14 +183,14 @@ function applyDamage(
     unitId: target.id,
     amount: dmg,
     absorbed,
-    at: { x: target.x, y: target.y },
+    at: { x: target.x, y: target.y, layerId: target.layerId },
     color,
     tag,
   });
 
   if (target.hp <= 0) {
     target.alive = false;
-    events.push({ type: 'death', unitId: target.id, at: { x: target.x, y: target.y }, ringout: false });
+    events.push({ type: 'death', unitId: target.id, at: { x: target.x, y: target.y, layerId: target.layerId }, ringout: false });
     if (attacker && attacker.team === 'hero' && target.team === 'enemy') {
       grantXp(state, attacker, target.isBoss ? 68 : 42, events, save);
     }
@@ -247,7 +253,7 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
   const knightPass = getPassiveSpec(u, 'baluarte_juno');
   if (knightPass?.turnStartShield) {
     u.statuses.shield += knightPass.turnStartShield;
-    events.push({ type: 'shield', unitId: u.id, amount: knightPass.turnStartShield, at: { x: u.x, y: u.y } });
+    events.push({ type: 'shield', unitId: u.id, amount: knightPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
   }
 
   // Priestess passive: Aura Celestial radiates heal/shield to allies within 2 tiles
@@ -259,11 +265,11 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
         if (ally.hp < ally.maxHp) {
           const amt = Math.min(auraPass.auraHeal, ally.maxHp - ally.hp);
           ally.hp += amt;
-          events.push({ type: 'heal', unitId: ally.id, amount: amt, at: { x: ally.x, y: ally.y } });
+          events.push({ type: 'heal', unitId: ally.id, amount: amt, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
         }
         if (auraPass.auraShield) {
           ally.statuses.shield += auraPass.auraShield;
-          events.push({ type: 'shield', unitId: ally.id, amount: auraPass.auraShield, at: { x: ally.x, y: ally.y } });
+          events.push({ type: 'shield', unitId: ally.id, amount: auraPass.auraShield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
         }
       }
     }
@@ -280,13 +286,17 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
   }
 
   // Sun Shrine proximity bonus (+12 HP)
+  const uTile = getUnitTile(state, u);
   const nearShrine =
-    getProp(state, u.x, u.y) === 'shrine' ||
-    getCrossNeighbors(state, { x: u.x, y: u.y }).some((c) => getProp(state, c.x, c.y) === 'shrine');
+    getProp(state, u.x, u.y, u.layerId) === 'shrine' ||
+    getCrossNeighbors(state, { x: u.x, y: u.y }).some((c) => {
+      const nt = pickStepTile(state, c.x, c.y, uTile?.elev ?? 0, u.layerId);
+      return nt ? getProp(state, nt.x, nt.y, nt.layerId || undefined) === 'shrine' : false;
+    });
   if (nearShrine && u.alive && u.hp < u.maxHp) {
     const amt = Math.min(12, u.maxHp - u.hp);
     u.hp += amt;
-    events.push({ type: 'heal', unitId: u.id, amount: amt, at: { x: u.x, y: u.y } });
+    events.push({ type: 'heal', unitId: u.id, amount: amt, at: { x: u.x, y: u.y, layerId: u.layerId } });
   }
 
   return events;
@@ -300,20 +310,23 @@ export function advanceTurn(state: GameState, save?: SaveData): CombatEvent[] {
   return startActiveTurn(state, save);
 }
 
-export function moveActiveUnit(state: GameState, target: Coord): CombatEvent[] {
+export function moveActiveUnit(state: GameState, target: TileRef): CombatEvent[] {
   const events: CombatEvent[] = [];
   const u = getActiveUnit(state);
   if (!u || !u.alive || state.ended) return events;
 
-  const node = getReachable(state, u).find((n) => n.x === target.x && n.y === target.y);
+  const node = getReachable(state, u).find(
+    (n) => n.x === target.x && n.y === target.y && (!target.layerId || n.layerId === target.layerId)
+  );
   if (!node) return events;
 
-  state.undoStack.push({ x: u.x, y: u.y, pm: u.pm, facing: u.facing });
+  state.undoStack.push({ x: u.x, y: u.y, layerId: u.layerId, pm: u.pm, facing: u.facing });
 
   const lastStep = node.path[node.path.length - 2] ?? { x: u.x, y: u.y };
   u.facing = vecToDir(target.x - lastStep.x, target.y - lastStep.y, u.facing);
-  u.x = target.x;
-  u.y = target.y;
+  u.x = node.x;
+  u.y = node.y;
+  u.layerId = node.layerId;
   u.pm = Math.max(0, u.pm - node.cost);
 
   events.push({ type: 'move', unitId: u.id, path: node.path, facing: u.facing });
@@ -329,54 +342,63 @@ export function undoLastMove(state: GameState): CombatEvent[] {
 
   u.x = snap.x;
   u.y = snap.y;
+  u.layerId = snap.layerId;
   u.pm = snap.pm;
   u.facing = snap.facing;
 
-  events.push({ type: 'undo', unitId: u.id, to: { x: u.x, y: u.y }, facing: u.facing });
+  events.push({ type: 'undo', unitId: u.id, to: { x: u.x, y: u.y, layerId: u.layerId }, facing: u.facing });
   return events;
 }
 
 function triggerBarrelExplosion(
   state: GameState,
-  origin: Coord,
+  origin: TileRef,
   events: CombatEvent[],
   sourceTeam: Team,
   visitedBarrels: Set<string>,
   caster?: Unit,
   save?: SaveData
 ): void {
-  const k = keyOf(origin.x, origin.y);
-  if (visitedBarrels.has(k)) return;
-  visitedBarrels.add(k);
+  const found = getLayerProp(state.props, state.stage, origin.x, origin.y, origin.layerId);
+  if (!found || found.prop !== 'barrel-explosive') return;
+  if (visitedBarrels.has(found.key)) return;
+  visitedBarrels.add(found.key);
 
-  if (state.props[k] !== 'barrel-explosive') return;
-  delete state.props[k];
+  const originTile = getTileAt(state, origin.x, origin.y, origin.layerId);
+  const originRef: TileRef = {
+    x: origin.x,
+    y: origin.y,
+    layerId: (originTile?.layerId ?? origin.layerId) || undefined,
+  };
+  delete state.props[found.key];
   state.barrelExplosions++;
-  events.push({ type: 'barrel-explode', at: { ...origin } });
-  events.push({ type: 'prop-destroy', at: { ...origin }, prop: 'barrel-explosive' });
+  events.push({ type: 'barrel-explode', at: { ...originRef } });
+  events.push({ type: 'prop-destroy', at: { ...originRef }, prop: 'barrel-explosive' });
   if (caster && sourceTeam === 'hero') grantXp(state, caster, 18, events, save);
 
-  const blast = [{ ...origin }, ...getCrossNeighbors(state, origin)];
+  const blast: TileRef[] = [originRef];
+  for (const n of getCrossNeighbors(state, originRef)) {
+    const nt = pickStepTile(state, n.x, n.y, originTile?.elev ?? 0, originRef.layerId);
+    if (nt) blast.push({ x: nt.x, y: nt.y, layerId: nt.layerId || undefined });
+  }
   const pushedTargets: Unit[] = [];
 
   for (const c of blast) {
-    if (getElev(state, c.x, c.y) < 0) continue;
-    const ck = keyOf(c.x, c.y);
-    const prop = state.props[ck];
-    if (prop === 'barrel-explosive' && !visitedBarrels.has(ck)) {
+    const propMatch = getLayerProp(state.props, state.stage, c.x, c.y, c.layerId);
+    if (propMatch?.prop === 'barrel-explosive' && !visitedBarrels.has(propMatch.key)) {
       triggerBarrelExplosion(state, c, events, sourceTeam, visitedBarrels, caster, save);
       continue;
     }
-    if (prop && DESTRUCTIBLE_PROPS.has(prop)) {
-      delete state.props[ck];
-      events.push({ type: 'prop-destroy', at: { ...c }, prop });
+    if (propMatch && DESTRUCTIBLE_PROPS.has(propMatch.prop)) {
+      delete state.props[propMatch.key];
+      events.push({ type: 'prop-destroy', at: { ...c }, prop: propMatch.prop });
     }
-    const u = getUnitAt(state, c.x, c.y);
+    const u = getUnitAt(state, c.x, c.y, c.layerId);
     if (u) {
       applyDamage(state, u, 28, '#fb923c', events, 'EXPLOSÃO', caster, save);
       if (u.alive) {
         u.statuses.burn = Math.max(u.statuses.burn, 2);
-        events.push({ type: 'status', unitId: u.id, status: 'burn', label: 'QUEIMANDO', at: { x: u.x, y: u.y } });
+        events.push({ type: 'status', unitId: u.id, status: 'burn', label: 'QUEIMANDO', at: { x: u.x, y: u.y, layerId: u.layerId } });
         pushedTargets.push(u);
       }
     }
@@ -384,14 +406,14 @@ function triggerBarrelExplosion(
 
   for (const u of pushedTargets) {
     if (!u.alive || u.falling) continue;
-    if (u.x === origin.x && u.y === origin.y) continue;
-    applyKnockback(state, origin, u, 1, events, sourceTeam, visitedBarrels, caster, save);
+    if (u.x === originRef.x && u.y === originRef.y && (!originRef.layerId || u.layerId === originRef.layerId)) continue;
+    applyKnockback(state, originRef, u, 1, events, sourceTeam, visitedBarrels, caster, save);
   }
 }
 
 export function applyKnockback(
   state: GameState,
-  origin: Coord,
+  origin: TileRef,
   target: Unit,
   amount: number,
   events: CombatEvent[],
@@ -423,9 +445,11 @@ export function applyKnockback(
     const dir = kbVec(origin.x, origin.y, target.x, target.y);
     const stopX = pv.to.x - dir.x;
     const stopY = pv.to.y - dir.y;
-    if ((stopX !== target.x || stopY !== target.y) && getElev(state, stopX, stopY) >= 0) {
+    const stopTile = pickStepTile(state, stopX, stopY, pv.destElev >= 0 ? pv.destElev : 0, target.layerId);
+    if ((stopX !== target.x || stopY !== target.y) && stopTile) {
       target.x = stopX;
       target.y = stopY;
+      target.layerId = stopTile.layerId || undefined;
     }
     triggerBarrelExplosion(state, pv.to, events, sourceTeam, visitedBarrels, caster, save);
     if (target.alive) {
@@ -439,11 +463,14 @@ export function applyKnockback(
     const dir = kbVec(origin.x, origin.y, target.x, target.y);
     const stopX = pv.to.x - dir.x;
     const stopY = pv.to.y - dir.y;
-    if ((stopX !== target.x || stopY !== target.y) && getElev(state, stopX, stopY) >= 0 && !getUnitAt(state, stopX, stopY)) {
-      const from = { x: target.x, y: target.y };
+    const stopTile = pickStepTile(state, stopX, stopY, pv.destElev >= 0 ? pv.destElev : 0, target.layerId);
+    const stopLayerId = stopTile?.layerId || undefined;
+    if ((stopX !== target.x || stopY !== target.y) && stopTile && !getUnitAt(state, stopX, stopY, stopLayerId)) {
+      const from: TileRef = { x: target.x, y: target.y, layerId: target.layerId };
       target.x = stopX;
       target.y = stopY;
-      events.push({ type: 'push', unitId: target.id, from, to: { x: stopX, y: stopY }, kind: 'slide' });
+      target.layerId = stopLayerId;
+      events.push({ type: 'push', unitId: target.id, from, to: { x: stopX, y: stopY, layerId: stopLayerId }, kind: 'slide' });
     }
     const blocker = pv.blockerId ? getUnitById(state, pv.blockerId) : null;
     events.push({ type: 'collision', unitId: target.id, blockerId: pv.blockerId, amount: pv.collisionDmg, at: { ...pv.to } });
@@ -461,27 +488,33 @@ export function applyKnockback(
     const dir = kbVec(origin.x, origin.y, target.x, target.y);
     const stopX = pv.to.x - dir.x;
     const stopY = pv.to.y - dir.y;
-    if ((stopX !== target.x || stopY !== target.y) && getElev(state, stopX, stopY) >= 0 && !getUnitAt(state, stopX, stopY)) {
-      const from = { x: target.x, y: target.y };
+    const stopTile = pickStepTile(state, stopX, stopY, pv.destElev >= 0 ? pv.destElev : 0, target.layerId);
+    const stopLayerId = stopTile?.layerId || undefined;
+    if ((stopX !== target.x || stopY !== target.y) && stopTile && !getUnitAt(state, stopX, stopY, stopLayerId)) {
+      const from: TileRef = { x: target.x, y: target.y, layerId: target.layerId };
       target.x = stopX;
       target.y = stopY;
-      events.push({ type: 'push', unitId: target.id, from, to: { x: stopX, y: stopY }, kind: 'slide' });
+      target.layerId = stopLayerId;
+      events.push({ type: 'push', unitId: target.id, from, to: { x: stopX, y: stopY, layerId: stopLayerId }, kind: 'slide' });
     }
     events.push({ type: 'collision', unitId: target.id, amount: pv.collisionDmg, at: { ...pv.to } });
     applyDamage(state, target, pv.collisionDmg, '#fde047', events, 'COLISÃO', caster, save);
     state.collisionDamageTotal += pv.collisionDmg;
     if (pv.propType === 'crate' || pv.propType === 'barrel') {
-      const pk = keyOf(pv.to.x, pv.to.y);
-      delete state.props[pk];
-      events.push({ type: 'prop-destroy', at: { ...pv.to }, prop: pv.propType });
+      const propMatch = getLayerProp(state.props, state.stage, pv.to.x, pv.to.y, pv.to.layerId);
+      if (propMatch) {
+        delete state.props[propMatch.key];
+        events.push({ type: 'prop-destroy', at: { ...pv.to }, prop: pv.propType });
+      }
     }
     if (caster && sourceTeam === 'hero') grantXp(state, caster, 12, events, save);
     return false;
   }
 
-  const from = { x: target.x, y: target.y };
+  const from: TileRef = { x: target.x, y: target.y, layerId: target.layerId };
   target.x = pv.to.x;
   target.y = pv.to.y;
+  target.layerId = pv.to.layerId;
 
   if (pv.outcome === 'fall-drop') {
     events.push({ type: 'push', unitId: target.id, from, to: { ...pv.to }, kind: 'drop' });
@@ -498,86 +531,99 @@ export function executeSkill(
   state: GameState,
   caster: Unit,
   sk: ResolvedSkill,
-  targetCoord: Coord,
+  targetCoord: TileRef,
   save?: SaveData
 ): CombatEvent[] {
   const events: CombatEvent[] = [];
   if (state.ended || !caster.alive || caster.falling) return events;
 
   const validTiles = getSkillTiles(state, caster, sk);
-  if (!validTiles.some((t) => t.x === targetCoord.x && t.y === targetCoord.y)) return events;
+  const matched = validTiles.find(
+    (t) => t.x === targetCoord.x && t.y === targetCoord.y && (!targetCoord.layerId || t.layerId === targetCoord.layerId)
+  );
+  if (!matched) return events;
   if (caster.pa < sk.pa) return events;
+
+  const resolvedTarget: TileRef = { x: matched.x, y: matched.y, layerId: matched.layerId };
+  const casterTile = getUnitTile(state, caster);
 
   caster.pa -= sk.pa;
   state.undoStack = [];
-  caster.facing = vecToDir(targetCoord.x - caster.x, targetCoord.y - caster.y, caster.facing);
+  caster.facing = vecToDir(resolvedTarget.x - caster.x, resolvedTarget.y - caster.y, caster.facing);
 
   events.push({
     type: 'attack',
     casterId: caster.id,
     skillId: sk.id,
-    targetCoord: { ...targetCoord },
+    targetCoord: { ...resolvedTarget },
     color: sk.color,
   });
 
   // LEAP (with optional Lv 3 shield & PM bonus)
   if (sk.kind === 'leap') {
-    const path = [{ x: caster.x, y: caster.y }, { ...targetCoord }];
-    caster.x = targetCoord.x;
-    caster.y = targetCoord.y;
+    const path: TileRef[] = [{ x: caster.x, y: caster.y, layerId: caster.layerId }, { ...resolvedTarget }];
+    caster.x = resolvedTarget.x;
+    caster.y = resolvedTarget.y;
+    caster.layerId = resolvedTarget.layerId;
     events.push({ type: 'move', unitId: caster.id, path, facing: caster.facing });
     if (sk.shield) {
       caster.statuses.shield += sk.shield;
-      events.push({ type: 'shield', unitId: caster.id, amount: sk.shield, at: { x: caster.x, y: caster.y } });
+      events.push({ type: 'shield', unitId: caster.id, amount: sk.shield, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
     if (sk.grantPm) {
       caster.pm += sk.grantPm;
-      events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y } });
+      events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
     grantXp(state, caster, 12, events, save);
     return events;
   }
 
   // DASH
-  let attackOrigin: Coord = { x: caster.x, y: caster.y };
+  let attackOrigin: TileRef = { x: caster.x, y: caster.y, layerId: casterTile?.layerId || undefined };
   if (sk.kind === 'dash') {
-    const dir = kbVec(caster.x, caster.y, targetCoord.x, targetCoord.y);
-    const landX = targetCoord.x - dir.x;
-    const landY = targetCoord.y - dir.y;
+    const dir = kbVec(caster.x, caster.y, resolvedTarget.x, resolvedTarget.y);
+    const landX = resolvedTarget.x - dir.x;
+    const landY = resolvedTarget.y - dir.y;
     if (landX !== caster.x || landY !== caster.y) {
-      const path = [{ x: caster.x, y: caster.y }, { x: landX, y: landY }];
+      const landTile = pickStepTile(state, landX, landY, casterTile?.elev ?? 0, caster.layerId);
+      const landLayerId = landTile?.layerId || undefined;
+      const path: TileRef[] = [
+        { x: caster.x, y: caster.y, layerId: caster.layerId },
+        { x: landX, y: landY, layerId: landLayerId },
+      ];
       caster.x = landX;
       caster.y = landY;
+      caster.layerId = landLayerId;
       events.push({ type: 'move', unitId: caster.id, path, facing: caster.facing });
     }
-    attackOrigin = { x: caster.x, y: caster.y };
+    attackOrigin = { x: caster.x, y: caster.y, layerId: caster.layerId };
   }
 
-  const affected = getAffectedTiles(state, sk, targetCoord);
+  const affected = getAffectedTiles(state, sk, resolvedTarget);
 
   // HEAL / BUFF
   if (sk.kind === 'heal' || sk.kind === 'buff') {
     let acted = false;
     for (const c of affected) {
-      const ally = getUnitAt(state, c.x, c.y);
+      const ally = getUnitAt(state, c.x, c.y, c.layerId);
       if (!ally || ally.team !== caster.team) continue;
       acted = true;
       if (sk.heal) {
         const amt = Math.min(sk.heal, ally.maxHp - ally.hp);
         ally.hp = Math.min(ally.maxHp, ally.hp + sk.heal);
-        events.push({ type: 'heal', unitId: ally.id, amount: amt || sk.heal, at: { x: ally.x, y: ally.y } });
+        events.push({ type: 'heal', unitId: ally.id, amount: amt || sk.heal, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
       }
       if (sk.cleanseBurn && ally.statuses.burn > 0) {
         ally.statuses.burn = 0;
-        events.push({ type: 'status', unitId: ally.id, status: 'cleanse', label: 'PURIFICADO', at: { x: ally.x, y: ally.y } });
+        events.push({ type: 'status', unitId: ally.id, status: 'cleanse', label: 'PURIFICADO', at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
       }
       if (sk.shield) {
         ally.statuses.shield += sk.shield;
-        events.push({ type: 'shield', unitId: ally.id, amount: sk.shield, at: { x: ally.x, y: ally.y } });
+        events.push({ type: 'shield', unitId: ally.id, amount: sk.shield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
       }
       if (sk.grantPm) {
         ally.pm += sk.grantPm;
-        events.push({ type: 'status', unitId: ally.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: ally.x, y: ally.y } });
+        events.push({ type: 'status', unitId: ally.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
       }
     }
     if (acted) grantXp(state, caster, 18, events, save);
@@ -590,7 +636,7 @@ export function executeSkill(
   let hitAny = false;
 
   for (const c of affected) {
-    const target = getUnitAt(state, c.x, c.y);
+    const target = getUnitAt(state, c.x, c.y, c.layerId);
     if (target && target.id !== caster.id && target.team !== caster.team) {
       hitAny = true;
       const calc = calcSkillDamage(state, caster, target, sk, attackOrigin);
@@ -609,7 +655,7 @@ export function executeSkill(
           unitId: target.id,
           status: 'vulnerable',
           label: 'VULNERÁVEL',
-          at: { x: target.x, y: target.y },
+          at: { x: target.x, y: target.y, layerId: target.layerId },
         });
       }
       if (target.alive && sk.appliesBurn) {
@@ -619,7 +665,7 @@ export function executeSkill(
           unitId: target.id,
           status: 'burn',
           label: 'QUEIMANDO',
-          at: { x: target.x, y: target.y },
+          at: { x: target.x, y: target.y, layerId: target.layerId },
         });
       }
       if (target.alive && sk.kb) {
@@ -631,14 +677,13 @@ export function executeSkill(
   if (hitAny) grantXp(state, caster, 18, events, save);
 
   for (const c of affected) {
-    const ck = keyOf(c.x, c.y);
-    const prop = state.props[ck];
-    if (!prop) continue;
-    if (prop === 'barrel-explosive') {
+    const propMatch = getLayerProp(state.props, state.stage, c.x, c.y, c.layerId);
+    if (!propMatch) continue;
+    if (propMatch.prop === 'barrel-explosive') {
       triggerBarrelExplosion(state, c, events, caster.team, visitedBarrels, caster, save);
-    } else if (prop === 'crate' || prop === 'barrel') {
-      delete state.props[ck];
-      events.push({ type: 'prop-destroy', at: { ...c }, prop });
+    } else if (propMatch.prop === 'crate' || propMatch.prop === 'barrel') {
+      delete state.props[propMatch.key];
+      events.push({ type: 'prop-destroy', at: { ...c }, prop: propMatch.prop });
     }
   }
 

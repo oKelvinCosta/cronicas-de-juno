@@ -36,6 +36,25 @@ export interface Coord {
   y: number;
 }
 
+export interface TileRef extends Coord {
+  layerId?: string;
+}
+
+export interface ResolvedTile {
+  x: number;
+  y: number;
+  layerId: string;
+  layerName: string;
+  layerIdx: number;
+  elev: number;
+  offsetZ: number;
+  score: number;
+  blocked: boolean;
+  terrain?: 'stone' | 'grass' | 'sand' | 'water';
+  bridge?: { axis: 'x' | 'y'; style: 'wood' | 'stone' };
+  stair?: Direction;
+}
+
 export interface StairDef {
   x: number;
   y: number;
@@ -162,6 +181,7 @@ export interface Unit {
   sprite: SpriteId;
   x: number;
   y: number;
+  layerId?: string;
   facing: Direction;
   hp: number;
   maxHp: number;
@@ -231,7 +251,10 @@ export interface StageLayerTile {
   y: number;
   elev?: number;     // optional per-tile elevation override inside this layer (defaults to layer.elev)
   offsetZ?: number;  // optional fine visual height offset in normalized v (negative = up)
-  blocked?: boolean; // optional impassable flag inside this layer
+  blocked?: boolean; // optional impassable flag strictly for this layer tile
+  terrain?: 'stone' | 'grass' | 'sand' | 'water'; // optional terrain strictly for this layer tile
+  bridge?: { axis: 'x' | 'y'; style: 'wood' | 'stone' }; // optional bridge strictly for this layer tile
+  stair?: Direction; // optional stair direction strictly for this layer tile
 }
 
 export interface StageLayerDef {
@@ -275,6 +298,7 @@ export interface StageDef {
 export interface MoveUndoSnapshot {
   x: number;
   y: number;
+  layerId?: string;
   pm: number;
   facing: Direction;
 }
@@ -310,8 +334,8 @@ export interface GameState {
 
 export interface KnockbackPreview {
   targetId: string;
-  from: Coord;
-  to: Coord;
+  from: TileRef;
+  to: TileRef;
   destElev: number;
   outcome: 'slide' | 'ringout' | 'collision-unit' | 'collision-prop' | 'barrel-boom' | 'fall-drop';
   blockerId?: string;
@@ -323,7 +347,7 @@ export interface KnockbackPreview {
 export interface SkillPreview {
   valid: boolean;
   reason?: string;
-  affectedTiles: Coord[];
+  affectedTiles: TileRef[];
   dmg?: number;
   heal?: number;
   shield?: number;
@@ -336,19 +360,19 @@ export interface SkillPreview {
 }
 
 export type CombatEvent =
-  | { type: 'move'; unitId: string; path: Coord[]; facing: Direction }
-  | { type: 'undo'; unitId: string; to: Coord; facing: Direction }
-  | { type: 'attack'; casterId: string; skillId: string; targetCoord: Coord; color: string }
-  | { type: 'damage'; unitId: string; amount: number; absorbed: number; at: Coord; color: string; tag?: string }
-  | { type: 'heal'; unitId: string; amount: number; at: Coord }
-  | { type: 'shield'; unitId: string; amount: number; at: Coord }
-  | { type: 'status'; unitId: string; status: 'burn' | 'vulnerable' | 'pm' | 'cleanse'; label: string; at: Coord }
-  | { type: 'push'; unitId: string; from: Coord; to: Coord; kind: 'slide' | 'drop' }
-  | { type: 'ringout'; unitId: string; at: Coord }
-  | { type: 'collision'; unitId: string; blockerId?: string; amount: number; at: Coord }
-  | { type: 'prop-destroy'; at: Coord; prop: PropType }
-  | { type: 'barrel-explode'; at: Coord }
-  | { type: 'death'; unitId: string; at: Coord; ringout: boolean }
-  | { type: 'xp'; unitId: string; amount: number; newLevel: number; leveledUp: boolean; at: Coord }
+  | { type: 'move'; unitId: string; path: TileRef[]; facing: Direction }
+  | { type: 'undo'; unitId: string; to: TileRef; facing: Direction }
+  | { type: 'attack'; casterId: string; skillId: string; targetCoord: TileRef; color: string }
+  | { type: 'damage'; unitId: string; amount: number; absorbed: number; at: TileRef; color: string; tag?: string }
+  | { type: 'heal'; unitId: string; amount: number; at: TileRef }
+  | { type: 'shield'; unitId: string; amount: number; at: TileRef }
+  | { type: 'status'; unitId: string; status: 'burn' | 'vulnerable' | 'pm' | 'cleanse'; label: string; at: TileRef }
+  | { type: 'push'; unitId: string; from: TileRef; to: TileRef; kind: 'slide' | 'drop' }
+  | { type: 'ringout'; unitId: string; at: TileRef }
+  | { type: 'collision'; unitId: string; blockerId?: string; amount: number; at: TileRef }
+  | { type: 'prop-destroy'; at: TileRef; prop: PropType }
+  | { type: 'barrel-explode'; at: TileRef }
+  | { type: 'death'; unitId: string; at: TileRef; ringout: boolean }
+  | { type: 'xp'; unitId: string; amount: number; newLevel: number; leveledUp: boolean; at: TileRef }
   | { type: 'turn-start'; unitId: string; turnNumber: number }
   | { type: 'end'; winner: Team };
