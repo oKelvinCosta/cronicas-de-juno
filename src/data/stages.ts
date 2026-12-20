@@ -82,6 +82,7 @@ export const STAGES: StageDef[] = [
     theme: 'morning',
     turnLimit: 15,
     gridSize: 10,
+    skyBackgroundUrl: './assets/bg/sky-clouds-juno.jpg',
     paintedBackdrop: {
       imageUrl: './assets/bg/stage1-penhasco-clean.jpg',
       imageAspect: 16 / 9,
@@ -92,8 +93,16 @@ export const STAGES: StageDef[] = [
       vyU: -0.0434,
       vyV: 0.0318,
       dzV: -0.095,
+      fitMode: 'cover',
+      floorScale: 1,
+      floorOffsetX: 0,
+      floorOffsetY: 0,
+      floorOpacity: 1,
+      elevOffsets: {},
+      tileHeightOffsets: {},
       waterfallSpot: { u: 0.49, v: 0.91, widthU: 0.075 },
     },
+    blockedTiles: [],
     elevMap: [
       // x=0   1   2   3   4   5   6   7   8   9
       [-1, -1, -1, -1, -1, -1,  0,  0, -1, -1], // y=0 (terraço dos pilares)

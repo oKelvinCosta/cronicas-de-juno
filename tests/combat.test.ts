@@ -4,8 +4,10 @@ import { TacticalEngine } from '../src/core/engine.ts';
 import { createDefaultSave, upgradeHeroSkill } from '../src/core/progression.ts';
 import { SKILLS, resolveSkill } from '../src/data/skills.ts';
 import { STAGES } from '../src/data/stages.ts';
-import { calcSkillDamage, getEffectiveMaxRange, getProp, getTerrain, predictKnockback } from '../src/core/rules.ts';
+import { calcSkillDamage, getEffectiveMaxRange, getProp, getTerrain, hasLineOfSight, isTileBlocked, predictKnockback } from '../src/core/rules.ts';
 import { createInitialState, executeSkill, startActiveTurn } from '../src/core/combat.ts';
+import { createBlankStage, parseStageJson, serializeStageToTS, validateStage } from '../src/core/customStages.ts';
+import { getEffectiveZ, paintedProject, paintedTileCorners, getPaintedRect } from '../src/render/iso.ts';
 
 test('stage 1 matches painted concept (10x10, 3 harpies) and stages 2-3 are 14x14', () => {
   assert.equal(STAGES.length, 3);
@@ -189,4 +191,87 @@ test('AI prioritizes Ring-Out kill on Stage 1 cliff edge', () => {
   const decision = eng.decideAI();
   assert.equal(decision.skill?.id, 'impacto');
   assert.deepEqual(decision.targetCoord, { x: 8, y: 2 });
+});
+
+test('blockedTiles block movement & line of sight', () => {
+  const st = createBlankStage(8);
+  st.blockedTiles = [{ x: 3, y: 2 }];
+  st.spawns = st.spawns.map((s) =>
+    s.id === 'h1' ? { ...s, x: 2, y: 2 } : s.id === 'e1' ? { ...s, x: 4, y: 2 } : s
+  );
+  // Keep h2/h3 out of the way
+  st.spawns = st.spawns.filter((s) => s.id === 'h1' || s.id === 'e1');
+  const eng = new TacticalEngine(st, SKILLS, createDefaultSave());
+  assert.equal(isTileBlocked(eng.state, 3, 2), true);
+  assert.equal(isTileBlocked(eng.state, 2, 2), false);
+  const reach = eng.getReachableForActive();
+  assert.ok(!reach.some((r) => r.x === 3 && r.y === 2), 'Reachable must exclude blocked tile');
+  assert.equal(hasLineOfSight(eng.state, { x: 2, y: 2 }, { x: 4, y: 2 }), false, 'Blocked tile blocks LoS');
+});
+
+test('getEffectiveZ combines uniform dzV, per-level elevOffsets, and per-tile tileHeightOffsets', () => {
+  const cfg = {
+    imageUrl: './assets/bg/stage1-penhasco-clean.jpg',
+    imageAspect: 16 / 9,
+    originU: 0.5,
+    originV: 0.3,
+    vxU: 0.04,
+    vxV: 0.028,
+    vyU: -0.04,
+    vyV: 0.028,
+    dzV: -0.08,
+    fitMode: 'contain' as const,
+    floorScale: 0.9,
+    elevOffsets: { 2: -0.015 },
+    tileHeightOffsets: { '3,4': 0.02 },
+  };
+  assert.ok(Math.abs(getEffectiveZ(0, cfg, 1, 1) - 0) < 1e-9);
+  assert.ok(Math.abs(getEffectiveZ(1, cfg, 1, 1) - (-0.08)) < 1e-9);
+  assert.ok(Math.abs(getEffectiveZ(2, cfg, 1, 1) - (-0.175)) < 1e-9);
+  assert.ok(Math.abs(getEffectiveZ(2, cfg, 3, 4) - (-0.155)) < 1e-9);
+
+  const rect = getPaintedRect(cfg, { panX: 0, panY: 0, zoom: 1, rotation: 0 }, 1280, 720);
+  const pDefault = paintedProject(3, 4, 2, cfg, rect, false);
+  const pOffset = paintedProject(3, 4, 2, cfg, rect, true);
+  assert.ok(pOffset.sy > pDefault.sy, 'Positive tileHeightOffset shifts tile downward on screen');
+  const corners = paintedTileCorners(3, 4, 2, cfg, rect);
+  const avgY = corners.reduce((acc, c) => acc + c.y, 0) / 4;
+  assert.ok(Math.abs(avgY - pOffset.sy) < 1e-6, 'All 4 tile corners share the individual tile height');
+});
+
+test('validateStage, parseStageJson and serializeStageToTS handle custom stages cleanly', () => {
+  const st = createBlankStage(8);
+  const okReport = validateStage(st);
+  assert.equal(okReport.errors.length, 0);
+  assert.ok(okReport.walkableTiles > 0);
+  assert.ok(okReport.ringoutEdgeTiles > 0);
+
+  // Spawn on blocked tile and abyss should produce errors
+  st.blockedTiles = [{ x: st.spawns[0].x, y: st.spawns[0].y }];
+  st.spawns[1].x = 0;
+  st.spawns[1].y = 0; // abyss edge
+  const badReport = validateStage(st);
+  assert.ok(badReport.errors.some((e) => e.includes('bloqueado')));
+  assert.ok(badReport.errors.some((e) => e.includes('abismo')));
+
+  // parseStageJson round-trip + invalid JSON check + floorNames preservation
+  assert.ok(parseStageJson('{bad json').error);
+  assert.ok(parseStageJson(JSON.stringify({ gridSize: 2, elevMap: [], spawns: [] })).error);
+  const sample = createBlankStage(12);
+  sample.floorNames = { 0: 'Piso Base', 1: 'Escadaria', 5: 'Torre Celeste' };
+  sample.elevMap[5][5] = 5;
+  const parsed = parseStageJson(JSON.stringify(sample));
+  assert.ok(parsed.stage);
+  assert.equal(parsed.stage!.gridSize, 12);
+  assert.equal(parsed.stage!.elevMap[5][5], 5);
+  assert.equal(parsed.stage!.floorNames?.[5], 'Torre Celeste');
+
+  // serializeStageToTS replaces huge data URLs with friendly placeholder paths
+  const withData = createBlankStage(8);
+  withData.skyBackgroundUrl = 'data:image/jpeg;base64,AAAA';
+  withData.paintedBackdrop!.imageUrl = 'data:image/png;base64,BBBB';
+  const ts = serializeStageToTS(withData);
+  assert.ok(ts.includes('./assets/bg/SEU_CHAO.png'));
+  assert.ok(ts.includes('./assets/bg/SEU_FUNDO.jpg'));
+  assert.ok(!ts.includes('data:image/'));
 });

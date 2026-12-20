@@ -20,6 +20,8 @@ export interface HudCallbacks {
   onToggleSkills: () => void;
   onSelectSkill: (skillId: string) => void;
   onReturnOrPass: () => void;
+  onImportStageJson: (file: File) => void;
+  onClearCustomStages: () => void;
 }
 
 export interface HudState {
@@ -90,16 +92,63 @@ export class GameHUD {
     el('rotRightBtn').onclick = () => this.cb.onRotate(1);
     el('actionBtn').onclick = () => this.cb.onToggleSkills();
     el('returnBtn').onclick = () => this.cb.onReturnOrPass();
+
+    // Discreet Admin menu on Title Screen
+    const adminBtn = el('adminMenuBtn');
+    const adminDrop = el('adminDropdown');
+    const importInput = el<HTMLInputElement>('importStageInput');
+    const closeAdmin = () => {
+      adminDrop.classList.add('hidden');
+      adminBtn.classList.remove('open');
+      adminBtn.setAttribute('aria-expanded', 'false');
+    };
+    adminBtn.onclick = (e) => {
+      e.stopPropagation();
+      const willOpen = adminDrop.classList.contains('hidden');
+      adminDrop.classList.toggle('hidden', !willOpen);
+      adminBtn.classList.toggle('open', willOpen);
+      adminBtn.setAttribute('aria-expanded', String(willOpen));
+    };
+    el('importStageBtn').onclick = () => {
+      closeAdmin();
+      importInput.value = '';
+      importInput.click();
+    };
+    importInput.onchange = () => {
+      const file = importInput.files?.[0];
+      if (file) this.cb.onImportStageJson(file);
+    };
+    el('clearCustomBtn').onclick = () => {
+      closeAdmin();
+      this.cb.onClearCustomStages();
+    };
+    document.addEventListener('click', (e) => {
+      if (!adminDrop.classList.contains('hidden')) {
+        const target = e.target as Node;
+        if (!adminDrop.contains(target) && !adminBtn.contains(target)) closeAdmin();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !adminDrop.classList.contains('hidden')) closeAdmin();
+    });
   }
 
-  renderStageChips(names: string[], completedIds: string[], stageIds: string[], activeIdx: number): void {
+  renderStageChips(
+    names: string[],
+    completedIds: string[],
+    stageIds: string[],
+    activeIdx: number,
+    customFlags?: boolean[]
+  ): void {
     const box = el('stageChips');
     box.innerHTML = '';
     names.forEach((n, i) => {
       const b = document.createElement('button');
       const done = completedIds.includes(stageIds[i]);
-      b.className = `stage-chip ${i === activeIdx ? 'active' : ''} ${done ? 'done' : ''}`;
-      b.textContent = `${done ? '✓ ' : ''}${i + 1}. ${n}`;
+      const isCustom = Boolean(customFlags?.[i]);
+      b.className = `stage-chip ${i === activeIdx ? 'active' : ''} ${done ? 'done' : ''} ${isCustom ? 'custom' : ''}`;
+      const prefix = done ? '✓ ' : isCustom ? '★ ' : '';
+      b.textContent = isCustom ? `${prefix}${n}` : `${prefix}${i + 1}. ${n}`;
       b.onclick = () => this.cb.onSelectStage(i);
       box.appendChild(b);
     });
@@ -139,12 +188,14 @@ export class GameHUD {
     el('endModal').classList.add('hidden');
   }
 
-  showEndModal(engine: TacticalEngine, stageIdx: number, totalStages: number): void {
+  showEndModal(engine: TacticalEngine, stageIdx: number, totalStages: number, isCustom = false): void {
     const win = engine.state.winner === 'hero';
     el('endIcon').textContent = win ? '🏆' : '💀';
     el('endTitle').textContent = win ? 'Vitória em Juno!' : 'Derrota no Penhasco';
     el('endSubtitle').textContent = win
-      ? stageIdx + 1 < totalStages
+      ? isCustom
+        ? `Fase customizada "${engine.state.stage.name}" concluída!`
+        : stageIdx + 1 < totalStages
         ? `Fase ${stageIdx + 1} concluída! Distribua pontos antes do próximo platô.`
         : 'Você conquistou os céus de Juno e derrotou a Matriarca!'
       : 'Use altitude, pontes, barris explosivos e o abismo a seu favor.';
@@ -171,7 +222,7 @@ export class GameHUD {
 
     this.updateTitlePointsBadge(engine);
     const nextBtn = el<HTMLButtonElement>('nextStageBtn');
-    nextBtn.classList.toggle('hidden', !(win && stageIdx + 1 < totalStages));
+    nextBtn.classList.toggle('hidden', !(win && !isCustom && stageIdx + 1 < totalStages));
     el('endModal').classList.remove('hidden');
   }
 
@@ -271,7 +322,8 @@ export class GameHUD {
     if (!ui.started) return;
 
     el('turnNum').textContent = `${String(engine.state.turnNumber).padStart(2, '0')}/${engine.state.stage.turnLimit}`;
-    el('stageBadge').textContent = `Fase ${ui.stageIndex + 1}`;
+    el('stageBadge').textContent =
+      engine.state.stage.number === 99 ? `★ ${engine.state.stage.name}` : `Fase ${ui.stageIndex + 1}`;
     el('autoLabel').textContent = ui.autoMode ? 'Auto' : 'Manual';
     el('autoBtn').classList.toggle('auto-on', ui.autoMode);
     el('muteBtn').textContent = ui.muted ? '🔇' : '🔊';
@@ -375,10 +427,17 @@ export class GameHUD {
     if (ui.hoverTile) {
       const elev = engine.getElev(ui.hoverTile.x, ui.hoverTile.y);
       if (elev >= 0) {
+        const isBlocked = Boolean(
+          engine.state.stage.blockedTiles?.some(
+            (b) => b.x === ui.hoverTile!.x && b.y === ui.hoverTile!.y
+          )
+        );
         const terr = TERRAIN_LABEL[engine.getTerrain(ui.hoverTile.x, ui.hoverTile.y)] ?? 'Pedra';
         const prop = engine.getProp(ui.hoverTile.x, ui.hoverTile.y);
         const propTag =
-          prop === 'barrel-explosive'
+          isBlocked
+            ? ' • Bloqueado'
+            : prop === 'barrel-explosive'
             ? ' • Barril Explosivo'
             : prop === 'shrine'
             ? ' • Santuário (+12 HP)'

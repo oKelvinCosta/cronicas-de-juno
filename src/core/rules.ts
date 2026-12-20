@@ -60,7 +60,12 @@ export function getProp(state: GameState, x: number, y: number): PropType | null
   return state.props[keyOf(x, y)] ?? null;
 }
 
+export function isTileBlocked(state: GameState, x: number, y: number): boolean {
+  return Boolean(state.stage.blockedTiles?.some((b) => b.x === x && b.y === y));
+}
+
 export function isPropBlocking(state: GameState, x: number, y: number): boolean {
+  if (isTileBlocked(state, x, y)) return true;
   const p = getProp(state, x, y);
   return p !== null && BLOCKING_PROPS.has(p);
 }
@@ -208,7 +213,7 @@ export function hasLineOfSight(state: GameState, from: Coord, to: Coord): boolea
     if (x === to.x && y === to.y) continue;
     const prop = getProp(state, x, y);
     const e = getElev(state, x, y);
-    if (prop && TALL_LOS_PROPS.has(prop) && e + 1 >= Math.max(fromE, toE)) {
+    if ((isTileBlocked(state, x, y) || (prop && TALL_LOS_PROPS.has(prop))) && e + 1 >= Math.max(fromE, toE)) {
       return false;
     }
   }

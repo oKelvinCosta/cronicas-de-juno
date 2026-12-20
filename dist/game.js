@@ -371,7 +371,11 @@
   function getProp(state, x, y) {
     return state.props[keyOf(x, y)] ?? null;
   }
+  function isTileBlocked(state, x, y) {
+    return Boolean(state.stage.blockedTiles?.some((b) => b.x === x && b.y === y));
+  }
   function isPropBlocking(state, x, y) {
+    if (isTileBlocked(state, x, y)) return true;
     const p = getProp(state, x, y);
     return p !== null && BLOCKING_PROPS.has(p);
   }
@@ -485,7 +489,7 @@
       if (x === to.x && y === to.y) continue;
       const prop = getProp(state, x, y);
       const e = getElev(state, x, y);
-      if (prop && TALL_LOS_PROPS.has(prop) && e + 1 >= Math.max(fromE, toE)) {
+      if ((isTileBlocked(state, x, y) || prop && TALL_LOS_PROPS.has(prop)) && e + 1 >= Math.max(fromE, toE)) {
         return false;
       }
     }
@@ -1594,6 +1598,185 @@
     }
   };
 
+  // src/core/customStages.ts
+  var DRAFT_STAGE_KEY = "cronicas-de-juno-editor-draft-v1";
+  var CUSTOM_STAGES_KEY = "cronicas-de-juno-custom-stages-v1";
+  function validateStage(stage) {
+    const errors = [];
+    const warnings = [];
+    const size = stage.gridSize;
+    const blockedSet = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
+    const waterSet = new Set((stage.waterTiles ?? []).map((w) => `${w.x},${w.y}`));
+    const bridgeSet = new Set((stage.bridges ?? []).map((b) => `${b.x},${b.y}`));
+    let walkableTiles = 0;
+    let ringoutEdgeTiles = 0;
+    const getE = (x, y) => {
+      if (x < 0 || y < 0 || x >= size || y >= size) return -1;
+      return stage.elevMap[y]?.[x] ?? -1;
+    };
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const e = getE(x, y);
+        if (e < 0) continue;
+        if (!blockedSet.has(`${x},${y}`)) {
+          walkableTiles++;
+          if (getE(x + 1, y) < 0 || getE(x - 1, y) < 0 || getE(x, y + 1) < 0 || getE(x, y - 1) < 0) {
+            ringoutEdgeTiles++;
+          }
+        }
+      }
+    }
+    const seenSpawns = /* @__PURE__ */ new Set();
+    const heroes = stage.spawns.filter((s) => s.team === "hero");
+    const enemies = stage.spawns.filter((s) => s.team === "enemy");
+    if (heroes.length === 0) errors.push("Adicione pelo menos 1 her\xF3i.");
+    if (enemies.length === 0) errors.push("Adicione pelo menos 1 inimigo.");
+    if (walkableTiles === 0) errors.push("Nenhum tile caminh\xE1vel (elev >= 0) definido.");
+    for (const s of stage.spawns) {
+      const k = `${s.x},${s.y}`;
+      if (seenSpawns.has(k)) errors.push(`Spawn duplicado em (${s.x},${s.y}) [${s.name}].`);
+      seenSpawns.add(k);
+      const e = getE(s.x, s.y);
+      if (e < 0) errors.push(`${s.name} est\xE1 em abismo (${s.x},${s.y}).`);
+      else if (blockedSet.has(k)) errors.push(`${s.name} est\xE1 em tile bloqueado (${s.x},${s.y}).`);
+      else if (waterSet.has(k) && !bridgeSet.has(k) && !s.flying) {
+        warnings.push(`${s.name} inicia dentro da \xE1gua (${s.x},${s.y}).`);
+      }
+      const p = stage.props[k];
+      if (p && ["pillar", "pillar-broken", "crate", "barrel", "barrel-explosive", "boulder"].includes(p)) {
+        errors.push(`${s.name} est\xE1 sobre o prop "${p}" (${s.x},${s.y}).`);
+      }
+    }
+    if (heroes.length > 0 && enemies.length > 0) {
+      const start = heroes[0];
+      if (getE(start.x, start.y) >= 0) {
+        const visited = /* @__PURE__ */ new Set([`${start.x},${start.y}`]);
+        const q = [{ x: start.x, y: start.y }];
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        while (q.length > 0) {
+          const cur = q.shift();
+          const ce = getE(cur.x, cur.y);
+          for (const [dx, dy] of dirs) {
+            const nx = cur.x + dx;
+            const ny = cur.y + dy;
+            const nk = `${nx},${ny}`;
+            if (visited.has(nk)) continue;
+            const ne = getE(nx, ny);
+            if (ne < 0 || blockedSet.has(nk)) continue;
+            if (Math.abs(ne - ce) > 1) continue;
+            visited.add(nk);
+            q.push({ x: nx, y: ny });
+          }
+        }
+        const reachableEnemies = enemies.filter((e) => visited.has(`${e.x},${e.y}`));
+        if (reachableEnemies.length === 0) {
+          warnings.push("Nenhum inimigo \xE9 alcan\xE7\xE1vel a p\xE9 (\u0394\u22641) pelo 1\xBA her\xF3i (verifique escadas/desn\xEDveis).");
+        }
+      }
+    }
+    const barrelCount = Object.values(stage.props).filter((p) => p === "barrel-explosive").length;
+    return {
+      walkableTiles,
+      ringoutEdgeTiles,
+      heroCount: heroes.length,
+      enemyCount: enemies.length,
+      barrelCount,
+      errors,
+      warnings
+    };
+  }
+  function parseStageJson(raw) {
+    try {
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object") return { error: "JSON inv\xE1lido." };
+      if (typeof data.gridSize !== "number" || data.gridSize < 4 || data.gridSize > 24) {
+        return { error: 'Campo "gridSize" ausente ou fora do intervalo (4\u201324).' };
+      }
+      if (!Array.isArray(data.elevMap) || data.elevMap.length !== data.gridSize) {
+        return { error: 'Campo "elevMap" precisa ser uma matriz gridSize \xD7 gridSize.' };
+      }
+      if (!Array.isArray(data.spawns)) {
+        return { error: 'Campo "spawns" precisa ser uma lista de unidades.' };
+      }
+      const stage = {
+        id: typeof data.id === "string" && data.id.trim() ? data.id.trim() : `import-${Date.now().toString(36)}`,
+        number: typeof data.number === "number" ? data.number : 99,
+        name: typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Fase Importada",
+        subtitle: typeof data.subtitle === "string" ? data.subtitle : "Importada via JSON",
+        theme: data.theme === "breezy" || data.theme === "sunset" ? data.theme : "morning",
+        turnLimit: typeof data.turnLimit === "number" ? Math.max(5, Math.floor(data.turnLimit)) : 15,
+        gridSize: Math.floor(data.gridSize),
+        skyBackgroundUrl: typeof data.skyBackgroundUrl === "string" ? data.skyBackgroundUrl : "./assets/bg/sky-clouds-juno.jpg",
+        paintedBackdrop: data.paintedBackdrop ? { ...data.paintedBackdrop } : void 0,
+        blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
+        floorNames: data.floorNames && typeof data.floorNames === "object" ? { ...data.floorNames } : {},
+        elevMap: data.elevMap.map((r) => Array.isArray(r) ? r.map((v) => typeof v === "number" ? Math.floor(v) : -1) : []),
+        waterTiles: Array.isArray(data.waterTiles) ? data.waterTiles : [],
+        stoneTiles: Array.isArray(data.stoneTiles) ? data.stoneTiles : [],
+        grassTiles: Array.isArray(data.grassTiles) ? data.grassTiles : [],
+        sandTiles: Array.isArray(data.sandTiles) ? data.sandTiles : [],
+        stairs: Array.isArray(data.stairs) ? data.stairs : [],
+        bridges: Array.isArray(data.bridges) ? data.bridges : [],
+        walls: Array.isArray(data.walls) ? data.walls : [],
+        vines: Array.isArray(data.vines) ? data.vines : [],
+        waterfallEdges: Array.isArray(data.waterfallEdges) ? data.waterfallEdges : [],
+        props: data.props && typeof data.props === "object" ? { ...data.props } : {},
+        spawns: data.spawns.map((s) => ({ ...s }))
+      };
+      return { stage };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Erro ao interpretar JSON." };
+    }
+  }
+  function loadDraftStage() {
+    try {
+      if (typeof localStorage === "undefined") return null;
+      const raw = localStorage.getItem(DRAFT_STAGE_KEY);
+      if (!raw) return null;
+      return parseStageJson(raw).stage ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function clearDraftStage() {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.removeItem(DRAFT_STAGE_KEY);
+    } catch {
+    }
+  }
+  function loadCustomStages() {
+    try {
+      if (typeof localStorage === "undefined") return [];
+      const raw = localStorage.getItem(CUSTOM_STAGES_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr.map((item) => parseStageJson(JSON.stringify(item)).stage).filter((s) => Boolean(s));
+    } catch {
+      return [];
+    }
+  }
+  function upsertCustomStage(stage) {
+    try {
+      if (typeof localStorage === "undefined") return { ok: false, error: "localStorage indispon\xEDvel." };
+      const list = loadCustomStages().filter((s) => s.id !== stage.id);
+      list.push(stage);
+      localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(list));
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: "Limite do localStorage atingido (~5 MB). Exporte o JSON ou reduza a imagem."
+      };
+    }
+  }
+  function clearCustomStages() {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.removeItem(CUSTOM_STAGES_KEY);
+    } catch {
+    }
+  }
+
   // src/data/stages.ts
   function makeHeroes(k, a, p) {
     return [
@@ -1672,6 +1855,7 @@
       theme: "morning",
       turnLimit: 15,
       gridSize: 10,
+      skyBackgroundUrl: "./assets/bg/sky-clouds-juno.jpg",
       paintedBackdrop: {
         imageUrl: "./assets/bg/stage1-penhasco-clean.jpg",
         imageAspect: 16 / 9,
@@ -1682,8 +1866,16 @@
         vyU: -0.0434,
         vyV: 0.0318,
         dzV: -0.095,
+        fitMode: "cover",
+        floorScale: 1,
+        floorOffsetX: 0,
+        floorOffsetY: 0,
+        floorOpacity: 1,
+        elevOffsets: {},
+        tileHeightOffsets: {},
         waterfallSpot: { u: 0.49, v: 0.91, widthU: 0.075 }
       },
+      blockedTiles: [],
       elevMap: [
         // x=0   1   2   3   4   5   6   7   8   9
         [-1, -1, -1, -1, -1, -1, 0, 0, -1, -1],
@@ -2456,6 +2648,14 @@
       img.src = src;
     });
   }
+  async function ensureStageImage(bank, url) {
+    if (!url) return null;
+    const cached = bank.stageBgs[url];
+    if (cached && cached.complete && cached.naturalWidth > 0) return cached;
+    const img = await loadImage(url);
+    bank.stageBgs[url] = img;
+    return img;
+  }
   async function loadAssetBank(onProgress) {
     const bank = {
       bg: new Image(),
@@ -2517,20 +2717,31 @@
   }
 
   // src/render/iso.ts
+  function getEffectiveZ(elev, cfg, x, y) {
+    const base = elev * cfg.dzV;
+    const lvlOff = cfg.elevOffsets?.[elev] ?? 0;
+    const tileOff = x !== void 0 && y !== void 0 ? cfg.tileHeightOffsets?.[`${Math.round(x)},${Math.round(y)}`] ?? 0 : 0;
+    return base + lvlOff + tileOff;
+  }
   function getPaintedRect(cfg, cam, canvasW, canvasH) {
-    const baseScale = Math.max(canvasW / cfg.imageAspect, canvasH);
-    const w = baseScale * cfg.imageAspect * cam.zoom;
-    const h = baseScale * cam.zoom;
+    const mode = cfg.fitMode ?? "cover";
+    const baseH = mode === "contain" ? Math.min(canvasH, canvasW / cfg.imageAspect) : Math.max(canvasW / cfg.imageAspect, canvasH);
+    const scale = cfg.floorScale ?? 1;
+    const w = baseH * cfg.imageAspect * scale * cam.zoom;
+    const h = baseH * scale * cam.zoom;
+    const offX = (cfg.floorOffsetX ?? 0) * canvasW;
+    const offY = (cfg.floorOffsetY ?? 0) * canvasH;
     return {
-      x: (canvasW - w) / 2 + cam.panX,
-      y: (canvasH - h) / 2 + cam.panY,
+      x: (canvasW - w) / 2 + offX + cam.panX,
+      y: (canvasH - h) / 2 + offY + cam.panY,
       w,
       h
     };
   }
-  function paintedProject(x, y, z, cfg, rect) {
+  function paintedProject(x, y, z, cfg, rect, applyTileOffset = true) {
     const u = cfg.originU + x * cfg.vxU + y * cfg.vyU;
-    const v = cfg.originV + x * cfg.vxV + y * cfg.vyV + z * cfg.dzV;
+    const zShift = applyTileOffset ? getEffectiveZ(z, cfg, x, y) : getEffectiveZ(z, cfg);
+    const v = cfg.originV + x * cfg.vxV + y * cfg.vyV + zShift;
     const pxVx = cfg.vxU * rect.w;
     const pyVx = cfg.vxV * rect.h;
     const pxVy = cfg.vyU * rect.w;
@@ -2547,15 +2758,17 @@
     };
   }
   function paintedTileCorners(x, y, z, cfg, rect) {
-    const p0 = paintedProject(x - 0.5, y - 0.5, z, cfg, rect);
-    const p1 = paintedProject(x + 0.5, y - 0.5, z, cfg, rect);
-    const p2 = paintedProject(x + 0.5, y + 0.5, z, cfg, rect);
-    const p3 = paintedProject(x - 0.5, y + 0.5, z, cfg, rect);
+    const zShift = getEffectiveZ(z, cfg, x, y);
+    const corner = (cx, cy) => {
+      const u = cfg.originU + cx * cfg.vxU + cy * cfg.vyU;
+      const v = cfg.originV + cx * cfg.vxV + cy * cfg.vyV + zShift;
+      return { x: rect.x + u * rect.w, y: rect.y + v * rect.h };
+    };
     return [
-      { x: p0.sx, y: p0.sy },
-      { x: p1.sx, y: p1.sy },
-      { x: p2.sx, y: p2.sy },
-      { x: p3.sx, y: p3.sy }
+      corner(x - 0.5, y - 0.5),
+      corner(x + 0.5, y - 0.5),
+      corner(x + 0.5, y + 0.5),
+      corner(x - 0.5, y + 0.5)
     ];
   }
   function pointInQuad(px, py, q) {
@@ -4027,11 +4240,26 @@
       const pal = THEME_PALETTES[engine.state.stage.theme] ?? THEME_PALETTES.morning;
       const paintedCfg = engine.state.stage.paintedBackdrop;
       ctx.clearRect(0, 0, this.width, this.height);
+      const skyUrl = engine.state.stage.skyBackgroundUrl;
+      const skyImg = skyUrl && this.bank.stageBgs[skyUrl] || this.bank.bg;
+      if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) {
+        const iw = skyImg.naturalWidth;
+        const ih = skyImg.naturalHeight;
+        const scale = Math.max(this.width / iw, this.height / ih) * 1.08;
+        const dw = iw * scale;
+        const dh = ih * scale;
+        const px = (this.width - dw) / 2 + this.cam.panX * 0.08;
+        const py = (this.height - dh) / 2 + this.cam.panY * 0.06;
+        ctx.drawImage(skyImg, px, py, dw, dh);
+      }
       if (paintedCfg) {
-        const stageImg = this.bank.stageBgs[paintedCfg.imageUrl] ?? this.bank.bg;
+        const stageImg = paintedCfg.imageUrl ? this.bank.stageBgs[paintedCfg.imageUrl] : null;
         const rect = getPaintedRect(paintedCfg, this.cam, this.width, this.height);
         if (stageImg && stageImg.complete && stageImg.naturalWidth > 0) {
+          ctx.save();
+          ctx.globalAlpha = paintedCfg.floorOpacity ?? 1;
           ctx.drawImage(stageImg, rect.x, rect.y, rect.w, rect.h);
+          ctx.restore();
         }
         if (paintedCfg.waterfallSpot) {
           const wx = rect.x + paintedCfg.waterfallSpot.u * rect.w;
@@ -4040,26 +4268,17 @@
           for (let i = 0; i < 4; i++) {
             const drift = Math.sin(time * 1.9 + i * 1.7) * 6;
             const r = ww * (0.45 + i % 2 * 0.25);
-            const mg = ctx.createRadialGradient(wx + (i - 1.5) * ww * 0.22 + drift, wy + (time * 18 + i * 12) % 34, 2, wx + (i - 1.5) * ww * 0.22 + drift, wy + (time * 18 + i * 12) % 34, r);
+            const my = wy + (time * 18 + i * 12) % 34;
+            const mg = ctx.createRadialGradient(wx + (i - 1.5) * ww * 0.22 + drift, my, 2, wx + (i - 1.5) * ww * 0.22 + drift, my, r);
             mg.addColorStop(0, "rgba(240, 252, 255, 0.28)");
             mg.addColorStop(1, "rgba(240, 252, 255, 0)");
             ctx.fillStyle = mg;
             ctx.beginPath();
-            ctx.arc(wx + (i - 1.5) * ww * 0.22 + drift, wy + (time * 18 + i * 12) % 34, r, 0, Math.PI * 2);
+            ctx.arc(wx + (i - 1.5) * ww * 0.22 + drift, my, r, 0, Math.PI * 2);
             ctx.fill();
           }
         }
       } else {
-        if (this.bank.bg && this.bank.bg.complete && this.bank.bg.naturalWidth > 0) {
-          const iw = this.bank.bg.naturalWidth;
-          const ih = this.bank.bg.naturalHeight;
-          const scale = Math.max(this.width / iw, this.height / ih) * 1.08;
-          const dw = iw * scale;
-          const dh = ih * scale;
-          const px = (this.width - dw) / 2 + this.cam.panX * 0.08;
-          const py = (this.height - dh) / 2 + this.cam.panY * 0.06;
-          ctx.drawImage(this.bank.bg, px, py, dw, dh);
-        }
         ctx.fillStyle = pal.skyOverlay;
         ctx.fillRect(0, 0, this.width, this.height);
         for (const c of this.clouds) {
@@ -4444,15 +4663,54 @@
       el("rotRightBtn").onclick = () => this.cb.onRotate(1);
       el("actionBtn").onclick = () => this.cb.onToggleSkills();
       el("returnBtn").onclick = () => this.cb.onReturnOrPass();
+      const adminBtn = el("adminMenuBtn");
+      const adminDrop = el("adminDropdown");
+      const importInput = el("importStageInput");
+      const closeAdmin = () => {
+        adminDrop.classList.add("hidden");
+        adminBtn.classList.remove("open");
+        adminBtn.setAttribute("aria-expanded", "false");
+      };
+      adminBtn.onclick = (e) => {
+        e.stopPropagation();
+        const willOpen = adminDrop.classList.contains("hidden");
+        adminDrop.classList.toggle("hidden", !willOpen);
+        adminBtn.classList.toggle("open", willOpen);
+        adminBtn.setAttribute("aria-expanded", String(willOpen));
+      };
+      el("importStageBtn").onclick = () => {
+        closeAdmin();
+        importInput.value = "";
+        importInput.click();
+      };
+      importInput.onchange = () => {
+        const file = importInput.files?.[0];
+        if (file) this.cb.onImportStageJson(file);
+      };
+      el("clearCustomBtn").onclick = () => {
+        closeAdmin();
+        this.cb.onClearCustomStages();
+      };
+      document.addEventListener("click", (e) => {
+        if (!adminDrop.classList.contains("hidden")) {
+          const target = e.target;
+          if (!adminDrop.contains(target) && !adminBtn.contains(target)) closeAdmin();
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !adminDrop.classList.contains("hidden")) closeAdmin();
+      });
     }
-    renderStageChips(names, completedIds, stageIds, activeIdx) {
+    renderStageChips(names, completedIds, stageIds, activeIdx, customFlags) {
       const box = el("stageChips");
       box.innerHTML = "";
       names.forEach((n, i) => {
         const b = document.createElement("button");
         const done = completedIds.includes(stageIds[i]);
-        b.className = `stage-chip ${i === activeIdx ? "active" : ""} ${done ? "done" : ""}`;
-        b.textContent = `${done ? "\u2713 " : ""}${i + 1}. ${n}`;
+        const isCustom = Boolean(customFlags?.[i]);
+        b.className = `stage-chip ${i === activeIdx ? "active" : ""} ${done ? "done" : ""} ${isCustom ? "custom" : ""}`;
+        const prefix = done ? "\u2713 " : isCustom ? "\u2605 " : "";
+        b.textContent = isCustom ? `${prefix}${n}` : `${prefix}${i + 1}. ${n}`;
         b.onclick = () => this.cb.onSelectStage(i);
         box.appendChild(b);
       });
@@ -4488,11 +4746,11 @@
     hideEndModal() {
       el("endModal").classList.add("hidden");
     }
-    showEndModal(engine, stageIdx, totalStages) {
+    showEndModal(engine, stageIdx, totalStages, isCustom = false) {
       const win = engine.state.winner === "hero";
       el("endIcon").textContent = win ? "\u{1F3C6}" : "\u{1F480}";
       el("endTitle").textContent = win ? "Vit\xF3ria em Juno!" : "Derrota no Penhasco";
-      el("endSubtitle").textContent = win ? stageIdx + 1 < totalStages ? `Fase ${stageIdx + 1} conclu\xEDda! Distribua pontos antes do pr\xF3ximo plat\xF4.` : "Voc\xEA conquistou os c\xE9us de Juno e derrotou a Matriarca!" : "Use altitude, pontes, barris explosivos e o abismo a seu favor.";
+      el("endSubtitle").textContent = win ? isCustom ? `Fase customizada "${engine.state.stage.name}" conclu\xEDda!` : stageIdx + 1 < totalStages ? `Fase ${stageIdx + 1} conclu\xEDda! Distribua pontos antes do pr\xF3ximo plat\xF4.` : "Voc\xEA conquistou os c\xE9us de Juno e derrotou a Matriarca!" : "Use altitude, pontes, barris explosivos e o abismo a seu favor.";
       el("statTurns").textContent = String(engine.state.turnNumber);
       el("statFalls").textContent = String(engine.state.fallKills);
       el("statColl").textContent = String(engine.state.collisionDamageTotal);
@@ -4513,7 +4771,7 @@
       }
       this.updateTitlePointsBadge(engine);
       const nextBtn = el("nextStageBtn");
-      nextBtn.classList.toggle("hidden", !(win && stageIdx + 1 < totalStages));
+      nextBtn.classList.toggle("hidden", !(win && !isCustom && stageIdx + 1 < totalStages));
       el("endModal").classList.remove("hidden");
     }
     renderSkillTree(engine, ui) {
@@ -4599,7 +4857,7 @@
     update(engine, ui) {
       if (!ui.started) return;
       el("turnNum").textContent = `${String(engine.state.turnNumber).padStart(2, "0")}/${engine.state.stage.turnLimit}`;
-      el("stageBadge").textContent = `Fase ${ui.stageIndex + 1}`;
+      el("stageBadge").textContent = engine.state.stage.number === 99 ? `\u2605 ${engine.state.stage.name}` : `Fase ${ui.stageIndex + 1}`;
       el("autoLabel").textContent = ui.autoMode ? "Auto" : "Manual";
       el("autoBtn").classList.toggle("auto-on", ui.autoMode);
       el("muteBtn").textContent = ui.muted ? "\u{1F507}" : "\u{1F50A}";
@@ -4689,9 +4947,14 @@
       if (ui.hoverTile) {
         const elev = engine.getElev(ui.hoverTile.x, ui.hoverTile.y);
         if (elev >= 0) {
+          const isBlocked = Boolean(
+            engine.state.stage.blockedTiles?.some(
+              (b) => b.x === ui.hoverTile.x && b.y === ui.hoverTile.y
+            )
+          );
           const terr = TERRAIN_LABEL[engine.getTerrain(ui.hoverTile.x, ui.hoverTile.y)] ?? "Pedra";
           const prop = engine.getProp(ui.hoverTile.x, ui.hoverTile.y);
-          const propTag = prop === "barrel-explosive" ? " \u2022 Barril Explosivo" : prop === "shrine" ? " \u2022 Santu\xE1rio (+12 HP)" : prop === "crate" ? " \u2022 Caixa Destrut\xEDvel" : "";
+          const propTag = isBlocked ? " \u2022 Bloqueado" : prop === "barrel-explosive" ? " \u2022 Barril Explosivo" : prop === "shrine" ? " \u2022 Santu\xE1rio (+12 HP)" : prop === "crate" ? " \u2022 Caixa Destrut\xEDvel" : "";
           tileBadge.textContent = `${terr} \u2022 Elev ${elev}${propTag}`;
         } else {
           tileBadge.textContent = "Abismo (Ring-Out!)";
@@ -4758,9 +5021,22 @@
   async function bootstrap() {
     const canvas = document.getElementById("gameCanvas");
     const sfx = new SoundEngine();
-    let stageIdx = 0;
+    const builtInCount = STAGES.length;
+    let stageList = [...STAGES, ...loadCustomStages()];
+    let draftStageId = null;
+    const params = new URLSearchParams(window.location.search);
+    const wantDraft = params.get("stage") === "draft";
+    if (wantDraft) {
+      const draft = loadDraftStage();
+      if (draft) {
+        draftStageId = draft.id;
+        stageList = [...stageList.filter((s) => s.id !== draft.id), draft];
+      }
+    }
+    let stageIdx = wantDraft && draftStageId ? stageList.findIndex((s) => s.id === draftStageId) : 0;
+    if (stageIdx < 0) stageIdx = 0;
     const save = loadSave();
-    const engine = new TacticalEngine(STAGES[stageIdx], SKILLS, save);
+    const engine = new TacticalEngine(stageList[stageIdx], SKILLS, save);
     const bank = await loadAssetBank();
     const renderer = new HD2DRenderer(canvas, bank);
     renderer.resetVisuals(engine);
@@ -4774,11 +5050,25 @@
       selectedSkillId: null,
       hoverTile: null,
       stageIndex: stageIdx,
-      totalStages: STAGES.length,
+      totalStages: stageList.length,
       treeOpen: false,
       selectedTreeHero: "h1"
     };
     let aiToken = 0;
+    function isCustomIndex(idx) {
+      const st = stageList[idx];
+      return Boolean(st && (idx >= builtInCount || st.id === draftStageId));
+    }
+    async function preloadStageLayers(stage) {
+      const tasks = [];
+      if (stage.skyBackgroundUrl) {
+        tasks.push(ensureStageImage(bank, stage.skyBackgroundUrl).catch(() => null));
+      }
+      if (stage.paintedBackdrop?.imageUrl) {
+        tasks.push(ensureStageImage(bank, stage.paintedBackdrop.imageUrl).catch(() => null));
+      }
+      await Promise.all(tasks);
+    }
     function playEventsAudio(events) {
       for (const ev of events) {
         switch (ev.type) {
@@ -4830,16 +5120,18 @@
       if (events.some((e) => e.type === "end")) {
         ui.busy = true;
         window.setTimeout(() => {
-          hud.showEndModal(engine, stageIdx, STAGES.length);
+          hud.showEndModal(engine, stageIdx, stageList.length, isCustomIndex(stageIdx));
         }, 680);
       }
     }
     function refreshStageChips() {
+      ui.totalStages = stageList.length;
       hud.renderStageChips(
-        STAGES.map((s) => s.name),
+        stageList.map((s) => s.id === draftStageId ? `Rascunho: ${s.name}` : s.name),
         engine.save.completedStages,
-        STAGES.map((s) => s.id),
-        stageIdx
+        stageList.map((s) => s.id),
+        stageIdx,
+        stageList.map((_, i) => isCustomIndex(i))
       );
       hud.updateTitlePointsBadge(engine);
     }
@@ -4902,8 +5194,10 @@
     function startStage(idx, showHud = true) {
       aiToken++;
       sfx.unlock();
-      stageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
+      stageIdx = Math.max(0, Math.min(stageList.length - 1, idx));
+      const stage = stageList[stageIdx];
       ui.stageIndex = stageIdx;
+      ui.totalStages = stageList.length;
       ui.busy = false;
       ui.autoMode = false;
       ui.mode = "move";
@@ -4913,9 +5207,10 @@
       ui.treeOpen = false;
       hud.renderSkillTree(engine, ui);
       hud.hideEndModal();
-      const events = engine.loadStage(STAGES[stageIdx]);
+      const events = engine.loadStage(stage);
       renderer.resetVisuals(engine);
       refreshStageChips();
+      void preloadStageLayers(stage);
       if (showHud) {
         ui.started = true;
         hud.showBattleHUD(true);
@@ -5046,10 +5341,54 @@
         } else {
           beginActiveTurn(engine.endTurn());
         }
+      },
+      onImportStageJson: (file) => {
+        sfx.unlock();
+        const reader = new FileReader();
+        reader.onerror = () => hud.toast("Falha ao ler arquivo JSON.", 2800);
+        reader.onload = () => {
+          const res = parseStageJson(String(reader.result ?? ""));
+          if (!res.stage) {
+            hud.toast(`JSON inv\xE1lido: ${res.error ?? "verifique o arquivo."}`, 3400);
+            return;
+          }
+          const st = res.stage;
+          const report = validateStage(st);
+          if (report.errors.length > 0) {
+            hud.toast(`Fase com erro: ${report.errors[0]}`, 3800);
+            return;
+          }
+          const saved = upsertCustomStage(st);
+          stageList = [...stageList.filter((s) => s.id !== st.id), st];
+          const newIdx = stageList.findIndex((s) => s.id === st.id);
+          startStage(newIdx, false);
+          hud.toast(
+            saved.ok ? `Fase "${st.name}" importada e salva!` : `Fase "${st.name}" carregada (localStorage cheio).`,
+            3e3
+          );
+        };
+        reader.readAsText(file);
+      },
+      onClearCustomStages: () => {
+        sfx.unlock();
+        sfx.undo();
+        clearCustomStages();
+        clearDraftStage();
+        draftStageId = null;
+        stageList = [...STAGES];
+        startStage(0, false);
+        hud.toast("Fases customizadas e rascunho removidos.", 2400);
       }
     });
-    refreshStageChips();
-    hud.showBattleHUD(false);
+    if (wantDraft && draftStageId) {
+      await preloadStageLayers(stageList[stageIdx]);
+      startStage(stageIdx, true);
+      hud.toast(`Testando rascunho: ${stageList[stageIdx].name}`, 2600);
+    } else {
+      refreshStageChips();
+      hud.showBattleHUD(false);
+      void preloadStageLayers(stageList[stageIdx]);
+    }
     let dragging = false;
     let dragMoved = false;
     let lastX = 0;

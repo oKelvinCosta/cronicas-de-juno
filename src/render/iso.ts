@@ -7,19 +7,40 @@ export interface PaintedRect {
   h: number;
 }
 
+export function getEffectiveZ(
+  elev: number,
+  cfg: PaintedBackdropConfig,
+  x?: number,
+  y?: number
+): number {
+  const base = elev * cfg.dzV;
+  const lvlOff = cfg.elevOffsets?.[elev] ?? 0;
+  const tileOff =
+    x !== undefined && y !== undefined
+      ? cfg.tileHeightOffsets?.[`${Math.round(x)},${Math.round(y)}`] ?? 0
+      : 0;
+  return base + lvlOff + tileOff;
+}
+
 export function getPaintedRect(
   cfg: PaintedBackdropConfig,
   cam: CameraState,
   canvasW: number,
   canvasH: number
 ): PaintedRect {
-  // Cover viewport cleanly (keeping full playable area visible) with pan & zoom
-  const baseScale = Math.max(canvasW / cfg.imageAspect, canvasH);
-  const w = baseScale * cfg.imageAspect * cam.zoom;
-  const h = baseScale * cam.zoom;
+  const mode = cfg.fitMode ?? 'cover';
+  const baseH =
+    mode === 'contain'
+      ? Math.min(canvasH, canvasW / cfg.imageAspect)
+      : Math.max(canvasW / cfg.imageAspect, canvasH);
+  const scale = cfg.floorScale ?? 1.0;
+  const w = baseH * cfg.imageAspect * scale * cam.zoom;
+  const h = baseH * scale * cam.zoom;
+  const offX = (cfg.floorOffsetX ?? 0) * canvasW;
+  const offY = (cfg.floorOffsetY ?? 0) * canvasH;
   return {
-    x: (canvasW - w) / 2 + cam.panX,
-    y: (canvasH - h) / 2 + cam.panY,
+    x: (canvasW - w) / 2 + offX + cam.panX,
+    y: (canvasH - h) / 2 + offY + cam.panY,
     w,
     h,
   };
@@ -30,15 +51,16 @@ export function paintedProject(
   y: number,
   z: number,
   cfg: PaintedBackdropConfig,
-  rect: PaintedRect
+  rect: PaintedRect,
+  applyTileOffset = true
 ): IsoPoint {
   const u = cfg.originU + x * cfg.vxU + y * cfg.vyU;
-  const v = cfg.originV + x * cfg.vxV + y * cfg.vyV + z * cfg.dzV;
+  const zShift = applyTileOffset ? getEffectiveZ(z, cfg, x, y) : getEffectiveZ(z, cfg);
+  const v = cfg.originV + x * cfg.vxV + y * cfg.vyV + zShift;
   const pxVx = cfg.vxU * rect.w;
   const pyVx = cfg.vxV * rect.h;
   const pxVy = cfg.vyU * rect.w;
   const pyVy = cfg.vyV * rect.h;
-  // Approximate diamond bounding dimensions for sprites/bars/shadows
   const tw = Math.abs(pxVx - pxVy);
   const th = Math.abs(pyVx + pyVy);
   const eh = Math.abs(cfg.dzV * rect.h);
@@ -58,15 +80,18 @@ export function paintedTileCorners(
   cfg: PaintedBackdropConfig,
   rect: PaintedRect
 ): [Coord, Coord, Coord, Coord] {
-  const p0 = paintedProject(x - 0.5, y - 0.5, z, cfg, rect); // top
-  const p1 = paintedProject(x + 0.5, y - 0.5, z, cfg, rect); // right
-  const p2 = paintedProject(x + 0.5, y + 0.5, z, cfg, rect); // bottom
-  const p3 = paintedProject(x - 0.5, y + 0.5, z, cfg, rect); // left
+  // All 4 corners of tile (x,y) share the tile's own level + individual height offset!
+  const zShift = getEffectiveZ(z, cfg, x, y);
+  const corner = (cx: number, cy: number): Coord => {
+    const u = cfg.originU + cx * cfg.vxU + cy * cfg.vyU;
+    const v = cfg.originV + cx * cfg.vxV + cy * cfg.vyV + zShift;
+    return { x: rect.x + u * rect.w, y: rect.y + v * rect.h };
+  };
   return [
-    { x: p0.sx, y: p0.sy },
-    { x: p1.sx, y: p1.sy },
-    { x: p2.sx, y: p2.sy },
-    { x: p3.sx, y: p3.sy },
+    corner(x - 0.5, y - 0.5),
+    corner(x + 0.5, y - 0.5),
+    corner(x + 0.5, y + 0.5),
+    corner(x - 0.5, y + 0.5),
   ];
 }
 

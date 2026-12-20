@@ -1620,12 +1620,29 @@ export class HD2DRenderer {
     const paintedCfg = engine.state.stage.paintedBackdrop;
     ctx.clearRect(0, 0, this.width, this.height);
 
-    // 1. Background (full painted concept battlefield OR sky/clouds backdrop!)
+    // 1. LAYER 1: Full-screen Sky / Parallax Background (always covers 100% of viewport!)
+    const skyUrl = engine.state.stage.skyBackgroundUrl;
+    const skyImg = (skyUrl && this.bank.stageBgs[skyUrl]) || this.bank.bg;
+    if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) {
+      const iw = skyImg.naturalWidth;
+      const ih = skyImg.naturalHeight;
+      const scale = Math.max(this.width / iw, this.height / ih) * 1.08;
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const px = (this.width - dw) / 2 + this.cam.panX * 0.08;
+      const py = (this.height - dh) / 2 + this.cam.panY * 0.06;
+      ctx.drawImage(skyImg, px, py, dw, dh);
+    }
+
+    // 1b. LAYER 2: Optional Painted Floor / Cutout Transparent Island Image
     if (paintedCfg) {
-      const stageImg = this.bank.stageBgs[paintedCfg.imageUrl] ?? this.bank.bg;
+      const stageImg = paintedCfg.imageUrl ? this.bank.stageBgs[paintedCfg.imageUrl] : null;
       const rect = getPaintedRect(paintedCfg, this.cam, this.width, this.height);
       if (stageImg && stageImg.complete && stageImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.globalAlpha = paintedCfg.floorOpacity ?? 1;
         ctx.drawImage(stageImg, rect.x, rect.y, rect.w, rect.h);
+        ctx.restore();
       }
       // Subtle animated waterfall shimmer & rising mist on the painted waterfall lip!
       if (paintedCfg.waterfallSpot) {
@@ -1635,26 +1652,17 @@ export class HD2DRenderer {
         for (let i = 0; i < 4; i++) {
           const drift = Math.sin(time * 1.9 + i * 1.7) * 6;
           const r = ww * (0.45 + (i % 2) * 0.25);
-          const mg = ctx.createRadialGradient(wx + (i - 1.5) * ww * 0.22 + drift, wy + ((time * 18 + i * 12) % 34), 2, wx + (i - 1.5) * ww * 0.22 + drift, wy + ((time * 18 + i * 12) % 34), r);
+          const my = wy + ((time * 18 + i * 12) % 34);
+          const mg = ctx.createRadialGradient(wx + (i - 1.5) * ww * 0.22 + drift, my, 2, wx + (i - 1.5) * ww * 0.22 + drift, my, r);
           mg.addColorStop(0, 'rgba(240, 252, 255, 0.28)');
           mg.addColorStop(1, 'rgba(240, 252, 255, 0)');
           ctx.fillStyle = mg;
           ctx.beginPath();
-          ctx.arc(wx + (i - 1.5) * ww * 0.22 + drift, wy + ((time * 18 + i * 12) % 34), r, 0, Math.PI * 2);
+          ctx.arc(wx + (i - 1.5) * ww * 0.22 + drift, my, r, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     } else {
-      if (this.bank.bg && this.bank.bg.complete && this.bank.bg.naturalWidth > 0) {
-        const iw = this.bank.bg.naturalWidth;
-        const ih = this.bank.bg.naturalHeight;
-        const scale = Math.max(this.width / iw, this.height / ih) * 1.08;
-        const dw = iw * scale;
-        const dh = ih * scale;
-        const px = (this.width - dw) / 2 + this.cam.panX * 0.08;
-        const py = (this.height - dh) / 2 + this.cam.panY * 0.06;
-        ctx.drawImage(this.bank.bg, px, py, dw, dh);
-      }
       ctx.fillStyle = pal.skyOverlay;
       ctx.fillRect(0, 0, this.width, this.height);
 

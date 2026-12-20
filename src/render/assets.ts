@@ -77,6 +77,15 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+export async function ensureStageImage(bank: AssetBank, url?: string): Promise<HTMLImageElement | null> {
+  if (!url) return null;
+  const cached = bank.stageBgs[url];
+  if (cached && cached.complete && cached.naturalWidth > 0) return cached;
+  const img = await loadImage(url);
+  bank.stageBgs[url] = img;
+  return img;
+}
+
 export async function loadAssetBank(onProgress?: (loaded: number, total: number) => void): Promise<AssetBank> {
   const bank: AssetBank = {
     bg: new Image(),

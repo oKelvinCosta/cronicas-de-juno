@@ -1,20 +1,45 @@
-import type { CombatEvent } from './core/types.ts';
+import type { CombatEvent, StageDef } from './core/types.ts';
 import { TacticalEngine } from './core/engine.ts';
 import { loadSave, resetSave } from './core/progression.ts';
+import {
+  clearCustomStages,
+  clearDraftStage,
+  loadCustomStages,
+  loadDraftStage,
+  parseStageJson,
+  upsertCustomStage,
+  validateStage,
+} from './core/customStages.ts';
 import { SKILLS } from './data/skills.ts';
 import { STAGES } from './data/stages.ts';
 import { SoundEngine } from './audio/sfx.ts';
-import { loadAssetBank } from './render/assets.ts';
+import { ensureStageImage, loadAssetBank } from './render/assets.ts';
 import { HD2DRenderer } from './render/renderer.ts';
 import { GameHUD, type HudState } from './ui/hud.ts';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
   const sfx = new SoundEngine();
-  let stageIdx = 0;
+
+  const builtInCount = STAGES.length;
+  let stageList: StageDef[] = [...STAGES, ...loadCustomStages()];
+  let draftStageId: string | null = null;
+
+  const params = new URLSearchParams(window.location.search);
+  const wantDraft = params.get('stage') === 'draft';
+  if (wantDraft) {
+    const draft = loadDraftStage();
+    if (draft) {
+      draftStageId = draft.id;
+      stageList = [...stageList.filter((s) => s.id !== draft.id), draft];
+    }
+  }
+
+  let stageIdx = wantDraft && draftStageId ? stageList.findIndex((s) => s.id === draftStageId) : 0;
+  if (stageIdx < 0) stageIdx = 0;
 
   const save = loadSave();
-  const engine = new TacticalEngine(STAGES[stageIdx], SKILLS, save);
+  const engine = new TacticalEngine(stageList[stageIdx], SKILLS, save);
   const bank = await loadAssetBank();
   const renderer = new HD2DRenderer(canvas, bank);
   renderer.resetVisuals(engine);
@@ -29,12 +54,28 @@ async function bootstrap(): Promise<void> {
     selectedSkillId: null,
     hoverTile: null,
     stageIndex: stageIdx,
-    totalStages: STAGES.length,
+    totalStages: stageList.length,
     treeOpen: false,
     selectedTreeHero: 'h1',
   };
 
   let aiToken = 0;
+
+  function isCustomIndex(idx: number): boolean {
+    const st = stageList[idx];
+    return Boolean(st && (idx >= builtInCount || st.id === draftStageId));
+  }
+
+  async function preloadStageLayers(stage: StageDef): Promise<void> {
+    const tasks: Promise<unknown>[] = [];
+    if (stage.skyBackgroundUrl) {
+      tasks.push(ensureStageImage(bank, stage.skyBackgroundUrl).catch(() => null));
+    }
+    if (stage.paintedBackdrop?.imageUrl) {
+      tasks.push(ensureStageImage(bank, stage.paintedBackdrop.imageUrl).catch(() => null));
+    }
+    await Promise.all(tasks);
+  }
 
   function playEventsAudio(events: CombatEvent[]): void {
     for (const ev of events) {
@@ -72,17 +113,19 @@ async function bootstrap(): Promise<void> {
     if (events.some((e) => e.type === 'end')) {
       ui.busy = true;
       window.setTimeout(() => {
-        hud.showEndModal(engine, stageIdx, STAGES.length);
+        hud.showEndModal(engine, stageIdx, stageList.length, isCustomIndex(stageIdx));
       }, 680);
     }
   }
 
   function refreshStageChips(): void {
+    ui.totalStages = stageList.length;
     hud.renderStageChips(
-      STAGES.map((s) => s.name),
+      stageList.map((s) => (s.id === draftStageId ? `Rascunho: ${s.name}` : s.name)),
       engine.save.completedStages,
-      STAGES.map((s) => s.id),
-      stageIdx
+      stageList.map((s) => s.id),
+      stageIdx,
+      stageList.map((_, i) => isCustomIndex(i))
     );
     hud.updateTitlePointsBadge(engine);
   }
@@ -151,8 +194,10 @@ async function bootstrap(): Promise<void> {
   function startStage(idx: number, showHud = true): void {
     aiToken++;
     sfx.unlock();
-    stageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
+    stageIdx = Math.max(0, Math.min(stageList.length - 1, idx));
+    const stage = stageList[stageIdx];
     ui.stageIndex = stageIdx;
+    ui.totalStages = stageList.length;
     ui.busy = false;
     ui.autoMode = false;
     ui.mode = 'move';
@@ -162,9 +207,10 @@ async function bootstrap(): Promise<void> {
     ui.treeOpen = false;
     hud.renderSkillTree(engine, ui);
     hud.hideEndModal();
-    const events = engine.loadStage(STAGES[stageIdx]);
+    const events = engine.loadStage(stage);
     renderer.resetVisuals(engine);
     refreshStageChips();
+    void preloadStageLayers(stage);
     if (showHud) {
       ui.started = true;
       hud.showBattleHUD(true);
@@ -302,10 +348,56 @@ async function bootstrap(): Promise<void> {
         beginActiveTurn(engine.endTurn());
       }
     },
+    onImportStageJson: (file) => {
+      sfx.unlock();
+      const reader = new FileReader();
+      reader.onerror = () => hud.toast('Falha ao ler arquivo JSON.', 2800);
+      reader.onload = () => {
+        const res = parseStageJson(String(reader.result ?? ''));
+        if (!res.stage) {
+          hud.toast(`JSON inválido: ${res.error ?? 'verifique o arquivo.'}`, 3400);
+          return;
+        }
+        const st = res.stage;
+        const report = validateStage(st);
+        if (report.errors.length > 0) {
+          hud.toast(`Fase com erro: ${report.errors[0]}`, 3800);
+          return;
+        }
+        const saved = upsertCustomStage(st);
+        stageList = [...stageList.filter((s) => s.id !== st.id), st];
+        const newIdx = stageList.findIndex((s) => s.id === st.id);
+        startStage(newIdx, false);
+        hud.toast(
+          saved.ok
+            ? `Fase "${st.name}" importada e salva!`
+            : `Fase "${st.name}" carregada (localStorage cheio).`,
+          3000
+        );
+      };
+      reader.readAsText(file);
+    },
+    onClearCustomStages: () => {
+      sfx.unlock();
+      sfx.undo();
+      clearCustomStages();
+      clearDraftStage();
+      draftStageId = null;
+      stageList = [...STAGES];
+      startStage(0, false);
+      hud.toast('Fases customizadas e rascunho removidos.', 2400);
+    },
   });
 
-  refreshStageChips();
-  hud.showBattleHUD(false);
+  if (wantDraft && draftStageId) {
+    await preloadStageLayers(stageList[stageIdx]);
+    startStage(stageIdx, true);
+    hud.toast(`Testando rascunho: ${stageList[stageIdx].name}`, 2600);
+  } else {
+    refreshStageChips();
+    hud.showBattleHUD(false);
+    void preloadStageLayers(stageList[stageIdx]);
+  }
 
   // Input handling
   let dragging = false;

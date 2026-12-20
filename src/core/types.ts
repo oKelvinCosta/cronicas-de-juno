@@ -203,14 +203,21 @@ export interface StageUnitSpawn {
 
 export interface PaintedBackdropConfig {
   imageUrl: string;
-  imageAspect: number; // width / height (16/9)
+  imageAspect: number; // width / height
   originU: number;     // normalized u of tile (0,0) center at elev 0
   originV: number;     // normalized v of tile (0,0) center at elev 0
   vxU: number;         // step along +x in normalized u
   vxV: number;         // step along +x in normalized v
   vyU: number;         // step along +y in normalized u
   vyV: number;         // step along +y in normalized v
-  dzV: number;         // vertical lift per elevation level in normalized v (negative = up)
+  dzV: number;         // default uniform vertical lift per elevation level in normalized v (negative = up)
+  fitMode?: 'cover' | 'contain'; // 'contain' recommended for transparent cutout islands
+  floorScale?: number;           // multiplier on floor layer size (default 1.0)
+  floorOffsetX?: number;         // pan offset in fraction of viewport width (default 0)
+  floorOffsetY?: number;         // pan offset in fraction of viewport height (default 0)
+  floorOpacity?: number;         // 0..1 (default 1.0)
+  elevOffsets?: Record<number, number>;       // optional per-level delta in normalized v
+  tileHeightOffsets?: Record<string, number>; // optional per-tile "x,y" delta in normalized v
   waterfallSpot?: { u: number; v: number; widthU: number };
 }
 
@@ -222,7 +229,10 @@ export interface StageDef {
   theme: StageTheme;
   turnLimit: number;
   gridSize: number;
+  skyBackgroundUrl?: string; // optional full-screen background layer behind island/diorama
   paintedBackdrop?: PaintedBackdropConfig;
+  blockedTiles?: Coord[];    // impassable tiles (e.g., pillars painted into the floor image)
+  floorNames?: Record<number, string>; // optional custom labels for editor floor layers (0, 1, 2, ...)
   elevMap: number[][];
   waterTiles: Coord[];
   stoneTiles?: Coord[];
