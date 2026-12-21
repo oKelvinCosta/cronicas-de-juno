@@ -4,235 +4,11 @@
   var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-  // src/data/classes.ts
-  var RECOMMENDED_EVOLUTION_LEVEL = 10;
-  var DEMO_EVOLUTION_LEVEL = 6;
-  var HERO_BASE_CLASS = {
-    h1: "swordsman",
-    h2: "archer_novice",
-    h3: "acolyte"
-  };
-  var HERO_CLASSES = {
-    // ── H1: LINHA MARCIAL (ESPADACHIM → CAVALEIRO / TEMPLÁRIO) ──────────────
-    swordsman: {
-      id: "swordsman",
-      heroId: "h1",
-      tier: 1,
-      name: "Espadachim",
-      shortName: "Espadachim",
-      role: "Recruta \u2022 A\xE7o",
-      emblem: "\u2694",
-      emblemBg: "#1e40af",
-      sprite: "swordsman",
-      portrait: "swordsman",
-      tagline: "Vers\xE1til e corajoso. Espada curta, broquel e golpes de empurr\xE3o.",
-      bonusHp: 0,
-      bonusPm: 0,
-      bonusSpd: 0,
-      bonusJump: 0,
-      skills: ["estocada", "impacto", "investida_solar", "bastiao"],
-      passiveId: "baluarte_juno",
-      ultimateId: "egide_aurora",
-      evolvesTo: ["knight", "templar"],
-      accent: "#60a5fa"
-    },
-    knight: {
-      id: "knight",
-      heroId: "h1",
-      tier: 2,
-      name: "Cavaleiro Sagrado",
-      shortName: "Cavaleiro",
-      role: "Guardi\xE3o \u2022 Lan\xE7a & Luz",
-      emblem: "\u{1F6E1}",
-      emblemBg: "#0369a1",
-      sprite: "knight",
-      portrait: "knight",
-      tagline: "Vanguarda m\xF3vel de armadura alada. Alcance, investidas e Ring-Outs precisos.",
-      bonusHp: 28,
-      bonusPm: 1,
-      bonusSpd: 1,
-      bonusJump: 0,
-      skills: ["lanca_celeste", "impacto", "investida_solar", "bastiao"],
-      passiveId: "baluarte_juno",
-      ultimateId: "egide_aurora",
-      parentClassId: "swordsman",
-      accent: "#38bdf8"
-    },
-    templar: {
-      id: "templar",
-      heroId: "h1",
-      tier: 2,
-      name: "Templ\xE1rio",
-      shortName: "Templ\xE1rio",
-      role: "Paladino \u2022 \xC9gide Solar",
-      emblem: "\u26E8",
-      emblemBg: "#991b1b",
-      sprite: "templar",
-      portrait: "templar",
-      tagline: "Basti\xE3o dourado com escudo-torre. Protege o esquadr\xE3o e consagra o terreno.",
-      bonusHp: 46,
-      bonusPm: 0,
-      bonusSpd: 0,
-      bonusJump: 0,
-      skills: ["escudo_juizo", "consagracao", "protecao_real", "bastiao"],
-      passiveId: "egide_divina",
-      ultimateId: "juizo_egide",
-      parentClassId: "swordsman",
-      accent: "#f59e0b"
-    },
-    // ── H2: LINHA DA FLORESTA (ARQUEIRO → CAÇADOR / DRUIDA) ────────────────
-    archer_novice: {
-      id: "archer_novice",
-      heroId: "h2",
-      tier: 1,
-      name: "Arqueiro",
-      shortName: "Arqueiro",
-      role: "Recruta \u2022 Arco",
-      emblem: "\u{1F3F9}",
-      emblemBg: "#166534",
-      sprite: "archer-novice",
-      portrait: "archer-novice",
-      tagline: "Atirador \xE1gil com arco de ca\xE7a simples e bom controle de dist\xE2ncia.",
-      bonusHp: 0,
-      bonusPm: 0,
-      bonusSpd: 0,
-      bonusJump: 0,
-      skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
-      passiveId: "olho_altitude",
-      ultimateId: "tempestade_plumas",
-      evolvesTo: ["hunter", "druid"],
-      accent: "#4ade80"
-    },
-    hunter: {
-      id: "hunter",
-      heroId: "h2",
-      tier: 2,
-      name: "Ca\xE7ador Real",
-      shortName: "Ca\xE7ador",
-      role: "Atirador \u2022 Vento",
-      emblem: "\u{1F3F9}",
-      emblemBg: "#15803d",
-      sprite: "archer",
-      portrait: "archer",
-      tagline: "Mestre da altitude e de disparos perfurantes com grande mobilidade vertical.",
-      bonusHp: 18,
-      bonusPm: 0,
-      bonusSpd: 2,
-      bonusJump: 1,
-      skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
-      passiveId: "olho_altitude",
-      ultimateId: "tempestade_plumas",
-      parentClassId: "archer_novice",
-      accent: "#86efac"
-    },
-    druid: {
-      id: "druid",
-      heroId: "h2",
-      tier: 2,
-      name: "Druida",
-      shortName: "Druida",
-      role: "Xam\xE3 \u2022 Metamorfose",
-      emblem: "\u{1F43A}",
-      emblemBg: "#065f46",
-      sprite: "druid",
-      portrait: "druid",
-      tagline: "Alterna livremente entre Forma Humana, Lobo Espiritual e Urso Guardi\xE3o!",
-      bonusHp: 32,
-      bonusPm: 0,
-      bonusSpd: 1,
-      bonusJump: 1,
-      skills: ["forma_lobo", "forma_urso", "espinhos_juno", "vigor_selvagem"],
-      passiveId: "instinto_selvagem",
-      ultimateId: "furia_fauna",
-      parentClassId: "archer_novice",
-      accent: "#34d399"
-    },
-    // ── H3: LINHA DEVOTA (NOVIÇA → SACERDOTISA / MONGE) ────────────────────
-    acolyte: {
-      id: "acolyte",
-      heroId: "h3",
-      tier: 1,
-      name: "Novi\xE7a",
-      shortName: "Novi\xE7a",
-      role: "Recruta \u2022 F\xE9",
-      emblem: "\u271A",
-      emblemBg: "#0284c7",
-      sprite: "acolyte",
-      portrait: "acolyte",
-      tagline: "Devota de luz simples que sustenta a equipe com curas e ondas sagradas.",
-      bonusHp: 0,
-      bonusPm: 0,
-      bonusSpd: 0,
-      bonusJump: 0,
-      skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
-      passiveId: "aura_celestial",
-      ultimateId: "halito_sol",
-      evolvesTo: ["priestess", "monk"],
-      accent: "#7dd3fc"
-    },
-    priestess: {
-      id: "priestess",
-      heroId: "h3",
-      tier: 2,
-      name: "Sacerdotisa",
-      shortName: "Sacerdotisa",
-      role: "Celeste \u2022 Luz",
-      emblem: "\u2726",
-      emblemBg: "#a16207",
-      sprite: "priestess",
-      portrait: "priestess",
-      tagline: "Or\xE1culo de Juno. Cura global, purifica\xE7\xE3o e feixes sagrados contra Harpias.",
-      bonusHp: 20,
-      bonusPm: 0,
-      bonusSpd: 1,
-      bonusJump: 0,
-      skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
-      passiveId: "aura_celestial",
-      ultimateId: "halito_sol",
-      parentClassId: "acolyte",
-      accent: "#fde047"
-    },
-    monk: {
-      id: "monk",
-      heroId: "h3",
-      tier: 2,
-      name: "Monge Sagrado",
-      shortName: "Monge",
-      role: "Punho Sagrado \u2022 Combo",
-      emblem: "\u270A",
-      emblemBg: "#b45309",
-      sprite: "monk",
-      portrait: "monk",
-      tagline: "Artista marcial veloz que atravessa o mapa e arremessa inimigos com palmas de luz.",
-      bonusHp: 38,
-      bonusPm: 1,
-      bonusSpd: 3,
-      bonusJump: 1,
-      skills: ["punho_vendaval", "palma_espiritual", "passo_relampago", "meditacao_solar"],
-      passiveId: "punho_zen",
-      ultimateId: "cem_sois",
-      parentClassId: "acolyte",
-      accent: "#fb923c"
-    }
-  };
-  function getHeroClassDef(heroId, classId) {
-    if (classId && HERO_CLASSES[classId] && HERO_CLASSES[classId].heroId === heroId) {
-      return HERO_CLASSES[classId];
-    }
-    const baseId = HERO_BASE_CLASS[heroId] ?? "swordsman";
-    return HERO_CLASSES[baseId];
-  }
-  function getClassChoicesForHero(heroId) {
-    const base = HERO_CLASSES[HERO_BASE_CLASS[heroId] ?? "swordsman"];
-    const [c1, c2] = base.evolvesTo;
-    return [HERO_CLASSES[c1], HERO_CLASSES[c2]];
-  }
-
   // src/data/skills.ts
   var INITIAL_HERO_SKILLS = {
-    h1: { estocada: 1, impacto: 1, investida_solar: 0, bastiao: 0, baluarte_juno: 0 },
-    h2: { flecha_alta: 1, tiro_repulsor: 1, chuva_flechas: 0, salto_acrobatico: 0, olho_altitude: 0 },
-    h3: { onda_solar: 1, luz_curativa: 1, julgamento_juno: 0, bencao_celeste: 0, aura_celestial: 0 }
+    h1: { estocada: 1, impacto: 1, bastiao: 0, baluarte_juno: 0 },
+    h2: { flecha_alta: 1, tiro_repulsor: 1, salto_acrobatico: 0, olho_altitude: 0 },
+    h3: { onda_solar: 1, luz_curativa: 1, bencao_celeste: 0, aura_celestial: 0 }
   };
   var SKILLS = {
     // ── CAVALEIRO SAGRADO (4 ativas + 1 passiva) ─────────────────────────
@@ -242,6 +18,7 @@
       icon: "\u2694",
       kind: "damage",
       element: "physical",
+      statType: "atk",
       color: "#bae6fd",
       desc: "Corte preciso de a\xE7o com baixo custo de PA.",
       levels: [
@@ -256,6 +33,7 @@
       icon: "\u{1F6E1}",
       kind: "damage",
       element: "physical",
+      statType: "atk",
       color: "#fb923c",
       desc: "Empurra o inimigo e quebra sua guarda. Ideal na beira do abismo!",
       levels: [
@@ -270,6 +48,7 @@
       icon: "\u26A1",
       kind: "dash",
       element: "light",
+      statType: "hybrid",
       requiresLine: true,
       color: "#fde047",
       desc: "Avan\xE7a em linha reta, golpeia (Luz vs Voador) e empurra o alvo.",
@@ -316,6 +95,7 @@
       icon: "\u{1F3F9}",
       kind: "damage",
       element: "wind",
+      statType: "rangedAtk",
       arcShot: true,
       color: "#86efac",
       desc: "Disparo longo em arco. Ganha alcance b\xF4nus em altitude elevada.",
@@ -331,6 +111,7 @@
       icon: "\u{1F4A5}",
       kind: "damage",
       element: "wind",
+      statType: "rangedAtk",
       requiresLoS: true,
       color: "#fdba74",
       desc: "Flecha de impacto (1 PA) que empurra inimigos para longe.",
@@ -346,6 +127,7 @@
       icon: "\u2604",
       kind: "damage",
       element: "wind",
+      statType: "rangedAtk",
       arcShot: true,
       color: "#6ee7b7",
       desc: "Saraivada em cruz \u2014 excelente para detonar barris explosivos.",
@@ -391,6 +173,7 @@
       icon: "\u2600",
       kind: "damage",
       element: "light",
+      statType: "matk",
       requiresLoS: true,
       color: "#fde047",
       desc: "Feixe de Luz (+25% vs Voadores) que arremessa o inimigo.",
@@ -406,6 +189,7 @@
       icon: "\u271A",
       kind: "heal",
       element: "light",
+      statType: "matk",
       color: "#6ee7b7",
       desc: "Restaura HP de um aliado ou de si mesma.",
       levels: [
@@ -420,6 +204,7 @@
       icon: "\u2727",
       kind: "damage",
       element: "light",
+      statType: "matk",
       arcShot: true,
       color: "#fef08a",
       desc: "Luz sagrada em cruz que fragiliza os inimigos atingidos.",
@@ -465,6 +250,7 @@
       icon: "\u{1FAB6}",
       kind: "damage",
       element: "physical",
+      statType: "atk",
       color: "#fda4af",
       desc: "Ataque veloz de garras afiadas.",
       levels: [
@@ -479,6 +265,7 @@
       icon: "\u{1F300}",
       kind: "damage",
       element: "wind",
+      statType: "matk",
       color: "#d8b4fe",
       desc: "Bater de asas que empurra o alvo 1 tile.",
       levels: [
@@ -493,6 +280,7 @@
       icon: "\u26A1",
       kind: "damage",
       element: "storm",
+      statType: "matk",
       arcShot: true,
       color: "#93c5fd",
       desc: "Descarga tempestuosa com empurr\xE3o.",
@@ -508,6 +296,7 @@
       icon: "\u{1F32A}",
       kind: "damage",
       element: "wind",
+      statType: "matk",
       color: "#f472b6",
       desc: "Vendaval real da Harpia Rainha que arremessa alvos pr\xF3ximos!",
       levels: [
@@ -523,6 +312,7 @@
       icon: "\u2600",
       kind: "damage",
       element: "light",
+      statType: "hybrid",
       isUltimate: true,
       selfCastOnly: true,
       color: "#fde047",
@@ -539,6 +329,7 @@
       icon: "\u2726",
       kind: "damage",
       element: "wind",
+      statType: "rangedAtk",
       isUltimate: true,
       arcShot: true,
       color: "#6ee7b7",
@@ -555,6 +346,7 @@
       icon: "\u2727",
       kind: "heal",
       element: "light",
+      statType: "matk",
       isUltimate: true,
       selfCastOnly: true,
       color: "#fef08a",
@@ -572,6 +364,7 @@
       icon: "\u{1F531}",
       kind: "damage",
       element: "light",
+      statType: "hybrid",
       requiresLine: true,
       color: "#7dd3fc",
       desc: "Estocada de longo alcance em linha reta que perfura e empurra o alvo.",
@@ -587,6 +380,7 @@
       icon: "\u26E8",
       kind: "damage",
       element: "light",
+      statType: "hybrid",
       color: "#fbbf24",
       desc: "Golpe esmagador de escudo-torre que empurra e aplica Vulner\xE1vel.",
       levels: [
@@ -601,6 +395,7 @@
       icon: "\u271D",
       kind: "damage",
       element: "light",
+      statType: "matk",
       color: "#fef08a",
       desc: "Ondas sagradas em cruz que punem inimigos voadores.",
       levels: [
@@ -645,6 +440,7 @@
       icon: "\u26E8",
       kind: "damage",
       element: "light",
+      statType: "hybrid",
       isUltimate: true,
       selfCastOnly: true,
       color: "#f59e0b",
@@ -706,6 +502,7 @@
       icon: "\u{1F9B7}",
       kind: "damage",
       element: "physical",
+      statType: "atk",
       color: "#6ee7b7",
       desc: "Forma de Lobo: ataque r\xE1pido e feroz que rasga a defesa do alvo.",
       levels: [
@@ -720,6 +517,7 @@
       icon: "\u{1F43E}",
       kind: "dash",
       element: "wind",
+      statType: "atk",
       requiresLine: true,
       color: "#34d399",
       desc: "Forma de Lobo: avan\xE7a em linha reta como um raio e arremessa a presa!",
@@ -735,6 +533,7 @@
       icon: "\u{1F43E}",
       kind: "damage",
       element: "physical",
+      statType: "atk",
       color: "#f59e0b",
       desc: "Forma de Urso: golpe brutal com impacto duplo \u2014 ideal para Ring-Outs!",
       levels: [
@@ -764,6 +563,7 @@
       icon: "\u{1F335}",
       kind: "damage",
       element: "wind",
+      statType: "matk",
       arcShot: true,
       color: "#86efac",
       desc: "Forma Humana: ra\xEDzes e espinhos em cruz que prendem e fragilizam inimigos.",
@@ -779,6 +579,7 @@
       icon: "\u{1F340}",
       kind: "heal",
       element: "light",
+      statType: "matk",
       color: "#4ade80",
       desc: "Cura natural que purifica queimadura e revigora o aliado.",
       levels: [
@@ -794,6 +595,7 @@
       kind: "passive",
       element: "wind",
       isPassive: true,
+      selfCastOnly: true,
       color: "#34d399",
       desc: "Passiva do Druida: regenera HP todo turno e amplia o poder das formas animais.",
       levels: [
@@ -808,6 +610,7 @@
       icon: "\u{1F43A}",
       kind: "damage",
       element: "wind",
+      statType: "matk",
       isUltimate: true,
       selfCastOnly: true,
       color: "#34d399",
@@ -824,6 +627,7 @@
       icon: "\u270A",
       kind: "damage",
       element: "physical",
+      statType: "atk",
       color: "#fb923c",
       desc: "Golpe marcial veloz (1 PA) que empurra o inimigo.",
       levels: [
@@ -838,6 +642,7 @@
       icon: "\u{1F4A5}",
       kind: "damage",
       element: "light",
+      statType: "hybrid",
       requiresLine: true,
       color: "#fde047",
       desc: "Onda de ki sagrado em linha reta com b\xF4nus contra Voadores e empurr\xE3o duplo!",
@@ -897,6 +702,7 @@
       icon: "\u2600",
       kind: "damage",
       element: "light",
+      statType: "hybrid",
       isUltimate: true,
       selfCastOnly: true,
       color: "#fb923c",
@@ -905,6 +711,130 @@
         { pa: 0, minRange: 0, maxRange: 0, dmg: 54, kb: 2, aoe: "cross2", bonusVsFlying: 0.3, summary: "54 Luz AoE++ \u2022 KB 2!" },
         { pa: 0, minRange: 0, maxRange: 0, dmg: 64, kb: 2, aoe: "cross2", bonusVsFlying: 0.35, summary: "64 Luz AoE++ \u2022 KB 2!" },
         { pa: 0, minRange: 0, maxRange: 0, dmg: 76, kb: 2, aoe: "cross2", bonusVsFlying: 0.4, summary: "76 Luz AoE++ \u2022 KB 2!" }
+      ]
+    },
+    // ── NOVAS SKILLS TIER 2 (CAVALEIRO / CAÇADOR / SACERDOTISA) ────────────
+    golpe_alado: {
+      id: "golpe_alado",
+      name: "Golpe Alado",
+      icon: "\u2694",
+      kind: "damage",
+      element: "light",
+      statType: "hybrid",
+      color: "#38bdf8",
+      desc: "Corte solar em cruz pr\xF3ximo ao Cavaleiro com repuls\xE3o contra voadores.",
+      levels: [
+        { pa: 2, minRange: 1, maxRange: 1, dmg: 30, kb: 1, aoe: "cross", bonusVsFlying: 0.25, summary: "30 Luz AoE cruz \u2022 KB 1" },
+        { pa: 2, minRange: 1, maxRange: 1, dmg: 38, kb: 1, aoe: "cross", bonusVsFlying: 0.3, summary: "38 Luz AoE cruz \u2022 KB 1" },
+        { pa: 2, minRange: 1, maxRange: 2, dmg: 46, kb: 2, aoe: "cross", bonusVsFlying: 0.35, summary: "46 Luz AoE \u2022 Alc 1\u20132 \u2022 KB 2!" }
+      ]
+    },
+    voto_cavaleiro: {
+      id: "voto_cavaleiro",
+      name: "Voto do Cavaleiro",
+      icon: "\u{1F6E1}",
+      kind: "passive",
+      element: "light",
+      isPassive: true,
+      color: "#38bdf8",
+      desc: "Passiva do Cavaleiro: amplia dano de colis\xE3o, concede escudo inicial por turno e firmeza.",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, dmgReductionPct: 10, turnStartShield: 10, collisionBonusPct: 20, summary: "-10% dano \u2022 +10 Esc \u2022 +20% Colis\xE3o" },
+        { pa: 0, minRange: 0, maxRange: 0, dmgReductionPct: 16, turnStartShield: 16, collisionBonusPct: 35, summary: "-16% dano \u2022 +16 Esc \u2022 +35% Colis\xE3o" },
+        { pa: 0, minRange: 0, maxRange: 0, dmgReductionPct: 22, turnStartShield: 22, collisionBonusPct: 50, summary: "-22% dano \u2022 +22 Esc \u2022 +50% Colis\xE3o" }
+      ]
+    },
+    tiro_perfurante: {
+      id: "tiro_perfurante",
+      name: "Tiro Perfurante",
+      icon: "\u{1F3AF}",
+      kind: "damage",
+      element: "wind",
+      statType: "rangedAtk",
+      requiresLine: true,
+      color: "#86efac",
+      desc: "Disparo veloz em linha reta que perfura inimigos alados com empurr\xE3o potente.",
+      levels: [
+        { pa: 2, minRange: 2, maxRange: 4, dmg: 34, kb: 1, bonusVsFlying: 0.2, summary: "34 dano \u2022 Linha 2\u20134 \u2022 KB 1" },
+        { pa: 2, minRange: 2, maxRange: 5, dmg: 44, kb: 2, bonusVsFlying: 0.25, summary: "44 dano \u2022 Linha 2\u20135 \u2022 KB 2!" },
+        { pa: 2, minRange: 2, maxRange: 6, dmg: 54, kb: 2, bonusVsFlying: 0.3, appliesVulnerable: 2, summary: "54 dano \u2022 Alc 2\u20136 \u2022 KB 2 + Vuln" }
+      ]
+    },
+    marca_cacador: {
+      id: "marca_cacador",
+      name: "Flecha Marcadora",
+      icon: "\u{1F985}",
+      kind: "damage",
+      element: "wind",
+      statType: "rangedAtk",
+      requiresLoS: true,
+      color: "#4ade80",
+      desc: "Disparo t\xE1tico de 1 PA que exp\xF5e a guarda do alvo (+Vulner\xE1vel) e d\xE1 impulso.",
+      levels: [
+        { pa: 1, minRange: 2, maxRange: 4, dmg: 18, appliesVulnerable: 2, summary: "18 dano \u2022 1 PA + Vuln (2t)" },
+        { pa: 1, minRange: 2, maxRange: 5, dmg: 24, appliesVulnerable: 2, grantPm: 1, summary: "24 dano + Vuln (2t) + 1 PM" },
+        { pa: 1, minRange: 2, maxRange: 5, dmg: 30, appliesVulnerable: 3, grantPm: 1, bonusVsFlying: 0.25, summary: "30 dano (+25% Voador) + Vuln 3t" }
+      ]
+    },
+    mira_vento: {
+      id: "mira_vento",
+      name: "Mira dos Ventos",
+      icon: "\u{1F3AF}",
+      kind: "passive",
+      element: "wind",
+      isPassive: true,
+      color: "#4ade80",
+      desc: "Passiva do Ca\xE7ador: dom\xEDnio absoluto de altitude, costas e alcance estendido.",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 12, extraBackstabPct: 10, summary: "+12% alto \u2022 +10% costas" },
+        { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 20, extraBackstabPct: 18, extraRangeHigh: 1, summary: "+20% alto \u2022 +18% costas \u2022 +1 Alc" },
+        { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 28, extraBackstabPct: 26, extraRangeHigh: 1, summary: "+28% alto \u2022 +26% costas \u2022 +1 Alc" }
+      ]
+    },
+    prece_aurora: {
+      id: "prece_aurora",
+      name: "Prece da Aurora",
+      icon: "\u{1F324}",
+      kind: "heal",
+      element: "light",
+      statType: "matk",
+      color: "#fef08a",
+      desc: "Cura em cruz sagrada que purifica queimaduras e envolve aliados em escudo.",
+      levels: [
+        { pa: 2, minRange: 0, maxRange: 3, heal: 28, shield: 14, aoe: "cross", cleanseBurn: true, summary: "+28 HP + 14 Esc em cruz" },
+        { pa: 2, minRange: 0, maxRange: 4, heal: 36, shield: 20, aoe: "cross", cleanseBurn: true, summary: "+36 HP + 20 Esc em cruz" },
+        { pa: 2, minRange: 0, maxRange: 4, heal: 46, shield: 28, aoe: "cross", cleanseBurn: true, summary: "+46 HP + 28 Esc + Purifica" }
+      ]
+    },
+    chama_sacra: {
+      id: "chama_sacra",
+      name: "Chama Sacra",
+      icon: "\u{1F525}",
+      kind: "damage",
+      element: "light",
+      statType: "matk",
+      requiresLoS: true,
+      color: "#fbbf24",
+      desc: "Centelha de luz de 1 PA que incendeia inimigos voadores.",
+      levels: [
+        { pa: 1, minRange: 1, maxRange: 3, dmg: 22, appliesBurn: 2, bonusVsFlying: 0.3, summary: "22 Luz (+30% Voador) + Queima" },
+        { pa: 1, minRange: 1, maxRange: 4, dmg: 28, appliesBurn: 2, bonusVsFlying: 0.35, summary: "28 Luz (+35% Voador) + Queima" },
+        { pa: 1, minRange: 1, maxRange: 4, dmg: 35, appliesBurn: 2, appliesVulnerable: 1, bonusVsFlying: 0.4, summary: "35 Luz (+40%) + Queima + Vuln" }
+      ]
+    },
+    graca_juno: {
+      id: "graca_juno",
+      name: "Gra\xE7a de Juno",
+      icon: "\u2727",
+      kind: "passive",
+      element: "light",
+      isPassive: true,
+      color: "#fde047",
+      desc: "Passiva da Sacerdotisa: aura sagrada cont\xEDnua de cura, escudo e luz contra voadores.",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, auraHeal: 10, auraShield: 8, summary: "+10 HP/+8 Esc aliados (2 tiles)" },
+        { pa: 0, minRange: 0, maxRange: 0, auraHeal: 15, auraShield: 14, auraVsFlyingPct: 15, summary: "+15 HP/+14 Esc \u2022 +15% Voador" },
+        { pa: 0, minRange: 0, maxRange: 0, auraHeal: 22, auraShield: 20, auraVsFlyingPct: 25, summary: "+22 HP/+20 Esc \u2022 +25% Voador" }
       ]
     }
   };
@@ -917,6 +847,7 @@
       icon: def.icon,
       kind: def.kind,
       element: def.element,
+      statType: def.statType,
       isPassive: Boolean(def.isPassive),
       isUltimate: Boolean(def.isUltimate),
       level: clamped,
@@ -1330,7 +1261,9 @@
         vines: Array.isArray(data.vines) ? data.vines : [],
         waterfallEdges: Array.isArray(data.waterfallEdges) ? data.waterfallEdges : [],
         props: data.props && typeof data.props === "object" ? { ...data.props } : {},
-        spawns: data.spawns.map((s) => ({ ...s }))
+        spawns: data.spawns.map((s) => ({ ...s })),
+        maxDeploy: typeof data.maxDeploy === "number" ? Math.max(1, Math.floor(data.maxDeploy)) : void 0,
+        deployTiles: Array.isArray(data.deployTiles) ? data.deployTiles.map((t) => ({ ...t })) : void 0
       };
       return { stage };
     } catch (err) {
@@ -1512,12 +1445,32 @@
     if (lvl <= 0) return null;
     return resolveSkill(def, lvl);
   }
-  function getPassiveSpec(unit, passiveId, skillsMap = SKILLS) {
-    const lvl = unit.skillLevels[passiveId] ?? 0;
-    if (lvl <= 0) return null;
-    const def = skillsMap[passiveId];
-    if (!def) return null;
-    return def.levels[Math.max(0, Math.min(2, lvl - 1))];
+  function getEquippedPassiveSpecs(unit, skillsMap = SKILLS) {
+    const ids = Array.isArray(unit.equippedPassives) ? unit.equippedPassives : unit.passiveId ? [unit.passiveId] : [];
+    const out = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const pid of ids) {
+      if (!pid || seen.has(pid)) continue;
+      seen.add(pid);
+      const lvl = unit.skillLevels[pid] ?? 0;
+      if (lvl <= 0) continue;
+      const def = skillsMap[pid];
+      if (!def) continue;
+      const spec = def.levels[Math.max(0, Math.min(2, lvl - 1))];
+      out.push({ id: pid, def, spec });
+    }
+    return out;
+  }
+  function getEffectiveKnockback(caster, sk) {
+    if (!sk.kb || sk.kb <= 0) return 0;
+    const isMelee = sk.maxRange <= 1 || sk.kind === "dash";
+    return sk.kb + (isMelee ? caster.kbBonus ?? 0 : 0);
+  }
+  function calcSkillHeal(caster, rawHeal) {
+    if (rawHeal <= 0) return 0;
+    const matkBonus = Math.floor((caster.matk ?? 0) * 0.2);
+    const healMult = 1 + (caster.healBonusPct ?? 0) / 100;
+    return Math.max(1, Math.round((rawHeal + matkBonus) * healMult));
   }
   function vecToDir(dx, dy, fallback = "E") {
     if (dx === 0 && dy === 0) return fallback;
@@ -1643,9 +1596,10 @@
     const e = getUnitElev(state, caster);
     let range = sk.maxRange;
     if (sk.arcShot && e >= 3) range += 1;
-    const archPass = getPassiveSpec(caster, "olho_altitude");
-    if (archPass?.extraRangeHigh && sk.arcShot && e >= 2) {
-      range += archPass.extraRangeHigh;
+    if (sk.arcShot && e >= 2) {
+      for (const { spec } of getEquippedPassiveSpecs(caster)) {
+        if (spec.extraRangeHigh) range += spec.extraRangeHigh;
+      }
     }
     return range;
   }
@@ -1744,44 +1698,81 @@
       { x: c.x, y: c.y - 1 }
     ].filter((n) => n.x >= 0 && n.y >= 0 && n.x < state.gridSize && n.y < state.gridSize);
   }
+  function resolveSkillStatType(sk) {
+    if (sk.statType) return sk.statType;
+    if (sk.arcShot && sk.element === "wind") return "rangedAtk";
+    if (sk.element === "physical") return "atk";
+    return "matk";
+  }
+  function getOffenseStatForSkill(caster, sk) {
+    const st = resolveSkillStatType(sk);
+    if (st === "atk") return caster.atk ?? 0;
+    if (st === "rangedAtk") return caster.rangedAtk ?? 0;
+    if (st === "hybrid") return Math.round((caster.atk ?? 0) * 0.65 + (caster.matk ?? 0) * 0.35);
+    return caster.matk ?? 0;
+  }
+  function getDefenseStatForSkill(target, sk) {
+    const st = resolveSkillStatType(sk);
+    if (st === "matk") return target.mdef ?? 0;
+    if (st === "hybrid") return Math.round(((target.def ?? 0) + (target.mdef ?? 0)) / 2);
+    return target.def ?? 0;
+  }
   function calcSkillDamage(state, caster, target, sk, fromCoord = { x: caster.x, y: caster.y, layerId: getUnitTile(state, caster)?.layerId || void 0 }) {
     const base = sk.dmg ?? 0;
+    const offenseStat = getOffenseStatForSkill(caster, sk);
+    const defenseStat = getDefenseStatForSkill(target, sk);
+    const statDelta = Math.round(offenseStat * 0.4) - Math.round(defenseStat * 0.35);
+    const effectiveBase = Math.max(8, base + statDelta);
     const ce = getElev(state, fromCoord.x, fromCoord.y, fromCoord.layerId);
     const te = getUnitElev(state, target);
     const diff = ce - te;
     let elevModPct = diff > 0 ? Math.min(30, diff * 15) : diff < 0 ? -10 : 0;
-    const archPass = getPassiveSpec(caster, "olho_altitude");
-    if (diff > 0 && archPass?.extraElevPct) {
-      elevModPct += archPass.extraElevPct;
+    const casterPassives = getEquippedPassiveSpecs(caster);
+    if (diff > 0) {
+      for (const { spec } of casterPassives) {
+        if (spec.extraElevPct) elevModPct += spec.extraElevPct;
+      }
+      if (caster.highGroundBonusPct) elevModPct += caster.highGroundBonusPct;
     }
     const facing = getFacingTag(fromCoord, { x: target.x, y: target.y }, target.facing);
     let facingModPct = facing.bonusPct;
-    if (facing.tag === "backstab" && archPass?.extraBackstabPct) {
-      facingModPct += archPass.extraBackstabPct;
+    if (facing.tag === "backstab") {
+      for (const { spec } of casterPassives) {
+        if (spec.extraBackstabPct) facingModPct += spec.extraBackstabPct;
+      }
+      if (caster.backstabBonusPct) facingModPct += caster.backstabBonusPct;
     }
-    const monkPass = getPassiveSpec(caster, "punho_zen");
-    if (facing.tag === "backstab" && monkPass?.extraBackstabPct) {
-      facingModPct += monkPass.extraBackstabPct;
-    }
-    const druidPass = getPassiveSpec(caster, "instinto_selvagem");
-    const beastBonusPct = (caster.druidForm === "wolf" || caster.druidForm === "bear") && druidPass?.beastBonusDmgPct ? druidPass.beastBonusDmgPct : 0;
-    let flyingBonusPct = sk.bonusVsFlying && target.flying ? Math.round(sk.bonusVsFlying * 100) : 0;
-    if (target.flying) {
-      const auraAlly = state.units.find(
-        (a) => a.alive && !a.falling && a.team === caster.team && a.skillLevels.aura_celestial >= 3 && distM(a.x, a.y, caster.x, caster.y) <= 2
-      );
-      if (auraAlly) {
-        const auraSpec = getPassiveSpec(auraAlly, "aura_celestial");
-        if (auraSpec?.auraVsFlyingPct) flyingBonusPct += auraSpec.auraVsFlyingPct;
+    let beastBonusPct = 0;
+    if (caster.druidForm === "wolf" || caster.druidForm === "bear") {
+      for (const { spec } of casterPassives) {
+        if (spec.beastBonusDmgPct) beastBonusPct += spec.beastBonusDmgPct;
       }
     }
+    let flyingBonusPct = sk.bonusVsFlying && target.flying ? Math.round(sk.bonusVsFlying * 100) : 0;
+    if (target.flying) {
+      if (caster.vsFlyingBonusPct) flyingBonusPct += caster.vsFlyingBonusPct;
+      let bestAuraVsFlying = 0;
+      for (const ally of state.units) {
+        if (!ally.alive || ally.falling || ally.team !== caster.team) continue;
+        if (distM(ally.x, ally.y, caster.x, caster.y) > 2) continue;
+        for (const { spec } of getEquippedPassiveSpecs(ally)) {
+          if (spec.auraVsFlyingPct && spec.auraVsFlyingPct > bestAuraVsFlying) {
+            bestAuraVsFlying = spec.auraVsFlyingPct;
+          }
+        }
+      }
+      flyingBonusPct += bestAuraVsFlying;
+    }
+    const elemBonusPct = sk.element !== "physical" ? caster.elemDmgPct ?? 0 : 0;
     const vulnPct = target.statuses.vulnerable > 0 ? 25 : 0;
-    const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct) / 100;
-    const targetKnightPass = getPassiveSpec(target, "baluarte_juno");
-    const targetTemplarPass = getPassiveSpec(target, "egide_divina");
-    const bestDmgRed = Math.max(targetKnightPass?.dmgReductionPct ?? 0, targetTemplarPass?.dmgReductionPct ?? 0);
-    const redMult = bestDmgRed > 0 ? 1 - bestDmgRed / 100 : 1;
-    const dmg = Math.max(6, Math.round(base * mult * redMult));
+    const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct + elemBonusPct) / 100;
+    let totalDmgRed = 0;
+    for (const { spec } of getEquippedPassiveSpecs(target)) {
+      if (spec.dmgReductionPct) totalDmgRed += spec.dmgReductionPct;
+    }
+    const cappedDmgRed = Math.min(60, totalDmgRed);
+    const redMult = cappedDmgRed > 0 ? 1 - cappedDmgRed / 100 : 1;
+    const dmg = Math.max(6, Math.round(effectiveBase * mult * redMult));
     return {
       dmg,
       elevModPct,
@@ -1799,16 +1790,15 @@
     let curLayerId = startLayerId;
     let curElev = startTile?.elev ?? getElev(state, target.x, target.y);
     const startElev = curElev;
-    const knightPass = caster ? getPassiveSpec(caster, "baluarte_juno") : null;
-    const templarPass = caster ? getPassiveSpec(caster, "egide_divina") : null;
-    const monkPass = caster ? getPassiveSpec(caster, "punho_zen") : null;
-    const bestCollPct = Math.max(
-      knightPass?.collisionBonusPct ?? 0,
-      templarPass?.collisionBonusPct ?? 0,
-      monkPass?.collisionBonusPct ?? 0
-    );
-    const collBonusMult = bestCollPct > 0 ? 1 + bestCollPct / 100 : 1;
-    const collDmg = Math.round(14 * collBonusMult);
+    let totalCollPct = caster?.collisionBonusPct ?? 0;
+    if (caster) {
+      for (const { spec } of getEquippedPassiveSpecs(caster)) {
+        if (spec.collisionBonusPct) totalCollPct += spec.collisionBonusPct;
+      }
+    }
+    const collBonusMult = totalCollPct > 0 ? 1 + totalCollPct / 100 : 1;
+    const collRedPct = Math.min(80, Math.max(0, target.collisionDmgRedPct ?? 0));
+    const collDmg = Math.max(4, Math.round(14 * collBonusMult * (1 - collRedPct / 100)));
     for (let step = 1; step <= amount; step++) {
       const nx = curX + dir.x;
       const ny = curY + dir.y;
@@ -2004,11 +1994,12 @@
     const primaryUnit = getUnitAt(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
     const directBarrels = affectedTiles.filter((t) => getProp(state, t.x, t.y, t.layerId) === "barrel-explosive");
     const knockbacks = [];
-    if (sk.kb) {
+    const effectiveKb = getEffectiveKnockback(caster, sk);
+    if (effectiveKb > 0) {
       for (const c of affectedTiles) {
         const u = getUnitAt(state, c.x, c.y, c.layerId);
         if (!u || u.id === caster.id || u.team === caster.team) continue;
-        knockbacks.push(predictKnockback(state, fromCoord, u, sk.kb, caster));
+        knockbacks.push(predictKnockback(state, fromCoord, u, effectiveKb, caster));
       }
     }
     const kbBarrels = knockbacks.filter((k) => k.outcome === "barrel-boom").map((k) => k.to);
@@ -2074,7 +2065,7 @@
       return {
         valid: sk.selfCastOnly || primaryUnit !== null && primaryUnit.team === caster.team,
         affectedTiles,
-        heal: sk.heal,
+        heal: sk.heal ? calcSkillHeal(caster, sk.heal) : void 0,
         shield: sk.shield,
         elevModPct: 0,
         facingTag: "frontal",
@@ -2110,37 +2101,1607 @@
     };
   }
 
+  // src/data/classes.ts
+  var RECOMMENDED_EVOLUTION_LEVEL = 10;
+  var DEMO_EVOLUTION_LEVEL = 6;
+  var HERO_BASE_CLASS = {
+    h1: "swordsman",
+    h2: "archer_novice",
+    h3: "acolyte"
+  };
+  var HERO_CLASSES = {
+    // ── H1: LINHA MARCIAL (ESPADACHIM → CAVALEIRO / TEMPLÁRIO) ──────────────
+    swordsman: {
+      id: "swordsman",
+      heroId: "h1",
+      tier: 1,
+      name: "Espadachim",
+      shortName: "Espadachim",
+      role: "Recruta \u2022 A\xE7o",
+      emblem: "\u2694",
+      emblemBg: "#1e40af",
+      sprite: "swordsman",
+      portrait: "swordsman",
+      tagline: "Vers\xE1til e corajoso. Espada curta, broquel e golpes de empurr\xE3o.",
+      bonusHp: 0,
+      bonusPm: 0,
+      bonusSpd: 0,
+      bonusJump: 0,
+      skills: ["estocada", "impacto", "bastiao"],
+      passiveId: "baluarte_juno",
+      ultimateId: void 0,
+      evolvesTo: ["knight", "templar"],
+      accent: "#60a5fa"
+    },
+    knight: {
+      id: "knight",
+      heroId: "h1",
+      tier: 2,
+      name: "Cavaleiro Sagrado",
+      shortName: "Cavaleiro",
+      role: "Guardi\xE3o \u2022 Lan\xE7a & Luz",
+      emblem: "\u{1F6E1}",
+      emblemBg: "#0369a1",
+      sprite: "knight",
+      portrait: "knight",
+      tagline: "Vanguarda m\xF3vel de armadura alada. Alcance, investidas e Ring-Outs precisos.",
+      bonusHp: 28,
+      bonusPm: 1,
+      bonusSpd: 1,
+      bonusJump: 0,
+      skills: ["lanca_celeste", "investida_solar", "golpe_alado"],
+      passiveId: "voto_cavaleiro",
+      ultimateId: "egide_aurora",
+      parentClassId: "swordsman",
+      accent: "#38bdf8"
+    },
+    templar: {
+      id: "templar",
+      heroId: "h1",
+      tier: 2,
+      name: "Templ\xE1rio",
+      shortName: "Templ\xE1rio",
+      role: "Paladino \u2022 \xC9gide Solar",
+      emblem: "\u26E8",
+      emblemBg: "#991b1b",
+      sprite: "templar",
+      portrait: "templar",
+      tagline: "Basti\xE3o dourado com escudo-torre. Protege o esquadr\xE3o e consagra o terreno.",
+      bonusHp: 46,
+      bonusPm: 0,
+      bonusSpd: 0,
+      bonusJump: 0,
+      skills: ["escudo_juizo", "consagracao", "protecao_real"],
+      passiveId: "egide_divina",
+      ultimateId: "juizo_egide",
+      parentClassId: "swordsman",
+      accent: "#f59e0b"
+    },
+    // ── H2: LINHA DA FLORESTA (ARQUEIRO → CAÇADOR / DRUIDA) ────────────────
+    archer_novice: {
+      id: "archer_novice",
+      heroId: "h2",
+      tier: 1,
+      name: "Arqueiro",
+      shortName: "Arqueiro",
+      role: "Recruta \u2022 Arco",
+      emblem: "\u{1F3F9}",
+      emblemBg: "#166534",
+      sprite: "archer-novice",
+      portrait: "archer-novice",
+      tagline: "Atirador \xE1gil com arco de ca\xE7a simples e bom controle de dist\xE2ncia.",
+      bonusHp: 0,
+      bonusPm: 0,
+      bonusSpd: 0,
+      bonusJump: 0,
+      skills: ["flecha_alta", "tiro_repulsor", "salto_acrobatico"],
+      passiveId: "olho_altitude",
+      ultimateId: void 0,
+      evolvesTo: ["hunter", "druid"],
+      accent: "#4ade80"
+    },
+    hunter: {
+      id: "hunter",
+      heroId: "h2",
+      tier: 2,
+      name: "Ca\xE7ador Real",
+      shortName: "Ca\xE7ador",
+      role: "Atirador \u2022 Vento",
+      emblem: "\u{1F3F9}",
+      emblemBg: "#15803d",
+      sprite: "archer",
+      portrait: "archer",
+      tagline: "Mestre da altitude e de disparos perfurantes com grande mobilidade vertical.",
+      bonusHp: 18,
+      bonusPm: 0,
+      bonusSpd: 2,
+      bonusJump: 1,
+      skills: ["chuva_flechas", "tiro_perfurante", "marca_cacador"],
+      passiveId: "mira_vento",
+      ultimateId: "tempestade_plumas",
+      parentClassId: "archer_novice",
+      accent: "#86efac"
+    },
+    druid: {
+      id: "druid",
+      heroId: "h2",
+      tier: 2,
+      name: "Druida",
+      shortName: "Druida",
+      role: "Xam\xE3 \u2022 Metamorfose",
+      emblem: "\u{1F43A}",
+      emblemBg: "#065f46",
+      sprite: "druid",
+      portrait: "druid",
+      tagline: "Alterna livremente entre Forma Humana, Lobo Espiritual e Urso Guardi\xE3o!",
+      bonusHp: 32,
+      bonusPm: 0,
+      bonusSpd: 1,
+      bonusJump: 1,
+      skills: ["forma_lobo", "forma_urso", "espinhos_juno", "vigor_selvagem"],
+      passiveId: "instinto_selvagem",
+      ultimateId: "furia_fauna",
+      parentClassId: "archer_novice",
+      accent: "#34d399"
+    },
+    // ── H3: LINHA DEVOTA (NOVIÇA → SACERDOTISA / MONGE) ────────────────────
+    acolyte: {
+      id: "acolyte",
+      heroId: "h3",
+      tier: 1,
+      name: "Novi\xE7a",
+      shortName: "Novi\xE7a",
+      role: "Recruta \u2022 F\xE9",
+      emblem: "\u271A",
+      emblemBg: "#0284c7",
+      sprite: "acolyte",
+      portrait: "acolyte",
+      tagline: "Devota de luz simples que sustenta a equipe com curas e ondas sagradas.",
+      bonusHp: 0,
+      bonusPm: 0,
+      bonusSpd: 0,
+      bonusJump: 0,
+      skills: ["onda_solar", "luz_curativa", "bencao_celeste"],
+      passiveId: "aura_celestial",
+      ultimateId: void 0,
+      evolvesTo: ["priestess", "monk"],
+      accent: "#7dd3fc"
+    },
+    priestess: {
+      id: "priestess",
+      heroId: "h3",
+      tier: 2,
+      name: "Sacerdotisa",
+      shortName: "Sacerdotisa",
+      role: "Celeste \u2022 Luz",
+      emblem: "\u2726",
+      emblemBg: "#a16207",
+      sprite: "priestess",
+      portrait: "priestess",
+      tagline: "Or\xE1culo de Juno. Cura global, purifica\xE7\xE3o e feixes sagrados contra Harpias.",
+      bonusHp: 20,
+      bonusPm: 0,
+      bonusSpd: 1,
+      bonusJump: 0,
+      skills: ["julgamento_juno", "prece_aurora", "chama_sacra"],
+      passiveId: "graca_juno",
+      ultimateId: "halito_sol",
+      parentClassId: "acolyte",
+      accent: "#fde047"
+    },
+    monk: {
+      id: "monk",
+      heroId: "h3",
+      tier: 2,
+      name: "Monge Sagrado",
+      shortName: "Monge",
+      role: "Punho Sagrado \u2022 Combo",
+      emblem: "\u270A",
+      emblemBg: "#b45309",
+      sprite: "monk",
+      portrait: "monk",
+      tagline: "Artista marcial veloz que atravessa o mapa e arremessa inimigos com palmas de luz.",
+      bonusHp: 38,
+      bonusPm: 1,
+      bonusSpd: 3,
+      bonusJump: 1,
+      skills: ["punho_vendaval", "palma_espiritual", "passo_relampago", "meditacao_solar"],
+      passiveId: "punho_zen",
+      ultimateId: "cem_sois",
+      parentClassId: "acolyte",
+      accent: "#fb923c"
+    }
+  };
+  function getHeroClassDef(heroId, classId) {
+    if (classId && HERO_CLASSES[classId] && HERO_CLASSES[classId].heroId === heroId) {
+      return HERO_CLASSES[classId];
+    }
+    const baseId = HERO_BASE_CLASS[heroId] ?? "swordsman";
+    return HERO_CLASSES[baseId];
+  }
+  function getClassChoicesForHero(heroId) {
+    const base = HERO_CLASSES[HERO_BASE_CLASS[heroId] ?? "swordsman"];
+    const [c1, c2] = base.evolvesTo;
+    return [HERO_CLASSES[c1], HERO_CLASSES[c2]];
+  }
+
+  // src/data/equipment.ts
+  var EQUIP_RARITY_MULT = {
+    common: 1,
+    uncommon: 1.25,
+    rare: 1.55,
+    epic: 1.9
+  };
+  var EQUIP_RARITY_SPEC_BONUS = {
+    common: 0,
+    uncommon: 3,
+    rare: 6,
+    epic: 10
+  };
+  var EQUIP_RARITY_LABEL = {
+    common: "Comum",
+    uncommon: "Incomum",
+    rare: "Raro",
+    epic: "\xC9pico"
+  };
+  var EQUIP_RARITY_COLOR = {
+    common: "#cbd5e1",
+    uncommon: "#4ade80",
+    rare: "#60a5fa",
+    epic: "#c084fc"
+  };
+  var DUAL_WIELD_CLASSES = /* @__PURE__ */ new Set([
+    "swordsman",
+    "knight",
+    "hunter",
+    "monk"
+  ]);
+  function canClassDualWield(classId) {
+    return DUAL_WIELD_CLASSES.has(classId);
+  }
+  var EQUIPMENT = {
+    // ── ARMAS 1 MÃO (weapon1h) ─────────────────────────────────────────────
+    espada_curta: {
+      id: "espada_curta",
+      name: "Espada Curta de Ferro",
+      icon: "\u2694",
+      kind: "weapon1h",
+      slot: "mainHand",
+      allowedClasses: ["swordsman", "knight", "templar"],
+      desc: "L\xE2mina equilibrada padr\xE3o da guarda de Juno.",
+      price: 70,
+      baseStats: { atk: 8, def: 1 }
+    },
+    sabre_vento: {
+      id: "sabre_vento",
+      name: "Sabre dos Ventos",
+      icon: "\u{1F5E1}",
+      kind: "weapon1h",
+      slot: "mainHand",
+      allowedClasses: ["swordsman", "knight", "hunter", "monk"],
+      desc: "Sabre \xE1gil que impulsiona o in\xEDcio do combate (+1 PM no turno 1 e Esquiva).",
+      price: 115,
+      baseStats: { atk: 8, spd: 1 },
+      specialStats: { evasionPct: 4, turn1BonusPm: 1 }
+    },
+    adaga_falcao: {
+      id: "adaga_falcao",
+      name: "Adaga do Falc\xE3o",
+      icon: "\u{1F52A}",
+      kind: "weapon1h",
+      slot: "mainHand",
+      allowedClasses: ["swordsman", "knight", "hunter", "monk"],
+      desc: "L\xE2mina leve para m\xE3o secund\xE1ria, letal em flancos e costas.",
+      price: 120,
+      baseStats: { atk: 6, rangedAtk: 4 },
+      specialStats: { critPct: 6, backstabBonusPct: 12 }
+    },
+    clava_sol: {
+      id: "clava_sol",
+      name: "Ma\xE7a Solar",
+      icon: "\u{1F528}",
+      kind: "weapon1h",
+      slot: "mainHand",
+      allowedClasses: ["swordsman", "knight", "templar", "acolyte", "priestess", "monk"],
+      desc: "Ma\xE7a consagrada (+15% Luz vs Voador e +1 KB corpo-a-corpo).",
+      price: 140,
+      baseStats: { atk: 8, matk: 8 },
+      specialStats: { vsFlyingBonusPct: 15, kbBonus: 1 }
+    },
+    cetro_juno: {
+      id: "cetro_juno",
+      name: "Cetro da Alvorada",
+      icon: "\u{1FA84}",
+      kind: "weapon1h",
+      slot: "mainHand",
+      allowedClasses: ["acolyte", "priestess", "druid"],
+      desc: "Cetro devoto que amplia curas e luz contra inimigos alados (+15% Luz vs Voador).",
+      price: 85,
+      baseStats: { matk: 10 },
+      specialStats: { healBonusPct: 8, vsFlyingBonusPct: 15 }
+    },
+    punho_bronze: {
+      id: "punho_bronze",
+      name: "Manopla do Vendaval",
+      icon: "\u{1F94A}",
+      kind: "weapon1h",
+      slot: "mainHand",
+      allowedClasses: ["monk", "swordsman", "knight"],
+      desc: "Manopla marcial refor\xE7ada (+15% Colis\xE3o e +1 KB corpo-a-corpo).",
+      price: 135,
+      baseStats: { atk: 10 },
+      specialStats: { collisionBonusPct: 15, kbBonus: 1 }
+    },
+    // ── ARMAS 2 MÃOS (weapon2h) ────────────────────────────────────────────
+    arco_caca: {
+      id: "arco_caca",
+      name: "Arco de Ca\xE7a",
+      icon: "\u{1F3F9}",
+      kind: "weapon2h",
+      slot: "mainHand",
+      allowedClasses: ["archer_novice", "hunter", "druid"],
+      desc: "Arco leve de madeira nobre para disparos precisos.",
+      price: 80,
+      baseStats: { rangedAtk: 10 },
+      specialStats: { critPct: 2 }
+    },
+    arco_vento: {
+      id: "arco_vento",
+      name: "Arco Recurvo dos Penhascos",
+      icon: "\u{1F3F9}",
+      kind: "weapon2h",
+      slot: "mainHand",
+      allowedClasses: ["archer_novice", "hunter"],
+      desc: "Arco longo de precis\xE3o a\xE9rea (+15% vs Voador e +1 Salto).",
+      price: 155,
+      baseStats: { rangedAtk: 14 },
+      specialStats: { critPct: 6, vsFlyingBonusPct: 15, jump: 1 }
+    },
+    lanca_aurora: {
+      id: "lanca_aurora",
+      name: "Lan\xE7a da Aurora",
+      icon: "\u{1F531}",
+      kind: "weapon2h",
+      slot: "mainHand",
+      allowedClasses: ["swordsman", "knight", "templar"],
+      desc: "Lan\xE7a pesada sagrada (+15% Luz vs Voador e +15% Colis\xE3o).",
+      price: 165,
+      baseStats: { atk: 14, matk: 8 },
+      specialStats: { vsFlyingBonusPct: 15, collisionBonusPct: 15 }
+    },
+    montante_calcario: {
+      id: "montante_calcario",
+      name: "Montante de Calc\xE1rio",
+      icon: "\u2694",
+      kind: "weapon2h",
+      slot: "mainHand",
+      allowedClasses: ["swordsman", "knight", "templar"],
+      desc: "Espada pesada de duas m\xE3os (+1 KB corpo-a-corpo e +15% Colis\xE3o).",
+      price: 160,
+      baseStats: { atk: 16, maxHp: 12 },
+      specialStats: { kbBonus: 1, collisionBonusPct: 15 }
+    },
+    cajado_ancestral: {
+      id: "cajado_ancestral",
+      name: "Cajado Ancestral de Juno",
+      icon: "\u2728",
+      kind: "weapon2h",
+      slot: "mainHand",
+      allowedClasses: ["acolyte", "priestess", "druid"],
+      desc: "Cajado sagrado de duas m\xE3os (Regenera\xE7\xE3o +8 HP/t e +12% Dano Elemental/Cura).",
+      price: 170,
+      baseStats: { matk: 16, regenPerTurn: 8 },
+      specialStats: { elemDmgPct: 12, healBonusPct: 12 }
+    },
+    // ── ESCUDOS (shield -> offHand) ────────────────────────────────────────
+    broquel_recruta: {
+      id: "broquel_recruta",
+      name: "Broquel de Recruta",
+      icon: "\u{1F6E1}",
+      kind: "shield",
+      slot: "offHand",
+      allowedClasses: ["swordsman", "knight", "templar", "acolyte", "priestess"],
+      desc: "Escudo leve que concede +12 Escudo inicial no combate.",
+      price: 65,
+      baseStats: { def: 4, startShield: 12 }
+    },
+    escudo_calcario: {
+      id: "escudo_calcario",
+      name: "Escudo de Calc\xE1rio",
+      icon: "\u{1F6E1}",
+      kind: "shield",
+      slot: "offHand",
+      allowedClasses: ["swordsman", "knight", "templar", "acolyte", "priestess"],
+      desc: "Escudo esculpido (+12 Escudo inicial e -15% dano de colis\xE3o).",
+      price: 110,
+      baseStats: { def: 6, mdef: 4, startShield: 12 },
+      specialStats: { collisionDmgRedPct: 15 }
+    },
+    egide_solar: {
+      id: "egide_solar",
+      name: "\xC9gide Solar",
+      icon: "\u26E8",
+      kind: "shield",
+      slot: "offHand",
+      allowedClasses: ["knight", "templar"],
+      desc: "Escudo-torre dourado (+20 Escudo inicial e +15% Colis\xE3o).",
+      price: 160,
+      baseStats: { def: 8, mdef: 6, maxHp: 16, startShield: 20 },
+      specialStats: { collisionBonusPct: 15 }
+    },
+    // ── ARMADURAS (armor) ──────────────────────────────────────────────────
+    brigantina_ferro: {
+      id: "brigantina_ferro",
+      name: "Brigantina de Ferro",
+      icon: "\u{1F9BA}",
+      kind: "armor",
+      slot: "armor",
+      allowedClasses: ["swordsman", "knight", "templar"],
+      desc: "Armadura refor\xE7ada padr\xE3o da infantaria de Juno.",
+      price: 75,
+      baseStats: { maxHp: 12, def: 4 }
+    },
+    cota_alvorada: {
+      id: "cota_alvorada",
+      name: "Coura\xE7a da Alvorada",
+      icon: "\u{1F9BA}",
+      kind: "armor",
+      slot: "armor",
+      allowedClasses: ["swordsman", "knight", "templar"],
+      desc: "Placas solares consagradas (+12 Escudo inicial).",
+      price: 145,
+      baseStats: { maxHp: 20, def: 6, mdef: 4, startShield: 12 }
+    },
+    gibao_explorador: {
+      id: "gibao_explorador",
+      name: "Gib\xE3o do Explorador",
+      icon: "\u{1F9E5}",
+      kind: "armor",
+      slot: "armor",
+      allowedClasses: ["archer_novice", "hunter", "druid", "monk"],
+      desc: "Couro flex\xEDvel que favorece mobilidade e esquiva.",
+      price: 75,
+      baseStats: { maxHp: 8, def: 2, spd: 1 },
+      specialStats: { evasionPct: 4 }
+    },
+    manto_penhasco: {
+      id: "manto_penhasco",
+      name: "Manto dos Ventos",
+      icon: "\u{1F9E3}",
+      kind: "armor",
+      slot: "armor",
+      allowedClasses: ["archer_novice", "hunter", "monk"],
+      desc: "Capa leve de batedor (+1 PM no turno 1, +1 Salto e +10% Terreno Alto).",
+      price: 145,
+      baseStats: { maxHp: 10, def: 2 },
+      specialStats: { turn1BonusPm: 1, jump: 1, highGroundBonusPct: 10 }
+    },
+    tunica_novica: {
+      id: "tunica_novica",
+      name: "T\xFAnica Devota",
+      icon: "\u{1F458}",
+      kind: "armor",
+      slot: "armor",
+      allowedClasses: ["acolyte", "priestess", "druid", "monk"],
+      desc: "Veste simples dos templos celestes.",
+      price: 75,
+      baseStats: { maxHp: 8, mdef: 4 },
+      specialStats: { healBonusPct: 6 }
+    },
+    veste_oraculo: {
+      id: "veste_oraculo",
+      name: "Veste do Or\xE1culo Solar",
+      icon: "\u{1F458}",
+      kind: "armor",
+      slot: "armor",
+      allowedClasses: ["acolyte", "priestess", "druid"],
+      desc: "Manto cerimonial (Regenera\xE7\xE3o +8 HP/t e +10% ganho de F\xFAria).",
+      price: 150,
+      baseStats: { maxHp: 14, mdef: 6, matk: 4, regenPerTurn: 8 },
+      specialStats: { furyGainPct: 10 }
+    }
+  };
+  var DISCRETE_BONUS_KEYS = /* @__PURE__ */ new Set([
+    "jump",
+    "maxPm",
+    "kbBonus",
+    "turn1BonusPm",
+    "spd"
+  ]);
+  function resolveEquipmentStats(defId, rarity = "common") {
+    const def = EQUIPMENT[defId];
+    if (!def) return {};
+    const mult = EQUIP_RARITY_MULT[rarity] ?? 1;
+    const specAdd = EQUIP_RARITY_SPEC_BONUS[rarity] ?? 0;
+    const out = {};
+    for (const [k, raw] of Object.entries(def.baseStats)) {
+      if (typeof raw !== "number" || raw === 0) continue;
+      out[k] = DISCRETE_BONUS_KEYS.has(k) ? raw : Math.round(raw * mult);
+    }
+    if (def.specialStats) {
+      for (const [k, raw] of Object.entries(def.specialStats)) {
+        if (typeof raw !== "number" || raw === 0) continue;
+        if (DISCRETE_BONUS_KEYS.has(k)) {
+          out[k] = (out[k] ?? 0) + raw;
+        } else {
+          out[k] = (out[k] ?? 0) + raw + specAdd;
+        }
+      }
+    }
+    return out;
+  }
+  function resolveOwnedEquipmentRef(slotValue, ownedSource) {
+    if (!slotValue) return null;
+    let owned;
+    if (ownedSource) {
+      if (Array.isArray(ownedSource)) {
+        owned = ownedSource.find((e) => e.instanceId === slotValue);
+      } else if ("ownedEquipment" in ownedSource && Array.isArray(ownedSource.ownedEquipment)) {
+        owned = ownedSource.ownedEquipment.find((e) => e.instanceId === slotValue);
+      } else {
+        owned = ownedSource[slotValue];
+      }
+    }
+    if (owned) {
+      const def = EQUIPMENT[owned.defId];
+      return def ? { def, rarity: owned.rarity, owned } : null;
+    }
+    if (EQUIPMENT[slotValue]) {
+      return { def: EQUIPMENT[slotValue], rarity: "common" };
+    }
+    const parts = slotValue.split("__");
+    if (parts.length >= 2 && EQUIPMENT[parts[0]]) {
+      const r = parts[1];
+      const rarity = r === "uncommon" || r === "rare" || r === "epic" || r === "common" ? r : "common";
+      return { def: EQUIPMENT[parts[0]], rarity };
+    }
+    return null;
+  }
+  function canClassUseEquipment(classId, def, targetSlot) {
+    if (!def.allowedClasses.includes(classId)) {
+      return { ok: false, reason: "Classe incompat\xEDvel com este equipamento." };
+    }
+    if (def.kind === "armor") {
+      if (targetSlot && targetSlot !== "armor") {
+        return { ok: false, reason: "Armadura s\xF3 pode ser equipada no slot de Armadura." };
+      }
+      return { ok: true };
+    }
+    if (def.kind === "shield") {
+      if (targetSlot && targetSlot !== "offHand") {
+        return { ok: false, reason: "Escudo s\xF3 pode ser equipado na M\xE3o Secund\xE1ria." };
+      }
+      return { ok: true };
+    }
+    if (def.kind === "weapon2h") {
+      if (targetSlot && targetSlot !== "mainHand") {
+        return { ok: false, reason: "Arma de duas m\xE3os s\xF3 pode ser equipada na M\xE3o Principal." };
+      }
+      return { ok: true };
+    }
+    const slot = targetSlot ?? "mainHand";
+    if (slot === "armor") {
+      return { ok: false, reason: "Arma n\xE3o pode ser equipada no slot de Armadura." };
+    }
+    if (slot === "offHand" && !canClassDualWield(classId)) {
+      return { ok: false, reason: "Esta classe n\xE3o pode empunhar duas armas (Dual Wield)." };
+    }
+    return { ok: true };
+  }
+
+  // src/data/cards.ts
+  var CARD_IDS = [
+    "card_harpy_wind",
+    "card_harpy_claw",
+    "card_harpy_storm",
+    "card_stone_sentinel",
+    "card_harpy_queen"
+  ];
+  var CARDS = {
+    card_harpy_wind: {
+      id: "card_harpy_wind",
+      name: "Carta Harpia Vento",
+      subtitle: "Asas da Brisa",
+      icon: "\u{1FAB6}",
+      rarity: "uncommon",
+      accent: "#a78bfa",
+      desc: "Infunde agilidade a\xE9rea: +1 Vel, +4% Esquiva e +5% dano de terreno alto.",
+      effects: {
+        spd: 1,
+        evasionPct: 4,
+        highGroundBonusPct: 5
+      }
+    },
+    card_harpy_claw: {
+      id: "card_harpy_claw",
+      name: "Carta Harpia Garra",
+      subtitle: "Corte Rasante",
+      icon: "\u{1FA78}",
+      rarity: "uncommon",
+      accent: "#fb923c",
+      desc: "Afia golpes oportunistas: +3 ATK, +3% Cr\xEDtico e +8% dano pelas costas.",
+      effects: {
+        atk: 3,
+        critPct: 3,
+        backstabBonusPct: 8
+      }
+    },
+    card_harpy_storm: {
+      id: "card_harpy_storm",
+      name: "Carta Harpia Tempestade",
+      subtitle: "Centelha Celeste",
+      icon: "\u26A1",
+      rarity: "rare",
+      accent: "#38bdf8",
+      desc: "Amplifica artes sagradas e elementais: +4 MATK, +8% Dano Elemental e +8% F\xFAria.",
+      effects: {
+        matk: 4,
+        elemDmgPct: 8,
+        furyGainPct: 8
+      }
+    },
+    card_stone_sentinel: {
+      id: "card_stone_sentinel",
+      name: "Carta Sentinela de Calc\xE1rio",
+      subtitle: "Basti\xE3o Antigo",
+      icon: "\u{1FAA8}",
+      rarity: "common",
+      accent: "#94a3b8",
+      desc: "Estabiliza a postura em penhascos: +12 HP, +2 DEF e -10% dano de colis\xE3o.",
+      effects: {
+        maxHp: 12,
+        def: 2,
+        collisionDmgRedPct: 10
+      }
+    },
+    card_harpy_queen: {
+      id: "card_harpy_queen",
+      name: "Carta Harpia Rainha",
+      subtitle: "Coroa do Abismo",
+      icon: "\u{1F451}",
+      rarity: "epic",
+      accent: "#f43f5e",
+      desc: "Rel\xEDquia real: +15 HP, +4 ATK/MATK/Dist, +10% Luz vs Voador e +10% Colis\xE3o.",
+      effects: {
+        maxHp: 15,
+        atk: 4,
+        matk: 4,
+        rangedAtk: 4,
+        vsFlyingBonusPct: 10,
+        collisionBonusPct: 10
+      }
+    }
+  };
+
+  // src/data/stages.ts
+  function makeHeroes(k, a, p) {
+    return [
+      {
+        id: "h1",
+        name: "Cavaleiro Sagrado",
+        lvl: 1,
+        team: "hero",
+        role: "Guardi\xE3o \u2022 Luz",
+        emblem: "\u{1F6E1}",
+        emblemBg: "#0369a1",
+        sprite: "knight",
+        x: k[0],
+        y: k[1],
+        facing: "E",
+        maxHp: 145,
+        maxPa: 3,
+        maxPm: 4,
+        spd: 13,
+        jump: 1,
+        flying: false,
+        skills: ["estocada", "impacto", "investida_solar", "bastiao"],
+        passiveId: "baluarte_juno",
+        ultimateId: "egide_aurora"
+      },
+      {
+        id: "h2",
+        name: "Arqueiro Real",
+        lvl: 1,
+        team: "hero",
+        role: "Atirador \u2022 Vento",
+        emblem: "\u{1F3F9}",
+        emblemBg: "#15803d",
+        sprite: "archer",
+        x: a[0],
+        y: a[1],
+        facing: "E",
+        maxHp: 105,
+        maxPa: 3,
+        maxPm: 4,
+        spd: 16,
+        jump: 2,
+        flying: false,
+        skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
+        passiveId: "olho_altitude",
+        ultimateId: "tempestade_plumas"
+      },
+      {
+        id: "h3",
+        name: "Sacerdotisa",
+        lvl: 1,
+        team: "hero",
+        role: "Celeste \u2022 Luz",
+        emblem: "\u271A",
+        emblemBg: "#a16207",
+        sprite: "priestess",
+        x: p[0],
+        y: p[1],
+        facing: "E",
+        maxHp: 100,
+        maxPa: 3,
+        maxPm: 4,
+        spd: 14,
+        jump: 1,
+        flying: false,
+        skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
+        passiveId: "aura_celestial",
+        ultimateId: "halito_sol"
+      }
+    ];
+  }
+  var STAGES = [
+    // ── FASE 1: PENHASCO DAS HARPIAS (Pintura fiel ao concept art + grid 3D por cima!) ──
+    {
+      id: "cliff-of-harpies",
+      number: 1,
+      name: "Penhasco das Harpias",
+      subtitle: "Cen\xE1rio Ilustrado \u2022 Eleva\xE7\xE3o 3D",
+      theme: "morning",
+      turnLimit: 15,
+      gridSize: 10,
+      skyBackgroundUrl: "./assets/bg/sky-clouds-juno.jpg",
+      paintedBackdrop: {
+        imageUrl: "./assets/bg/stage1-penhasco-clean.jpg",
+        imageAspect: 16 / 9,
+        originU: 0.4768,
+        originV: 0.3178,
+        vxU: 0.0412,
+        vxV: 0.0282,
+        vyU: -0.0434,
+        vyV: 0.0318,
+        dzV: -0.095,
+        fitMode: "cover",
+        floorScale: 1,
+        floorOffsetX: 0,
+        floorOffsetY: 0,
+        floorOpacity: 1,
+        elevOffsets: {},
+        tileHeightOffsets: {},
+        waterfallSpot: { u: 0.49, v: 0.91, widthU: 0.075 }
+      },
+      blockedTiles: [],
+      elevMap: [
+        // x=0   1   2   3   4   5   6   7   8   9
+        [-1, -1, -1, -1, -1, -1, 0, 0, -1, -1],
+        // y=0 (terraço dos pilares)
+        [-1, 2, 2, -1, 0, 0, 0, 0, 0, -1],
+        // y=1
+        [2, 2, 2, -1, 0, 0, 0, 0, 0, -1],
+        // y=2 (Arqueiro em 2,2; Sacerdotisa 4,2; Garra 7,2; Rainha 8,2)
+        [2, 2, 2, -1, 0, 0, 0, 0, 0, -1],
+        // y=3 (8,3 = borda do abismo!)
+        [2, 2, 2, 1, 0, 0, 0, 0, -1, -1],
+        // y=4 (escadaria central)
+        [2, 2, 1, 1, 0, 0, 0, 0, -1, -1],
+        // y=5 (Cavaleiro em 2,5)
+        [-1, -1, 1, 1, 0, 0, 0, 0, -1, -1],
+        // y=6
+        [-1, -1, -1, 0, 0, 0, 0, -1, -1, -1],
+        // y=7 (caixas/barris laterais)
+        [-1, -1, -1, -1, 0, 0, -1, -1, -1, -1],
+        // y=8
+        [-1, -1, -1, -1, -1, 0, -1, -1, -1, -1]
+        // y=9 (ponte de pedra)
+      ],
+      waterTiles: [],
+      bridges: [],
+      stairs: [],
+      walls: [],
+      vines: [],
+      waterfallEdges: [],
+      props: {
+        "3,7": "crate",
+        "4,7": "barrel",
+        "5,7": "crate",
+        "7,4": "barrel-explosive"
+      },
+      maxDeploy: 3,
+      deployTiles: [
+        { x: 2, y: 5 },
+        { x: 2, y: 2 },
+        { x: 4, y: 2 },
+        { x: 1, y: 3 },
+        { x: 1, y: 4 },
+        { x: 3, y: 5 }
+      ],
+      spawns: [
+        ...makeHeroes([2, 5], [2, 2], [4, 2]),
+        {
+          id: "e1",
+          name: "Harpia Vento",
+          lvl: 1,
+          team: "enemy",
+          role: "Voador \u2022 Vento",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#7e22ce",
+          sprite: "harpy-wind",
+          x: 6,
+          y: 4,
+          facing: "W",
+          maxHp: 82,
+          maxPa: 2,
+          maxPm: 3,
+          spd: 12,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e2",
+          name: "Harpia Garra",
+          lvl: 2,
+          team: "enemy",
+          role: "Voador \u2022 Fera",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#9a3412",
+          sprite: "harpy-claw",
+          x: 7,
+          y: 2,
+          facing: "W",
+          maxHp: 88,
+          maxPa: 2,
+          maxPm: 3,
+          spd: 15,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e3",
+          name: "Harpia Rainha",
+          lvl: 3,
+          team: "enemy",
+          role: "Mini-Boss \u2022 Voador",
+          emblem: "\u{1F451}",
+          emblemBg: "#991b1b",
+          sprite: "harpy-queen",
+          x: 8,
+          y: 1,
+          facing: "W",
+          maxHp: 138,
+          maxPa: 2,
+          maxPm: 3,
+          spd: 10,
+          jump: 2,
+          flying: true,
+          isBoss: true,
+          skills: ["rajada_real", "garras"]
+        }
+      ]
+    },
+    // ── FASE 2: PONTE DOS VENTOS (12×12 • Ilustração Pintada + Pontes Gêmeas) ──
+    {
+      id: "broken-wind-bridge",
+      number: 2,
+      name: "Ponte dos Ventos",
+      subtitle: "Pontes G\xEAmeas \u2022 C\xE9u Nublado",
+      theme: "breezy",
+      turnLimit: 20,
+      gridSize: 12,
+      skyBackgroundUrl: "./assets/bg/sky-breezy-juno.jpg",
+      paintedBackdrop: {
+        imageUrl: "./assets/bg/stage2-ponte-clean.jpg",
+        imageAspect: 16 / 9,
+        originU: 0.528,
+        originV: 0.042,
+        vxU: 0.056,
+        vxV: 0.043,
+        vyU: -0.053,
+        vyV: 0.046,
+        dzV: -0.046,
+        fitMode: "cover",
+        floorScale: 1,
+        floorOffsetX: 0,
+        floorOffsetY: 0,
+        floorOpacity: 1,
+        elevOffsets: {},
+        tileHeightOffsets: {
+          "5,5": -0.012,
+          "5,6": -0.018,
+          "5,7": -0.01,
+          "2,2": -0.022
+        },
+        waterfallSpot: { u: 0.915, v: 0.62, widthU: 0.085 }
+      },
+      blockedTiles: [],
+      elevMap: [
+        // x=0   1   2   3   4   5   6   7   8   9  10  11
+        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
+        // y=0 (dais superior)
+        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
+        // y=1 (Soberana Tempestade 3,1)
+        [-1, -1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=2 (escada 2,2)
+        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
+        // y=3 (praça NE)
+        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
+        // y=4 (cabeceiras das pontes)
+        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=5 (ponte madeira x=2 / pedra x=5)
+        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=6
+        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=7
+        [-1, -1, 0, 0, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=8 (abismo em 4,8 entre pontes!)
+        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
+        // y=9 (platô SW)
+        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
+        // y=10
+        [-1, -1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]
+        // y=11
+      ],
+      waterTiles: [],
+      bridges: [
+        { x: 2, y: 5, axis: "y", style: "wood" },
+        { x: 2, y: 6, axis: "y", style: "wood" },
+        { x: 2, y: 7, axis: "y", style: "wood" },
+        { x: 5, y: 5, axis: "y", style: "stone" },
+        { x: 5, y: 6, axis: "y", style: "stone" },
+        { x: 5, y: 7, axis: "y", style: "stone" }
+      ],
+      stairs: [],
+      walls: [],
+      vines: [],
+      waterfallEdges: [],
+      props: {
+        "2,4": "barrel-explosive",
+        "3,4": "barrel-explosive",
+        "5,4": "barrel-explosive",
+        "6,4": "barrel",
+        "3,9": "crate",
+        "4,9": "shrine"
+      },
+      maxDeploy: 3,
+      deployTiles: [
+        { x: 5, y: 9 },
+        { x: 2, y: 10 },
+        { x: 4, y: 10 },
+        { x: 3, y: 10 },
+        { x: 6, y: 10 },
+        { x: 2, y: 9 }
+      ],
+      spawns: [
+        ...makeHeroes([5, 9], [2, 10], [4, 10]),
+        {
+          id: "e1",
+          name: "Harpia Vento",
+          lvl: 3,
+          team: "enemy",
+          role: "Voador \u2022 Vento",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#7e22ce",
+          sprite: "harpy-wind",
+          x: 2,
+          y: 3,
+          facing: "S",
+          maxHp: 88,
+          maxPa: 2,
+          maxPm: 4,
+          spd: 15,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e2",
+          name: "Harpia Garra",
+          lvl: 3,
+          team: "enemy",
+          role: "Voador \u2022 Fera",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#9a3412",
+          sprite: "harpy-claw",
+          x: 5,
+          y: 3,
+          facing: "S",
+          maxHp: 94,
+          maxPa: 2,
+          maxPm: 4,
+          spd: 14,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e3",
+          name: "Harpia Garra",
+          lvl: 3,
+          team: "enemy",
+          role: "Voador \u2022 Fera",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#9a3412",
+          sprite: "harpy-claw",
+          x: 4,
+          y: 3,
+          facing: "S",
+          maxHp: 94,
+          maxPa: 2,
+          maxPm: 4,
+          spd: 12,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e4",
+          name: "Harpia Vento",
+          lvl: 3,
+          team: "enemy",
+          role: "Voador \u2022 Vento",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#7e22ce",
+          sprite: "harpy-wind",
+          x: 6,
+          y: 3,
+          facing: "S",
+          maxHp: 88,
+          maxPa: 2,
+          maxPm: 4,
+          spd: 11,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e5",
+          name: "Harpia Tempestade",
+          lvl: 4,
+          team: "enemy",
+          role: "Elite \u2022 Raio",
+          emblem: "\u26A1",
+          emblemBg: "#1d4ed8",
+          sprite: "harpy-storm",
+          x: 3,
+          y: 2,
+          facing: "S",
+          maxHp: 116,
+          maxPa: 2,
+          maxPm: 3,
+          spd: 17,
+          jump: 2,
+          flying: true,
+          skills: ["raio_borrasca", "garras"]
+        },
+        {
+          id: "e6",
+          name: "Soberana Tempestade",
+          lvl: 5,
+          team: "enemy",
+          role: "Mini-Boss \u2022 Raio",
+          emblem: "\u{1F451}",
+          emblemBg: "#1e3a8a",
+          sprite: "harpy-storm",
+          x: 2,
+          y: 2,
+          facing: "S",
+          maxHp: 146,
+          maxPa: 2,
+          maxPm: 3,
+          spd: 9,
+          jump: 2,
+          flying: true,
+          isBoss: true,
+          skills: ["raio_borrasca", "rajada_real"]
+        }
+      ]
+    },
+    // ── FASE 3: ALTAR DO CÉU PARTIDO (12×12 • Ilustração Pintada Pôr do Sol) ──
+    {
+      id: "shattered-sky-altar",
+      number: 3,
+      name: "Altar do C\xE9u Partido",
+      subtitle: "Zigurate Celestial \u2022 P\xF4r do Sol",
+      theme: "sunset",
+      turnLimit: 22,
+      gridSize: 12,
+      skyBackgroundUrl: "./assets/bg/sky-sunset-juno.jpg",
+      paintedBackdrop: {
+        imageUrl: "./assets/bg/stage3-altar-clean.jpg",
+        imageAspect: 16 / 9,
+        originU: 0.595,
+        originV: 0.315,
+        vxU: 0.048,
+        vxV: 0.0305,
+        vyU: -0.0415,
+        vyV: 0.0335,
+        dzV: -0.072,
+        fitMode: "cover",
+        floorScale: 1,
+        floorOffsetX: 0,
+        floorOffsetY: 0,
+        floorOpacity: 1,
+        elevOffsets: {},
+        tileHeightOffsets: {
+          "2,4": -0.036,
+          "3,4": -0.036,
+          "4,4": -0.036,
+          "2,8": -0.036,
+          "3,8": -0.036,
+          "4,8": -0.036
+        },
+        waterfallSpot: { u: 0.855, v: 0.72, widthU: 0.068 }
+      },
+      blockedTiles: [{ x: 3, y: 1 }],
+      elevMap: [
+        // x=0   1   2   3   4   5   6   7   8   9  10  11
+        [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+        // y=0 (muralha traseira)
+        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
+        // y=1 (altar bloqueado em 3,1)
+        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
+        // y=2 (medalhão sol superior em 3,2!)
+        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
+        // y=3 (beira do terraço superior)
+        [-1, -1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1],
+        // y=4 (escadaria superior)
+        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=5 (terraço médio)
+        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=6 (medalhão central em 3,6!)
+        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=7
+        [-1, -1, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1],
+        // y=8 (escadaria inferior)
+        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
+        // y=9 (terraço SW)
+        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
+        // y=10 (medalhão inferior em 3,10!)
+        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1]
+        // y=11
+      ],
+      waterTiles: [],
+      bridges: [],
+      stairs: [],
+      walls: [],
+      vines: [],
+      waterfallEdges: [],
+      props: {
+        "3,5": "barrel-explosive",
+        "3,6": "barrel-explosive",
+        "1,6": "barrel-explosive",
+        "5,6": "barrel-explosive",
+        "2,9": "shrine",
+        "4,9": "crate",
+        "4,2": "barrel"
+      },
+      maxDeploy: 3,
+      deployTiles: [
+        { x: 3, y: 9 },
+        { x: 1, y: 10 },
+        { x: 5, y: 10 },
+        { x: 2, y: 10 },
+        { x: 4, y: 10 },
+        { x: 3, y: 11 }
+      ],
+      spawns: [
+        ...makeHeroes([3, 9], [1, 10], [5, 10]),
+        {
+          id: "e1",
+          name: "Guarda Vento",
+          lvl: 4,
+          team: "enemy",
+          role: "Voador \u2022 Vento",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#7e22ce",
+          sprite: "harpy-wind",
+          x: 2,
+          y: 6,
+          facing: "S",
+          maxHp: 96,
+          maxPa: 2,
+          maxPm: 4,
+          spd: 15,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e2",
+          name: "Guarda Garra",
+          lvl: 4,
+          team: "enemy",
+          role: "Voador \u2022 Fera",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#9a3412",
+          sprite: "harpy-claw",
+          x: 4,
+          y: 6,
+          facing: "S",
+          maxHp: 102,
+          maxPa: 2,
+          maxPm: 4,
+          spd: 14,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e3",
+          name: "Guarda Tempestade",
+          lvl: 5,
+          team: "enemy",
+          role: "Elite \u2022 Raio",
+          emblem: "\u26A1",
+          emblemBg: "#1d4ed8",
+          sprite: "harpy-storm",
+          x: 2,
+          y: 5,
+          facing: "S",
+          maxHp: 118,
+          maxPa: 2,
+          maxPm: 3,
+          spd: 17,
+          jump: 2,
+          flying: true,
+          skills: ["raio_borrasca", "garras"]
+        },
+        {
+          id: "e4",
+          name: "Guarda Tempestade",
+          lvl: 5,
+          team: "enemy",
+          role: "Elite \u2022 Raio",
+          emblem: "\u26A1",
+          emblemBg: "#1d4ed8",
+          sprite: "harpy-storm",
+          x: 4,
+          y: 5,
+          facing: "S",
+          maxHp: 118,
+          maxPa: 2,
+          maxPm: 3,
+          spd: 12,
+          jump: 2,
+          flying: true,
+          skills: ["raio_borrasca", "garras"]
+        },
+        {
+          id: "e5",
+          name: "Guarda Vento",
+          lvl: 4,
+          team: "enemy",
+          role: "Voador \u2022 Vento",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#7e22ce",
+          sprite: "harpy-wind",
+          x: 1,
+          y: 3,
+          facing: "S",
+          maxHp: 96,
+          maxPa: 2,
+          maxPm: 4,
+          spd: 11,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e6",
+          name: "Guarda Garra",
+          lvl: 4,
+          team: "enemy",
+          role: "Voador \u2022 Fera",
+          emblem: "\u{1FAB6}",
+          emblemBg: "#9a3412",
+          sprite: "harpy-claw",
+          x: 5,
+          y: 3,
+          facing: "S",
+          maxHp: 102,
+          maxPa: 2,
+          maxPm: 4,
+          spd: 10,
+          jump: 2,
+          flying: true,
+          skills: ["garras", "rajada_vento"]
+        },
+        {
+          id: "e7",
+          name: "Matriarca Rainha",
+          lvl: 6,
+          team: "enemy",
+          role: "BOSS \u2022 Soberana",
+          emblem: "\u{1F451}",
+          emblemBg: "#7f1d1d",
+          sprite: "harpy-queen",
+          x: 3,
+          y: 2,
+          facing: "S",
+          maxHp: 196,
+          maxPa: 3,
+          maxPm: 4,
+          spd: 9,
+          jump: 2,
+          flying: true,
+          isBoss: true,
+          skills: ["rajada_real", "raio_borrasca", "garras"]
+        }
+      ]
+    }
+  ];
+
+  // src/core/stats.ts
+  var RO_ATTR_KEYS = ["str", "agi", "vit", "int", "dex", "luk"];
+  var RO_ATTR_META = {
+    str: { key: "str", label: "For\xE7a", short: "FOR", desc: "+2 ATK Melee, +1 HP, +1% Colis\xE3o por ponto" },
+    agi: { key: "agi", label: "Agilidade", short: "AGI", desc: "+1.5% Esquiva por ponto, +1 Vel a cada 3 pts" },
+    vit: { key: "vit", label: "Vitalidade", short: "VIT", desc: "+3 HP, +1 DEF por ponto, +1 DEFM a cada 2 pts" },
+    int: { key: "int", label: "Intelig\xEAncia", short: "INT", desc: "+2 MATK, +1 DEFM, +1% Elem e +1% Cura por ponto" },
+    dex: { key: "dex", label: "Destreza", short: "DES", desc: "+2 ATK Dist\xE2ncia, +0.5 ATK/Cr\xEDtico, +Vel a cada 4 pts" },
+    luk: { key: "luk", label: "Sorte", short: "SOR", desc: "+1% Cr\xEDtico, +1% F\xFAria, +0.5% Esquiva, +1 ATK/MATK/Dist a cada 3 pts" }
+  };
+  var BASE_HERO_RO_STATS = {
+    h1: { str: 9, agi: 4, vit: 8, int: 2, dex: 3, luk: 2 },
+    h2: { str: 3, agi: 8, vit: 3, int: 3, dex: 9, luk: 2 },
+    h3: { str: 2, agi: 4, vit: 6, int: 9, dex: 4, luk: 3 }
+  };
+  var DEFAULT_HERO_SPAWN_BASE = {
+    h1: { maxHp: 145, maxPa: 3, maxPm: 4, spd: 13, jump: 1 },
+    h2: { maxHp: 105, maxPa: 3, maxPm: 4, spd: 16, jump: 2 },
+    h3: { maxHp: 100, maxPa: 3, maxPm: 4, spd: 14, jump: 1 }
+  };
+  function getBaseRoStatsForHero(heroId) {
+    const b = BASE_HERO_RO_STATS[heroId];
+    return b ? { ...b } : { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 };
+  }
+  function computeRoAttrContributions(roStats) {
+    const str = Math.max(0, Math.floor(roStats.str || 0));
+    const agi = Math.max(0, Math.floor(roStats.agi || 0));
+    const vit = Math.max(0, Math.floor(roStats.vit || 0));
+    const int = Math.max(0, Math.floor(roStats.int || 0));
+    const dex = Math.max(0, Math.floor(roStats.dex || 0));
+    const luk = Math.max(0, Math.floor(roStats.luk || 0));
+    return {
+      maxHp: vit * 3 + str,
+      atk: str * 2 + Math.floor(dex / 2) + Math.floor(luk / 3),
+      matk: int * 2 + Math.floor(luk / 3),
+      rangedAtk: dex * 2 + Math.floor(luk / 3),
+      def: vit,
+      mdef: int + Math.floor(vit / 2),
+      spd: Math.floor(agi / 3) + Math.floor(dex / 4),
+      critPct: luk + Math.floor(dex / 2),
+      evasionPct: Math.floor(agi * 1.5) + Math.floor(luk / 2),
+      collisionBonusPct: str,
+      elemDmgPct: int,
+      healBonusPct: int,
+      furyGainPct: luk
+    };
+  }
+  function addBonuses(acc, bonus, offenseScale = 1) {
+    acc.maxHp += bonus.maxHp ?? 0;
+    acc.atk += Math.round((bonus.atk ?? 0) * offenseScale);
+    acc.matk += Math.round((bonus.matk ?? 0) * offenseScale);
+    acc.rangedAtk += Math.round((bonus.rangedAtk ?? 0) * offenseScale);
+    acc.def += bonus.def ?? 0;
+    acc.mdef += bonus.mdef ?? 0;
+    acc.spd += bonus.spd ?? 0;
+    acc.jump += bonus.jump ?? 0;
+    acc.maxPm += bonus.maxPm ?? 0;
+    acc.critPct += bonus.critPct ?? 0;
+    acc.evasionPct += bonus.evasionPct ?? 0;
+    acc.collisionBonusPct += bonus.collisionBonusPct ?? 0;
+    acc.vsFlyingBonusPct += bonus.vsFlyingBonusPct ?? 0;
+    acc.elemDmgPct += bonus.elemDmgPct ?? 0;
+    acc.healBonusPct += bonus.healBonusPct ?? 0;
+    acc.furyGainPct += bonus.furyGainPct ?? 0;
+    acc.startShield += bonus.startShield ?? 0;
+    acc.regenPerTurn += bonus.regenPerTurn ?? 0;
+    acc.kbBonus += bonus.kbBonus ?? 0;
+    acc.backstabBonusPct += bonus.backstabBonusPct ?? 0;
+    acc.highGroundBonusPct += bonus.highGroundBonusPct ?? 0;
+    acc.collisionDmgRedPct += bonus.collisionDmgRedPct ?? 0;
+    acc.turn1BonusPm += bonus.turn1BonusPm ?? 0;
+  }
+  function computeHeroDerivedStats(heroId, prog, spawnBase, ownedEquipment) {
+    const fallbackBase = DEFAULT_HERO_SPAWN_BASE[heroId] ?? { maxHp: 110, maxPa: 3, maxPm: 4, spd: 13, jump: 1 };
+    const classDef = getHeroClassDef(heroId, prog.classId);
+    const levelHpBonus = Math.max(0, (prog.level ?? 1) - 1) * 10;
+    const out = {
+      maxHp: (spawnBase?.maxHp ?? fallbackBase.maxHp) + levelHpBonus + (classDef?.bonusHp ?? 0),
+      atk: 0,
+      matk: 0,
+      rangedAtk: 0,
+      def: 0,
+      mdef: 0,
+      spd: (spawnBase?.spd ?? fallbackBase.spd) + (classDef?.bonusSpd ?? 0),
+      jump: (spawnBase?.jump ?? fallbackBase.jump) + (classDef?.bonusJump ?? 0),
+      maxPm: (spawnBase?.maxPm ?? fallbackBase.maxPm) + (classDef?.bonusPm ?? 0),
+      critPct: 0,
+      evasionPct: 0,
+      collisionBonusPct: 0,
+      vsFlyingBonusPct: 0,
+      elemDmgPct: 0,
+      healBonusPct: 0,
+      furyGainPct: 0,
+      startShield: 0,
+      regenPerTurn: 0,
+      kbBonus: 0,
+      backstabBonusPct: 0,
+      highGroundBonusPct: 0,
+      collisionDmgRedPct: 0,
+      turn1BonusPm: 0
+    };
+    const ro = prog.roStats ?? getBaseRoStatsForHero(heroId);
+    addBonuses(out, computeRoAttrContributions(ro));
+    const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, ownedEquipment);
+    const offRef = resolveOwnedEquipmentRef(prog.equipped?.offHand, ownedEquipment);
+    const armorRef = resolveOwnedEquipmentRef(prog.equipped?.armor, ownedEquipment);
+    const isDualWield = mainRef?.def.kind === "weapon1h" && offRef?.def.kind === "weapon1h";
+    if (mainRef) {
+      addBonuses(out, resolveEquipmentStats(mainRef.def.id, mainRef.rarity), 1);
+    }
+    if (offRef) {
+      addBonuses(
+        out,
+        resolveEquipmentStats(offRef.def.id, offRef.rarity),
+        isDualWield ? 0.5 : 1
+      );
+    }
+    if (armorRef) {
+      addBonuses(out, resolveEquipmentStats(armorRef.def.id, armorRef.rarity), 1);
+    }
+    const cards = (prog.equippedCards ?? []).slice(0, 3);
+    for (const cardId of cards) {
+      if (!cardId) continue;
+      const def = CARDS[cardId];
+      if (def) addBonuses(out, def.effects, 1);
+    }
+    out.maxHp = Math.max(1, out.maxHp);
+    out.maxPm = Math.max(1, out.maxPm);
+    out.spd = Math.max(1, out.spd);
+    out.jump = Math.max(1, out.jump);
+    out.collisionDmgRedPct = Math.min(80, Math.max(0, out.collisionDmgRedPct));
+    return out;
+  }
+  function previewRoStatsDelta(heroId, prog, draftRoStats, spawnBase, ownedEquipment) {
+    const baseRo = getBaseRoStatsForHero(heroId);
+    const curRo = prog.roStats ?? baseRo;
+    const current = computeHeroDerivedStats(heroId, prog, spawnBase, ownedEquipment);
+    const next = computeHeroDerivedStats(heroId, { ...prog, roStats: draftRoStats }, spawnBase, ownedEquipment);
+    const deltas = {};
+    for (const k of Object.keys(current)) {
+      deltas[k] = next[k] - current[k];
+    }
+    let pointsCost = 0;
+    let valid = true;
+    for (const k of RO_ATTR_KEYS) {
+      const val = draftRoStats[k];
+      if (!Number.isFinite(val) || Math.floor(val) !== val || val < baseRo[k]) {
+        valid = false;
+      }
+      pointsCost += (val || 0) - (curRo[k] || 0);
+    }
+    const remainingPoints = (prog.statPoints ?? 0) - pointsCost;
+    if (remainingPoints < 0) valid = false;
+    return {
+      current,
+      next,
+      deltas,
+      pointsCost,
+      remainingPoints,
+      valid
+    };
+  }
+
   // src/core/progression.ts
   var SAVE_KEY = "cronicas-de-juno-save-v1";
   var MAX_SKILL_LEVEL = 3;
+  var MAX_EQUIPPED_SKILLS = 5;
+  var STARTING_STAT_POINTS = 5;
+  var STAT_POINTS_PER_LEVEL = 3;
+  var STARTING_GOLD = 150;
+  var FIRST_STAGE_ID = "cliff-of-harpies";
   var DEFAULT_HERO_AI_ROLES = {
     h1: "guardian",
     h2: "tactical",
     h3: "support"
   };
   var VALID_AI_ROLES = /* @__PURE__ */ new Set(["aggressive", "tactical", "guardian", "support"]);
+  var STARTER_EQUIP_BY_HERO = {
+    h1: {
+      mainHand: "espada_curta__common__h1",
+      offHand: "broquel_recruta__common__h1",
+      armor: "brigantina_ferro__common__h1"
+    },
+    h2: {
+      mainHand: "arco_caca__common__h2",
+      offHand: null,
+      armor: "gibao_explorador__common__h2"
+    },
+    h3: {
+      mainHand: "cetro_juno__common__h3",
+      offHand: null,
+      armor: "tunica_novica__common__h3"
+    }
+  };
+  function createStarterOwnedEquipment() {
+    return [
+      { instanceId: "espada_curta__common__h1", defId: "espada_curta", rarity: "common" },
+      { instanceId: "broquel_recruta__common__h1", defId: "broquel_recruta", rarity: "common" },
+      { instanceId: "brigantina_ferro__common__h1", defId: "brigantina_ferro", rarity: "common" },
+      { instanceId: "arco_caca__common__h2", defId: "arco_caca", rarity: "common" },
+      { instanceId: "gibao_explorador__common__h2", defId: "gibao_explorador", rarity: "common" },
+      { instanceId: "cetro_juno__common__h3", defId: "cetro_juno", rarity: "common" },
+      { instanceId: "tunica_novica__common__h3", defId: "tunica_novica", rarity: "common" },
+      // 3 extra items in the chest to test equipping & dual wield right away!
+      { instanceId: "sabre_vento__uncommon__chest1", defId: "sabre_vento", rarity: "uncommon" },
+      { instanceId: "escudo_calcario__common__chest2", defId: "escudo_calcario", rarity: "common" },
+      { instanceId: "manto_penhasco__uncommon__chest3", defId: "manto_penhasco", rarity: "uncommon" }
+    ];
+  }
   function xpForNextLevel(level) {
     return 100 + Math.max(0, level - 1) * 40;
+  }
+  function getDefaultEquippedSkills(heroId) {
+    const init = INITIAL_HERO_SKILLS[heroId] ?? {};
+    return Object.entries(init).filter(([, lvl]) => lvl >= 1).map(([sid]) => sid).slice(0, MAX_EQUIPPED_SKILLS);
   }
   function createDefaultSave() {
     const heroes = {};
     for (const heroId of Object.keys(INITIAL_HERO_SKILLS)) {
+      const eq = STARTER_EQUIP_BY_HERO[heroId] ?? { mainHand: null, offHand: null, armor: null };
       heroes[heroId] = {
         level: 1,
         xp: 0,
+        statPoints: STARTING_STAT_POINTS,
+        roStats: getBaseRoStatsForHero(heroId),
         skillPoints: 2,
-        // 2 core skills at Lv 1 + 2 free points to customize right away!
         skills: { ...INITIAL_HERO_SKILLS[heroId] },
+        equippedSkills: getDefaultEquippedSkills(heroId),
+        equipped: { ...eq },
+        equippedCards: [null, null, null],
         aiRole: DEFAULT_HERO_AI_ROLES[heroId] ?? "tactical",
         classId: HERO_BASE_CLASS[heroId]
       };
     }
     return {
       version: 1,
+      gold: STARTING_GOLD,
+      unlockedStages: [FIRST_STAGE_ID],
       completedStages: [],
       bestRanks: {},
+      ownedEquipment: createStarterOwnedEquipment(),
+      ownedCards: {
+        card_stone_sentinel: 1,
+        card_harpy_wind: 1
+      },
       heroes
     };
+  }
+  function sanitizeHeroEquippedForClass(save, heroId) {
+    const hp = save.heroes[heroId];
+    if (!hp) return;
+    const classId = hp.classId ?? HERO_BASE_CLASS[heroId];
+    if (!hp.equipped) hp.equipped = { mainHand: null, offHand: null, armor: null };
+    const slots = ["mainHand", "offHand", "armor"];
+    for (const slot of slots) {
+      const id = hp.equipped[slot];
+      if (!id) continue;
+      const ref = resolveOwnedEquipmentRef(id, save.ownedEquipment);
+      if (!ref || !canClassUseEquipment(classId, ref.def, slot).ok) {
+        hp.equipped[slot] = null;
+      }
+    }
+    const mainRef = resolveOwnedEquipmentRef(hp.equipped.mainHand, save.ownedEquipment);
+    if (mainRef?.def.kind === "weapon2h") {
+      hp.equipped.offHand = null;
+    }
   }
   function loadSave() {
     try {
@@ -2150,27 +3711,110 @@
       const parsed = JSON.parse(raw);
       if (!parsed || parsed.version !== 1 || !parsed.heroes) return createDefaultSave();
       const base = createDefaultSave();
-      for (const heroId of Object.keys(base.heroes)) {
-        const saved = parsed.heroes[heroId];
-        if (!saved) continue;
-        base.heroes[heroId] = {
-          level: Math.max(1, Math.floor(saved.level || 1)),
-          xp: Math.max(0, Math.floor(saved.xp || 0)),
-          skillPoints: Math.max(0, Math.floor(saved.skillPoints || 0)),
-          skills: { ...base.heroes[heroId].skills },
-          aiRole: saved.aiRole && VALID_AI_ROLES.has(saved.aiRole) ? saved.aiRole : DEFAULT_HERO_AI_ROLES[heroId] ?? "tactical",
-          classId: saved.classId && HERO_CLASSES[saved.classId]?.heroId === heroId ? saved.classId : HERO_BASE_CLASS[heroId]
-        };
-        if (saved.skills && typeof saved.skills === "object") {
-          for (const [skId, lvl] of Object.entries(saved.skills)) {
-            if (typeof lvl === "number") {
-              base.heroes[heroId].skills[skId] = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.floor(lvl)));
-            }
+      if (typeof parsed.gold === "number" && Number.isFinite(parsed.gold)) {
+        base.gold = Math.max(0, Math.floor(parsed.gold));
+      }
+      if (Array.isArray(parsed.ownedEquipment)) {
+        const validOwned = parsed.ownedEquipment.filter(
+          (e) => Boolean(
+            e && typeof e.instanceId === "string" && typeof e.defId === "string" && EQUIPMENT[e.defId] && (e.rarity === "common" || e.rarity === "uncommon" || e.rarity === "rare" || e.rarity === "epic")
+          )
+        );
+        if (validOwned.length > 0) base.ownedEquipment = validOwned.map((e) => ({ ...e }));
+      }
+      if (parsed.ownedCards && typeof parsed.ownedCards === "object") {
+        base.ownedCards = {};
+        for (const [cid, qty] of Object.entries(parsed.ownedCards)) {
+          if (CARDS[cid] && typeof qty === "number" && qty > 0) {
+            base.ownedCards[cid] = Math.floor(qty);
           }
         }
       }
+      for (const heroId of Object.keys(base.heroes)) {
+        const saved = parsed.heroes[heroId];
+        if (!saved) continue;
+        const baseRo = getBaseRoStatsForHero(heroId);
+        const savedRo = { ...baseRo };
+        if (saved.roStats && typeof saved.roStats === "object") {
+          for (const k of RO_ATTR_KEYS) {
+            const v = saved.roStats[k];
+            if (typeof v === "number" && Number.isFinite(v)) {
+              savedRo[k] = Math.max(baseRo[k], Math.floor(v));
+            }
+          }
+        }
+        const nextSkills = { ...base.heroes[heroId].skills };
+        if (saved.skills && typeof saved.skills === "object") {
+          for (const [skId, lvl] of Object.entries(saved.skills)) {
+            if (typeof lvl === "number") {
+              nextSkills[skId] = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.floor(lvl)));
+            }
+          }
+        }
+        const fallbackEquippedSkills = Object.entries(nextSkills).filter(([sid, lvl]) => lvl >= 1 && SKILLS[sid] && !SKILLS[sid].isUltimate).map(([sid]) => sid).slice(0, MAX_EQUIPPED_SKILLS);
+        const savedEquippedSkills = Array.isArray(saved.equippedSkills) ? Array.from(
+          new Set(
+            saved.equippedSkills.filter(
+              (sid) => typeof sid === "string" && Boolean(SKILLS[sid]) && !SKILLS[sid].isUltimate && (nextSkills[sid] ?? 0) >= 1
+            )
+          )
+        ).slice(0, MAX_EQUIPPED_SKILLS) : fallbackEquippedSkills;
+        const equipped = saved.equipped ? {
+          mainHand: typeof saved.equipped.mainHand === "string" ? saved.equipped.mainHand : null,
+          offHand: typeof saved.equipped.offHand === "string" ? saved.equipped.offHand : null,
+          armor: typeof saved.equipped.armor === "string" ? saved.equipped.armor : null
+        } : { ...base.heroes[heroId].equipped };
+        const equippedCards = Array.isArray(saved.equippedCards) ? [
+          typeof saved.equippedCards[0] === "string" && CARDS[saved.equippedCards[0]] ? saved.equippedCards[0] : null,
+          typeof saved.equippedCards[1] === "string" && CARDS[saved.equippedCards[1]] ? saved.equippedCards[1] : null,
+          typeof saved.equippedCards[2] === "string" && CARDS[saved.equippedCards[2]] ? saved.equippedCards[2] : null
+        ] : [null, null, null];
+        base.heroes[heroId] = {
+          level: Math.max(1, Math.floor(saved.level || 1)),
+          xp: Math.max(0, Math.floor(saved.xp || 0)),
+          statPoints: typeof saved.statPoints === "number" && Number.isFinite(saved.statPoints) ? Math.max(0, Math.floor(saved.statPoints)) : STARTING_STAT_POINTS + Math.max(0, Math.floor(saved.level || 1) - 1) * STAT_POINTS_PER_LEVEL,
+          roStats: savedRo,
+          skillPoints: Math.max(0, Math.floor(saved.skillPoints || 0)),
+          skills: nextSkills,
+          equippedSkills: savedEquippedSkills,
+          equipped,
+          equippedCards,
+          aiRole: saved.aiRole && VALID_AI_ROLES.has(saved.aiRole) ? saved.aiRole : DEFAULT_HERO_AI_ROLES[heroId] ?? "tactical",
+          classId: saved.classId && HERO_CLASSES[saved.classId]?.heroId === heroId ? saved.classId : HERO_BASE_CLASS[heroId]
+        };
+        sanitizeHeroEquippedForClass(base, heroId);
+      }
       base.completedStages = Array.isArray(parsed.completedStages) ? [...parsed.completedStages] : [];
       base.bestRanks = parsed.bestRanks && typeof parsed.bestRanks === "object" ? { ...parsed.bestRanks } : {};
+      const unlocked = /* @__PURE__ */ new Set([FIRST_STAGE_ID]);
+      if (Array.isArray(parsed.unlockedStages)) {
+        for (const sid of parsed.unlockedStages) {
+          if (typeof sid === "string" && sid.trim()) unlocked.add(sid);
+        }
+      }
+      for (const doneId of base.completedStages) {
+        unlocked.add(doneId);
+        const idx = STAGES.findIndex((s) => s.id === doneId);
+        if (idx >= 0 && idx + 1 < STAGES.length) {
+          unlocked.add(STAGES[idx + 1].id);
+        }
+      }
+      base.unlockedStages = Array.from(unlocked);
+      if (Array.isArray(parsed.lastDeployment)) {
+        const validDep = parsed.lastDeployment.filter(
+          (d) => Boolean(
+            d && typeof d.heroId === "string" && base.heroes[d.heroId] && typeof d.x === "number" && Number.isFinite(d.x) && typeof d.y === "number" && Number.isFinite(d.y)
+          )
+        );
+        if (validDep.length > 0) {
+          base.lastDeployment = validDep.map((d) => ({
+            heroId: d.heroId,
+            x: Math.floor(d.x),
+            y: Math.floor(d.y),
+            ...typeof d.layerId === "string" && d.layerId ? { layerId: d.layerId } : {}
+          }));
+        }
+      }
       return base;
     } catch {
       return createDefaultSave();
@@ -2182,6 +3826,23 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify(save));
     } catch {
     }
+  }
+  function hasSavedProgress() {
+    try {
+      if (typeof localStorage === "undefined") return false;
+      return Boolean(localStorage.getItem(SAVE_KEY));
+    } catch {
+      return false;
+    }
+  }
+  function setLastDeployment(save, deployment) {
+    save.lastDeployment = deployment.map((d) => ({
+      heroId: d.heroId,
+      x: d.x,
+      y: d.y,
+      ...d.layerId ? { layerId: d.layerId } : {}
+    }));
+    persistSave(save);
   }
   function resetSave() {
     const fresh = createDefaultSave();
@@ -2195,6 +3856,218 @@
     persistSave(save);
     return true;
   }
+  function applyRoStatsAllocation(save, heroId, draftRoStats) {
+    const hp = save.heroes[heroId];
+    if (!hp) return { ok: false, reason: "Her\xF3i n\xE3o encontrado." };
+    const baseRo = getBaseRoStatsForHero(heroId);
+    const curRo = hp.roStats ?? baseRo;
+    let pointsCost = 0;
+    for (const k of RO_ATTR_KEYS) {
+      const val = draftRoStats[k];
+      if (!Number.isFinite(val) || Math.floor(val) !== val) {
+        return { ok: false, reason: "Valor de atributo inv\xE1lido." };
+      }
+      if (val < baseRo[k]) {
+        return { ok: false, reason: `Atributo ${k.toUpperCase()} n\xE3o pode ficar abaixo do valor base (${baseRo[k]}).` };
+      }
+      pointsCost += val - curRo[k];
+    }
+    if (pointsCost > hp.statPoints) {
+      return { ok: false, reason: "Pontos de atributo insuficientes." };
+    }
+    hp.roStats = { ...draftRoStats };
+    hp.statPoints -= pointsCost;
+    persistSave(save);
+    return { ok: true };
+  }
+  function resetHeroRoStats(save, heroId) {
+    const hp = save.heroes[heroId];
+    if (!hp) return false;
+    const baseRo = getBaseRoStatsForHero(heroId);
+    const curRo = hp.roStats ?? baseRo;
+    let refunded = 0;
+    for (const k of RO_ATTR_KEYS) {
+      refunded += Math.max(0, (curRo[k] ?? baseRo[k]) - baseRo[k]);
+    }
+    hp.roStats = { ...baseRo };
+    hp.statPoints = (hp.statPoints ?? 0) + refunded;
+    persistSave(save);
+    return true;
+  }
+  function findEquipmentOwner(save, instanceId) {
+    for (const [hid, hp] of Object.entries(save.heroes)) {
+      if (!hp.equipped) continue;
+      for (const slot of ["mainHand", "offHand", "armor"]) {
+        if (hp.equipped[slot] === instanceId) {
+          return { heroId: hid, slot };
+        }
+      }
+    }
+    return null;
+  }
+  function equipItem(save, heroId, instanceId, targetSlot) {
+    const hp = save.heroes[heroId];
+    if (!hp) return { ok: false, reason: "Her\xF3i n\xE3o encontrado." };
+    const owned = save.ownedEquipment?.find((e) => e.instanceId === instanceId);
+    if (!owned) return { ok: false, reason: "Equipamento n\xE3o encontrado no invent\xE1rio." };
+    const def = EQUIPMENT[owned.defId];
+    if (!def) return { ok: false, reason: "Defini\xE7\xE3o de equipamento inv\xE1lida." };
+    const classId = hp.classId ?? HERO_BASE_CLASS[heroId];
+    const resolvedSlot = def.kind === "armor" ? "armor" : def.kind === "shield" ? "offHand" : def.kind === "weapon2h" ? "mainHand" : targetSlot ?? "mainHand";
+    const compat = canClassUseEquipment(classId, def, targetSlot ?? resolvedSlot);
+    if (!compat.ok) {
+      return compat;
+    }
+    if (!hp.equipped) hp.equipped = { mainHand: null, offHand: null, armor: null };
+    const prevOwner = findEquipmentOwner(save, instanceId);
+    if (prevOwner) {
+      save.heroes[prevOwner.heroId].equipped[prevOwner.slot] = null;
+    }
+    if (def.kind === "weapon2h") {
+      hp.equipped.mainHand = instanceId;
+      hp.equipped.offHand = null;
+    } else if (resolvedSlot === "offHand") {
+      const mainRef = resolveOwnedEquipmentRef(hp.equipped.mainHand, save.ownedEquipment);
+      if (mainRef?.def.kind === "weapon2h") {
+        hp.equipped.mainHand = null;
+      }
+      hp.equipped.offHand = instanceId;
+    } else {
+      hp.equipped[resolvedSlot] = instanceId;
+    }
+    persistSave(save);
+    return { ok: true };
+  }
+  function unequipSlot(save, heroId, slot) {
+    const hp = save.heroes[heroId];
+    if (!hp) return false;
+    if (!hp.equipped) hp.equipped = { mainHand: null, offHand: null, armor: null };
+    hp.equipped[slot] = null;
+    persistSave(save);
+    return true;
+  }
+  function getCardEquippedCount(save, cardId, exclude) {
+    let count = 0;
+    for (const [hid, hp] of Object.entries(save.heroes)) {
+      const cards = hp.equippedCards ?? [];
+      for (let i = 0; i < 3; i++) {
+        if (exclude && exclude.heroId === hid && exclude.slotIndex === i) continue;
+        if (cards[i] === cardId) count++;
+      }
+    }
+    return count;
+  }
+  function equipCard(save, heroId, slotIndex, cardId, options) {
+    const hp = save.heroes[heroId];
+    if (!hp) return { ok: false, reason: "Her\xF3i n\xE3o encontrado." };
+    if (slotIndex !== 0 && slotIndex !== 1 && slotIndex !== 2) {
+      return { ok: false, reason: "Slot de carta inv\xE1lido." };
+    }
+    if (!CARDS[cardId]) return { ok: false, reason: "Carta desconhecida." };
+    if (!hp.equippedCards) hp.equippedCards = [null, null, null];
+    const owned = save.ownedCards?.[cardId] ?? 0;
+    if (owned <= 0) {
+      return { ok: false, reason: "Carta n\xE3o dispon\xEDvel no invent\xE1rio." };
+    }
+    const usedOther = getCardEquippedCount(save, cardId, { heroId, slotIndex });
+    if (owned >= usedOther + 1) {
+      hp.equippedCards[slotIndex] = cardId;
+      persistSave(save);
+      return { ok: true };
+    }
+    if (options?.allowTransfer) {
+      for (const [otherId, otherHp] of Object.entries(save.heroes)) {
+        if (otherId === heroId || !otherHp.equippedCards) continue;
+        const idx = otherHp.equippedCards.indexOf(cardId);
+        if (idx !== -1) {
+          otherHp.equippedCards[idx] = null;
+          hp.equippedCards[slotIndex] = cardId;
+          persistSave(save);
+          return { ok: true };
+        }
+      }
+    }
+    return { ok: false, reason: "Todas as c\xF3pias desta carta j\xE1 est\xE3o equipadas." };
+  }
+  function unequipCard(save, heroId, slotIndex) {
+    const hp = save.heroes[heroId];
+    if (!hp) return false;
+    if (slotIndex !== 0 && slotIndex !== 1 && slotIndex !== 2) return false;
+    if (!hp.equippedCards) hp.equippedCards = [null, null, null];
+    hp.equippedCards[slotIndex] = null;
+    persistSave(save);
+    return true;
+  }
+  function getHeroSkillPool(save, heroId) {
+    const hp = save.heroes[heroId];
+    if (!hp) return [];
+    const baseClass = HERO_CLASSES[HERO_BASE_CLASS[heroId] ?? "swordsman"];
+    const curClass = HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]];
+    const out = [];
+    const add = (sid) => {
+      if (sid && SKILLS[sid] && !SKILLS[sid].isUltimate && !out.includes(sid)) out.push(sid);
+    };
+    if (baseClass) {
+      baseClass.skills.forEach(add);
+      add(baseClass.passiveId);
+    }
+    if (curClass && curClass.id !== baseClass?.id) {
+      curClass.skills.forEach(add);
+      add(curClass.passiveId);
+    }
+    for (const [sid, lvl] of Object.entries(hp.skills ?? {})) {
+      if (lvl >= 1) add(sid);
+    }
+    return out;
+  }
+  function equipHeroSkill(save, heroId, skillId) {
+    const hp = save.heroes[heroId];
+    if (!hp) return { ok: false, reason: "Her\xF3i n\xE3o encontrado." };
+    const def = SKILLS[skillId];
+    if (!def || def.isUltimate) {
+      return { ok: false, reason: "Habilidade inv\xE1lida para loadout." };
+    }
+    if ((hp.skills[skillId] ?? 0) < 1) {
+      return { ok: false, reason: "Habilidade ainda n\xE3o aprendida." };
+    }
+    if (!hp.equippedSkills) hp.equippedSkills = [];
+    if (hp.equippedSkills.includes(skillId)) return { ok: true };
+    if (hp.equippedSkills.length >= MAX_EQUIPPED_SKILLS) {
+      return { ok: false, reason: `Limite m\xE1ximo de ${MAX_EQUIPPED_SKILLS} habilidades equipadas atingido.` };
+    }
+    hp.equippedSkills.push(skillId);
+    persistSave(save);
+    return { ok: true };
+  }
+  function unequipHeroSkill(save, heroId, skillId) {
+    const hp = save.heroes[heroId];
+    if (!hp || !hp.equippedSkills) return false;
+    const idx = hp.equippedSkills.indexOf(skillId);
+    if (idx === -1) return false;
+    hp.equippedSkills.splice(idx, 1);
+    persistSave(save);
+    return true;
+  }
+  function setEquippedSkills(save, heroId, skillIds) {
+    const hp = save.heroes[heroId];
+    if (!hp) return { ok: false, reason: "Her\xF3i n\xE3o encontrado." };
+    const unique = Array.from(new Set(skillIds));
+    if (unique.length > MAX_EQUIPPED_SKILLS) {
+      return { ok: false, reason: `M\xE1ximo de ${MAX_EQUIPPED_SKILLS} habilidades permitidas.` };
+    }
+    for (const sid of unique) {
+      const def = SKILLS[sid];
+      if (!def || def.isUltimate) {
+        return { ok: false, reason: `Habilidade inv\xE1lida: ${sid}` };
+      }
+      if ((hp.skills[sid] ?? 0) < 1) {
+        return { ok: false, reason: `Habilidade n\xE3o desbloqueada: ${def.name}` };
+      }
+    }
+    hp.equippedSkills = unique;
+    persistSave(save);
+    return { ok: true };
+  }
   function upgradeHeroSkill(save, heroId, skillId) {
     const hp = save.heroes[heroId];
     if (!hp || hp.skillPoints <= 0) return false;
@@ -2202,6 +4075,10 @@
     if (cur >= MAX_SKILL_LEVEL) return false;
     hp.skills[skillId] = cur + 1;
     hp.skillPoints--;
+    if (!hp.equippedSkills) hp.equippedSkills = [];
+    if (cur === 0 && SKILLS[skillId] && !SKILLS[skillId].isUltimate && !hp.equippedSkills.includes(skillId) && hp.equippedSkills.length < MAX_EQUIPPED_SKILLS) {
+      hp.equippedSkills.push(skillId);
+    }
     persistSave(save);
     return true;
   }
@@ -2217,17 +4094,59 @@
     const nextDef = HERO_CLASSES[nextClassId];
     if (!hp || !nextDef || nextDef.heroId !== heroId || nextDef.tier !== 2) return false;
     if (hp.level < DEMO_EVOLUTION_LEVEL) return false;
+    const prevClass = HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]];
+    const wasTier1 = prevClass?.tier === 1;
+    const neverUnlockedNext = !nextDef.skills.some((sid) => (hp.skills[sid] ?? 0) >= 1) && (hp.skills[nextDef.passiveId] ?? 0) === 0;
     hp.classId = nextClassId;
-    const wasTier1 = HERO_CLASSES[HERO_BASE_CLASS[heroId]]?.id === nextDef.parentClassId && !nextDef.skills.some((sid) => (hp.skills[sid] ?? 0) >= 1 && !INITIAL_HERO_SKILLS[heroId]?.[sid]);
+    const newlyUnlocked = [];
     nextDef.skills.forEach((sid, idx) => {
-      if ((hp.skills[sid] ?? 0) === 0 && idx < 2) hp.skills[sid] = 1;
+      if ((hp.skills[sid] ?? 0) === 0 && idx < 2) {
+        hp.skills[sid] = 1;
+        newlyUnlocked.push(sid);
+      }
     });
-    if ((hp.skills[nextDef.passiveId] ?? 0) === 0) hp.skills[nextDef.passiveId] = 1;
-    if (wasTier1 && nextClassId !== "knight" && nextClassId !== "hunter" && nextClassId !== "priestess") {
+    if ((hp.skills[nextDef.passiveId] ?? 0) === 0) {
+      hp.skills[nextDef.passiveId] = 1;
+      newlyUnlocked.unshift(nextDef.passiveId);
+    }
+    if (wasTier1 && neverUnlockedNext) {
       hp.skillPoints += 1;
     }
+    if (!hp.equippedSkills) hp.equippedSkills = [];
+    for (const sid of newlyUnlocked) {
+      if (hp.equippedSkills.length >= MAX_EQUIPPED_SKILLS) break;
+      if (!hp.equippedSkills.includes(sid)) {
+        hp.equippedSkills.push(sid);
+      }
+    }
+    sanitizeHeroEquippedForClass(save, heroId);
     persistSave(save);
     return true;
+  }
+  function isStageUnlocked(save, stageId) {
+    if (stageId === FIRST_STAGE_ID) return true;
+    if (Array.isArray(save.unlockedStages) && save.unlockedStages.includes(stageId)) return true;
+    if (save.completedStages.includes(stageId)) return true;
+    return false;
+  }
+  function unlockNextCampaignStage(save, completedStageId, campaignStages = STAGES) {
+    if (!Array.isArray(save.unlockedStages)) save.unlockedStages = [FIRST_STAGE_ID];
+    if (!save.unlockedStages.includes(FIRST_STAGE_ID)) save.unlockedStages.push(FIRST_STAGE_ID);
+    if (!save.completedStages.includes(completedStageId)) {
+      save.completedStages.push(completedStageId);
+    }
+    if (!save.unlockedStages.includes(completedStageId)) {
+      save.unlockedStages.push(completedStageId);
+    }
+    const idx = campaignStages.findIndex((s) => s.id === completedStageId);
+    if (idx >= 0 && idx + 1 < campaignStages.length) {
+      const nextId = campaignStages[idx + 1].id;
+      if (!save.unlockedStages.includes(nextId)) {
+        save.unlockedStages.push(nextId);
+      }
+      return nextId;
+    }
+    return null;
   }
   var RANK_ORDER = { B: 1, A: 2, S: 3 };
   function recordStageRank(save, stageId, rank) {
@@ -2245,6 +4164,7 @@
       hp.xp -= xpForNextLevel(hp.level);
       hp.level++;
       hp.skillPoints++;
+      hp.statPoints = (hp.statPoints ?? 0) + STAT_POINTS_PER_LEVEL;
       levelsGained++;
     }
     return { levelsGained, newLevel: hp.level };
@@ -2355,52 +4275,353 @@
     return picked;
   }
 
+  // src/data/drops.ts
+  var ENEMY_DROP_TABLES = {
+    "harpy-wind": {
+      goldMin: 14,
+      goldMax: 22,
+      equipChance: 0.3,
+      equipPool: [
+        {
+          defId: "sabre_vento",
+          rarityWeights: [
+            { rarity: "common", weight: 65 },
+            { rarity: "uncommon", weight: 35 }
+          ]
+        },
+        {
+          defId: "gibao_explorador",
+          rarityWeights: [
+            { rarity: "common", weight: 65 },
+            { rarity: "uncommon", weight: 35 }
+          ]
+        },
+        {
+          defId: "manto_penhasco",
+          rarityWeights: [
+            { rarity: "common", weight: 70 },
+            { rarity: "uncommon", weight: 30 }
+          ]
+        }
+      ],
+      cardId: "card_harpy_wind",
+      cardChance: 0.25
+    },
+    "harpy-claw": {
+      goldMin: 16,
+      goldMax: 26,
+      equipChance: 0.32,
+      equipPool: [
+        {
+          defId: "adaga_falcao",
+          rarityWeights: [
+            { rarity: "common", weight: 60 },
+            { rarity: "uncommon", weight: 35 },
+            { rarity: "rare", weight: 5 }
+          ]
+        },
+        {
+          defId: "punho_bronze",
+          rarityWeights: [
+            { rarity: "common", weight: 65 },
+            { rarity: "uncommon", weight: 35 }
+          ]
+        },
+        {
+          defId: "escudo_calcario",
+          rarityWeights: [
+            { rarity: "common", weight: 65 },
+            { rarity: "uncommon", weight: 35 }
+          ]
+        }
+      ],
+      cardId: "card_harpy_claw",
+      cardChance: 0.25
+    },
+    "harpy-storm": {
+      goldMin: 24,
+      goldMax: 38,
+      equipChance: 0.45,
+      equipPool: [
+        {
+          defId: "arco_vento",
+          rarityWeights: [
+            { rarity: "uncommon", weight: 65 },
+            { rarity: "rare", weight: 35 }
+          ]
+        },
+        {
+          defId: "veste_oraculo",
+          rarityWeights: [
+            { rarity: "uncommon", weight: 65 },
+            { rarity: "rare", weight: 35 }
+          ]
+        },
+        {
+          defId: "clava_sol",
+          rarityWeights: [
+            { rarity: "uncommon", weight: 65 },
+            { rarity: "rare", weight: 35 }
+          ]
+        }
+      ],
+      cardId: "card_harpy_storm",
+      cardChance: 0.3
+    },
+    "harpy-queen": {
+      goldMin: 50,
+      goldMax: 75,
+      equipChance: 0.85,
+      equipPool: [
+        {
+          defId: "lanca_aurora",
+          rarityWeights: [
+            { rarity: "uncommon", weight: 40 },
+            { rarity: "rare", weight: 45 },
+            { rarity: "epic", weight: 15 }
+          ]
+        },
+        {
+          defId: "cajado_ancestral",
+          rarityWeights: [
+            { rarity: "uncommon", weight: 40 },
+            { rarity: "rare", weight: 45 },
+            { rarity: "epic", weight: 15 }
+          ]
+        },
+        {
+          defId: "egide_solar",
+          rarityWeights: [
+            { rarity: "uncommon", weight: 40 },
+            { rarity: "rare", weight: 45 },
+            { rarity: "epic", weight: 15 }
+          ]
+        },
+        {
+          defId: "montante_calcario",
+          rarityWeights: [
+            { rarity: "uncommon", weight: 45 },
+            { rarity: "rare", weight: 40 },
+            { rarity: "epic", weight: 15 }
+          ]
+        }
+      ],
+      cardId: "card_harpy_queen",
+      cardChance: 0.45
+    }
+  };
+  var STAGE_CLEAR_BONUS_BY_ID = {
+    "cliff-of-harpies": {
+      baseGold: 60,
+      rankGold: { S: 45, A: 25, B: 10 },
+      sentinelCardChance: { S: 0.65, A: 0.35, B: 0 }
+    },
+    "broken-wind-bridge": {
+      baseGold: 95,
+      rankGold: { S: 60, A: 35, B: 15 },
+      sentinelCardChance: { S: 0.75, A: 0.4, B: 0 }
+    },
+    "shattered-sky-altar": {
+      baseGold: 140,
+      rankGold: { S: 85, A: 45, B: 20 },
+      sentinelCardChance: { S: 0.85, A: 0.5, B: 0 }
+    }
+  };
+  var DEFAULT_STAGE_CLEAR_BONUS = {
+    baseGold: 70,
+    rankGold: { S: 45, A: 25, B: 10 },
+    sentinelCardChance: { S: 0.65, A: 0.35, B: 0 }
+  };
+
+  // src/core/drops.ts
+  var equipSeq = 1;
+  function createEmptyLoot() {
+    return {
+      gold: 0,
+      equipment: [],
+      cards: []
+    };
+  }
+  function cloneLoot(loot) {
+    return {
+      gold: loot.gold,
+      equipment: loot.equipment.map((e) => ({ ...e })),
+      cards: [...loot.cards]
+    };
+  }
+  function createEquipmentInstance(defId, rarity, existing) {
+    const taken = new Set((existing ?? []).map((e) => e.instanceId));
+    let instanceId = `${defId}__${rarity}__${equipSeq++}`;
+    while (taken.has(instanceId)) {
+      instanceId = `${defId}__${rarity}__${equipSeq++}`;
+    }
+    return { instanceId, defId, rarity };
+  }
+  function pickWeightedRarity(weights, rng) {
+    const total = weights.reduce((acc, w) => acc + Math.max(0, w.weight), 0);
+    if (total <= 0) return "common";
+    let roll = rng() * total;
+    for (const w of weights) {
+      roll -= Math.max(0, w.weight);
+      if (roll <= 0) return w.rarity;
+    }
+    return weights[weights.length - 1].rarity;
+  }
+  function rollEnemyDrop(sprite, save, rng = Math.random, pendingEquipment = []) {
+    const table = ENEMY_DROP_TABLES[sprite];
+    if (!table) return createEmptyLoot();
+    const span = Math.max(0, table.goldMax - table.goldMin);
+    const gold = table.goldMin + Math.floor(rng() * (span + 1));
+    const equipment = [];
+    if (table.equipPool.length > 0 && rng() < table.equipChance) {
+      const idx = Math.min(table.equipPool.length - 1, Math.floor(rng() * table.equipPool.length));
+      const entry = table.equipPool[idx];
+      const rarity = pickWeightedRarity(entry.rarityWeights, rng);
+      const existing = [...save?.ownedEquipment ?? [], ...pendingEquipment];
+      equipment.push(createEquipmentInstance(entry.defId, rarity, existing));
+    }
+    const cards = [];
+    if (table.cardId && rng() < table.cardChance) {
+      cards.push(table.cardId);
+    }
+    return { gold, equipment, cards };
+  }
+  function rollStageClearBonus(stageId, rank, rng = Math.random) {
+    const cfg = STAGE_CLEAR_BONUS_BY_ID[stageId] ?? DEFAULT_STAGE_CLEAR_BONUS;
+    const gold = cfg.baseGold + (cfg.rankGold[rank] ?? 0);
+    const cards = [];
+    const cardChance = cfg.sentinelCardChance[rank] ?? 0;
+    if (cardChance > 0 && rng() < cardChance) {
+      cards.push("card_stone_sentinel");
+    }
+    return { gold, equipment: [], cards };
+  }
+  function mergeLoot(target, add) {
+    target.gold += Math.max(0, add.gold || 0);
+    for (const eq of add.equipment) {
+      target.equipment.push({ ...eq });
+    }
+    for (const cid of add.cards) {
+      target.cards.push(cid);
+    }
+    return target;
+  }
+  function applyBattleLootToSave(save, loot) {
+    save.gold = (save.gold ?? 0) + Math.max(0, Math.round(loot.gold || 0));
+    if (!Array.isArray(save.ownedEquipment)) save.ownedEquipment = [];
+    if (!save.ownedCards || typeof save.ownedCards !== "object") save.ownedCards = {};
+    for (const eq of loot.equipment) {
+      if (!save.ownedEquipment.some((existing) => existing.instanceId === eq.instanceId)) {
+        save.ownedEquipment.push({ ...eq });
+      } else {
+        save.ownedEquipment.push(createEquipmentInstance(eq.defId, eq.rarity, save.ownedEquipment));
+      }
+    }
+    for (const cardId of loot.cards) {
+      save.ownedCards[cardId] = (save.ownedCards[cardId] ?? 0) + 1;
+    }
+  }
+
   // src/core/combat.ts
-  function createInitialState(stage, save) {
+  function buildHeroSpawnFallback(heroId, x, y, layerId) {
+    const baseStats = DEFAULT_HERO_SPAWN_BASE[heroId] ?? { maxHp: 110, maxPa: 3, maxPm: 4, spd: 13, jump: 1 };
+    const cls = HERO_CLASSES[HERO_BASE_CLASS[heroId] ?? "swordsman"];
+    return {
+      id: heroId,
+      name: cls.name,
+      lvl: 1,
+      team: "hero",
+      role: cls.role,
+      emblem: cls.emblem,
+      emblemBg: cls.emblemBg,
+      sprite: cls.sprite,
+      x,
+      y,
+      layerId,
+      facing: "E",
+      maxHp: baseStats.maxHp,
+      maxPa: baseStats.maxPa,
+      maxPm: baseStats.maxPm,
+      spd: baseStats.spd,
+      jump: baseStats.jump,
+      flying: false,
+      skills: [...cls.skills],
+      passiveId: cls.passiveId,
+      ultimateId: cls.ultimateId
+    };
+  }
+  function createInitialState(stage, save, deployment) {
     if (stage.layers && stage.layers.length > 0) {
       syncElevMapFromLayers(stage);
     }
-    const units = stage.spawns.map((s) => {
+    let spawnsToUse = stage.spawns;
+    if (Array.isArray(deployment) && deployment.length > 0) {
+      const enemySpawns = stage.spawns.filter((s) => s.team === "enemy");
+      const heroSpawns = deployment.map((dep) => {
+        const existing = stage.spawns.find((s) => s.id === dep.heroId && s.team === "hero");
+        if (existing) {
+          return {
+            ...existing,
+            x: dep.x,
+            y: dep.y,
+            layerId: dep.layerId
+          };
+        }
+        return buildHeroSpawnFallback(dep.heroId, dep.x, dep.y, dep.layerId);
+      });
+      spawnsToUse = [...heroSpawns, ...enemySpawns];
+    }
+    const units = spawnsToUse.map((s) => {
       const heroProg = s.team === "hero" ? save?.heroes[s.id] : void 0;
       const classDef = s.team === "hero" && HERO_BASE_CLASS[s.id] ? getHeroClassDef(s.id, heroProg?.classId) : null;
       const level = heroProg?.level ?? s.lvl;
-      const hpBonus = heroProg ? Math.max(0, level - 1) * 10 : 0;
       const skillLevels = {};
+      let activeSkills;
+      let equippedPassives;
+      let passiveId;
+      let ultimateId;
       if (s.team === "hero" && heroProg) {
         for (const [sid, sl] of Object.entries(heroProg.skills)) {
           skillLevels[sid] = sl;
         }
-        if (classDef) {
-          const unlockedInClass = classDef.skills.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
-          if (unlockedInClass.length === 0) {
-            classDef.skills.slice(0, 2).forEach((sid) => {
+        const rawEquipped = Array.isArray(heroProg.equippedSkills) ? heroProg.equippedSkills : [];
+        const validEquipped = rawEquipped.filter((sid) => Boolean(SKILLS[sid]) && !SKILLS[sid].isUltimate && (skillLevels[sid] ?? 0) >= 1).slice(0, MAX_EQUIPPED_SKILLS);
+        if (validEquipped.length > 0) {
+          activeSkills = validEquipped.filter((sid) => !SKILLS[sid].isPassive);
+          equippedPassives = validEquipped.filter((sid) => SKILLS[sid].isPassive);
+        } else {
+          const pool = classDef ? classDef.skills : s.skills;
+          const unlocked = pool.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+          if (unlocked.length === 0 && pool.length > 0) {
+            pool.slice(0, 2).forEach((sid) => {
               skillLevels[sid] = 1;
             });
+            activeSkills = pool.slice(0, 2);
+          } else {
+            activeSkills = unlocked;
           }
-          if (classDef.passiveId && skillLevels[classDef.passiveId] === void 0) {
-            skillLevels[classDef.passiveId] = 0;
-          }
+          equippedPassives = classDef?.passiveId && (skillLevels[classDef.passiveId] ?? 0) >= 1 ? [classDef.passiveId] : [];
         }
+        passiveId = equippedPassives[0];
+        ultimateId = classDef?.ultimateId;
+        if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
       } else {
         for (const sid of s.skills) skillLevels[sid] = 1;
         if (s.passiveId) skillLevels[s.passiveId] = 1;
+        const baseSkillsPool = classDef ? classDef.skills : s.skills;
+        activeSkills = baseSkillsPool.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+        passiveId = classDef ? classDef.passiveId : s.passiveId;
+        equippedPassives = passiveId ? [passiveId] : [];
+        ultimateId = classDef ? classDef.ultimateId : s.ultimateId;
+        if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
       }
-      const baseSkillsPool = classDef ? classDef.skills : s.skills;
-      const activeSkills = baseSkillsPool.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
-      const passiveId = classDef ? classDef.passiveId : s.passiveId;
-      const defaultUltMap = {
-        h1: "egide_aurora",
-        h2: "tempestade_plumas",
-        h3: "halito_sol"
-      };
-      const ultimateId = classDef?.ultimateId ?? s.ultimateId ?? (s.team === "hero" ? defaultUltMap[s.id] : void 0);
-      if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
       const spawnTile = resolveStageTile(stage, s.x, s.y, s.layerId);
       const resolvedLayerId = spawnTile?.layerId || void 0;
-      const maxHp = s.maxHp + hpBonus + (classDef?.bonusHp ?? 0);
-      const maxPm = s.maxPm + (classDef?.bonusPm ?? 0);
-      const spd = s.spd + (classDef?.bonusSpd ?? 0);
-      const jump = s.jump + (classDef?.bonusJump ?? 0);
+      const derived = s.team === "hero" && heroProg ? computeHeroDerivedStats(s.id, heroProg, s, save?.ownedEquipment) : null;
+      const maxHp = derived ? derived.maxHp : s.maxHp + (classDef?.bonusHp ?? 0);
+      const maxPm = derived ? derived.maxPm : s.maxPm + (classDef?.bonusPm ?? 0);
+      const spd = derived ? derived.spd : s.spd + (classDef?.bonusSpd ?? 0);
+      const jump = derived ? derived.jump : s.jump + (classDef?.bonusJump ?? 0);
       return {
         id: s.id,
         name: classDef ? classDef.name : s.name,
@@ -2427,12 +4648,32 @@
         isBoss: s.isBoss,
         aiRole: s.team === "hero" ? heroProg?.aiRole ?? DEFAULT_HERO_AI_ROLES[s.id] ?? "tactical" : void 0,
         skills: activeSkills,
+        equippedPassives,
         passiveId,
         ultimateId,
         classId: classDef?.id,
         druidForm: classDef?.id === "druid" ? "human" : void 0,
         baseSkills: classDef?.id === "druid" ? [...activeSkills] : void 0,
         skillLevels,
+        atk: derived?.atk ?? 0,
+        matk: derived?.matk ?? 0,
+        rangedAtk: derived?.rangedAtk ?? 0,
+        def: derived?.def ?? 0,
+        mdef: derived?.mdef ?? 0,
+        critPct: derived?.critPct ?? 0,
+        evasionPct: derived?.evasionPct ?? 0,
+        collisionBonusPct: derived?.collisionBonusPct ?? 0,
+        vsFlyingBonusPct: derived?.vsFlyingBonusPct ?? 0,
+        elemDmgPct: derived?.elemDmgPct ?? 0,
+        healBonusPct: derived?.healBonusPct ?? 0,
+        furyGainPct: derived?.furyGainPct ?? 0,
+        startShield: derived?.startShield ?? 0,
+        regenPerTurn: derived?.regenPerTurn ?? 0,
+        kbBonus: derived?.kbBonus ?? 0,
+        backstabBonusPct: derived?.backstabBonusPct ?? 0,
+        highGroundBonusPct: derived?.highGroundBonusPct ?? 0,
+        collisionDmgRedPct: derived?.collisionDmgRedPct ?? 0,
+        turn1BonusPm: derived?.turn1BonusPm ?? 0,
         alive: true,
         falling: false,
         statuses: { burn: 0, vulnerable: 0, shield: 0, bonusPm: 0 }
@@ -2458,14 +4699,19 @@
       xpEarnedThisBattle: {},
       levelsGainedThisBattle: {},
       undoStack: [],
+      pendingLoot: createEmptyLoot(),
+      lastBattleLoot: void 0,
+      lootApplied: false,
       ended: false,
       winner: null
     };
   }
-  function addFury(state, amount, events, reason) {
+  function addFury(state, amount, events, reason, sourceUnit) {
     if (amount <= 0 || state.ended) return;
+    const pct = sourceUnit?.furyGainPct ?? 0;
+    const scaled = pct > 0 ? Math.round(amount * (1 + pct / 100)) : Math.round(amount);
     const prev = state.fury;
-    state.fury = Math.min(100, prev + Math.round(amount));
+    state.fury = Math.min(100, prev + scaled);
     const delta = state.fury - prev;
     if (delta > 0) {
       events.push({
@@ -2510,6 +4756,14 @@
       });
     }
   }
+  function handleEnemyDefeat(state, target, attacker, events, save, xpAmount) {
+    if (target.team !== "enemy") return;
+    const rolled = rollEnemyDrop(target.sprite, save, Math.random, state.pendingLoot.equipment);
+    mergeLoot(state.pendingLoot, rolled);
+    if (attacker && attacker.team === "hero") {
+      grantXp(state, attacker, xpAmount, events, save);
+    }
+  }
   function applyDamage(state, target, rawAmount, color, events, tag, attacker, save) {
     if (!target.alive || target.falling) return false;
     let dmg = Math.max(0, Math.round(rawAmount));
@@ -2530,14 +4784,12 @@
       tag
     });
     if (dmg > 0 && target.team === "hero") {
-      addFury(state, 7, events, "dano");
+      addFury(state, 7, events, "dano", target);
     }
     if (target.hp <= 0) {
       target.alive = false;
       events.push({ type: "death", unitId: target.id, at: { x: target.x, y: target.y, layerId: target.layerId }, ringout: false });
-      if (attacker && attacker.team === "hero" && target.team === "enemy") {
-        grantXp(state, attacker, target.isBoss ? 68 : 42, events, save);
-      }
+      handleEnemyDefeat(state, target, attacker, events, save, target.isBoss ? 68 : 42);
       return true;
     }
     return false;
@@ -2549,12 +4801,15 @@
     if (!enemiesAlive) {
       state.ended = true;
       state.winner = "hero";
+      const rankRes = computeBattleRank(state);
+      const clearBonus = rollStageClearBonus(state.stage.id, rankRes.rank);
+      mergeLoot(state.pendingLoot, clearBonus);
+      state.lastBattleLoot = cloneLoot(state.pendingLoot);
       if (save) {
-        if (!save.completedStages.includes(state.stage.id)) {
-          save.completedStages.push(state.stage.id);
-        }
-        const rankRes = computeBattleRank(state);
+        unlockNextCampaignStage(save, state.stage.id);
         recordStageRank(save, state.stage.id, rankRes.rank);
+        applyBattleLootToSave(save, state.pendingLoot);
+        state.lootApplied = true;
       }
       for (const h of state.units.filter((u) => u.team === "hero")) {
         grantXp(state, h, 90, events, save);
@@ -2566,6 +4821,8 @@
     if (!heroesAlive) {
       state.ended = true;
       state.winner = "enemy";
+      state.lastBattleLoot = createEmptyLoot();
+      state.lootApplied = false;
       events.push({ type: "end", winner: "enemy" });
       return "enemy";
     }
@@ -2588,63 +4845,116 @@
     u.statuses.shield = 0;
     state.undoStack = [];
     events.push({ type: "turn-start", unitId: u.id, turnNumber: state.turnNumber });
-    const knightPass = getPassiveSpec(u, "baluarte_juno");
-    if (knightPass?.turnStartShield) {
-      u.statuses.shield += knightPass.turnStartShield;
-      events.push({ type: "shield", unitId: u.id, amount: knightPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
-      events.push({ type: "passive-trigger", unitId: u.id, name: "Baluarte de Juno", label: `+${knightPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+    if (state.turnNumber === 1) {
+      if ((u.startShield ?? 0) > 0) {
+        u.statuses.shield += u.startShield;
+        events.push({
+          type: "shield",
+          unitId: u.id,
+          amount: u.startShield,
+          at: { x: u.x, y: u.y, layerId: u.layerId }
+        });
+      }
+      if ((u.turn1BonusPm ?? 0) > 0) {
+        u.pm += u.turn1BonusPm;
+        events.push({
+          type: "status",
+          unitId: u.id,
+          status: "pm",
+          label: `+${u.turn1BonusPm} PM`,
+          at: { x: u.x, y: u.y, layerId: u.layerId }
+        });
+      }
     }
-    const templarPass = getPassiveSpec(u, "egide_divina");
-    if (templarPass?.turnStartShield) {
-      u.statuses.shield += templarPass.turnStartShield;
-      events.push({ type: "shield", unitId: u.id, amount: templarPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
-      events.push({ type: "passive-trigger", unitId: u.id, name: "\xC9gide Divina", label: `+${templarPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+    if ((u.regenPerTurn ?? 0) > 0 && u.hp < u.maxHp) {
+      const amt = Math.min(u.regenPerTurn, u.maxHp - u.hp);
+      u.hp += amt;
+      events.push({
+        type: "heal",
+        unitId: u.id,
+        amount: amt,
+        at: { x: u.x, y: u.y, layerId: u.layerId }
+      });
     }
-    const monkPass = getPassiveSpec(u, "punho_zen");
-    if (monkPass?.turnStartShield) {
-      u.statuses.shield += monkPass.turnStartShield;
-      events.push({ type: "shield", unitId: u.id, amount: monkPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
-      events.push({ type: "passive-trigger", unitId: u.id, name: "Punho Zen", label: `+${monkPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
-    }
-    const druidPass = getPassiveSpec(u, "instinto_selvagem");
-    if (druidPass?.auraHeal || druidPass?.turnStartShield) {
+    for (const { def, spec } of getEquippedPassiveSpecs(u)) {
       let triggered = false;
-      if (druidPass.auraHeal && u.hp < u.maxHp) {
-        const amt = Math.min(druidPass.auraHeal, u.maxHp - u.hp);
-        u.hp += amt;
-        events.push({ type: "heal", unitId: u.id, amount: amt, at: { x: u.x, y: u.y, layerId: u.layerId } });
+      let label = "";
+      if (spec.turnStartShield) {
+        u.statuses.shield += spec.turnStartShield;
+        events.push({
+          type: "shield",
+          unitId: u.id,
+          amount: spec.turnStartShield,
+          at: { x: u.x, y: u.y, layerId: u.layerId }
+        });
         triggered = true;
+        label = `+${spec.turnStartShield} Esc`;
       }
-      if (druidPass.turnStartShield) {
-        u.statuses.shield += druidPass.turnStartShield;
-        events.push({ type: "shield", unitId: u.id, amount: druidPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
-        triggered = true;
+      if (def.selfCastOnly) {
+        if (spec.auraHeal && u.hp < u.maxHp) {
+          const amt = Math.min(spec.auraHeal, u.maxHp - u.hp);
+          u.hp += amt;
+          events.push({
+            type: "heal",
+            unitId: u.id,
+            amount: amt,
+            at: { x: u.x, y: u.y, layerId: u.layerId }
+          });
+          triggered = true;
+          label = label || "Regenera\xE7\xE3o";
+        }
+        if (triggered) {
+          events.push({
+            type: "passive-trigger",
+            unitId: u.id,
+            name: def.name,
+            label: label || "Regenera\xE7\xE3o",
+            at: { x: u.x, y: u.y, layerId: u.layerId }
+          });
+        }
+        continue;
       }
-      if (triggered) {
-        events.push({ type: "passive-trigger", unitId: u.id, name: "Instinto Selvagem", label: "Regenera\xE7\xE3o", at: { x: u.x, y: u.y, layerId: u.layerId } });
-      }
-    }
-    const auraPass = getPassiveSpec(u, "aura_celestial");
-    if (auraPass?.auraHeal) {
-      let radiated = false;
-      for (const ally of state.units) {
-        if (!ally.alive || ally.falling || ally.team !== u.team) continue;
-        if (distM(u.x, u.y, ally.x, ally.y) <= 2) {
-          if (ally.hp < ally.maxHp) {
-            const amt = Math.min(auraPass.auraHeal, ally.maxHp - ally.hp);
-            ally.hp += amt;
-            events.push({ type: "heal", unitId: ally.id, amount: amt, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
-            radiated = true;
-          }
-          if (auraPass.auraShield) {
-            ally.statuses.shield += auraPass.auraShield;
-            events.push({ type: "shield", unitId: ally.id, amount: auraPass.auraShield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
-            radiated = true;
+      if (spec.auraHeal || spec.auraShield) {
+        let radiated = false;
+        for (const ally of state.units) {
+          if (!ally.alive || ally.falling || ally.team !== u.team) continue;
+          if (distM(u.x, u.y, ally.x, ally.y) <= 2) {
+            if (spec.auraHeal && ally.hp < ally.maxHp) {
+              const amt = Math.min(spec.auraHeal, ally.maxHp - ally.hp);
+              ally.hp += amt;
+              events.push({
+                type: "heal",
+                unitId: ally.id,
+                amount: amt,
+                at: { x: ally.x, y: ally.y, layerId: ally.layerId }
+              });
+              radiated = true;
+            }
+            if (spec.auraShield) {
+              ally.statuses.shield += spec.auraShield;
+              events.push({
+                type: "shield",
+                unitId: ally.id,
+                amount: spec.auraShield,
+                at: { x: ally.x, y: ally.y, layerId: ally.layerId }
+              });
+              radiated = true;
+            }
           }
         }
+        if (radiated) {
+          triggered = true;
+          label = label || "B\xEAn\xE7\xE3o";
+        }
       }
-      if (radiated) {
-        events.push({ type: "passive-trigger", unitId: u.id, name: "Aura Celestial", label: "B\xEAn\xE7\xE3o", at: { x: u.x, y: u.y, layerId: u.layerId } });
+      if (triggered) {
+        events.push({
+          type: "passive-trigger",
+          unitId: u.id,
+          name: def.name,
+          label,
+          at: { x: u.x, y: u.y, layerId: u.layerId }
+        });
       }
     }
     if (u.statuses.burn > 0) {
@@ -2721,7 +5031,7 @@
     state.barrelExplosions++;
     events.push({ type: "barrel-explode", at: { ...originRef } });
     events.push({ type: "prop-destroy", at: { ...originRef }, prop: "barrel-explosive" });
-    if (sourceTeam === "hero") addFury(state, 15, events, "barril");
+    if (sourceTeam === "hero") addFury(state, 15, events, "barril", caster);
     if (caster && sourceTeam === "hero") grantXp(state, caster, 18, events, save);
     const blast = [originRef];
     for (const n of getCrossNeighbors(state, originRef)) {
@@ -2768,11 +5078,9 @@
       events.push({ type: "ringout", unitId: target.id, at: { ...pv.to } });
       events.push({ type: "death", unitId: target.id, at: { ...pv.to }, ringout: true });
       if (sourceTeam === "hero" && target.team === "enemy") {
-        addFury(state, 28, events, "ringout");
+        addFury(state, 28, events, "ringout", caster);
       }
-      if (caster && sourceTeam === "hero" && target.team === "enemy") {
-        grantXp(state, caster, target.isBoss ? 90 : 65, events, save);
-      }
+      handleEnemyDefeat(state, target, caster, events, save, target.isBoss ? 90 : 65);
       return true;
     }
     if (pv.outcome === "barrel-boom") {
@@ -2814,7 +5122,7 @@
         state.collisionDamageTotal += pv.collisionDmg;
       }
       if (caster && sourceTeam === "hero") {
-        addFury(state, 12, events, "colisao");
+        addFury(state, 12, events, "colisao", caster);
         grantXp(state, caster, 12, events, save);
       }
       return false;
@@ -2843,7 +5151,7 @@
         }
       }
       if (caster && sourceTeam === "hero") {
-        addFury(state, 12, events, "colisao");
+        addFury(state, 12, events, "colisao", caster);
         grantXp(state, caster, 12, events, save);
       }
       return false;
@@ -2856,7 +5164,7 @@
       events.push({ type: "push", unitId: target.id, from, to: { ...pv.to }, kind: "drop" });
       applyDamage(state, target, pv.fallDmg, "#fb923c", events, "QUEDA", caster, save);
       if (caster && sourceTeam === "hero") {
-        addFury(state, 12, events, "queda");
+        addFury(state, 12, events, "queda", caster);
         grantXp(state, caster, 12, events, save);
       }
       return false;
@@ -2864,7 +5172,8 @@
     events.push({ type: "push", unitId: target.id, from, to: { ...pv.to }, kind: "slide" });
     return false;
   }
-  function executeSkill(state, caster, sk, targetCoord, save) {
+  function executeSkill(state, caster, sk, targetCoord, save, options) {
+    const rng = options?.rng ?? Math.random;
     const events = [];
     if (state.ended || !caster.alive || caster.falling) return events;
     const validTiles = getSkillTiles(state, caster, sk);
@@ -2927,9 +5236,10 @@
         at: { x: caster.x, y: caster.y, layerId: caster.layerId }
       });
       if (sk.heal) {
-        const amt = Math.min(sk.heal, caster.maxHp - caster.hp);
-        caster.hp = Math.min(caster.maxHp, caster.hp + sk.heal);
-        events.push({ type: "heal", unitId: caster.id, amount: amt || sk.heal, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+        const effHeal = calcSkillHeal(caster, sk.heal);
+        const amt = Math.min(effHeal, caster.maxHp - caster.hp);
+        caster.hp = Math.min(caster.maxHp, caster.hp + effHeal);
+        events.push({ type: "heal", unitId: caster.id, amount: amt || effHeal, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
       }
       if (sk.cleanseBurn && caster.statuses.burn > 0) {
         caster.statuses.burn = 0;
@@ -2943,7 +5253,7 @@
         caster.pm += sk.grantPm;
         events.push({ type: "status", unitId: caster.id, status: "pm", label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
       }
-      if (caster.team === "hero") addFury(state, 5, events, "metamorfose");
+      if (caster.team === "hero") addFury(state, 5, events, "metamorfose", caster);
       grantXp(state, caster, 12, events, save);
       return events;
     }
@@ -2986,14 +5296,15 @@
     const affected = getAffectedTiles(state, sk, resolvedTarget);
     if (sk.kind === "heal" || sk.kind === "buff") {
       let acted = false;
+      const effHeal = sk.heal ? calcSkillHeal(caster, sk.heal) : 0;
       for (const c of affected) {
         const ally = getUnitAt(state, c.x, c.y, c.layerId);
         if (!ally || ally.team !== caster.team) continue;
         acted = true;
-        if (sk.heal) {
-          const amt = Math.min(sk.heal, ally.maxHp - ally.hp);
-          ally.hp = Math.min(ally.maxHp, ally.hp + sk.heal);
-          events.push({ type: "heal", unitId: ally.id, amount: amt || sk.heal, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+        if (effHeal > 0) {
+          const amt = Math.min(effHeal, ally.maxHp - ally.hp);
+          ally.hp = Math.min(ally.maxHp, ally.hp + effHeal);
+          events.push({ type: "heal", unitId: ally.id, amount: amt || effHeal, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
         }
         if (sk.cleanseBurn && ally.statuses.burn > 0) {
           ally.statuses.burn = 0;
@@ -3009,17 +5320,18 @@
         }
       }
       if (acted) {
-        if (!isUlt && caster.team === "hero") addFury(state, 6, events, "suporte");
+        if (!isUlt && caster.team === "hero") addFury(state, 6, events, "suporte", caster);
         grantXp(state, caster, isUlt ? 28 : 18, events, save);
       }
-      if (sk.kb && sk.aoe === "global") {
+      const effectiveKb2 = getEffectiveKnockback(caster, sk);
+      if (effectiveKb2 > 0 && sk.aoe === "global") {
         const originRef = { x: caster.x, y: caster.y, layerId: caster.layerId };
         const adjEnemies = state.units.filter(
           (u) => u.alive && !u.falling && u.team !== caster.team && distM(caster.x, caster.y, u.x, u.y) <= 2
         );
         for (const foe of adjEnemies) {
           if (!foe.alive || foe.falling) continue;
-          applyKnockback(state, originRef, foe, sk.kb, events, caster.team, /* @__PURE__ */ new Set(), caster, save);
+          applyKnockback(state, originRef, foe, effectiveKb2, events, caster.team, /* @__PURE__ */ new Set(), caster, save);
         }
         checkBattleEnd(state, events, save);
       }
@@ -3044,37 +5356,59 @@
         }
       }
     }
-    let triggeredArchPass = false;
-    let triggeredMonkPass = false;
-    let triggeredDruidPass = false;
+    const triggeredPassives = /* @__PURE__ */ new Map();
+    const casterPassives = getEquippedPassiveSpecs(caster);
     let backstabsInAction = 0;
+    const effectiveKb = getEffectiveKnockback(caster, sk);
     for (const c of affected) {
       const target = getUnitAt(state, c.x, c.y, c.layerId);
       if (target && target.id !== caster.id && target.team !== caster.team) {
+        if ((target.evasionPct ?? 0) > 0 && rng() * 100 < target.evasionPct) {
+          events.push({
+            type: "damage",
+            unitId: target.id,
+            amount: 0,
+            absorbed: 0,
+            at: { x: target.x, y: target.y, layerId: target.layerId },
+            color: "#94a3b8",
+            tag: "ESQUIVA!"
+          });
+          continue;
+        }
         hitAny = true;
         const calc = calcSkillDamage(state, caster, target, sk, attackOrigin);
         const tags = [];
+        let finalDmg = calc.dmg;
+        if ((caster.critPct ?? 0) > 0 && rng() * 100 < caster.critPct) {
+          finalDmg = Math.round(finalDmg * 1.5);
+          tags.push("CR\xCDTICO!");
+        }
         if (calc.elevModPct > 0) {
           tags.push("ALTURA\u2191");
           bonusFury += 5;
-          if (getPassiveSpec(caster, "olho_altitude")?.extraElevPct) triggeredArchPass = true;
+          for (const { id, def, spec } of casterPassives) {
+            if (spec.extraElevPct) triggeredPassives.set(id, { name: def.name, label: "Vantagem!" });
+          }
         }
         if (calc.facingTag === "backstab") {
           tags.push("COSTAS!");
           bonusFury += 10;
           state.backstabsCount++;
           backstabsInAction++;
-          if (getPassiveSpec(caster, "punho_zen")?.extraBackstabPct) triggeredMonkPass = true;
-          if (getPassiveSpec(caster, "olho_altitude")?.extraBackstabPct) triggeredArchPass = true;
+          for (const { id, def, spec } of casterPassives) {
+            if (spec.extraBackstabPct) triggeredPassives.set(id, { name: def.name, label: "Golpe Letal!" });
+          }
         } else if (calc.facingTag === "flank") {
           tags.push("FLANCO");
           bonusFury += 4;
         }
         if (calc.lightBonus) tags.push("LUZ\u2605");
-        if ((caster.druidForm === "wolf" || caster.druidForm === "bear") && getPassiveSpec(caster, "instinto_selvagem")?.beastBonusDmgPct) {
-          triggeredDruidPass = true;
+        if (caster.druidForm === "wolf" || caster.druidForm === "bear") {
+          for (const { id, def, spec } of casterPassives) {
+            if (spec.beastBonusDmgPct) triggeredPassives.set(id, { name: def.name, label: "F\xFAria Bestial!" });
+          }
         }
-        applyDamage(state, target, calc.dmg, sk.color, events, tags.join(" "), caster, save);
+        applyDamage(state, target, finalDmg, sk.color, events, tags.join(" "), caster, save);
         if (target.alive && sk.appliesVulnerable) {
           target.statuses.vulnerable = Math.max(target.statuses.vulnerable, sk.appliesVulnerable);
           events.push({
@@ -3095,13 +5429,23 @@
             at: { x: target.x, y: target.y, layerId: target.layerId }
           });
         }
-        if (target.alive && sk.kb) {
+        if (target.alive && effectiveKb > 0) {
           knockTargets.push(target);
         }
       }
     }
     if (hitAny) {
-      if (!isUlt && caster.team === "hero") addFury(state, 9 + Math.min(18, bonusFury), events, "golpe");
+      if (sk.grantPm) {
+        caster.pm += sk.grantPm;
+        events.push({
+          type: "status",
+          unitId: caster.id,
+          status: "pm",
+          label: `+${sk.grantPm} PM`,
+          at: { x: caster.x, y: caster.y, layerId: caster.layerId }
+        });
+      }
+      if (!isUlt && caster.team === "hero") addFury(state, 9 + Math.min(18, bonusFury), events, "golpe", caster);
       grantXp(state, caster, isUlt ? 32 : 18, events, save);
     }
     for (const c of affected) {
@@ -3114,18 +5458,12 @@
         events.push({ type: "prop-destroy", at: { ...c }, prop: propMatch.prop });
       }
     }
-    if (triggeredArchPass) {
-      events.push({ type: "passive-trigger", unitId: caster.id, name: "Olho da Altitude", label: "Vantagem!", at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
-    }
-    if (triggeredMonkPass) {
-      events.push({ type: "passive-trigger", unitId: caster.id, name: "Punho Zen", label: "Golpe Letal!", at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
-    }
-    if (triggeredDruidPass) {
-      events.push({ type: "passive-trigger", unitId: caster.id, name: "Instinto Selvagem", label: "F\xFAria Bestial!", at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+    for (const { name, label } of triggeredPassives.values()) {
+      events.push({ type: "passive-trigger", unitId: caster.id, name, label, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
     for (const kt of knockTargets) {
       if (!kt.alive || kt.falling) continue;
-      applyKnockback(state, attackOrigin, kt, sk.kb, events, caster.team, visitedBarrels, caster, save);
+      applyKnockback(state, attackOrigin, kt, effectiveKb, events, caster.team, visitedBarrels, caster, save);
     }
     const ringoutsInAction = events.filter((e) => e.type === "ringout").length;
     const barrelsInAction = events.filter((e) => e.type === "barrel-explode").length;
@@ -3509,20 +5847,71 @@
 
   // src/core/engine.ts
   var TacticalEngine = class {
-    constructor(stage, skills, save) {
+    constructor(stage, skills, save, deployment) {
       __publicField(this, "state");
       __publicField(this, "save");
       __publicField(this, "skills");
       this.skills = skills;
       this.save = save ?? createDefaultSave();
-      this.state = createInitialState(stage, this.save);
+      this.state = createInitialState(stage, this.save, deployment);
     }
-    loadStage(stage) {
-      this.state = createInitialState(stage, this.save);
+    loadStage(stage, deployment) {
+      this.state = createInitialState(stage, this.save, deployment);
       return startActiveTurn(this.state, this.save);
+    }
+    getLastBattleLoot() {
+      if (this.state.ended && this.state.winner === "hero" && this.state.lastBattleLoot) {
+        return cloneLoot(this.state.lastBattleLoot);
+      }
+      return createEmptyLoot();
     }
     replaceSave(save) {
       this.save = save;
+    }
+    getHeroDerivedStats(heroId) {
+      const prog = this.save.heroes[heroId];
+      if (!prog) return null;
+      const spawn = this.state.stage.spawns.find((s) => s.id === heroId);
+      return computeHeroDerivedStats(heroId, prog, spawn, this.save.ownedEquipment);
+    }
+    previewHeroRoStats(heroId, draftRoStats) {
+      const prog = this.save.heroes[heroId];
+      if (!prog) return null;
+      const spawn = this.state.stage.spawns.find((s) => s.id === heroId);
+      return previewRoStatsDelta(heroId, prog, draftRoStats, spawn, this.save.ownedEquipment);
+    }
+    applyHeroRoStats(heroId, draftRoStats) {
+      return applyRoStatsAllocation(this.save, heroId, draftRoStats);
+    }
+    resetHeroRoStats(heroId) {
+      return resetHeroRoStats(this.save, heroId);
+    }
+    equipHeroItem(heroId, instanceId, slot) {
+      return equipItem(this.save, heroId, instanceId, slot);
+    }
+    unequipHeroSlot(heroId, slot) {
+      return unequipSlot(this.save, heroId, slot);
+    }
+    equipHeroCard(heroId, slotIdx, cardId, allowTransfer = false) {
+      return equipCard(this.save, heroId, slotIdx, cardId, { allowTransfer });
+    }
+    unequipHeroCard(heroId, slotIdx) {
+      return unequipCard(this.save, heroId, slotIdx);
+    }
+    equipHeroSkill(heroId, skillId) {
+      return equipHeroSkill(this.save, heroId, skillId);
+    }
+    unequipHeroSkill(heroId, skillId) {
+      return unequipHeroSkill(this.save, heroId, skillId);
+    }
+    setHeroEquippedSkills(heroId, skillIds) {
+      return setEquippedSkills(this.save, heroId, skillIds);
+    }
+    getHeroSkillPool(heroId) {
+      return getHeroSkillPool(this.save, heroId);
+    }
+    isStageUnlocked(stageId) {
+      return isStageUnlocked(this.save, stageId);
     }
     upgradeSkill(heroId, skillId) {
       return upgradeHeroSkill(this.save, heroId, skillId);
@@ -3541,28 +5930,52 @@
         const prog = this.save.heroes[heroId];
         if (unit && prog) {
           const prevMax = unit.maxHp;
-          const hpBonus = Math.max(0, prog.level - 1) * 10;
           const spawn = this.state.stage.spawns.find((s) => s.id === heroId);
+          const derived = computeHeroDerivedStats(heroId, prog, spawn, this.save.ownedEquipment);
+          const equipped = (prog.equippedSkills ?? []).filter((sid) => Boolean(SKILLS[sid]) && !SKILLS[sid].isUltimate && (prog.skills[sid] ?? 0) >= 1).slice(0, MAX_EQUIPPED_SKILLS);
+          const activeSkills = equipped.filter((sid) => !SKILLS[sid].isPassive);
+          const equippedPassives = equipped.filter((sid) => SKILLS[sid].isPassive);
           unit.classId = classDef.id;
           unit.name = classDef.name;
           unit.role = classDef.role;
           unit.emblem = classDef.emblem;
           unit.emblemBg = classDef.emblemBg;
           unit.sprite = classDef.sprite;
-          unit.passiveId = classDef.passiveId;
+          unit.equippedPassives = equippedPassives;
+          unit.passiveId = equippedPassives[0];
           unit.ultimateId = classDef.ultimateId;
           unit.druidForm = classDef.id === "druid" ? "human" : void 0;
-          unit.baseSkills = classDef.id === "druid" ? [...classDef.skills] : void 0;
-          unit.skillLevels = { ...prog.skills, [classDef.ultimateId]: 1 };
-          unit.skills = classDef.skills.filter((sid) => (unit.skillLevels[sid] ?? 0) >= 1);
-          if (spawn) {
-            unit.maxHp = spawn.maxHp + hpBonus + classDef.bonusHp;
-            unit.hp = Math.min(unit.maxHp, unit.hp + Math.max(0, unit.maxHp - prevMax));
-            unit.maxPm = spawn.maxPm + classDef.bonusPm;
-            unit.pm = Math.max(unit.pm, unit.maxPm);
-            unit.spd = spawn.spd + classDef.bonusSpd;
-            unit.jump = spawn.jump + classDef.bonusJump;
-          }
+          unit.baseSkills = classDef.id === "druid" ? [...activeSkills] : void 0;
+          unit.skillLevels = {
+            ...prog.skills,
+            ...classDef.ultimateId ? { [classDef.ultimateId]: 1 } : {}
+          };
+          unit.skills = activeSkills;
+          unit.maxHp = derived.maxHp;
+          unit.hp = Math.min(unit.maxHp, unit.hp + Math.max(0, unit.maxHp - prevMax));
+          unit.maxPm = derived.maxPm;
+          unit.pm = Math.max(unit.pm, unit.maxPm);
+          unit.spd = derived.spd;
+          unit.jump = derived.jump;
+          unit.atk = derived.atk;
+          unit.matk = derived.matk;
+          unit.rangedAtk = derived.rangedAtk;
+          unit.def = derived.def;
+          unit.mdef = derived.mdef;
+          unit.critPct = derived.critPct;
+          unit.evasionPct = derived.evasionPct;
+          unit.collisionBonusPct = derived.collisionBonusPct;
+          unit.vsFlyingBonusPct = derived.vsFlyingBonusPct;
+          unit.elemDmgPct = derived.elemDmgPct;
+          unit.healBonusPct = derived.healBonusPct;
+          unit.furyGainPct = derived.furyGainPct;
+          unit.startShield = derived.startShield;
+          unit.regenPerTurn = derived.regenPerTurn;
+          unit.kbBonus = derived.kbBonus;
+          unit.backstabBonusPct = derived.backstabBonusPct;
+          unit.highGroundBonusPct = derived.highGroundBonusPct;
+          unit.collisionDmgRedPct = derived.collisionDmgRedPct;
+          unit.turn1BonusPm = derived.turn1BonusPm;
         }
       }
       return ok;
@@ -3720,642 +6133,6 @@
       return { stages: [], diskAvailable: false };
     }
   }
-
-  // src/data/stages.ts
-  function makeHeroes(k, a, p) {
-    return [
-      {
-        id: "h1",
-        name: "Cavaleiro Sagrado",
-        lvl: 1,
-        team: "hero",
-        role: "Guardi\xE3o \u2022 Luz",
-        emblem: "\u{1F6E1}",
-        emblemBg: "#0369a1",
-        sprite: "knight",
-        x: k[0],
-        y: k[1],
-        facing: "E",
-        maxHp: 145,
-        maxPa: 3,
-        maxPm: 4,
-        spd: 13,
-        jump: 1,
-        flying: false,
-        skills: ["estocada", "impacto", "investida_solar", "bastiao"],
-        passiveId: "baluarte_juno",
-        ultimateId: "egide_aurora"
-      },
-      {
-        id: "h2",
-        name: "Arqueiro Real",
-        lvl: 1,
-        team: "hero",
-        role: "Atirador \u2022 Vento",
-        emblem: "\u{1F3F9}",
-        emblemBg: "#15803d",
-        sprite: "archer",
-        x: a[0],
-        y: a[1],
-        facing: "E",
-        maxHp: 105,
-        maxPa: 3,
-        maxPm: 4,
-        spd: 16,
-        jump: 2,
-        flying: false,
-        skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
-        passiveId: "olho_altitude",
-        ultimateId: "tempestade_plumas"
-      },
-      {
-        id: "h3",
-        name: "Sacerdotisa",
-        lvl: 1,
-        team: "hero",
-        role: "Celeste \u2022 Luz",
-        emblem: "\u271A",
-        emblemBg: "#a16207",
-        sprite: "priestess",
-        x: p[0],
-        y: p[1],
-        facing: "E",
-        maxHp: 100,
-        maxPa: 3,
-        maxPm: 4,
-        spd: 14,
-        jump: 1,
-        flying: false,
-        skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
-        passiveId: "aura_celestial",
-        ultimateId: "halito_sol"
-      }
-    ];
-  }
-  var STAGES = [
-    // ── FASE 1: PENHASCO DAS HARPIAS (Pintura fiel ao concept art + grid 3D por cima!) ──
-    {
-      id: "cliff-of-harpies",
-      number: 1,
-      name: "Penhasco das Harpias",
-      subtitle: "Cen\xE1rio Ilustrado \u2022 Eleva\xE7\xE3o 3D",
-      theme: "morning",
-      turnLimit: 15,
-      gridSize: 10,
-      skyBackgroundUrl: "./assets/bg/sky-clouds-juno.jpg",
-      paintedBackdrop: {
-        imageUrl: "./assets/bg/stage1-penhasco-clean.jpg",
-        imageAspect: 16 / 9,
-        originU: 0.4768,
-        originV: 0.3178,
-        vxU: 0.0412,
-        vxV: 0.0282,
-        vyU: -0.0434,
-        vyV: 0.0318,
-        dzV: -0.095,
-        fitMode: "cover",
-        floorScale: 1,
-        floorOffsetX: 0,
-        floorOffsetY: 0,
-        floorOpacity: 1,
-        elevOffsets: {},
-        tileHeightOffsets: {},
-        waterfallSpot: { u: 0.49, v: 0.91, widthU: 0.075 }
-      },
-      blockedTiles: [],
-      elevMap: [
-        // x=0   1   2   3   4   5   6   7   8   9
-        [-1, -1, -1, -1, -1, -1, 0, 0, -1, -1],
-        // y=0 (terraço dos pilares)
-        [-1, 2, 2, -1, 0, 0, 0, 0, 0, -1],
-        // y=1
-        [2, 2, 2, -1, 0, 0, 0, 0, 0, -1],
-        // y=2 (Arqueiro em 2,2; Sacerdotisa 4,2; Garra 7,2; Rainha 8,2)
-        [2, 2, 2, -1, 0, 0, 0, 0, 0, -1],
-        // y=3 (8,3 = borda do abismo!)
-        [2, 2, 2, 1, 0, 0, 0, 0, -1, -1],
-        // y=4 (escadaria central)
-        [2, 2, 1, 1, 0, 0, 0, 0, -1, -1],
-        // y=5 (Cavaleiro em 2,5)
-        [-1, -1, 1, 1, 0, 0, 0, 0, -1, -1],
-        // y=6
-        [-1, -1, -1, 0, 0, 0, 0, -1, -1, -1],
-        // y=7 (caixas/barris laterais)
-        [-1, -1, -1, -1, 0, 0, -1, -1, -1, -1],
-        // y=8
-        [-1, -1, -1, -1, -1, 0, -1, -1, -1, -1]
-        // y=9 (ponte de pedra)
-      ],
-      waterTiles: [],
-      bridges: [],
-      stairs: [],
-      walls: [],
-      vines: [],
-      waterfallEdges: [],
-      props: {
-        "3,7": "crate",
-        "4,7": "barrel",
-        "5,7": "crate",
-        "7,4": "barrel-explosive"
-      },
-      spawns: [
-        ...makeHeroes([2, 5], [2, 2], [4, 2]),
-        {
-          id: "e1",
-          name: "Harpia Vento",
-          lvl: 1,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 6,
-          y: 4,
-          facing: "W",
-          maxHp: 82,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 12,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e2",
-          name: "Harpia Garra",
-          lvl: 2,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 7,
-          y: 2,
-          facing: "W",
-          maxHp: 88,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 15,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e3",
-          name: "Harpia Rainha",
-          lvl: 3,
-          team: "enemy",
-          role: "Mini-Boss \u2022 Voador",
-          emblem: "\u{1F451}",
-          emblemBg: "#991b1b",
-          sprite: "harpy-queen",
-          x: 8,
-          y: 1,
-          facing: "W",
-          maxHp: 138,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 10,
-          jump: 2,
-          flying: true,
-          isBoss: true,
-          skills: ["rajada_real", "garras"]
-        }
-      ]
-    },
-    // ── FASE 2: PONTE DOS VENTOS (12×12 • Ilustração Pintada + Pontes Gêmeas) ──
-    {
-      id: "broken-wind-bridge",
-      number: 2,
-      name: "Ponte dos Ventos",
-      subtitle: "Pontes G\xEAmeas \u2022 C\xE9u Nublado",
-      theme: "breezy",
-      turnLimit: 20,
-      gridSize: 12,
-      skyBackgroundUrl: "./assets/bg/sky-breezy-juno.jpg",
-      paintedBackdrop: {
-        imageUrl: "./assets/bg/stage2-ponte-clean.jpg",
-        imageAspect: 16 / 9,
-        originU: 0.528,
-        originV: 0.042,
-        vxU: 0.056,
-        vxV: 0.043,
-        vyU: -0.053,
-        vyV: 0.046,
-        dzV: -0.046,
-        fitMode: "cover",
-        floorScale: 1,
-        floorOffsetX: 0,
-        floorOffsetY: 0,
-        floorOpacity: 1,
-        elevOffsets: {},
-        tileHeightOffsets: {
-          "5,5": -0.012,
-          "5,6": -0.018,
-          "5,7": -0.01,
-          "2,2": -0.022
-        },
-        waterfallSpot: { u: 0.915, v: 0.62, widthU: 0.085 }
-      },
-      blockedTiles: [],
-      elevMap: [
-        // x=0   1   2   3   4   5   6   7   8   9  10  11
-        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
-        // y=0 (dais superior)
-        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
-        // y=1 (Soberana Tempestade 3,1)
-        [-1, -1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
-        // y=2 (escada 2,2)
-        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
-        // y=3 (praça NE)
-        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
-        // y=4 (cabeceiras das pontes)
-        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
-        // y=5 (ponte madeira x=2 / pedra x=5)
-        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
-        // y=6
-        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
-        // y=7
-        [-1, -1, 0, 0, -1, 0, -1, -1, -1, -1, -1, -1],
-        // y=8 (abismo em 4,8 entre pontes!)
-        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
-        // y=9 (platô SW)
-        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
-        // y=10
-        [-1, -1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]
-        // y=11
-      ],
-      waterTiles: [],
-      bridges: [
-        { x: 2, y: 5, axis: "y", style: "wood" },
-        { x: 2, y: 6, axis: "y", style: "wood" },
-        { x: 2, y: 7, axis: "y", style: "wood" },
-        { x: 5, y: 5, axis: "y", style: "stone" },
-        { x: 5, y: 6, axis: "y", style: "stone" },
-        { x: 5, y: 7, axis: "y", style: "stone" }
-      ],
-      stairs: [],
-      walls: [],
-      vines: [],
-      waterfallEdges: [],
-      props: {
-        "2,4": "barrel-explosive",
-        "3,4": "barrel-explosive",
-        "5,4": "barrel-explosive",
-        "6,4": "barrel",
-        "3,9": "crate",
-        "4,9": "shrine"
-      },
-      spawns: [
-        ...makeHeroes([5, 9], [2, 10], [4, 10]),
-        {
-          id: "e1",
-          name: "Harpia Vento",
-          lvl: 3,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 2,
-          y: 3,
-          facing: "S",
-          maxHp: 88,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 15,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e2",
-          name: "Harpia Garra",
-          lvl: 3,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 5,
-          y: 3,
-          facing: "S",
-          maxHp: 94,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 14,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e3",
-          name: "Harpia Garra",
-          lvl: 3,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 4,
-          y: 3,
-          facing: "S",
-          maxHp: 94,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 12,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e4",
-          name: "Harpia Vento",
-          lvl: 3,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 6,
-          y: 3,
-          facing: "S",
-          maxHp: 88,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 11,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e5",
-          name: "Harpia Tempestade",
-          lvl: 4,
-          team: "enemy",
-          role: "Elite \u2022 Raio",
-          emblem: "\u26A1",
-          emblemBg: "#1d4ed8",
-          sprite: "harpy-storm",
-          x: 3,
-          y: 2,
-          facing: "S",
-          maxHp: 116,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 17,
-          jump: 2,
-          flying: true,
-          skills: ["raio_borrasca", "garras"]
-        },
-        {
-          id: "e6",
-          name: "Soberana Tempestade",
-          lvl: 5,
-          team: "enemy",
-          role: "Mini-Boss \u2022 Raio",
-          emblem: "\u{1F451}",
-          emblemBg: "#1e3a8a",
-          sprite: "harpy-storm",
-          x: 2,
-          y: 2,
-          facing: "S",
-          maxHp: 146,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 9,
-          jump: 2,
-          flying: true,
-          isBoss: true,
-          skills: ["raio_borrasca", "rajada_real"]
-        }
-      ]
-    },
-    // ── FASE 3: ALTAR DO CÉU PARTIDO (12×12 • Ilustração Pintada Pôr do Sol) ──
-    {
-      id: "shattered-sky-altar",
-      number: 3,
-      name: "Altar do C\xE9u Partido",
-      subtitle: "Zigurate Celestial \u2022 P\xF4r do Sol",
-      theme: "sunset",
-      turnLimit: 22,
-      gridSize: 12,
-      skyBackgroundUrl: "./assets/bg/sky-sunset-juno.jpg",
-      paintedBackdrop: {
-        imageUrl: "./assets/bg/stage3-altar-clean.jpg",
-        imageAspect: 16 / 9,
-        originU: 0.595,
-        originV: 0.315,
-        vxU: 0.048,
-        vxV: 0.0305,
-        vyU: -0.0415,
-        vyV: 0.0335,
-        dzV: -0.072,
-        fitMode: "cover",
-        floorScale: 1,
-        floorOffsetX: 0,
-        floorOffsetY: 0,
-        floorOpacity: 1,
-        elevOffsets: {},
-        tileHeightOffsets: {
-          "2,4": -0.036,
-          "3,4": -0.036,
-          "4,4": -0.036,
-          "2,8": -0.036,
-          "3,8": -0.036,
-          "4,8": -0.036
-        },
-        waterfallSpot: { u: 0.855, v: 0.72, widthU: 0.068 }
-      },
-      blockedTiles: [{ x: 3, y: 1 }],
-      elevMap: [
-        // x=0   1   2   3   4   5   6   7   8   9  10  11
-        [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
-        // y=0 (muralha traseira)
-        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
-        // y=1 (altar bloqueado em 3,1)
-        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
-        // y=2 (medalhão sol superior em 3,2!)
-        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
-        // y=3 (beira do terraço superior)
-        [-1, -1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1],
-        // y=4 (escadaria superior)
-        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
-        // y=5 (terraço médio)
-        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
-        // y=6 (medalhão central em 3,6!)
-        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
-        // y=7
-        [-1, -1, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1],
-        // y=8 (escadaria inferior)
-        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
-        // y=9 (terraço SW)
-        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
-        // y=10 (medalhão inferior em 3,10!)
-        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1]
-        // y=11
-      ],
-      waterTiles: [],
-      bridges: [],
-      stairs: [],
-      walls: [],
-      vines: [],
-      waterfallEdges: [],
-      props: {
-        "3,5": "barrel-explosive",
-        "3,6": "barrel-explosive",
-        "1,6": "barrel-explosive",
-        "5,6": "barrel-explosive",
-        "2,9": "shrine",
-        "4,9": "crate",
-        "4,2": "barrel"
-      },
-      spawns: [
-        ...makeHeroes([3, 9], [1, 10], [5, 10]),
-        {
-          id: "e1",
-          name: "Guarda Vento",
-          lvl: 4,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 2,
-          y: 6,
-          facing: "S",
-          maxHp: 96,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 15,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e2",
-          name: "Guarda Garra",
-          lvl: 4,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 4,
-          y: 6,
-          facing: "S",
-          maxHp: 102,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 14,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e3",
-          name: "Guarda Tempestade",
-          lvl: 5,
-          team: "enemy",
-          role: "Elite \u2022 Raio",
-          emblem: "\u26A1",
-          emblemBg: "#1d4ed8",
-          sprite: "harpy-storm",
-          x: 2,
-          y: 5,
-          facing: "S",
-          maxHp: 118,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 17,
-          jump: 2,
-          flying: true,
-          skills: ["raio_borrasca", "garras"]
-        },
-        {
-          id: "e4",
-          name: "Guarda Tempestade",
-          lvl: 5,
-          team: "enemy",
-          role: "Elite \u2022 Raio",
-          emblem: "\u26A1",
-          emblemBg: "#1d4ed8",
-          sprite: "harpy-storm",
-          x: 4,
-          y: 5,
-          facing: "S",
-          maxHp: 118,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 12,
-          jump: 2,
-          flying: true,
-          skills: ["raio_borrasca", "garras"]
-        },
-        {
-          id: "e5",
-          name: "Guarda Vento",
-          lvl: 4,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 1,
-          y: 3,
-          facing: "S",
-          maxHp: 96,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 11,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e6",
-          name: "Guarda Garra",
-          lvl: 4,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 5,
-          y: 3,
-          facing: "S",
-          maxHp: 102,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 10,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e7",
-          name: "Matriarca Rainha",
-          lvl: 6,
-          team: "enemy",
-          role: "BOSS \u2022 Soberana",
-          emblem: "\u{1F451}",
-          emblemBg: "#7f1d1d",
-          sprite: "harpy-queen",
-          x: 3,
-          y: 2,
-          facing: "S",
-          maxHp: 196,
-          maxPa: 3,
-          maxPm: 4,
-          spd: 9,
-          jump: 2,
-          flying: true,
-          isBoss: true,
-          skills: ["rajada_real", "raio_borrasca", "garras"]
-        }
-      ]
-    }
-  ];
 
   // src/data/dialogue.ts
   var STAGE_NARRATIVES = {
@@ -6049,7 +7826,7 @@
     water: "./assets/textures/water-top.png",
     cliff: "./assets/textures/cliff-side.png"
   };
-  var SPRITE_PATHS = {
+  var SPRITE_URLS = {
     knight: "./assets/sprites/knight.png",
     archer: "./assets/sprites/archer.png",
     priestess: "./assets/sprites/priestess.png",
@@ -6066,6 +7843,7 @@
     "harpy-storm": "./assets/sprites/harpy-storm.png",
     "harpy-queen": "./assets/sprites/harpy-queen.png"
   };
+  var SPRITE_PATHS = SPRITE_URLS;
   var PROP_PATHS = {
     pillar: "./assets/props/pillar.png",
     "pillar-broken": "./assets/props/pillar-broken.png",
@@ -13198,7 +14976,144 @@
       }
       ctx.restore();
     }
-    drawUnit(engine, u, time, dt, showOverlays = true) {
+    matchesTileRef(ref, x, y, layerId) {
+      if (!ref || ref.x !== x || ref.y !== y) return false;
+      return !ref.layerId || ref.layerId === layerId;
+    }
+    drawDeployTileOverlay(sx, sy, tw, th, occupant, isSelectedHero, isHovered, time) {
+      const ctx = this.ctx;
+      const z = this.cam.zoom;
+      const pulse = 0.5 + Math.sin(time * 5.2) * 0.5;
+      ctx.save();
+      if (isHovered) {
+        const hw = tw / 2 * 0.94;
+        const hh = th / 2 * 0.94;
+        this.traceRoundedPoly(
+          [
+            { x: sx, y: sy - hh },
+            { x: sx + hw, y: sy },
+            { x: sx, y: sy + hh },
+            { x: sx - hw, y: sy }
+          ],
+          0.16
+        );
+        ctx.strokeStyle = "rgba(254, 240, 138, 0.95)";
+        ctx.lineWidth = 1.8 * z;
+        ctx.stroke();
+      }
+      if (occupant && occupant.team === "hero") {
+        const glowRgb = isSelectedHero ? "253, 224, 71" : "125, 211, 252";
+        const spot = ctx.createRadialGradient(sx, sy, 2, sx, sy, tw * (isSelectedHero ? 0.58 : 0.46));
+        spot.addColorStop(0, `rgba(${glowRgb}, ${isSelectedHero ? 0.44 + pulse * 0.18 : 0.28 + pulse * 0.1})`);
+        spot.addColorStop(1, `rgba(${glowRgb}, 0)`);
+        ctx.fillStyle = spot;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 1, tw * 0.52, th * 0.48, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isSelectedHero ? `rgba(255, 251, 235, ${0.85 + pulse * 0.15})` : `rgba(186, 230, 253, ${0.72 + pulse * 0.22})`;
+        ctx.lineWidth = (isSelectedHero ? 2.8 : 2) * z;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 1, tw * (0.37 + pulse * 0.03), th * (0.33 + pulse * 0.03), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (isSelectedHero) {
+          ctx.strokeStyle = `rgba(253, 224, 71, ${0.62 + pulse * 0.32})`;
+          ctx.lineWidth = 1.8 * z;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 1, tw * (0.47 + pulse * 0.05), th * (0.42 + pulse * 0.05), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else {
+        const dScale = (isHovered ? 1.18 : 1) + pulse * 0.1;
+        const dw = tw * 0.17 * dScale;
+        const dh = th * 0.17 * dScale;
+        ctx.fillStyle = isHovered ? "rgba(255, 251, 235, 0.92)" : "rgba(56, 189, 248, 0.45)";
+        ctx.strokeStyle = isHovered ? "#ffffff" : "#fef08a";
+        ctx.lineWidth = 1.6 * z;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - dh);
+        ctx.lineTo(sx + dw, sy);
+        ctx.lineTo(sx, sy + dh);
+        ctx.lineTo(sx - dw, sy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fffdf2";
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2 * z, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    drawPendingTargetReticle(engine, target, time) {
+      const tile = getTileAt(engine.state, target.x, target.y, target.layerId);
+      const elev = Math.max(0, tile?.elev ?? engine.getElev(target.x, target.y, target.layerId));
+      const offZ = engine.state.stage.paintedBackdrop ? tile?.offsetZ ?? 0 : void 0;
+      const p = this.project(engine, target.x, target.y, elev, offZ);
+      const ctx = this.ctx;
+      const z = this.cam.zoom;
+      const pulse = 0.5 + Math.sin(time * 6.8) * 0.5;
+      ctx.save();
+      const aura = ctx.createRadialGradient(p.sx, p.sy, 2, p.sx, p.sy, p.tw * 0.65);
+      aura.addColorStop(0, `rgba(253, 224, 71, ${0.3 + pulse * 0.18})`);
+      aura.addColorStop(0.65, `rgba(251, 191, 36, ${0.14 + pulse * 0.08})`);
+      aura.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy, p.tw * 0.62, p.th * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.72 + pulse * 0.28})`;
+      ctx.lineWidth = 2.6 * z;
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy, p.tw * (0.48 + pulse * 0.05), p.th * (0.44 + pulse * 0.05), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#fffbeb";
+      ctx.lineWidth = 1.6 * z;
+      ctx.setLineDash([5 * z, 4 * z]);
+      ctx.lineDashOffset = -time * 24 * z;
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy, p.tw * 0.36, p.th * 0.32, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const tickIn = (3.5 + pulse * 2.5) * z;
+      const rx = p.tw * 0.5;
+      const ry = p.th * 0.46;
+      const ticks = [
+        [p.sx, p.sy - ry - 5 * z, p.sx, p.sy - ry + tickIn],
+        [p.sx, p.sy + ry + 5 * z, p.sx, p.sy + ry - tickIn],
+        [p.sx - rx - 6 * z, p.sy, p.sx - rx + tickIn, p.sy],
+        [p.sx + rx + 6 * z, p.sy, p.sx + rx - tickIn, p.sy]
+      ];
+      ctx.lineCap = "round";
+      for (const [x1, y1, x2, y2] of ticks) {
+        ctx.strokeStyle = "rgba(20, 16, 12, 0.75)";
+        ctx.lineWidth = 4.2 * z;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.2 * z;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+      const by = p.sy - p.tw * 0.92 + Math.sin(time * 5.6) * 3 * z;
+      const dr = 5.6 * z;
+      ctx.fillStyle = "#fde047";
+      ctx.strokeStyle = "#1f1610";
+      ctx.lineWidth = 1.4 * z;
+      ctx.beginPath();
+      ctx.moveTo(p.sx, by - dr * 1.25);
+      ctx.lineTo(p.sx + dr, by);
+      ctx.lineTo(p.sx, by + dr * 1.25);
+      ctx.lineTo(p.sx - dr, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawUnit(engine, u, time, dt, showOverlays = true, deploySelected = false) {
       const ctx = this.ctx;
       const v = this.ensureVisual(engine, u);
       const unitTile = getUnitTile(engine.state, u);
@@ -13322,6 +15237,24 @@
         ctx.drawImage(flCanvas, -size / 2, -size * 0.88, size, size);
       }
       ctx.restore();
+      if (deploySelected && !isFallingOut && u.alive) {
+        const chevBob = Math.sin(time * 5.8) * 3.5 * this.cam.zoom;
+        const cy = drawY - 10 * this.cam.zoom + chevBob;
+        const cw = 7.5 * this.cam.zoom;
+        const ch = 8.5 * this.cam.zoom;
+        ctx.save();
+        ctx.fillStyle = "#fef08a";
+        ctx.strokeStyle = "#1e1b24";
+        ctx.lineWidth = 1.6 * this.cam.zoom;
+        ctx.beginPath();
+        ctx.moveTo(sx, cy + ch);
+        ctx.lineTo(sx - cw, cy);
+        ctx.lineTo(sx + cw, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
       if (isFallingOut || !u.alive || !showOverlays) {
         ctx.restore();
         return;
@@ -13511,7 +15444,10 @@
       }
       const targetRef = pv.affectedTiles[0];
       const targetUnit = targetRef ? getUnitAt(engine.state, targetRef.x, targetRef.y, targetRef.layerId) : null;
-      if (targetUnit && targetUnit.team !== act.team && (pv.facingTag !== "frontal" || pv.elevModPct > 0 || pv.lightBonus)) {
+      const hasPosTag = Boolean(
+        targetUnit && targetUnit.team !== act.team && (pv.facingTag !== "frontal" || pv.elevModPct > 0 || pv.lightBonus)
+      );
+      if (hasPosTag && targetUnit) {
         const tp = this.projectRef(engine, { x: targetUnit.x, y: targetUnit.y, layerId: targetUnit.layerId });
         const parts = [];
         if (pv.facingTag === "backstab") parts.push("COSTAS +30%");
@@ -13533,6 +15469,59 @@
         ctx.fillStyle = "#fef08a";
         ctx.fillText(label, tp.sx, tp.sy - tp.tw * 1.18 + 12.5);
         ctx.restore();
+      }
+      if (pv.valid) {
+        const seenUnits = /* @__PURE__ */ new Set();
+        for (const c of pv.affectedTiles) {
+          const u = getUnitAt(engine.state, c.x, c.y, c.layerId);
+          if (!u || seenUnits.has(u.id)) continue;
+          seenUnits.add(u.id);
+          const up = this.projectRef(engine, { x: u.x, y: u.y, layerId: u.layerId });
+          const hasChainOnUnit = Boolean(pv.chainHitTargets?.some((ht) => ht.unitId === u.id));
+          const hasPosOnUnit = Boolean(hasPosTag && targetUnit && targetUnit.id === u.id);
+          if (u.team !== act.team && (sk.kind === "damage" || sk.kind === "dash") && sk.dmg) {
+            const dmgVal = targetUnit && u.id === targetUnit.id && pv.dmg !== void 0 ? pv.dmg : calcSkillDamage(engine.state, act, u, sk).dmg;
+            const lbl = `\u2694 -${dmgVal}`;
+            const liftFactor = hasPosOnUnit && hasChainOnUnit ? 1.66 : hasPosOnUnit || hasChainOnUnit ? 1.44 : 1.14;
+            ctx.save();
+            ctx.font = `800 ${Math.round(10.5 * this.cam.zoom)}px Inter, sans-serif`;
+            ctx.textAlign = "center";
+            const tw = ctx.measureText(lbl).width + 12;
+            const py = up.sy - up.tw * liftFactor;
+            ctx.fillStyle = "rgba(26, 14, 18, 0.9)";
+            ctx.strokeStyle = "rgba(252, 165, 165, 0.92)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(up.sx - tw / 2, py, tw, 17, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#fecaca";
+            ctx.fillText(lbl, up.sx, py + 12);
+            ctx.restore();
+          } else if (u.team === act.team && (pv.heal || pv.shield) && (sk.kind === "heal" || sk.kind === "buff" || sk.kind === "transform" || sk.isUltimate && pv.shield)) {
+            const parts = [];
+            if (pv.heal) parts.push(`+${pv.heal} \u2764`);
+            if (pv.shield) parts.push(`+${pv.shield} \u{1F6E1}`);
+            if (parts.length > 0) {
+              const lbl = parts.join(" ");
+              const py = up.sy - up.tw * 1.16;
+              ctx.save();
+              ctx.font = `800 ${Math.round(10.5 * this.cam.zoom)}px Inter, sans-serif`;
+              ctx.textAlign = "center";
+              const tw = ctx.measureText(lbl).width + 12;
+              ctx.fillStyle = "rgba(12, 26, 32, 0.9)";
+              ctx.strokeStyle = pv.heal ? "rgba(110, 231, 183, 0.92)" : "rgba(125, 211, 252, 0.92)";
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.roundRect(up.sx - tw / 2, py, tw, 17, 6);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = pv.heal ? "#a7f3d0" : "#bae6fd";
+              ctx.fillText(lbl, up.sx, py + 12);
+              ctx.restore();
+            }
+          }
+        }
       }
       void kbVec;
     }
@@ -13626,8 +15615,17 @@
       const act = engine.getActive();
       const moveSet = /* @__PURE__ */ new Set();
       const atkSet = /* @__PURE__ */ new Set();
+      const deploySet = /* @__PURE__ */ new Set();
       const activeSkill = input.selectedSkillId ? engine.getActiveSkill(input.selectedSkillId) : null;
-      if (input.started && !engine.state.ended && act && act.team === "hero" && !input.busy && !input.autoMode) {
+      if (input.deployMode && input.deployTiles) {
+        for (const dtTile of input.deployTiles) {
+          const resolved = getTileAt(engine.state, dtTile.x, dtTile.y, dtTile.layerId);
+          const lid = (resolved?.layerId ?? dtTile.layerId) || void 0;
+          deploySet.add(tileKey(dtTile.x, dtTile.y, lid));
+        }
+      }
+      const canControlBattle = !input.deployMode && input.started && !engine.state.ended && act && act.team === "hero" && !input.busy && !input.autoMode;
+      if (canControlBattle) {
         if (input.mode === "move" && act.pm > 0) {
           engine.getReachableForActive().forEach((t) => moveSet.add(tileKey(t.x, t.y, t.layerId)));
         } else if (input.mode === "skill" && activeSkill) {
@@ -13636,6 +15634,7 @@
       }
       const size = engine.state.gridSize;
       const pulse = Math.sin(time * 4.2);
+      const deployPulse = 0.5 + Math.sin(time * 4.6) * 0.5;
       if (paintedCfg) {
         this.vfx.drawDecals(ctx);
         this.vfx.drawBack(ctx);
@@ -13710,7 +15709,27 @@
                   }
                 }
               }
-              if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy && (!input.hoverTile.layerId || input.hoverTile.layerId === lid)) {
+              const isHoverTile = this.matchesTileRef(input.hoverTile, wx, wy, lid);
+              const isDeployTile = input.deployMode && deploySet.has(tk);
+              if (isDeployTile) {
+                const occ = getUnitAt(engine.state, wx, wy, lid);
+                const isSelHero = Boolean(occ && occ.team === "hero" && input.selectedDeployHeroId === occ.id);
+                this.drawPaintedTileQuad(
+                  engine,
+                  wx,
+                  wy,
+                  elev,
+                  isHoverTile ? "rgba(254, 243, 199, 0.50)" : "rgba(56, 189, 248, 0.34)",
+                  isHoverTile ? "#ffffff" : `rgba(254, 240, 138, ${0.8 + deployPulse * 0.2})`,
+                  (isHoverTile ? 2.8 : 2.2) * this.cam.zoom,
+                  0.9 + pulse * 0.02,
+                  false,
+                  offsetZ
+                );
+                const dp = this.project(engine, wx, wy, elev, offsetZ);
+                this.drawDeployTileOverlay(dp.sx, dp.sy, dp.tw, dp.th, occ, isSelHero, isHoverTile, time);
+              }
+              if (isHoverTile && !isDeployTile) {
                 this.drawPaintedTileQuad(
                   engine,
                   wx,
@@ -13746,7 +15765,8 @@
           }
           sliceUnits.sort((a, b) => a.sy - b.sy);
           for (const entry of sliceUnits) {
-            this.drawUnit(engine, entry.u, time, dt, input.started);
+            const isDepSel = Boolean(input.deployMode && input.selectedDeployHeroId === entry.u.id);
+            this.drawUnit(engine, entry.u, time, dt, input.started, isDepSel);
           }
         }
       } else {
@@ -13784,7 +15804,7 @@
               this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, "rgba(56, 152, 248, 0.34)", "rgba(186, 230, 253, 0.96)", pulse);
             }
             if (atkSet.has(k) && activeSkill) {
-              const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff";
+              const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff" || activeSkill.kind === "transform";
               const isLeap = activeSkill.kind === "leap";
               this.drawTileHighlight(
                 p.sx,
@@ -13796,7 +15816,23 @@
                 pulse
               );
             }
-            if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
+            const isHoverTile = Boolean(input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy);
+            const isDeployTile = Boolean(input.deployMode && deploySet.has(k));
+            if (isDeployTile) {
+              const occ = getUnitAt(engine.state, wx, wy);
+              const isSelHero = Boolean(occ && occ.team === "hero" && input.selectedDeployHeroId === occ.id);
+              this.drawTileHighlight(
+                p.sx,
+                p.sy,
+                p.tw,
+                p.th,
+                isHoverTile ? "rgba(254, 243, 199, 0.50)" : "rgba(56, 189, 248, 0.34)",
+                isHoverTile ? "#ffffff" : `rgba(254, 240, 138, ${0.8 + deployPulse * 0.2})`,
+                pulse
+              );
+              this.drawDeployTileOverlay(p.sx, p.sy, p.tw, p.th, occ, isSelHero, isHoverTile, time);
+            }
+            if (isHoverTile && !isDeployTile) {
               this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, "rgba(255, 250, 214, 0.38)", "#ffffff", 0.4);
             }
           }
@@ -13836,16 +15872,17 @@
           for (const u of engine.state.units) {
             if (!u.alive && !u.falling) continue;
             const v = this.ensureVisual(engine, u);
+            const isDepSel = Boolean(input.deployMode && input.selectedDeployHeroId === u.id);
             if (v.fallT > 0) {
-              if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt, input.started);
+              if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt, input.started, isDepSel);
               continue;
             }
             const r = rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
-            if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt, input.started);
+            if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt, input.started, isDepSel);
           }
         }
       }
-      if (input.started && !engine.state.ended && act && act.team === "hero" && !input.busy && !input.autoMode && input.mode === "move" && input.hoverTile) {
+      if (canControlBattle && input.mode === "move" && input.hoverTile) {
         const node = engine.getReachableForActive().find(
           (n) => n.x === input.hoverTile.x && n.y === input.hoverTile.y && (!input.hoverTile.layerId || n.layerId === input.hoverTile.layerId)
         );
@@ -13857,11 +15894,15 @@
           drawMoveBreadcrumbs(ctx, pts, time, this.cam.zoom);
         }
       }
-      if (input.started && !engine.state.ended && act && act.team === "hero" && !input.busy && !input.autoMode && input.mode === "skill" && activeSkill && input.hoverTile) {
-        const pv = engine.preview(activeSkill.id, input.hoverTile);
+      const previewCoord = input.mode === "skill" && activeSkill ? input.pendingTargetTile ?? input.hoverTile : null;
+      if (canControlBattle && input.mode === "skill" && activeSkill && previewCoord) {
+        const pv = engine.preview(activeSkill.id, previewCoord);
         if (pv) this.drawKnockbackAndPreview(engine, act, activeSkill, pv, time);
+        if (input.pendingTargetTile) {
+          this.drawPendingTargetReticle(engine, input.pendingTargetTile, time);
+        }
       }
-      if (input.started && input.hoverTile && engine.getElev(input.hoverTile.x, input.hoverTile.y, input.hoverTile.layerId) >= 0 && !input.busy) {
+      if ((input.started || input.deployMode) && input.hoverTile && engine.getElev(input.hoverTile.x, input.hoverTile.y, input.hoverTile.layerId) >= 0 && !input.busy) {
         const p = this.projectRef(engine, input.hoverTile);
         const cy = p.sy - 12 * this.cam.zoom + Math.sin(time * 6) * 2.5;
         ctx.fillStyle = "#fffdf2";
@@ -13881,6 +15922,514 @@
       this.vfx.drawScreenOverlay(ctx, this.width, this.height);
     }
   };
+
+  // src/ui/skillTooltip.ts
+  var STYLE_ID = "juno-skill-tooltip-css";
+  var TOOLTIP_ID = "junoSkillTooltip";
+  var ELEMENT_META = {
+    physical: {
+      label: "F\xEDsico",
+      color: "#e2e8f0",
+      bg: "rgba(100, 116, 139, 0.28)",
+      border: "rgba(148, 163, 184, 0.45)"
+    },
+    light: {
+      label: "Luz",
+      color: "#fef08a",
+      bg: "rgba(202, 138, 4, 0.26)",
+      border: "rgba(250, 204, 21, 0.55)"
+    },
+    wind: {
+      label: "Vento",
+      color: "#86efac",
+      bg: "rgba(22, 163, 74, 0.25)",
+      border: "rgba(74, 222, 128, 0.5)"
+    },
+    fire: {
+      label: "Fogo",
+      color: "#fdba74",
+      bg: "rgba(234, 88, 12, 0.28)",
+      border: "rgba(251, 146, 60, 0.55)"
+    },
+    storm: {
+      label: "Raio",
+      color: "#93c5fd",
+      bg: "rgba(37, 99, 235, 0.28)",
+      border: "rgba(96, 165, 250, 0.55)"
+    }
+  };
+  var AOE_LABEL = {
+    single: "Alvo \xDAnico",
+    cross: "Cruz",
+    cross2: "Grande Cruz",
+    global: "Global"
+  };
+  var FORM_LABEL = {
+    human: "Humana",
+    wolf: "Lobo",
+    bear: "Urso"
+  };
+  var TOOLTIP_CSS = `
+/* \u2500\u2500 Cr\xF4nicas de Juno: Hover Skill Tooltip \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+#${TOOLTIP_ID} {
+  position: fixed;
+  z-index: 220;
+  width: min(336px, calc(100vw - 16px));
+  padding: 12px 13px 11px;
+  border-radius: 13px;
+  pointer-events: none;
+  color: #f8f5ec;
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  background: linear-gradient(155deg, rgba(24, 35, 56, 0.97), rgba(11, 17, 30, 0.98));
+  border: 1.5px solid rgba(229, 201, 132, 0.82);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.72),
+    0 0 22px rgba(223, 195, 125, 0.16),
+    inset 0 1px 0 rgba(255, 246, 214, 0.2);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition: opacity 0.14s ease-out, transform 0.14s ease-out;
+}
+#${TOOLTIP_ID}.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+#${TOOLTIP_ID}.hidden {
+  display: none;
+}
+.jst-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.26);
+}
+.jst-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  flex-shrink: 0;
+  background: rgba(10, 16, 28, 0.9);
+  border: 1.5px solid var(--jst-accent, rgba(223, 195, 125, 0.75));
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.45);
+}
+.jst-head-meta {
+  flex: 1;
+  min-width: 0;
+}
+.jst-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.jst-name {
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fae3a2;
+  line-height: 1.2;
+}
+.jst-lvl {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(234, 179, 8, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+  white-space: nowrap;
+}
+.jst-lvl.unlearned {
+  background: rgba(51, 65, 85, 0.55);
+  border-color: rgba(148, 163, 184, 0.42);
+  color: #cbd5e1;
+}
+.jst-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.jst-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.25px;
+  border: 1px solid rgba(223, 195, 125, 0.35);
+  background: rgba(16, 24, 40, 0.85);
+  color: #e2e8f0;
+}
+.jst-pill.kind-active { background: rgba(196, 134, 24, 0.25); border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
+.jst-pill.kind-passive { background: rgba(14, 116, 144, 0.32); border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
+.jst-pill.kind-ult { background: rgba(180, 83, 9, 0.42); border-color: #fde047; color: #fffbeb; }
+.jst-pill.equipped { background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.55); color: #a7f3d0; }
+
+.jst-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.jst-spec {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(10, 16, 28, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  color: #f8f5ec;
+}
+.jst-spec.pa { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+.jst-spec.dmg { border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
+.jst-spec.heal { border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+.jst-spec.shield { border-color: rgba(125, 211, 252, 0.45); color: #e0f2fe; }
+.jst-spec.kb { border-color: rgba(251, 146, 60, 0.5); color: #fed7aa; }
+.jst-spec.extra { border-color: rgba(250, 204, 21, 0.4); color: #fef08a; }
+
+.jst-desc {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: #dce6f5;
+}
+.jst-levels {
+  margin-top: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(223, 195, 125, 0.2);
+}
+.jst-lvl-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  background: rgba(10, 15, 26, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  color: #9fb0c8;
+}
+.jst-lvl-row.current {
+  background: linear-gradient(90deg, rgba(164, 114, 24, 0.28), rgba(32, 46, 72, 0.85));
+  border-color: rgba(250, 224, 130, 0.72);
+  color: #fff8e6;
+  font-weight: 700;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.14);
+}
+.jst-lvl-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+.jst-lvl-row.current .jst-lvl-tag {
+  background: #facc15;
+  color: #17141d;
+}
+.jst-note {
+  margin-top: 7px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fde68a;
+  background: rgba(180, 120, 20, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #${TOOLTIP_ID} {
+    transition: none;
+  }
+}
+`;
+  var tooltipEl = null;
+  var pendingTimer = null;
+  var activeOwner = null;
+  var globalDismissBound = false;
+  function ensureStyles() {
+    if (typeof document === "undefined") return;
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = TOOLTIP_CSS;
+    document.head.appendChild(style);
+  }
+  function ensureTooltipEl() {
+    ensureStyles();
+    if (tooltipEl && tooltipEl.isConnected) return tooltipEl;
+    const existing = document.getElementById(TOOLTIP_ID);
+    if (existing) {
+      tooltipEl = existing;
+      return existing;
+    }
+    const el2 = document.createElement("div");
+    el2.id = TOOLTIP_ID;
+    el2.className = "hidden";
+    el2.setAttribute("role", "tooltip");
+    el2.setAttribute("aria-hidden", "true");
+    document.body.appendChild(el2);
+    tooltipEl = el2;
+    if (!globalDismissBound) {
+      globalDismissBound = true;
+      window.addEventListener("blur", hideSkillTooltip);
+      window.addEventListener("scroll", hideSkillTooltip, true);
+      window.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.key === "Escape") hideSkillTooltip();
+        },
+        true
+      );
+    }
+    return el2;
+  }
+  function sanitizeCssColor(color, fallback = "#dfc37d") {
+    const c = color.trim();
+    if (/^#[0-9a-fA-F]{3,8}$/.test(c)) return c;
+    if (/^(rgba?|hsla?)\(\s*[\d.,\s/%+-]+\)$/.test(c)) return c;
+    return fallback;
+  }
+  function formatRange(skill, spec) {
+    if (skill.isPassive) return "Passiva";
+    if (skill.selfCastOnly && spec.maxRange === 0) return "Pr\xF3prio";
+    if (spec.minRange === spec.maxRange) return `Alc ${spec.minRange}`;
+    return `Alc ${spec.minRange}\u2013${spec.maxRange}`;
+  }
+  function buildSpecChips(skill, spec) {
+    const chips = [];
+    if (skill.isUltimate) {
+      chips.push({ text: "\u26A1 0 PA \u2022 100% F\xFAria", cls: "pa" });
+    } else if (skill.isPassive) {
+      chips.push({ text: "\u25C8 Passiva (0 PA)", cls: "pa" });
+    } else {
+      chips.push({ text: `\u25C6 ${spec.pa} PA`, cls: "pa" });
+    }
+    chips.push({ text: formatRange(skill, spec), cls: "" });
+    const aoeLabel2 = AOE_LABEL[spec.aoe ?? "single"];
+    chips.push({ text: `\u25CE ${aoeLabel2}`, cls: "" });
+    if (skill.requiresLine) chips.push({ text: "Linha Reta", cls: "" });
+    if (skill.requiresLoS) chips.push({ text: "Linha de Vis\xE3o", cls: "" });
+    if (skill.arcShot) chips.push({ text: "Tiro em Arco", cls: "" });
+    if (spec.dmg) chips.push({ text: `\u2694 ${spec.dmg} Dano`, cls: "dmg" });
+    if (spec.heal) chips.push({ text: `\u271A +${spec.heal} Cura`, cls: "heal" });
+    if (spec.shield) chips.push({ text: `\u{1F6E1} +${spec.shield} Escudo`, cls: "shield" });
+    if (spec.kb) chips.push({ text: `\u21C4 Empurr\xE3o ${spec.kb}`, cls: "kb" });
+    if (spec.grantPm) chips.push({ text: `\xBB +${spec.grantPm} PM`, cls: "extra" });
+    if (spec.appliesVulnerable) chips.push({ text: `\u26A0 Vulner\xE1vel (${spec.appliesVulnerable}t)`, cls: "extra" });
+    if (spec.appliesBurn) chips.push({ text: `\u{1F525} Queimadura (${spec.appliesBurn}t)`, cls: "kb" });
+    if (spec.cleanseBurn) chips.push({ text: "\u2728 Purifica", cls: "heal" });
+    if (spec.bonusVsFlying) {
+      chips.push({ text: `\u2726 +${Math.round(spec.bonusVsFlying * 100)}% vs Voador`, cls: "extra" });
+    }
+    if (spec.transformsTo) {
+      chips.push({ text: `Forma ${FORM_LABEL[spec.transformsTo]}`, cls: "extra" });
+    }
+    if (spec.dmgReductionPct) chips.push({ text: `\u{1F6E1} -${spec.dmgReductionPct}% Dano`, cls: "shield" });
+    if (spec.turnStartShield) chips.push({ text: `\u{1F6E1} +${spec.turnStartShield} Esc/t`, cls: "shield" });
+    if (spec.collisionBonusPct) chips.push({ text: `\u{1F4A5} +${spec.collisionBonusPct}% Colis\xE3o`, cls: "kb" });
+    if (spec.extraElevPct) chips.push({ text: `\u26F0 +${spec.extraElevPct}% Terreno Alto`, cls: "extra" });
+    if (spec.extraBackstabPct) chips.push({ text: `\u{1F5E1} +${spec.extraBackstabPct}% Costas`, cls: "extra" });
+    if (spec.extraRangeHigh) chips.push({ text: `\u{1F3AF} +${spec.extraRangeHigh} Alc Alto`, cls: "extra" });
+    if (spec.auraHeal) chips.push({ text: `\u2740 Aura +${spec.auraHeal} HP`, cls: "heal" });
+    if (spec.auraShield) chips.push({ text: `\u2740 Aura +${spec.auraShield} Esc`, cls: "shield" });
+    if (spec.auraVsFlyingPct) chips.push({ text: `\u2726 +${spec.auraVsFlyingPct}% vs Voador`, cls: "extra" });
+    if (spec.beastBonusDmgPct) chips.push({ text: `\u{1F43A} +${spec.beastBonusDmgPct}% Bestial`, cls: "extra" });
+    return chips;
+  }
+  function renderTooltipContent(box, data) {
+    const { skill, level, equipped, note } = data;
+    const clampedLevel = level >= 1 ? Math.min(3, Math.floor(level)) : 0;
+    const previewIdx = clampedLevel >= 1 ? clampedLevel - 1 : 0;
+    const spec = skill.levels[previewIdx];
+    const elMeta = ELEMENT_META[skill.element] ?? ELEMENT_META.physical;
+    box.textContent = "";
+    box.style.setProperty("--jst-accent", sanitizeCssColor(skill.color));
+    const head = document.createElement("div");
+    head.className = "jst-head";
+    const iconBox = document.createElement("div");
+    iconBox.className = "jst-icon";
+    iconBox.textContent = skill.icon;
+    const meta = document.createElement("div");
+    meta.className = "jst-head-meta";
+    const titleRow = document.createElement("div");
+    titleRow.className = "jst-title-row";
+    const nameEl = document.createElement("div");
+    nameEl.className = "jst-name";
+    nameEl.textContent = skill.name;
+    const lvlBadge = document.createElement("span");
+    lvlBadge.className = `jst-lvl ${clampedLevel === 0 ? "unlearned" : ""}`;
+    lvlBadge.textContent = clampedLevel > 0 ? `Lv ${clampedLevel}/3` : "Lv 0/3";
+    titleRow.append(nameEl, lvlBadge);
+    const badges = document.createElement("div");
+    badges.className = "jst-badges";
+    const kindBadge = document.createElement("span");
+    if (skill.isUltimate) {
+      kindBadge.className = "jst-pill kind-ult";
+      kindBadge.textContent = "Arte Suprema";
+    } else if (skill.isPassive) {
+      kindBadge.className = "jst-pill kind-passive";
+      kindBadge.textContent = "Passiva";
+    } else {
+      kindBadge.className = "jst-pill kind-active";
+      kindBadge.textContent = "Ativa";
+    }
+    const elemBadge = document.createElement("span");
+    elemBadge.className = "jst-pill";
+    elemBadge.textContent = elMeta.label;
+    elemBadge.style.color = elMeta.color;
+    elemBadge.style.background = elMeta.bg;
+    elemBadge.style.borderColor = elMeta.border;
+    badges.append(kindBadge, elemBadge);
+    if (equipped) {
+      const eqBadge = document.createElement("span");
+      eqBadge.className = "jst-pill equipped";
+      eqBadge.textContent = "\u2713 Equipada";
+      badges.appendChild(eqBadge);
+    }
+    meta.append(titleRow, badges);
+    head.append(iconBox, meta);
+    box.appendChild(head);
+    const specsWrap = document.createElement("div");
+    specsWrap.className = "jst-specs";
+    for (const ch of buildSpecChips(skill, spec)) {
+      const sp = document.createElement("span");
+      sp.className = `jst-spec ${ch.cls}`.trim();
+      sp.textContent = ch.text;
+      specsWrap.appendChild(sp);
+    }
+    box.appendChild(specsWrap);
+    const desc = document.createElement("p");
+    desc.className = "jst-desc";
+    desc.textContent = skill.desc;
+    box.appendChild(desc);
+    const lvlsWrap = document.createElement("div");
+    lvlsWrap.className = "jst-levels";
+    skill.levels.forEach((lvSpec, idx) => {
+      const lvNum = idx + 1;
+      const row = document.createElement("div");
+      row.className = `jst-lvl-row ${clampedLevel === lvNum ? "current" : ""}`;
+      const tag = document.createElement("span");
+      tag.className = "jst-lvl-tag";
+      tag.textContent = `Lv ${lvNum}`;
+      const sum = document.createElement("span");
+      sum.textContent = lvSpec.summary;
+      row.append(tag, sum);
+      lvlsWrap.appendChild(row);
+    });
+    box.appendChild(lvlsWrap);
+    if (note) {
+      const noteEl = document.createElement("div");
+      noteEl.className = "jst-note";
+      noteEl.textContent = note;
+      box.appendChild(noteEl);
+    }
+  }
+  function positionTooltip(box, anchor) {
+    const rect = anchor.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pad = 8;
+    const gap = 10;
+    box.style.left = "0px";
+    box.style.top = "0px";
+    const ttRect = box.getBoundingClientRect();
+    const ttW = ttRect.width;
+    const ttH = ttRect.height;
+    let left = rect.left + (rect.width - ttW) / 2;
+    let top = rect.top - ttH - gap;
+    if (top < pad) {
+      const belowTop = rect.bottom + gap;
+      if (belowTop + ttH <= vh - pad) {
+        top = belowTop;
+      } else if (rect.left - ttW - gap >= pad) {
+        left = rect.left - ttW - gap;
+        top = rect.top + (rect.height - ttH) / 2;
+      } else if (rect.right + gap + ttW <= vw - pad) {
+        left = rect.right + gap;
+        top = rect.top + (rect.height - ttH) / 2;
+      } else {
+        top = belowTop;
+      }
+    }
+    left = Math.max(pad, Math.min(vw - ttW - pad, left));
+    top = Math.max(pad, Math.min(vh - ttH - pad, top));
+    box.style.left = `${Math.round(left)}px`;
+    box.style.top = `${Math.round(top)}px`;
+  }
+  function clearPendingTimer() {
+    if (pendingTimer !== null) {
+      window.clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+  }
+  function hideSkillTooltip() {
+    clearPendingTimer();
+    activeOwner = null;
+    if (tooltipEl) {
+      tooltipEl.classList.remove("visible");
+      tooltipEl.classList.add("hidden");
+      tooltipEl.setAttribute("aria-hidden", "true");
+    }
+  }
+  function attachSkillHoverTooltip(el2, getData, delayMs = 1e3) {
+    ensureStyles();
+    const onEnter = () => {
+      hideSkillTooltip();
+      activeOwner = el2;
+      const wait = Math.max(0, delayMs);
+      pendingTimer = window.setTimeout(() => {
+        pendingTimer = null;
+        if (activeOwner !== el2 || !el2.isConnected) return;
+        const data = getData();
+        if (!data) return;
+        const box = ensureTooltipEl();
+        renderTooltipContent(box, data);
+        box.classList.remove("hidden");
+        box.setAttribute("aria-hidden", "false");
+        positionTooltip(box, el2);
+        requestAnimationFrame(() => {
+          if (activeOwner === el2 && !box.classList.contains("hidden")) {
+            box.classList.add("visible");
+          }
+        });
+      }, wait);
+    };
+    const onCancel = () => {
+      if (activeOwner === el2) {
+        hideSkillTooltip();
+      } else {
+        clearPendingTimer();
+      }
+    };
+    el2.addEventListener("mouseenter", onEnter);
+    el2.addEventListener("mouseleave", onCancel);
+    el2.addEventListener("pointerdown", onCancel);
+    el2.addEventListener("click", onCancel);
+    return () => {
+      el2.removeEventListener("mouseenter", onEnter);
+      el2.removeEventListener("mouseleave", onCancel);
+      el2.removeEventListener("pointerdown", onCancel);
+      el2.removeEventListener("click", onCancel);
+      if (activeOwner === el2) {
+        hideSkillTooltip();
+      }
+    };
+  }
 
   // src/ui/hud.ts
   var AI_ROLE_META = [
@@ -13908,9 +16457,11 @@
       __publicField(this, "lastCardHp", -1);
       __publicField(this, "lastTargetUnitId", null);
       __publicField(this, "lastTargetHp", -1);
+      __publicField(this, "skillTooltipDisposers", []);
+      __publicField(this, "ultTooltipData", null);
       __publicField(this, "cb");
       this.cb = callbacks;
-      el("openTreeEndBtn").onclick = () => this.cb.onOpenSkillTree();
+      el("openTreeEndBtn").onclick = () => this.cb.onOpenSquadFromEnd();
       el("openMapEndBtn").onclick = () => this.cb.onOpenWorldMap();
       el("closeTreeBtn").onclick = () => this.cb.onCloseSkillTree();
       el("resetSaveBtn").onclick = () => {
@@ -13941,7 +16492,10 @@
       el("rotRightBtn").onclick = () => this.cb.onRotate(1);
       el("actionBtn").onclick = () => this.cb.onToggleSkills();
       el("ultBtn").onclick = () => this.cb.onTriggerUltimate();
+      el("ultConfirmBtn").onclick = () => this.cb.onConfirmUltimate();
+      el("ultCancelBtn").onclick = () => this.cb.onCancelUltimate();
       el("returnBtn").onclick = () => this.cb.onReturnOrPass();
+      attachSkillHoverTooltip(el("ultBtn"), () => this.ultTooltipData, 1e3);
       const adminBtn = el("adminMenuBtn");
       const adminDrop = el("adminDropdown");
       const importInput = el("importStageInput");
@@ -13983,7 +16537,10 @@
     renderStageChips(_names, _completedIds, _stageIds, _activeIdx, _customFlags) {
     }
     updateTitlePointsBadge(engine) {
-      const totalPts = Object.values(engine.save.heroes).reduce((acc, h) => acc + h.skillPoints, 0);
+      const totalPts = Object.values(engine.save.heroes).reduce(
+        (acc, h) => acc + h.skillPoints + (h.statPoints ?? 0),
+        0
+      );
       const endBadge = el("endPtsBadge");
       if (totalPts > 0) {
         endBadge.textContent = `${totalPts} pts`;
@@ -13996,13 +16553,17 @@
       document.body.classList.toggle("dialogue-active", hidden);
     }
     showBattleHUD(visible) {
-      el("titleOverlay").classList.toggle("hidden", visible);
+      el("titleOverlay").classList.add("hidden");
       el("topLeftHud").classList.toggle("hidden", !visible);
       el("turnRibbon").classList.toggle("hidden", !visible);
       el("bottomLeftHud").classList.toggle("hidden", !visible);
       el("bottomRightHud").classList.toggle("hidden", !visible);
       if (!visible) {
+        this.clearSkillMenuTooltips();
+        this.ultTooltipData = null;
+        hideSkillTooltip();
         el("skillMenu").classList.add("hidden");
+        el("ultConfirmBar").classList.add("hidden");
         el("targetHud").classList.add("hidden");
         el("autoRolePanel").classList.add("hidden");
       }
@@ -14042,9 +16603,12 @@
       }
     }
     hideEndModal() {
+      hideSkillTooltip();
       el("endModal").classList.add("hidden");
     }
     showEndModal(engine, stageIdx, totalStages, isCustom = false) {
+      hideSkillTooltip();
+      el("ultConfirmBar").classList.add("hidden");
       const win = engine.state.winner === "hero";
       el("endIcon").textContent = win ? "\u{1F3C6}" : "\u{1F480}";
       el("endTitle").textContent = win ? "Vit\xF3ria em Juno!" : "Derrota no Penhasco";
@@ -14086,12 +16650,56 @@
       `;
         xpBox.appendChild(row);
       }
+      const lootBox = el("lootSummaryList");
+      lootBox.innerHTML = "";
+      if (win) {
+        const loot = engine.getLastBattleLoot();
+        const hasDrops = loot.gold > 0 || loot.equipment.length > 0 || loot.cards.length > 0;
+        if (hasDrops) {
+          const head = document.createElement("div");
+          head.className = "loot-head";
+          head.innerHTML = `
+          <span>Esp\xF3lios da Vit\xF3ria</span>
+          ${loot.gold > 0 ? `<span class="loot-gold-pill">\u{1FA99} +${loot.gold} Ouro</span>` : ""}
+        `;
+          lootBox.appendChild(head);
+          if (loot.equipment.length > 0 || loot.cards.length > 0) {
+            const itemsWrap = document.createElement("div");
+            itemsWrap.className = "loot-items";
+            for (const eq of loot.equipment) {
+              const def = EQUIPMENT[eq.defId];
+              const color = EQUIP_RARITY_COLOR[eq.rarity];
+              const rarityLabel = EQUIP_RARITY_LABEL[eq.rarity];
+              const chip = document.createElement("span");
+              chip.className = "loot-chip";
+              chip.style.setProperty("--loot-col", color);
+              chip.innerHTML = `<span>${def ? `${def.icon} ${def.name}` : eq.defId}</span><span class="loot-chip-rarity">(${rarityLabel})</span>`;
+              itemsWrap.appendChild(chip);
+            }
+            for (const cid of loot.cards) {
+              const card = CARDS[cid];
+              const chip = document.createElement("span");
+              chip.className = "loot-chip";
+              chip.style.setProperty("--loot-col", card?.accent ?? "#e9d5ff");
+              chip.innerHTML = `<span>\u{1F0CF} ${card ? card.name : cid}</span>`;
+              itemsWrap.appendChild(chip);
+            }
+            lootBox.appendChild(itemsWrap);
+          }
+          lootBox.classList.remove("hidden");
+        } else {
+          lootBox.classList.add("hidden");
+        }
+      } else {
+        lootBox.classList.add("hidden");
+      }
       this.updateTitlePointsBadge(engine);
       const nextBtn = el("nextStageBtn");
       nextBtn.classList.toggle("hidden", !(win && !isCustom && stageIdx + 1 < totalStages));
       el("endModal").classList.remove("hidden");
     }
     renderSkillTree(engine, ui) {
+      hideSkillTooltip();
       const modal = el("skillTreeModal");
       if (!ui.treeOpen) {
         modal.classList.add("hidden");
@@ -14298,13 +16906,28 @@
       const fury = Math.max(0, Math.min(100, Math.round(engine.getFury())));
       const ultBtn = el("ultBtn");
       const ultSkill = engine.getActiveUltimate();
+      const tier1Locked = act.team === "hero" && !ultSkill;
       const ultReady = isHero && Boolean(ultSkill) && fury >= 100;
       ultBtn.style.setProperty("--fury", `${fury}%`);
       ultBtn.classList.toggle("ready", ultReady);
       ultBtn.classList.toggle("enemy-wait", !isHero && !ultReady);
-      ultBtn.disabled = !ultReady;
-      el("ultPct").textContent = ultReady ? "PRONTA!" : `${fury}%`;
-      ultBtn.title = ultSkill ? `${ultSkill.name} (${fury}/100% F\xFAria \u2022 U) \u2014 ${ultSkill.summary}` : "Arte Suprema (F\xFAria 100%)";
+      ultBtn.classList.toggle("tier1-locked", tier1Locked);
+      ultBtn.disabled = false;
+      ultBtn.setAttribute("aria-disabled", String(!ultReady));
+      el("ultPct").textContent = tier1Locked ? "\u{1F512} Tier 2" : ultReady ? "PRONTA!" : `${fury}%`;
+      if (act.team === "hero" && ultSkill) {
+        const ultDef = engine.getSkillDef(ultSkill.id);
+        this.ultTooltipData = ultDef ? {
+          skill: ultDef,
+          level: ultSkill.level,
+          equipped: true,
+          note: fury >= 100 ? "F\xFAria 100% \u2014 clique ou aperte U para abrir o preview da Suprema" : `F\xFAria: ${fury}/100% (Atalho U)`
+        } : null;
+        ultBtn.removeAttribute("title");
+      } else {
+        this.ultTooltipData = null;
+        ultBtn.title = tier1Locked ? "Arte Suprema bloqueada \u2014 evolua este her\xF3i para Tier 2 (Nvl 6 na Demo)" : "Arte Suprema (F\xFAria 100% \u2022 U)";
+      }
       el("returnBtn").disabled = !isHero;
       if (ui.mode === "skill" || ui.showSkills) {
         el("returnLabel").textContent = "Voltar";
@@ -14317,6 +16940,8 @@
         el("returnIcon").textContent = "\u23ED";
       }
       const menu = el("skillMenu");
+      const wasMenuOpen = !menu.classList.contains("hidden");
+      this.clearSkillMenuTooltips();
       menu.innerHTML = "";
       if (isHero && ui.showSkills) {
         menu.classList.remove("hidden");
@@ -14324,6 +16949,21 @@
           const sk = engine.getActiveSkill(sid);
           if (!sk) return;
           const btn = this.makeSkillButton(sk, act, ui.selectedSkillId === sid, idx + 1);
+          const def = engine.getSkillDef(sk.id);
+          if (def) {
+            const note = act.pa < sk.pa ? `PA insuficiente (${act.pa}/${sk.pa} PA)` : void 0;
+            const dispose = attachSkillHoverTooltip(
+              btn,
+              () => ({
+                skill: def,
+                level: sk.level,
+                equipped: true,
+                note
+              }),
+              1e3
+            );
+            this.skillTooltipDisposers.push(dispose);
+          }
           menu.appendChild(btn);
         });
         if (act.skills.length === 0) {
@@ -14334,9 +16974,15 @@
           menu.appendChild(empty);
         }
       } else {
+        if (wasMenuOpen) hideSkillTooltip();
         menu.classList.add("hidden");
       }
       this.updateTargetHUD(engine, ui);
+      this.updateUltConfirmBar(engine, ui);
+    }
+    clearSkillMenuTooltips() {
+      for (const dispose of this.skillTooltipDisposers) dispose();
+      this.skillTooltipDisposers = [];
     }
     updateTileInfo(engine, ui) {
       const tileBadge = el("tileInfo");
@@ -14366,11 +17012,14 @@
     }
     makeSkillButton(sk, act, selected, hotkey) {
       const b = document.createElement("button");
+      b.type = "button";
       b.className = `soc-skill-pill ${selected ? "active" : ""}`;
-      b.disabled = act.pa < sk.pa;
+      const insufficientPa = act.pa < sk.pa;
+      b.disabled = false;
+      b.setAttribute("aria-disabled", String(insufficientPa));
       const badges = [];
       if (sk.kb) badges.push(`<span class="badge kb">\u21C4 KB${sk.kb}</span>`);
-      if (sk.aoe === "cross") badges.push('<span class="badge aoe">AoE</span>');
+      if (sk.aoe === "cross" || sk.aoe === "cross2" || sk.aoe === "global") badges.push('<span class="badge aoe">AoE</span>');
       if (sk.element === "light") badges.push('<span class="badge light">Luz</span>');
       b.innerHTML = `
       <span class="sk-icon">${sk.icon}</span>
@@ -14380,7 +17029,10 @@
       </span>
       <span class="sk-badges">${badges.join("")}</span>
     `;
-      b.onclick = () => this.cb.onSelectSkill(sk.id);
+      b.onclick = () => {
+        if (act.pa < sk.pa) return;
+        this.cb.onSelectSkill(sk.id);
+      };
       return b;
     }
     updateTargetHUD(engine, ui) {
@@ -14424,8 +17076,9 @@
       el("targetPortrait").src = PORTRAIT_URLS[target.sprite];
       let prevText = "";
       const act = engine.getActive();
-      if (act && act.team === "hero" && ui.mode === "skill" && ui.selectedSkillId && ui.hoverTile) {
-        const pv = engine.preview(ui.selectedSkillId, ui.hoverTile);
+      const previewTile = ui.pendingTargetTile ?? ui.hoverTile;
+      if (act && act.team === "hero" && ui.mode === "skill" && ui.selectedSkillId && previewTile) {
+        const pv = engine.preview(ui.selectedSkillId, previewTile);
         if (pv && pv.valid) {
           const ro = pv.knockbacks.find((k) => k.targetId === target.id && k.outcome === "ringout");
           const boom = pv.triggersBarrel;
@@ -14445,181 +17098,8992 @@
       el("targetPreview").textContent = prevText;
       box.classList.remove("hidden");
     }
+    updateUltConfirmBar(engine, ui) {
+      const bar = el("ultConfirmBar");
+      const act = engine.getActive();
+      const isHero = Boolean(act && act.team === "hero" && !ui.busy && !ui.autoMode && !engine.state.ended);
+      const selectedSkill = isHero && ui.mode === "skill" && ui.selectedSkillId ? engine.getActiveSkill(ui.selectedSkillId) : null;
+      if (!isHero || !act || !selectedSkill?.isUltimate) {
+        bar.classList.add("hidden");
+        return;
+      }
+      const titleEl = el("ultConfirmText");
+      const statsEl = el("ultConfirmStats");
+      const confirmBtn = el("ultConfirmBtn");
+      const cancelBtn = el("ultCancelBtn");
+      if (!ui.pendingTargetTile) {
+        titleEl.textContent = `${selectedSkill.icon} ${selectedSkill.name} \u2014 Selecionar Alvo`;
+        statsEl.innerHTML = '<span class="ucb-chip warn">\u2600 Escolha o tile alvo no mapa para visualizar o alcance/dano da Suprema</span>';
+        confirmBtn.classList.add("hidden");
+        cancelBtn.textContent = "\u2715 Cancelar (Esc)";
+        bar.classList.remove("hidden");
+        return;
+      }
+      const pv = engine.preview(selectedSkill.id, ui.pendingTargetTile);
+      const affectedTiles = pv?.affectedTiles ?? [ui.pendingTargetTile];
+      const enemyIds = /* @__PURE__ */ new Set();
+      const allyIds = /* @__PURE__ */ new Set();
+      for (const t of affectedTiles) {
+        const u = engine.getUnitAt(t.x, t.y, t.layerId);
+        if (!u || !u.alive) continue;
+        if (u.team === "enemy") enemyIds.add(u.id);
+        else if (u.team === "hero") allyIds.add(u.id);
+      }
+      const isSupportUlt = selectedSkill.kind === "heal" || selectedSkill.kind === "buff";
+      if (!isSupportUlt && pv?.chainHitTargets) {
+        for (const ch of pv.chainHitTargets) {
+          const u = engine.state.units.find((unit) => unit.id === ch.unitId && unit.alive);
+          if (u && u.team === "enemy") enemyIds.add(u.id);
+        }
+      }
+      let ringOutCount = pv ? pv.knockbacks.filter((k) => k.outcome === "ringout").length : 0;
+      let hasExplosion = Boolean(
+        pv && (pv.triggersBarrel || pv.knockbacks.some((k) => k.outcome === "barrel-boom"))
+      );
+      let radialEnemies = 0;
+      if (isSupportUlt && selectedSkill.kb) {
+        const effectiveKb = getEffectiveKnockback(act, selectedSkill);
+        const fromCoord = { x: act.x, y: act.y, layerId: act.layerId };
+        for (const u of engine.state.units) {
+          if (!u.alive || u.team !== "enemy") continue;
+          if (distM(act.x, act.y, u.x, u.y) <= 2) {
+            radialEnemies++;
+            const kbPrev = predictKnockback(engine.state, fromCoord, u, effectiveKb, act);
+            if (kbPrev.outcome === "ringout") ringOutCount++;
+            if (kbPrev.outcome === "barrel-boom") hasExplosion = true;
+          }
+        }
+      }
+      const enemiesHit = isSupportUlt ? radialEnemies : enemyIds.size;
+      const alliesBlessed = isSupportUlt || Boolean(selectedSkill.shield || selectedSkill.heal) ? allyIds.size : 0;
+      titleEl.textContent = `${selectedSkill.icon} ${selectedSkill.name}`;
+      const chips = [];
+      if (enemiesHit > 0) {
+        chips.push(
+          `<span class="ucb-chip enemy">\u2694 ${enemiesHit} inimigo${enemiesHit > 1 ? "s" : ""}</span>`
+        );
+      }
+      if (alliesBlessed > 0) {
+        const ico = selectedSkill.heal && selectedSkill.shield ? "\u{1F49A}\u{1F6E1}" : selectedSkill.shield ? "\u{1F6E1}" : "\u{1F49A}";
+        const verb = selectedSkill.heal ? "curado" : "escudado";
+        chips.push(
+          `<span class="ucb-chip ally">${ico} ${alliesBlessed} aliado${alliesBlessed > 1 ? "s" : ""} ${verb}${alliesBlessed > 1 ? "s" : ""}</span>`
+        );
+      }
+      if (ringOutCount > 0) {
+        chips.push(
+          `<span class="ucb-chip warn">\u{1F480} RING-OUT!${ringOutCount > 1 ? ` \xD7${ringOutCount}` : ""}</span>`
+        );
+      }
+      if (hasExplosion) {
+        chips.push('<span class="ucb-chip warn">\u{1F525} EXPLOS\xC3O!</span>');
+      }
+      if (chips.length === 0) {
+        chips.push(`<span class="ucb-chip">\xC1rea: ${affectedTiles.length} tiles (0 alvos no alcance)</span>`);
+      }
+      statsEl.innerHTML = chips.join("");
+      confirmBtn.classList.remove("hidden");
+      cancelBtn.textContent = "\u2715 Cancelar";
+      bar.classList.remove("hidden");
+    }
+  };
+
+  // src/ui/titleScreen.ts
+  var STYLE_ID2 = "juno-title-screen-css";
+  var OVERLAY_ID = "titleScreenOverlay";
+  var PARTICLES = [
+    { left: "12%", top: "76%", size: 4, delay: "0s", dur: "7.5s", dx: "18px" },
+    { left: "22%", top: "84%", size: 3, delay: "1.2s", dur: "8.8s", dx: "-14px" },
+    { left: "31%", top: "70%", size: 5, delay: "2.6s", dur: "7.2s", dx: "22px" },
+    { left: "39%", top: "88%", size: 3, delay: "0.7s", dur: "9.4s", dx: "-10px" },
+    { left: "46%", top: "78%", size: 4, delay: "3.1s", dur: "8.1s", dx: "16px" },
+    { left: "54%", top: "82%", size: 3, delay: "1.8s", dur: "7.9s", dx: "-18px" },
+    { left: "61%", top: "73%", size: 5, delay: "0.4s", dur: "8.5s", dx: "14px" },
+    { left: "68%", top: "86%", size: 4, delay: "2.9s", dur: "9.1s", dx: "-20px" },
+    { left: "77%", top: "74%", size: 3, delay: "1.5s", dur: "7.6s", dx: "12px" },
+    { left: "85%", top: "82%", size: 4, delay: "3.7s", dur: "8.4s", dx: "-16px" },
+    { left: "18%", top: "52%", size: 3, delay: "4.1s", dur: "9.6s", dx: "14px" },
+    { left: "73%", top: "54%", size: 3, delay: "2.2s", dur: "8.9s", dx: "-12px" }
+  ];
+  var TITLE_CSS = `
+/* \u2500\u2500 Cr\xF4nicas de Juno: Title Screen (Tactics Ogre Reborn inspired) \u2500\u2500\u2500\u2500\u2500 */
+#${OVERLAY_ID} {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px 32px;
+  overflow: hidden;
+  color: #f8f5ec;
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  background: #0d1422;
+}
+#${OVERLAY_ID}.hidden {
+  display: none !important;
+}
+.jts-bg {
+  position: absolute;
+  inset: 0;
+  background: url('./assets/bg/title-mural-juno.jpg') center/cover no-repeat;
+  transform: scale(1.02);
+  filter: saturate(1.04) contrast(1.03);
+  pointer-events: none;
+}
+.jts-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(8, 13, 24, 0.34) 0%, rgba(7, 11, 20, 0.72) 66%, rgba(4, 7, 14, 0.92) 100%),
+    linear-gradient(180deg, rgba(6, 10, 20, 0.56) 0%, rgba(10, 16, 30, 0.32) 38%, rgba(8, 13, 24, 0.84) 100%);
+  pointer-events: none;
+}
+.jts-particles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.jts-mote {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(circle, #fffbeb 0%, #fde047 55%, rgba(245, 158, 11, 0) 100%);
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.75);
+  opacity: 0;
+  animation: jtsFloat var(--jts-dur, 8s) var(--jts-delay, 0s) ease-in-out infinite;
+}
+@keyframes jtsFloat {
+  0% { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.75); }
+  20% { opacity: 0.75; }
+  75% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate3d(var(--jts-dx, 12px), -140px, 0) scale(1.15); }
+}
+
+/* Top-right Admin Menu */
+.jts-admin-wrap {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  z-index: 68;
+}
+.jts-admin-btn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  background: linear-gradient(145deg, rgba(24, 34, 54, 0.86), rgba(12, 18, 32, 0.92));
+  color: rgba(250, 238, 208, 0.9);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.86;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  transition: opacity 0.14s, border-color 0.14s, filter 0.14s;
+}
+.jts-admin-btn:hover,
+.jts-admin-btn.open {
+  opacity: 1;
+  border-color: #fae3a2;
+  filter: brightness(1.12);
+}
+.jts-admin-btn:focus-visible,
+.jts-admin-item:focus-visible,
+.jts-menu-btn:focus-visible,
+.jts-inline-btn:focus-visible,
+.jts-dlg-btn:focus-visible,
+.jts-dlg-close:focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 2px;
+}
+.jts-admin-drop {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  min-width: 224px;
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: linear-gradient(145deg, rgba(32, 46, 70, 0.96), rgba(15, 22, 38, 0.98));
+  border: 1.5px solid rgba(229, 201, 132, 0.78);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.jts-admin-drop.hidden {
+  display: none;
+}
+.jts-admin-meta {
+  padding: 4px 10px 3px;
+  font-size: 10px;
+  color: #9eb0c9;
+  text-transform: uppercase;
+  letter-spacing: 0.75px;
+}
+.jts-admin-item {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #f8f5ec;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.12s, border-color 0.12s;
+}
+.jts-admin-item:hover {
+  background: rgba(236, 201, 116, 0.14);
+  border-color: rgba(223, 195, 125, 0.42);
+}
+.jts-admin-item.danger { color: #fecaca; }
+.jts-admin-item.danger:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.42);
+}
+.jts-admin-sep {
+  height: 1px;
+  margin: 2px 6px;
+  background: rgba(223, 195, 125, 0.22);
+}
+
+/* Center Stage: Logo + Menu */
+.jts-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: min(640px, 100%);
+  gap: 24px;
+}
+.jts-logo-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 28px 14px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at center, rgba(11, 17, 30, 0.68) 0%, rgba(11, 17, 30, 0.24) 68%, rgba(11, 17, 30, 0) 100%);
+  animation: jtsRevealDown 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes jtsRevealDown {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.jts-eyebrow {
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(229, 201, 132, 0.58);
+  background: rgba(14, 22, 38, 0.74);
+  color: #fde68a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  margin-bottom: 10px;
+}
+.jts-title {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: clamp(34px, 5.4vw, 60px);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1.06;
+  text-transform: uppercase;
+  background: linear-gradient(115deg, #f3d078 8%, #fffbeb 38%, #e2a93b 62%, #fbe5a2 92%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(16, 18, 28, 0.92)) drop-shadow(0 10px 26px rgba(0, 0, 0, 0.88));
+  animation: jtsGoldSweep 7s linear infinite;
+}
+@keyframes jtsGoldSweep {
+  0% { background-position: -120% center; }
+  100% { background-position: 220% center; }
+}
+.jts-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: min(360px, 78vw);
+  margin: 10px 0 8px;
+}
+.jts-ornament span {
+  flex: 1;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(250, 227, 162, 0.88));
+}
+.jts-ornament span:last-child {
+  background: linear-gradient(90deg, rgba(250, 227, 162, 0.88), transparent);
+}
+.jts-ornament i {
+  width: 9px;
+  height: 9px;
+  display: block;
+  transform: rotate(45deg);
+  background: #fef08a;
+  border: 1px solid #b45309;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.9);
+}
+.jts-subtitle {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: clamp(14px, 2vw, 20px);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #e6f2ff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92), 0 0 18px rgba(186, 230, 253, 0.28);
+}
+
+/* Vertical Menu */
+.jts-menu-card {
+  width: min(350px, 92vw);
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(22, 33, 54, 0.86), rgba(11, 17, 30, 0.92));
+  border: 1.5px solid rgba(229, 201, 132, 0.72);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 245, 212, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: jtsRevealUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+@keyframes jtsRevealUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.jts-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.jts-menu-btn {
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 16px 9px 40px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #f4ebd4;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  transition: background 0.14s, border-color 0.14s, transform 0.14s, color 0.14s;
+}
+.jts-menu-btn.focused:not([aria-disabled="true"]),
+.jts-menu-btn:hover:not([aria-disabled="true"]) {
+  background: linear-gradient(90deg, rgba(196, 138, 34, 0.28) 0%, rgba(36, 52, 82, 0.78) 100%);
+  border-color: rgba(250, 227, 162, 0.72);
+  color: #fffbeb;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 0 12px rgba(250, 204, 21, 0.12);
+}
+.jts-menu-btn[aria-disabled="true"] {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+.jts-cursor {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  color: #fde047;
+  text-shadow: 0 0 12px rgba(250, 204, 21, 0.9);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.jts-menu-btn.focused .jts-cursor {
+  opacity: 1;
+  animation: jtsCursorBob 1.1s ease-in-out infinite;
+}
+@keyframes jtsCursorBob {
+  0%, 100% { transform: translate(0, -50%); }
+  50% { transform: translate(4px, -50%); }
+}
+.jts-menu-label {
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.jts-menu-hint {
+  font-size: 10.5px;
+  color: #9eb0c9;
+  font-weight: 600;
+}
+
+/* Inline New Game Confirmation */
+.jts-confirm-box {
+  margin-top: 6px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  background: rgba(14, 20, 34, 0.94);
+  border: 1px solid rgba(251, 146, 60, 0.65);
+  box-shadow: inset 0 0 18px rgba(154, 52, 18, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  text-align: left;
+}
+.jts-confirm-box.hidden {
+  display: none;
+}
+.jts-confirm-msg {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #ffedd5;
+}
+.jts-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.jts-inline-btn {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid rgba(223, 195, 125, 0.52);
+  background: rgba(24, 34, 54, 0.92);
+  color: #f8f5ec;
+}
+.jts-inline-btn:hover { filter: brightness(1.14); border-color: #fae3a2; }
+.jts-inline-btn.danger {
+  border-color: rgba(251, 146, 60, 0.78);
+  background: linear-gradient(180deg, #ea580c, #9a3412);
+  color: #fffbeb;
+}
+
+.jts-kbd-tip {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: rgba(214, 224, 240, 0.72);
+  letter-spacing: 0.04em;
+}
+.jts-footer-ver {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  font-size: 10.5px;
+  color: rgba(226, 232, 240, 0.65);
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+/* Native <dialog> Modals for Options & Credits */
+dialog.jts-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(480px, calc(100vw - 28px));
+  max-height: calc(100vh - 36px);
+  border-radius: 16px;
+  border: 1.5px solid rgba(229, 201, 132, 0.82);
+  background: linear-gradient(155deg, rgba(28, 41, 64, 0.98), rgba(13, 20, 35, 0.98));
+  color: #f8f5ec;
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 245, 212, 0.2);
+  overflow: hidden;
+}
+dialog.jts-dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog.jts-dialog::backdrop {
+  background: rgba(6, 10, 20, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.jts-dlg-body {
+  padding: 18px 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.jts-dlg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.28);
+}
+.jts-dlg-title {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 20px;
+  color: #fae3a2;
+}
+.jts-dlg-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  background: rgba(14, 21, 36, 0.9);
+  color: #f8f5ec;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.jts-dlg-close:hover { border-color: #fef08a; filter: brightness(1.18); }
+
+.jts-opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.jts-opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(11, 17, 30, 0.72);
+  border: 1px solid rgba(223, 195, 125, 0.26);
+}
+.jts-opt-info strong {
+  display: block;
+  font-size: 13px;
+  color: #fef8e8;
+}
+.jts-opt-info span {
+  display: block;
+  font-size: 11px;
+  color: #9eb0c9;
+  margin-top: 2px;
+}
+.jts-dlg-btn {
+  min-width: 116px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.65);
+  background: rgba(24, 34, 54, 0.94);
+  color: #faeed0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.12s, border-color 0.12s;
+}
+.jts-dlg-btn:hover { filter: brightness(1.14); border-color: #fef08a; }
+.jts-dlg-btn.on {
+  background: linear-gradient(135deg, rgba(164, 114, 24, 0.95), rgba(102, 66, 14, 0.96));
+  border-color: #fde047;
+  color: #fffbeb;
+}
+.jts-dlg-btn.primary {
+  background: linear-gradient(135deg, #d4a13d, #9d6d19);
+  border-color: #fef08a;
+  color: #17141d;
+  font-weight: 800;
+}
+.jts-credits-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #dce6f5;
+}
+.jts-credits-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(11, 17, 30, 0.72);
+  border: 1px solid rgba(223, 195, 125, 0.24);
+}
+.jts-credits-card h2 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #fde68a;
+}
+.jts-credits-card p {
+  margin: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.jts-dlg-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jts-mote,
+  .jts-title,
+  .jts-cursor,
+  .jts-logo-block,
+  .jts-menu-card {
+    animation: none !important;
+  }
+  .jts-mote { opacity: 0.35; }
+}
+`;
+  var TitleScreenUI = class {
+    constructor(cb) {
+      __publicField(this, "cb");
+      __publicField(this, "overlay");
+      __publicField(this, "visible", false);
+      __publicField(this, "hasSave", false);
+      __publicField(this, "audioOpts", {
+        muted: false,
+        musicMuted: false,
+        fastMode: false
+      });
+      __publicField(this, "focusedIdx", 0);
+      __publicField(this, "confirmOpen", false);
+      __publicField(this, "adminOpen", false);
+      __publicField(this, "menuButtons", /* @__PURE__ */ new Map());
+      __publicField(this, "continueHintEl");
+      __publicField(this, "confirmBox");
+      __publicField(this, "cancelConfirmBtn");
+      __publicField(this, "doConfirmBtn");
+      __publicField(this, "adminBtn");
+      __publicField(this, "adminDrop");
+      __publicField(this, "importInput");
+      __publicField(this, "optionsDialog");
+      __publicField(this, "optMusicBtn");
+      __publicField(this, "optSfxBtn");
+      __publicField(this, "optSpeedBtn");
+      __publicField(this, "creditsDialog");
+      __publicField(this, "orderedActions", ["continue", "newgame", "options", "credits"]);
+      __publicField(this, "keyBound", false);
+      __publicField(this, "onWindowKeyDown", (e) => {
+        if (!this.visible) return;
+        if (document.querySelector(".jc-help-backdrop")) return;
+        if (this.adminOpen && e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          this.setAdminOpen(false);
+          this.adminBtn.focus();
+          return;
+        }
+        if (this.optionsDialog.open || this.creditsDialog.open) {
+          return;
+        }
+        if (this.confirmOpen) {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            this.closeNewGameConfirm();
+          }
+          return;
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
+          e.preventDefault();
+          e.stopPropagation();
+          const enabled = this.getEnabledActions();
+          if (enabled.length === 0) return;
+          const curAction = this.orderedActions[this.focusedIdx];
+          let pos = enabled.indexOf(curAction);
+          if (pos === -1) pos = 0;
+          else if (e.key === "Home") pos = 0;
+          else if (e.key === "End") pos = enabled.length - 1;
+          else if (e.key === "ArrowDown") pos = (pos + 1) % enabled.length;
+          else pos = (pos - 1 + enabled.length) % enabled.length;
+          const nextAction = enabled[pos];
+          this.setFocusedAction(nextAction, true);
+          return;
+        }
+        if (e.key === "Enter" || e.key === " ") {
+          const target = e.target;
+          if (target && (!this.overlay.contains(target) || target.closest(".jts-admin-wrap") || target.closest(".jts-confirm-box"))) {
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          const action = this.orderedActions[this.focusedIdx];
+          this.activateAction(action);
+        }
+      });
+      __publicField(this, "onDocumentClick", (e) => {
+        if (!this.visible || !this.adminOpen) return;
+        const t = e.target;
+        if (t && !this.adminDrop.contains(t) && !this.adminBtn.contains(t)) {
+          this.setAdminOpen(false);
+        }
+      });
+      this.cb = cb;
+      this.ensureStyles();
+      this.overlay = this.buildOverlay();
+      document.body.appendChild(this.overlay);
+    }
+    ensureStyles() {
+      if (document.getElementById(STYLE_ID2)) return;
+      const style = document.createElement("style");
+      style.id = STYLE_ID2;
+      style.textContent = TITLE_CSS;
+      document.head.appendChild(style);
+    }
+    buildOverlay() {
+      const existing = document.getElementById(OVERLAY_ID);
+      if (existing) existing.remove();
+      const root = document.createElement("div");
+      root.id = OVERLAY_ID;
+      root.className = "hidden";
+      const bg = document.createElement("div");
+      bg.className = "jts-bg";
+      const vignette = document.createElement("div");
+      vignette.className = "jts-vignette";
+      const particles = document.createElement("div");
+      particles.className = "jts-particles";
+      particles.setAttribute("aria-hidden", "true");
+      for (const p of PARTICLES) {
+        const mote = document.createElement("span");
+        mote.className = "jts-mote";
+        mote.style.left = p.left;
+        mote.style.top = p.top;
+        mote.style.width = `${p.size}px`;
+        mote.style.height = `${p.size}px`;
+        mote.style.setProperty("--jts-delay", p.delay);
+        mote.style.setProperty("--jts-dur", p.dur);
+        mote.style.setProperty("--jts-dx", p.dx);
+        particles.appendChild(mote);
+      }
+      const adminWrap = document.createElement("div");
+      adminWrap.className = "jts-admin-wrap";
+      this.adminBtn = document.createElement("button");
+      this.adminBtn.type = "button";
+      this.adminBtn.className = "jts-admin-btn";
+      this.adminBtn.setAttribute("aria-haspopup", "menu");
+      this.adminBtn.setAttribute("aria-expanded", "false");
+      this.adminBtn.title = "Ferramentas de Administra\xE7\xE3o e Editor";
+      this.adminBtn.innerHTML = "<span>\u2699</span><span>Admin</span>";
+      this.adminBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.setAdminOpen(!this.adminOpen);
+      });
+      this.adminDrop = document.createElement("div");
+      this.adminDrop.className = "jts-admin-drop hidden";
+      this.adminDrop.setAttribute("role", "menu");
+      const adminMeta = document.createElement("div");
+      adminMeta.className = "jts-admin-meta";
+      adminMeta.textContent = "Ferramentas";
+      const editorLink = document.createElement("a");
+      editorLink.href = "./editor.html";
+      editorLink.className = "jts-admin-item";
+      editorLink.setAttribute("role", "menuitem");
+      editorLink.innerHTML = "<span>\u{1F5FA}</span><span>Editor de Fases</span>";
+      const importBtn = document.createElement("button");
+      importBtn.type = "button";
+      importBtn.className = "jts-admin-item";
+      importBtn.setAttribute("role", "menuitem");
+      importBtn.innerHTML = "<span>\u{1F4C2}</span><span>Importar Fase (JSON)</span>";
+      this.importInput = document.createElement("input");
+      this.importInput.type = "file";
+      this.importInput.accept = ".json,application/json";
+      this.importInput.className = "hidden";
+      this.importInput.style.display = "none";
+      importBtn.addEventListener("click", () => {
+        this.setAdminOpen(false);
+        this.importInput.value = "";
+        this.importInput.click();
+      });
+      this.importInput.addEventListener("change", () => {
+        const file = this.importInput.files?.[0];
+        if (file) this.cb.onImportStageJson(file);
+      });
+      const sep = document.createElement("div");
+      sep.className = "jts-admin-sep";
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "jts-admin-item danger";
+      clearBtn.setAttribute("role", "menuitem");
+      clearBtn.innerHTML = "<span>\u{1F5D1}</span><span>Limpar Fases Custom</span>";
+      clearBtn.addEventListener("click", () => {
+        this.setAdminOpen(false);
+        this.cb.onClearCustomStages();
+      });
+      this.adminDrop.append(adminMeta, editorLink, importBtn, this.importInput, sep, clearBtn);
+      adminWrap.append(this.adminBtn, this.adminDrop);
+      const center = document.createElement("main");
+      center.className = "jts-center";
+      const logoBlock = document.createElement("div");
+      logoBlock.className = "jts-logo-block";
+      const eyebrow = document.createElement("div");
+      eyebrow.className = "jts-eyebrow";
+      eyebrow.textContent = "HD-2D \u2022 RPG T\xE1tico";
+      const h1 = document.createElement("h1");
+      h1.className = "jts-title font-title";
+      h1.textContent = "CR\xD4NICAS DE JUNO";
+      const ornament = document.createElement("div");
+      ornament.className = "jts-ornament";
+      ornament.setAttribute("aria-hidden", "true");
+      ornament.append(
+        document.createElement("span"),
+        document.createElement("i"),
+        document.createElement("span")
+      );
+      const sub = document.createElement("p");
+      sub.className = "jts-subtitle font-title";
+      sub.textContent = "Arquip\xE9lago dos Ventos";
+      logoBlock.append(eyebrow, h1, ornament, sub);
+      const menuCard = document.createElement("nav");
+      menuCard.className = "jts-menu-card";
+      menuCard.setAttribute("aria-label", "Menu Principal");
+      const menuList = document.createElement("div");
+      menuList.className = "jts-menu-list";
+      const defs = [
+        { id: "continue", label: "Continuar", hint: "" },
+        { id: "newgame", label: "Novo Jogo" },
+        { id: "options", label: "Op\xE7\xF5es" },
+        { id: "credits", label: "Cr\xE9ditos" }
+      ];
+      for (const d of defs) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "jts-menu-btn";
+        btn.dataset.action = d.id;
+        const cursor = document.createElement("span");
+        cursor.className = "jts-cursor";
+        cursor.setAttribute("aria-hidden", "true");
+        cursor.textContent = "\u25C8";
+        const lbl = document.createElement("span");
+        lbl.className = "jts-menu-label";
+        lbl.textContent = d.label;
+        btn.append(cursor, lbl);
+        if (d.id === "continue") {
+          this.continueHintEl = document.createElement("span");
+          this.continueHintEl.className = "jts-menu-hint";
+          btn.appendChild(this.continueHintEl);
+        }
+        btn.addEventListener("mouseenter", () => {
+          if (this.isActionDisabled(d.id)) return;
+          this.setFocusedAction(d.id, false);
+        });
+        btn.addEventListener("focus", () => {
+          if (this.isActionDisabled(d.id)) return;
+          this.setFocusedAction(d.id, false);
+        });
+        btn.addEventListener("click", () => {
+          if (this.isActionDisabled(d.id)) return;
+          this.setFocusedAction(d.id, false);
+          this.activateAction(d.id);
+        });
+        this.menuButtons.set(d.id, btn);
+        menuList.appendChild(btn);
+      }
+      this.confirmBox = document.createElement("div");
+      this.confirmBox.className = "jts-confirm-box hidden";
+      this.confirmBox.setAttribute("role", "region");
+      this.confirmBox.setAttribute("aria-label", "Confirmar Novo Jogo");
+      const confirmMsg = document.createElement("p");
+      confirmMsg.className = "jts-confirm-msg";
+      confirmMsg.textContent = "H\xE1 um progresso salvo. Iniciar um Novo Jogo apagar\xE1 a campanha atual. Deseja continuar?";
+      const confirmActions = document.createElement("div");
+      confirmActions.className = "jts-confirm-actions";
+      this.cancelConfirmBtn = document.createElement("button");
+      this.cancelConfirmBtn.type = "button";
+      this.cancelConfirmBtn.className = "jts-inline-btn";
+      this.cancelConfirmBtn.textContent = "Cancelar";
+      this.cancelConfirmBtn.addEventListener("click", () => this.closeNewGameConfirm());
+      this.doConfirmBtn = document.createElement("button");
+      this.doConfirmBtn.type = "button";
+      this.doConfirmBtn.className = "jts-inline-btn danger";
+      this.doConfirmBtn.textContent = "Confirmar Novo Jogo";
+      this.doConfirmBtn.addEventListener("click", () => {
+        this.closeNewGameConfirm();
+        this.cb.onNewGame();
+      });
+      confirmActions.append(this.cancelConfirmBtn, this.doConfirmBtn);
+      this.confirmBox.append(confirmMsg, confirmActions);
+      const kbdTip = document.createElement("div");
+      kbdTip.className = "jts-kbd-tip";
+      kbdTip.textContent = "\u2191 \u2193 Navegar \u2022 Enter Confirmar";
+      menuCard.append(menuList, this.confirmBox, kbdTip);
+      center.append(logoBlock, menuCard);
+      const footerVer = document.createElement("div");
+      footerVer.className = "jts-footer-ver";
+      footerVer.textContent = "Cr\xF4nicas de Juno \u2022 Edi\xE7\xE3o HD-2D \u2022 Zero depend\xEAncias externas";
+      this.optionsDialog = this.buildOptionsDialog();
+      this.creditsDialog = this.buildCreditsDialog();
+      root.append(bg, vignette, particles, adminWrap, center, footerVer, this.optionsDialog, this.creditsDialog);
+      return root;
+    }
+    enableLightDismiss(dlg) {
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener("pointerdown", (e) => {
+        pressedOutside = isOutside(e);
+      });
+      dlg.addEventListener("pointerup", (e) => {
+        if (pressedOutside && isOutside(e)) {
+          dlg.close();
+        }
+        pressedOutside = false;
+      });
+      dlg.addEventListener("close", () => {
+        dlg.returnValue = "";
+      });
+    }
+    buildOptionsDialog() {
+      const dlg = document.createElement("dialog");
+      dlg.className = "jts-dialog";
+      dlg.setAttribute("aria-labelledby", "jtsOptionsTitle");
+      const body = document.createElement("div");
+      body.className = "jts-dlg-body";
+      const head = document.createElement("div");
+      head.className = "jts-dlg-head";
+      const title = document.createElement("h1");
+      title.id = "jtsOptionsTitle";
+      title.className = "jts-dlg-title";
+      title.textContent = "Op\xE7\xF5es";
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "jts-dlg-close";
+      closeBtn.setAttribute("aria-label", "Fechar op\xE7\xF5es");
+      closeBtn.textContent = "\xD7";
+      closeBtn.addEventListener("click", () => dlg.close());
+      head.append(title, closeBtn);
+      const list = document.createElement("div");
+      list.className = "jts-opt-list";
+      const musicRow = document.createElement("div");
+      musicRow.className = "jts-opt-row";
+      const musicInfo = document.createElement("div");
+      musicInfo.className = "jts-opt-info";
+      musicInfo.innerHTML = "<strong>\u266B M\xFAsica Ambiente</strong><span>Trilha atmosf\xE9rica sintetizada de Juno</span>";
+      this.optMusicBtn = document.createElement("button");
+      this.optMusicBtn.type = "button";
+      this.optMusicBtn.className = "jts-dlg-btn";
+      this.optMusicBtn.addEventListener("click", () => this.cb.onToggleMusic());
+      musicRow.append(musicInfo, this.optMusicBtn);
+      const sfxRow = document.createElement("div");
+      sfxRow.className = "jts-opt-row";
+      const sfxInfo = document.createElement("div");
+      sfxInfo.className = "jts-opt-info";
+      sfxInfo.innerHTML = "<strong>\u{1F50A} Efeitos Sonoros (SFX)</strong><span>Golpes, eleva\xE7\xE3o, passos e UI t\xE1tica</span>";
+      this.optSfxBtn = document.createElement("button");
+      this.optSfxBtn.type = "button";
+      this.optSfxBtn.className = "jts-dlg-btn";
+      this.optSfxBtn.addEventListener("click", () => this.cb.onToggleMute());
+      sfxRow.append(sfxInfo, this.optSfxBtn);
+      const spdRow = document.createElement("div");
+      spdRow.className = "jts-opt-row";
+      const spdInfo = document.createElement("div");
+      spdInfo.className = "jts-opt-info";
+      spdInfo.innerHTML = "<strong>\u26A1 Velocidade de Batalha</strong><span>Ritmo das anima\xE7\xF5es e turnos da IA</span>";
+      this.optSpeedBtn = document.createElement("button");
+      this.optSpeedBtn.type = "button";
+      this.optSpeedBtn.className = "jts-dlg-btn";
+      this.optSpeedBtn.addEventListener("click", () => this.cb.onToggleSpeed());
+      spdRow.append(spdInfo, this.optSpeedBtn);
+      const guideRow = document.createElement("div");
+      guideRow.className = "jts-opt-row";
+      const guideInfo = document.createElement("div");
+      guideInfo.className = "jts-opt-info";
+      guideInfo.innerHTML = "<strong>? Guia T\xE1tico & Atalhos</strong><span>Eleva\xE7\xE3o, Ring-Out, F\xFAria e teclas de batalha</span>";
+      const guideBtn = document.createElement("button");
+      guideBtn.type = "button";
+      guideBtn.className = "jts-dlg-btn";
+      guideBtn.textContent = "Abrir Guia";
+      guideBtn.addEventListener("click", () => {
+        dlg.close();
+        this.cb.onOpenGuide();
+      });
+      guideRow.append(guideInfo, guideBtn);
+      list.append(musicRow, sfxRow, spdRow, guideRow);
+      const foot = document.createElement("div");
+      foot.className = "jts-dlg-foot";
+      const okBtn = document.createElement("button");
+      okBtn.type = "button";
+      okBtn.className = "jts-dlg-btn primary";
+      okBtn.textContent = "Fechar";
+      okBtn.addEventListener("click", () => dlg.close());
+      foot.appendChild(okBtn);
+      body.append(head, list, foot);
+      dlg.appendChild(body);
+      this.enableLightDismiss(dlg);
+      return dlg;
+    }
+    buildCreditsDialog() {
+      const dlg = document.createElement("dialog");
+      dlg.className = "jts-dialog";
+      dlg.setAttribute("aria-labelledby", "jtsCreditsTitle");
+      const body = document.createElement("div");
+      body.className = "jts-dlg-body";
+      const head = document.createElement("div");
+      head.className = "jts-dlg-head";
+      const title = document.createElement("h1");
+      title.id = "jtsCreditsTitle";
+      title.className = "jts-dlg-title";
+      title.textContent = "Cr\xE9ditos & Refer\xEAncias";
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "jts-dlg-close";
+      closeBtn.setAttribute("aria-label", "Fechar cr\xE9ditos");
+      closeBtn.textContent = "\xD7";
+      closeBtn.addEventListener("click", () => dlg.close());
+      head.append(title, closeBtn);
+      const content = document.createElement("div");
+      content.className = "jts-credits-block";
+      content.innerHTML = `
+      <div class="jts-credits-card">
+        <h2>Cr\xF4nicas de Juno \u2014 Arquip\xE9lago dos Ventos</h2>
+        <p>RPG T\xE1tico HD-2D isom\xE9trico constru\xEDdo em TypeScript puro, Canvas 2D artesanal e \xE1udio Web Audio sem depend\xEAncias externas.</p>
+      </div>
+      <div class="jts-credits-card">
+        <h2>Inspira\xE7\xF5es T\xE1ticas & Visuais</h2>
+        <p><strong>Sword of Convallaria:</strong> est\xE9tica diorama HD-2D, empurr\xE3o/Ring-Out, barris explosivos e HUD em vidro ard\xF3sia com filetes dourados.</p>
+        <p style="margin-top:5px"><strong>Tactics Ogre: Reborn:</strong> apresenta\xE7\xE3o \xE9pica de capa e fluxo cl\xE1ssico de campanha.</p>
+        <p style="margin-top:5px"><strong>Ragnarok Tactics (PSP):</strong> linha do tempo de iniciativa, F\xFAria compartilhada, atributos e evolu\xE7\xE3o de classes.</p>
+        <p style="margin-top:5px"><strong>Dofus:</strong> economia granular de PA/PM, linha de vis\xE3o, colis\xE3o e previews t\xE1ticos precisos.</p>
+      </div>
+    `;
+      const foot = document.createElement("div");
+      foot.className = "jts-dlg-foot";
+      const okBtn = document.createElement("button");
+      okBtn.type = "button";
+      okBtn.className = "jts-dlg-btn primary";
+      okBtn.textContent = "Fechar";
+      okBtn.addEventListener("click", () => dlg.close());
+      foot.appendChild(okBtn);
+      body.append(head, content, foot);
+      dlg.appendChild(body);
+      this.enableLightDismiss(dlg);
+      return dlg;
+    }
+    setAdminOpen(open) {
+      this.adminOpen = open;
+      this.adminDrop.classList.toggle("hidden", !open);
+      this.adminBtn.classList.toggle("open", open);
+      this.adminBtn.setAttribute("aria-expanded", String(open));
+    }
+    isActionDisabled(id) {
+      return id === "continue" && !this.hasSave;
+    }
+    getEnabledActions() {
+      return this.orderedActions.filter((id) => !this.isActionDisabled(id));
+    }
+    setFocusedAction(id, moveDomFocus) {
+      const idx = this.orderedActions.indexOf(id);
+      if (idx < 0) return;
+      this.focusedIdx = idx;
+      this.orderedActions.forEach((act) => {
+        const btn = this.menuButtons.get(act);
+        if (!btn) return;
+        btn.classList.toggle("focused", act === id);
+      });
+      if (moveDomFocus) {
+        this.menuButtons.get(id)?.focus({ preventScroll: true });
+      }
+    }
+    openNewGameConfirm() {
+      this.confirmOpen = true;
+      this.confirmBox.classList.remove("hidden");
+      this.cancelConfirmBtn.focus({ preventScroll: true });
+    }
+    closeNewGameConfirm() {
+      this.confirmOpen = false;
+      this.confirmBox.classList.add("hidden");
+      this.menuButtons.get("newgame")?.focus({ preventScroll: true });
+    }
+    activateAction(id) {
+      if (this.isActionDisabled(id)) return;
+      switch (id) {
+        case "continue":
+          this.cb.onContinue();
+          break;
+        case "newgame":
+          if (this.hasSave) {
+            this.openNewGameConfirm();
+          } else {
+            this.cb.onNewGame();
+          }
+          break;
+        case "options":
+          this.syncOptionsButtons();
+          if (!this.optionsDialog.open) this.optionsDialog.showModal();
+          break;
+        case "credits":
+          if (!this.creditsDialog.open) this.creditsDialog.showModal();
+          break;
+      }
+    }
+    syncOptionsButtons() {
+      const musicOn = !this.audioOpts.musicMuted;
+      const sfxOn = !this.audioOpts.muted;
+      const fast = this.audioOpts.fastMode;
+      this.optMusicBtn.textContent = musicOn ? "\u266B Ligada" : "\u{1F507} Desligada";
+      this.optMusicBtn.classList.toggle("on", musicOn);
+      this.optMusicBtn.setAttribute("aria-pressed", String(musicOn));
+      this.optSfxBtn.textContent = sfxOn ? "\u{1F50A} Ligado" : "\u{1F507} Mudo";
+      this.optSfxBtn.classList.toggle("on", sfxOn);
+      this.optSfxBtn.setAttribute("aria-pressed", String(sfxOn));
+      this.optSpeedBtn.textContent = fast ? "2\xD7 R\xE1pido" : "1\xD7 Normal";
+      this.optSpeedBtn.classList.toggle("on", fast);
+      this.optSpeedBtn.setAttribute("aria-pressed", String(fast));
+    }
+    bindListeners(bind) {
+      if (bind && !this.keyBound) {
+        window.addEventListener("keydown", this.onWindowKeyDown, true);
+        document.addEventListener("click", this.onDocumentClick);
+        this.keyBound = true;
+      } else if (!bind && this.keyBound) {
+        window.removeEventListener("keydown", this.onWindowKeyDown, true);
+        document.removeEventListener("click", this.onDocumentClick);
+        this.keyBound = false;
+      }
+    }
+    show(opts) {
+      this.hasSave = opts.hasSave;
+      this.audioOpts = {
+        muted: opts.muted,
+        musicMuted: opts.musicMuted,
+        fastMode: opts.fastMode
+      };
+      const contBtn = this.menuButtons.get("continue");
+      if (contBtn) {
+        contBtn.setAttribute("aria-disabled", String(!this.hasSave));
+        if (!this.hasSave) {
+          contBtn.title = "Nenhum progresso salvo";
+          this.continueHintEl.textContent = "Nenhum progresso salvo";
+          this.continueHintEl.style.display = "block";
+        } else {
+          contBtn.removeAttribute("title");
+          this.continueHintEl.textContent = "Retomar campanha salva";
+          this.continueHintEl.style.display = "block";
+        }
+      }
+      this.confirmOpen = false;
+      this.confirmBox.classList.add("hidden");
+      this.setAdminOpen(false);
+      this.syncOptionsButtons();
+      this.visible = true;
+      this.overlay.classList.remove("hidden");
+      this.bindListeners(true);
+      const initialAction = this.hasSave ? "continue" : "newgame";
+      this.setFocusedAction(initialAction, false);
+      requestAnimationFrame(() => {
+        if (this.visible) {
+          this.menuButtons.get(initialAction)?.focus({ preventScroll: true });
+        }
+      });
+    }
+    hide() {
+      this.visible = false;
+      this.confirmOpen = false;
+      this.confirmBox.classList.add("hidden");
+      this.setAdminOpen(false);
+      if (this.optionsDialog.open) this.optionsDialog.close();
+      if (this.creditsDialog.open) this.creditsDialog.close();
+      this.overlay.classList.add("hidden");
+      this.bindListeners(false);
+    }
+    updateOptionsState(opts) {
+      this.audioOpts = {
+        muted: opts.muted,
+        musicMuted: opts.musicMuted,
+        fastMode: opts.fastMode
+      };
+      this.syncOptionsButtons();
+    }
+    isVisible() {
+      return this.visible;
+    }
   };
 
   // src/ui/worldMap.ts
-  var NODE_POS = [
-    { x: 20, y: 50, thumb: "./assets/bg/stage1-penhasco-clean.jpg", region: "Borda Sul \u2022 Manh\xE3" },
-    { x: 50, y: 31, thumb: "./assets/bg/stage2-ponte-clean.jpg", region: "Desfiladeiro \u2022 Vento" },
-    { x: 80, y: 46, thumb: "./assets/bg/stage3-altar-clean.jpg", region: "Cume Solar \u2022 Ocaso" }
+  var STYLE_ID3 = "juno-world-map-css";
+  var HUB_ID = "worldMapHub";
+  var OFFICIAL_COORDS_BY_ID = {
+    "cliff-of-harpies": {
+      x: 20,
+      y: 63,
+      thumb: "./assets/bg/stage1-penhasco-clean.jpg",
+      region: "Borda Sul \u2022 Manh\xE3"
+    },
+    "broken-wind-bridge": {
+      x: 50,
+      y: 31,
+      thumb: "./assets/bg/stage2-ponte-clean.jpg",
+      region: "Desfiladeiro \u2022 Vento"
+    },
+    "shattered-sky-altar": {
+      x: 78,
+      y: 40,
+      thumb: "./assets/bg/stage3-altar-clean.jpg",
+      region: "Cume Solar \u2022 Ocaso"
+    }
+  };
+  var OFFICIAL_COORDS_FALLBACK = [
+    OFFICIAL_COORDS_BY_ID["cliff-of-harpies"],
+    OFFICIAL_COORDS_BY_ID["broken-wind-bridge"],
+    OFFICIAL_COORDS_BY_ID["shattered-sky-altar"]
   ];
+  var SLOT_LABEL = {
+    weapon1h: "Arma 1M",
+    weapon2h: "Arma 2M",
+    shield: "Escudo",
+    armor: "Armadura"
+  };
+  function esc(value) {
+    return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function formatStatBonuses(b) {
+    const out = [];
+    if (b.maxHp) out.push(`+${b.maxHp} HP`);
+    if (b.atk) out.push(`+${b.atk} ATK`);
+    if (b.matk) out.push(`+${b.matk} MATK`);
+    if (b.rangedAtk) out.push(`+${b.rangedAtk} DIST`);
+    if (b.def) out.push(`+${b.def} DEF`);
+    if (b.mdef) out.push(`+${b.mdef} DEFM`);
+    if (b.spd) out.push(`+${b.spd} Vel`);
+    if (b.jump) out.push(`+${b.jump} Salto`);
+    if (b.maxPm) out.push(`+${b.maxPm} PM`);
+    if (b.critPct) out.push(`+${b.critPct}% Cr\xEDt`);
+    if (b.evasionPct) out.push(`+${b.evasionPct}% Esq`);
+    if (b.collisionBonusPct) out.push(`+${b.collisionBonusPct}% Colis\xE3o`);
+    if (b.vsFlyingBonusPct) out.push(`+${b.vsFlyingBonusPct}% vs Voador`);
+    if (b.elemDmgPct) out.push(`+${b.elemDmgPct}% Elem`);
+    if (b.healBonusPct) out.push(`+${b.healBonusPct}% Cura`);
+    if (b.furyGainPct) out.push(`+${b.furyGainPct}% F\xFAria`);
+    if (b.startShield) out.push(`+${b.startShield} Escudo inicial`);
+    if (b.regenPerTurn) out.push(`+${b.regenPerTurn} Regen/t`);
+    if (b.kbBonus) out.push(`+${b.kbBonus} KB`);
+    if (b.backstabBonusPct) out.push(`+${b.backstabBonusPct}% Costas`);
+    if (b.highGroundBonusPct) out.push(`+${b.highGroundBonusPct}% Terreno Alto`);
+    if (b.collisionDmgRedPct) out.push(`-${b.collisionDmgRedPct}% Colis\xE3o receb.`);
+    if (b.turn1BonusPm) out.push(`+${b.turn1BonusPm} PM Turno 1`);
+    return out;
+  }
+  var WORLD_MAP_CSS = `
+/* \u2500\u2500 Cr\xF4nicas de Juno: World Map Hub \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+#${HUB_ID} {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  color: #f8f5ec;
+  background: #131c2e;
+  pointer-events: auto;
+}
+#${HUB_ID}.hidden {
+  display: none !important;
+}
+.wmh-bg {
+  position: absolute;
+  inset: 0;
+  background: url('./assets/bg/world-map-juno.jpg') center/cover no-repeat;
+  pointer-events: none;
+}
+.wmh-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at center, rgba(16, 22, 34, 0) 42%, rgba(8, 13, 24, 0.56) 100%),
+    linear-gradient(180deg, rgba(8, 13, 24, 0.62) 0%, rgba(8, 13, 24, 0) 24%, rgba(8, 13, 24, 0) 70%, rgba(7, 11, 20, 0.84) 100%);
+  pointer-events: none;
+}
+
+/* SVG Routes */
+.wmh-routes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+.wmh-route-shadow {
+  fill: none;
+  stroke: rgba(12, 18, 30, 0.62);
+  stroke-width: 7px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.wmh-route-line {
+  fill: none;
+  stroke-width: 3.4px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.wmh-route-line.lit {
+  stroke: #fde047;
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.88));
+}
+.wmh-route-line.locked {
+  stroke: rgba(148, 163, 184, 0.72);
+  stroke-dasharray: 7 7;
+}
+
+/* Map Nodes */
+.wmh-nodes {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.wmh-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wmh-node:hover {
+  transform: translate(-50%, -54%) scale(1.06);
+}
+.wmh-node.active {
+  transform: translate(-50%, -55%) scale(1.09);
+  z-index: 8;
+}
+.wmh-node:focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 6px;
+  border-radius: 14px;
+}
+.wmh-node-ring {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(145deg, #f3d98c, #8c6520);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.62),
+    0 0 0 4px rgba(13, 20, 34, 0.56);
+  transition: box-shadow 0.18s, filter 0.18s;
+}
+.wmh-node-ring img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  background: #172133;
+}
+.wmh-node.active .wmh-node-ring {
+  background: linear-gradient(145deg, #fffbeb, #facc15 55%, #b45309);
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.72),
+    0 0 26px rgba(250, 204, 21, 0.85),
+    0 0 0 4px rgba(254, 240, 138, 0.28);
+}
+.wmh-node.done .wmh-node-ring {
+  background: linear-gradient(145deg, #a7f3d0, #10b981 60%, #065f46);
+}
+.wmh-node.locked {
+  cursor: not-allowed;
+}
+.wmh-node.locked .wmh-node-ring {
+  background: linear-gradient(145deg, #94a3b8, #475569);
+  filter: sepia(0.84) saturate(0.55) brightness(0.66);
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.55),
+    0 0 0 3px rgba(15, 23, 42, 0.62);
+}
+.wmh-node.locked.active .wmh-node-ring {
+  filter: sepia(0.75) saturate(0.65) brightness(0.78);
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.64),
+    0 0 0 3px rgba(248, 113, 113, 0.55);
+}
+.wmh-pin {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, serif;
+  font-size: 13px;
+  font-weight: 900;
+  border: 2px solid #fef08a;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+  color: #17141d;
+}
+.wmh-pin.S { background: linear-gradient(145deg, #fffbeb, #facc15); }
+.wmh-pin.A { background: linear-gradient(145deg, #f8fafc, #60a5fa); border-color: #dbeafe; }
+.wmh-pin.B,
+.wmh-pin.done { background: linear-gradient(145deg, #a7f3d0, #10b981); border-color: #ecfdf5; }
+.wmh-pin.lock {
+  background: linear-gradient(145deg, #334155, #0f172a);
+  border-color: rgba(203, 213, 225, 0.65);
+  color: #f1f5f9;
+  font-size: 13px;
+}
+
+.wmh-leader-sprite {
+  position: absolute;
+  top: -50px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(254, 240, 138, 0.52));
+  animation: wmhLeaderBob 1.7s ease-in-out infinite;
+}
+@keyframes wmhLeaderBob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -6px); }
+}
+
+.wmh-node-label {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, rgba(20, 30, 48, 0.94), rgba(11, 17, 30, 0.96));
+  border: 1px solid rgba(223, 195, 125, 0.65);
+  color: #fef8e8;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+.wmh-node.locked .wmh-node-label {
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.9);
+}
+.wmh-node-roman {
+  color: #fde047;
+  font-family: Georgia, serif;
+  font-size: 11px;
+}
+.wmh-node.locked .wmh-node-roman { color: #94a3b8; }
+
+/* Lock Warning Toast */
+.wmh-warn-banner {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(88, 28, 36, 0.96), rgba(38, 14, 22, 0.98));
+  border: 1px solid rgba(252, 165, 165, 0.72);
+  color: #fee2e2;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.wmh-warn-banner.visible { opacity: 1; }
+
+/* Top HUD Row */
+.wmh-top {
+  position: relative;
+  z-index: 10;
+  padding: 14px 18px 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.wmh-stage-card {
+  pointer-events: auto;
+  max-width: min(490px, 100%);
+  padding: 10px 15px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, rgba(24, 35, 56, 0.92), rgba(12, 18, 32, 0.95));
+  border: 1.5px solid rgba(229, 201, 132, 0.74);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 245, 212, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.wmh-stage-kicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #bae6fd;
+}
+.wmh-status-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.wmh-status-pill.done { background: rgba(16, 185, 129, 0.22); border: 1px solid rgba(52, 211, 153, 0.6); color: #a7f3d0; }
+.wmh-status-pill.open { background: rgba(234, 179, 8, 0.2); border: 1px solid rgba(250, 204, 21, 0.6); color: #fef08a; }
+.wmh-status-pill.locked { background: rgba(185, 28, 28, 0.28); border: 1px solid rgba(248, 113, 113, 0.6); color: #fecaca; }
+
+.wmh-stage-title {
+  margin: 4px 0 3px;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: #fae3a2;
+  line-height: 1.15;
+}
+.wmh-stage-meta {
+  font-size: 11.5px;
+  color: #d8e2f2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.wmh-stage-lock-hint {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fca5a5;
+}
+
+.wmh-company-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px 7px 14px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, rgba(24, 35, 56, 0.92), rgba(12, 18, 32, 0.95));
+  border: 1.5px solid rgba(229, 201, 132, 0.72);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.wmh-company-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  padding-right: 10px;
+  border-right: 1px solid rgba(223, 195, 125, 0.3);
+}
+.wmh-company-name strong {
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  color: #fae3a2;
+}
+.wmh-company-name span {
+  font-size: 10.5px;
+  color: #bae6fd;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.wmh-gold-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(180, 120, 20, 0.22);
+  border: 1px solid rgba(250, 204, 21, 0.52);
+  font-size: 12px;
+  font-weight: 800;
+  color: #fef08a;
+  font-variant-numeric: tabular-nums;
+}
+.wmh-help-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.65);
+  background: rgba(16, 24, 40, 0.92);
+  color: #faeed0;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: filter 0.12s, border-color 0.12s;
+}
+.wmh-help-btn:hover { filter: brightness(1.18); border-color: #fef08a; }
+
+/* Bottom Dock */
+.wmh-dock-wrap {
+  position: relative;
+  z-index: 10;
+  padding: 0 18px 16px;
+  pointer-events: none;
+}
+.wmh-dock {
+  pointer-events: auto;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(22, 33, 54, 0.93), rgba(11, 17, 30, 0.96));
+  border: 1.5px solid rgba(229, 201, 132, 0.78);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 245, 212, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.wmh-dock-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wmh-dock-btn {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(223, 195, 125, 0.52);
+  background: rgba(16, 24, 42, 0.9);
+  color: #faeed0;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: transform 0.12s, border-color 0.12s, filter 0.12s;
+}
+.wmh-dock-btn:hover {
+  border-color: #fef08a;
+  filter: brightness(1.14);
+  transform: translateY(-1px);
+}
+.wmh-dock-btn.attention {
+  border-color: rgba(52, 211, 153, 0.75);
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.25);
+}
+.wmh-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #17141d;
+  font-size: 10.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.wmh-badge.info {
+  background: #38bdf8;
+  color: #082f49;
+}
+.wmh-prep-btn {
+  height: 44px;
+  padding: 0 24px;
+  border-radius: 11px;
+  border: 1px solid #fef3c7;
+  background: linear-gradient(110deg, #fae094 0%, #e2a732 45%, #fff5c8 55%, #bd7d14 100%);
+  background-size: 220% 100%;
+  color: #17141d;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.42);
+  transition: filter 0.12s, transform 0.12s;
+}
+.wmh-prep-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.wmh-prep-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.75);
+  box-shadow: none;
+  background: rgba(51, 65, 85, 0.8);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+}
+
+.wmh-dock-btn:focus-visible,
+.wmh-prep-btn:focus-visible,
+.wmh-help-btn:focus-visible,
+.wmh-dlg-close:focus-visible,
+.wmh-dlg-btn:focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 2px;
+}
+
+/* Native <dialog> Modals inside World Map */
+dialog.wmh-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(680px, calc(100vw - 26px));
+  max-height: calc(100vh - 34px);
+  border-radius: 16px;
+  border: 1.5px solid rgba(229, 201, 132, 0.84);
+  background: linear-gradient(155deg, rgba(28, 41, 64, 0.98), rgba(13, 20, 35, 0.98));
+  color: #f8f5ec;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 245, 212, 0.2);
+  overflow: hidden;
+}
+dialog.wmh-dialog.narrow { width: min(470px, calc(100vw - 26px)); }
+dialog.wmh-dialog:modal { overscroll-behavior: contain; }
+dialog.wmh-dialog::backdrop {
+  background: rgba(6, 10, 20, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.wmh-dlg-body {
+  padding: 18px 20px;
+  max-height: calc(100vh - 38px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wmh-dlg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.28);
+}
+.wmh-dlg-title {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 20px;
+  color: #fae3a2;
+}
+.wmh-dlg-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  background: rgba(14, 21, 36, 0.9);
+  color: #f8f5ec;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wmh-dlg-close:hover { border-color: #fef08a; filter: brightness(1.18); }
+
+.wmh-sec-title {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #bae6fd;
+}
+.wmh-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+.wmh-inv-card {
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: rgba(11, 17, 30, 0.76);
+  border: 1px solid rgba(223, 195, 125, 0.28);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.wmh-inv-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(18, 28, 46, 0.92);
+  border: 1.5px solid var(--rarity-col, #cbd5e1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.wmh-inv-meta { flex: 1; min-width: 0; }
+.wmh-inv-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--rarity-col, #f8f5ec);
+  line-height: 1.2;
+}
+.wmh-inv-sub {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #9eb0c9;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.wmh-inv-stats {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+.wmh-owner-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+}
+.wmh-owner-tag.free {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #a7f3d0;
+}
+.wmh-empty {
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(11, 17, 30, 0.65);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+}
+.wmh-custom-row {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(11, 17, 30, 0.76);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wmh-custom-row strong { display: block; font-size: 13.5px; color: #fae3a2; }
+.wmh-custom-row span { display: block; font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+
+.wmh-dlg-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.65);
+  background: rgba(24, 34, 54, 0.94);
+  color: #faeed0;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.wmh-dlg-btn:hover { filter: brightness(1.14); border-color: #fef08a; }
+.wmh-dlg-btn.on {
+  background: linear-gradient(135deg, rgba(164, 114, 24, 0.95), rgba(102, 66, 14, 0.96));
+  border-color: #fde047;
+  color: #fffbeb;
+}
+.wmh-dlg-btn.primary {
+  background: linear-gradient(135deg, #d4a13d, #9d6d19);
+  border-color: #fef08a;
+  color: #17141d;
+  font-weight: 800;
+}
+.wmh-opt-list { display: flex; flex-direction: column; gap: 9px; }
+.wmh-opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(11, 17, 30, 0.72);
+  border: 1px solid rgba(223, 195, 125, 0.26);
+}
+.wmh-opt-row strong { display: block; font-size: 13px; color: #fef8e8; }
+.wmh-opt-row span { display: block; font-size: 11px; color: #9eb0c9; margin-top: 2px; }
+.wmh-dlg-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .wmh-node-ring { width: 64px; height: 64px; }
+  .wmh-leader-sprite { width: 46px; height: 46px; top: -40px; }
+  .wmh-dock { justify-content: center; }
+  .wmh-prep-btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wmh-leader-sprite { animation: none; }
+}
+`;
   var WorldMapUI = class {
     constructor(callbacks) {
-      __publicField(this, "root");
+      __publicField(this, "hub");
       __publicField(this, "cb");
       __publicField(this, "selectedIdx", 0);
+      __publicField(this, "visible", false);
+      __publicField(this, "lastStages", []);
+      __publicField(this, "lastEngine", null);
+      __publicField(this, "lastCustomFlags", []);
+      __publicField(this, "optionsState", {
+        muted: false,
+        musicMuted: false,
+        fastMode: false
+      });
+      __publicField(this, "warnTimer", null);
+      __publicField(this, "bagDialog", null);
+      __publicField(this, "customDialog", null);
+      __publicField(this, "optionsDialog", null);
       this.cb = callbacks;
-      this.root = document.getElementById("worldMapLayer");
+      this.ensureStyles();
+      const existing = document.getElementById(HUB_ID);
+      if (existing) existing.remove();
+      const hub = document.createElement("div");
+      hub.id = HUB_ID;
+      const legacyLayer = document.getElementById("worldMapLayer");
+      if (legacyLayer) {
+        legacyLayer.innerHTML = "";
+        legacyLayer.appendChild(hub);
+      } else {
+        hub.classList.add("hidden");
+        document.body.appendChild(hub);
+      }
+      this.hub = hub;
+    }
+    ensureStyles() {
+      if (document.getElementById(STYLE_ID3)) return;
+      const style = document.createElement("style");
+      style.id = STYLE_ID3;
+      style.textContent = WORLD_MAP_CSS;
+      document.head.appendChild(style);
+    }
+    hasHiddenAncestor() {
+      let cur = this.hub.parentElement;
+      while (cur && cur !== document.body) {
+        if (cur.classList.contains("hidden")) return true;
+        cur = cur.parentElement;
+      }
+      return false;
+    }
+    show() {
+      this.visible = true;
+      if (this.hub.parentElement !== document.body) {
+        document.body.appendChild(this.hub);
+      }
+      this.hub.classList.remove("hidden");
+      if (this.lastEngine && this.lastStages.length > 0) {
+        this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags);
+      }
+    }
+    hide() {
+      this.visible = false;
+      this.closeAllDialogs();
+      this.hub.classList.add("hidden");
+    }
+    isVisible() {
+      return this.visible && !this.hub.classList.contains("hidden") && !this.hasHiddenAncestor();
+    }
+    setOptionsState(opts) {
+      this.optionsState = { ...opts };
+      this.syncOptionsDialogButtons();
+    }
+    closeAllDialogs() {
+      if (this.bagDialog?.open) this.bagDialog.close();
+      if (this.customDialog?.open) this.customDialog.close();
+      if (this.optionsDialog?.open) this.optionsDialog.close();
+    }
+    enableLightDismiss(dlg) {
+      let pressedOutside = false;
+      const outside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener("pointerdown", (e) => {
+        pressedOutside = outside(e);
+      });
+      dlg.addEventListener("pointerup", (e) => {
+        if (pressedOutside && outside(e)) dlg.close();
+        pressedOutside = false;
+      });
+      dlg.addEventListener("close", () => {
+        dlg.returnValue = "";
+      });
+    }
+    showLockWarning(msg = "\u{1F512} Conclua a fase anterior para liberar") {
+      const banner = this.hub.querySelector(".wmh-warn-banner");
+      if (!banner) return;
+      banner.textContent = msg;
+      banner.classList.add("visible");
+      if (this.warnTimer !== null) window.clearTimeout(this.warnTimer);
+      this.warnTimer = window.setTimeout(() => {
+        banner.classList.remove("visible");
+      }, 2400);
     }
     render(stages, activeIdx, engine, customFlags) {
+      this.lastStages = stages;
+      this.lastEngine = engine;
+      this.lastCustomFlags = customFlags;
       this.selectedIdx = Math.max(0, Math.min(stages.length - 1, activeIdx));
       const save = engine.save;
       const activeStage = stages[this.selectedIdx];
       if (!activeStage) return;
-      const totalPts = Object.values(save.heroes).reduce((acc, h) => acc + h.skillPoints, 0);
-      const anyEvolve = ["h1", "h2", "h3"].some((hid) => engine.canEvolve(hid));
-      const nodes = stages.map((st, idx) => {
-        if (idx < NODE_POS.length && !customFlags[idx]) {
-          return {
-            idx,
-            st,
-            x: NODE_POS[idx].x,
-            y: NODE_POS[idx].y,
-            thumb: st.paintedBackdrop?.imageUrl || NODE_POS[idx].thumb,
-            region: NODE_POS[idx].region,
-            isCustom: false
-          };
-        }
-        const cIdx = Math.max(0, idx - NODE_POS.length);
+      const activeIsCustom = Boolean(customFlags[this.selectedIdx]);
+      const activeUnlocked = activeIsCustom || engine.isStageUnlocked(activeStage.id);
+      const activeDone = save.completedStages.includes(activeStage.id);
+      const activeRank = save.bestRanks?.[activeStage.id];
+      const activeEnemies = activeStage.spawns.filter((s) => s.team === "enemy").length;
+      const activeBoss = activeStage.spawns.find((s) => s.isBoss) ?? activeStage.spawns.find((s) => s.team === "enemy");
+      const heroIds = Object.keys(save.heroes);
+      const avgLevel = heroIds.length > 0 ? Math.round(
+        heroIds.reduce((sum, hid) => sum + (save.heroes[hid]?.level ?? 1), 0) / heroIds.length
+      ) : 1;
+      const leaderId = heroIds[0] ?? "h1";
+      const leaderClass = engine.getHeroClass(leaderId);
+      const pendingCount = heroIds.reduce((acc, hid) => {
+        const h = save.heroes[hid];
+        if (!h) return acc;
+        return acc + (h.statPoints ?? 0) + (h.skillPoints ?? 0) + (engine.canEvolve(hid) ? 1 : 0);
+      }, 0);
+      const officialNodes = stages.map((st, idx) => ({ st, idx, isCustom: Boolean(customFlags[idx]) })).filter((item) => !item.isCustom).slice(0, 3).map((item, posIdx) => {
+        const meta = OFFICIAL_COORDS_BY_ID[item.st.id] ?? OFFICIAL_COORDS_FALLBACK[posIdx];
+        const unlocked = engine.isStageUnlocked(item.st.id);
+        const done = save.completedStages.includes(item.st.id);
+        const rank = save.bestRanks?.[item.st.id];
         return {
-          idx,
-          st,
-          x: Math.min(84, 50 + (cIdx === 0 ? 0 : (cIdx % 2 === 1 ? -1 : 1) * Math.ceil(cIdx / 2) * 16)),
-          y: 64,
-          thumb: st.paintedBackdrop?.imageUrl || "./assets/bg/sky-breezy-juno.jpg",
-          region: "Fase Customizada",
-          isCustom: true
+          idx: item.idx,
+          st: item.st,
+          x: meta.x,
+          y: meta.y,
+          thumb: item.st.paintedBackdrop?.imageUrl || meta.thumb,
+          region: meta.region,
+          unlocked,
+          done,
+          rank
         };
       });
-      const routePts = nodes.filter((n) => !n.isCustom);
-      let pathSvg = "";
-      for (let i = 0; i < routePts.length - 1; i++) {
-        const a = routePts[i];
-        const b = routePts[i + 1];
+      const customStages = stages.map((st, idx) => ({ st, idx, isCustom: Boolean(customFlags[idx]) })).filter((item) => item.isCustom);
+      let routeSvg = "";
+      for (let i = 0; i < officialNodes.length - 1; i++) {
+        const a = officialNodes[i];
+        const b = officialNodes[i + 1];
         const mx = (a.x + b.x) / 2;
-        const my = Math.min(a.y, b.y) - 10;
-        const done = save.completedStages.includes(a.st.id);
-        pathSvg += `
-        <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}"
-              class="wm-route-bg" />
-        <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}"
-              class="wm-route-dash ${done ? "done" : ""}" />
+        const my = Math.min(a.y, b.y) - 9;
+        const lit = a.done && b.unlocked;
+        routeSvg += `
+        <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}" class="wmh-route-shadow" />
+        <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}" class="wmh-route-line ${lit ? "lit" : "locked"}" />
       `;
       }
-      const activeNode = nodes[this.selectedIdx];
-      const bossSpawn = activeStage.spawns.find((s) => s.isBoss) ?? activeStage.spawns.find((s) => s.team === "enemy");
-      const enemyCount = activeStage.spawns.filter((s) => s.team === "enemy").length;
-      const isDone = save.completedStages.includes(activeStage.id);
-      const bestRank = save.bestRanks?.[activeStage.id];
-      const rosterHtml = ["h1", "h2", "h3"].map((hid) => {
-        const cls = engine.getHeroClass(hid);
-        const prog = save.heroes[hid];
-        const canEv = engine.canEvolve(hid);
+      const activeCoordMeta = OFFICIAL_COORDS_BY_ID[activeStage.id] ?? OFFICIAL_COORDS_FALLBACK[Math.min(2, Math.max(0, this.selectedIdx))];
+      const activeChapterText = activeIsCustom ? "Fase Customizada" : `Cap\xEDtulo ${activeStage.number} \u2022 ${activeCoordMeta?.region ?? "Arquip\xE9lago"}`;
+      const statusBadge = !activeUnlocked ? '<span class="wmh-status-pill locked">\u{1F512} Bloqueada</span>' : activeDone ? `<span class="wmh-status-pill done">\u2713 Conclu\xEDda${activeRank ? ` \u2022 Rank ${esc(activeRank)}` : ""}</span>` : '<span class="wmh-status-pill open">\u2726 Liberada</span>';
+      const wasBagOpen = Boolean(this.bagDialog?.open);
+      const wasCustomOpen = Boolean(this.customDialog?.open);
+      const wasOptionsOpen = Boolean(this.optionsDialog?.open);
+      this.hub.innerHTML = `
+      <div class="wmh-bg" aria-hidden="true"></div>
+      <div class="wmh-vignette" aria-hidden="true"></div>
+
+      <svg class="wmh-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        ${routeSvg}
+      </svg>
+
+      <div class="wmh-warn-banner" role="status" aria-live="polite"></div>
+
+      <div class="wmh-top">
+        <section class="wmh-stage-card" aria-label="Fase selecionada">
+          <div class="wmh-stage-kicker">
+            <span>${esc(activeChapterText)}</span>
+            ${statusBadge}
+          </div>
+          <h2 class="wmh-stage-title">${esc(activeStage.name)}</h2>
+          <div class="wmh-stage-meta">
+            <span>M\xE1x. ${activeStage.maxDeploy ?? 3} Her\xF3is</span>
+            <span>\u2022 ${activeEnemies} Inimigos</span>
+            <span>\u2022 Limite ${activeStage.turnLimit} turnos</span>
+            ${activeBoss ? `<span>\u2022 Alvo: <strong>${esc(activeBoss.name)}</strong> (Nvl ${activeBoss.lvl})</span>` : ""}
+          </div>
+          ${!activeUnlocked ? '<div class="wmh-stage-lock-hint">\u{1F512} Conclua a fase anterior para liberar</div>' : ""}
+        </section>
+
+        <div class="wmh-company-bar">
+          <div class="wmh-company-name">
+            <strong>UNI\xC3O DE JUNO</strong>
+            <span>N\xEDvel M\xE9dio ${avgLevel} \u2022 ${heroIds.length} Her\xF3is</span>
+          </div>
+          <div class="wmh-gold-pill" title="Ouro acumulado">
+            <span>\u{1F4B0}</span>
+            <span>${save.gold}</span>
+          </div>
+          <button id="wmHelpBtn" type="button" class="wmh-help-btn" title="Guia T\xE1tico &amp; Atalhos (?)" aria-label="Guia T\xE1tico">?</button>
+        </div>
+      </div>
+
+      <div class="wmh-nodes">
+        ${officialNodes.map((n, posIdx) => {
+        const isSelected = n.idx === this.selectedIdx;
+        const pinHtml = !n.unlocked ? '<span class="wmh-pin lock" aria-hidden="true">\u{1F512}</span>' : n.rank ? `<span class="wmh-pin ${esc(n.rank)}" title="Melhor Rank: ${esc(n.rank)}">${esc(n.rank)}</span>` : n.done ? '<span class="wmh-pin done" title="Conclu\xEDda">\u2713</span>' : "";
+        const leaderHtml = isSelected ? `<img class="wmh-leader-sprite" src="${esc(SPRITE_URLS[leaderClass.sprite])}" alt="${esc(leaderClass.name)}" />` : "";
+        const tip = n.unlocked ? `${n.st.name} (${n.region})` : "Conclua a fase anterior para liberar";
         return `
-          <div class="wm-hero-chip ${canEv ? "evo-ready" : ""}" title="${cls.name} \u2022 Nvl ${prog?.level ?? 1}">
-            <img src="${PORTRAIT_URLS[cls.portrait]}" alt="${cls.name}" />
-            <div class="wm-hero-meta">
-              <strong style="color:${cls.accent}">${cls.shortName}</strong>
-              <span>Nvl ${prog?.level ?? 1}${canEv ? " \u2022 \u2605!" : ""}</span>
+              <button
+                type="button"
+                class="wmh-node ${isSelected ? "active" : ""} ${n.done ? "done" : ""} ${n.unlocked ? "" : "locked"}"
+                style="left:${n.x}%;top:${n.y}%"
+                data-stage-idx="${n.idx}"
+                data-unlocked="${n.unlocked ? "1" : "0"}"
+                title="${esc(tip)}"
+                aria-label="${esc(n.st.name)}${n.unlocked ? "" : " \u2014 Bloqueada: conclua a fase anterior para liberar"}"
+              >
+                <div class="wmh-node-ring">
+                  <img src="${esc(n.thumb)}" alt="${esc(n.st.name)}" />
+                  ${pinHtml}
+                  ${leaderHtml}
+                </div>
+                <div class="wmh-node-label">
+                  <span class="wmh-node-roman">${"I".repeat(posIdx + 1)}</span>
+                  <span>${esc(n.st.name)}</span>
+                </div>
+              </button>
+            `;
+      }).join("")}
+      </div>
+
+      <div class="wmh-dock-wrap">
+        <nav class="wmh-dock" aria-label="A\xE7\xF5es do Mapa">
+          <div class="wmh-dock-left">
+            <button id="wmSquadBtn" type="button" class="wmh-dock-btn ${pendingCount > 0 ? "attention" : ""}">
+              <span>\u2694</span>
+              <span>Equipe</span>
+              ${pendingCount > 0 ? `<span class="wmh-badge">${pendingCount}</span>` : ""}
+            </button>
+            <button id="wmBagBtn" type="button" class="wmh-dock-btn">
+              <span>\u{1F392}</span>
+              <span>Ba\xFA / Itens</span>
+            </button>
+            <button id="wmCustomBtn" type="button" class="wmh-dock-btn">
+              <span>\u{1F5FA}</span>
+              <span>Fases Custom</span>
+              ${customStages.length > 0 ? `<span class="wmh-badge info">${customStages.length}</span>` : ""}
+            </button>
+            <button id="wmOptionsBtn" type="button" class="wmh-dock-btn">
+              <span>\u2699</span>
+              <span>Op\xE7\xF5es</span>
+            </button>
+            <button id="wmTitleBtn" type="button" class="wmh-dock-btn">
+              <span>\u2190</span>
+              <span>Capa</span>
+            </button>
+          </div>
+
+          <button
+            id="wmPrepBattleBtn"
+            type="button"
+            class="wmh-prep-btn"
+            ${activeUnlocked ? "" : 'disabled title="Conclua a fase anterior para liberar"'}
+          >
+            \u25B6 PREPARAR BATALHA
+          </button>
+        </nav>
+      </div>
+    `;
+      this.bagDialog = this.buildBagDialog(engine);
+      this.customDialog = this.buildCustomDialog(customStages);
+      this.optionsDialog = this.buildOptionsDialog();
+      this.hub.append(this.bagDialog, this.customDialog, this.optionsDialog);
+      this.hub.querySelectorAll(".wmh-node").forEach((btn) => {
+        const idx = Number(btn.dataset.stageIdx);
+        const unlocked = btn.dataset.unlocked === "1";
+        btn.addEventListener("mouseenter", () => {
+          if (!unlocked) {
+            this.showLockWarning("\u{1F512} Conclua a fase anterior para liberar");
+          }
+        });
+        btn.addEventListener("click", () => {
+          if (!Number.isFinite(idx)) return;
+          if (!unlocked) {
+            this.showLockWarning("\u{1F512} Conclua a fase anterior para liberar");
+          }
+          this.cb.onSelectStage(idx);
+        });
+        btn.addEventListener("dblclick", () => {
+          if (!Number.isFinite(idx)) return;
+          if (!unlocked) {
+            this.showLockWarning("\u{1F512} Conclua a fase anterior para liberar");
+            return;
+          }
+          this.cb.onStartStage(idx);
+        });
+      });
+      this.hub.querySelector("#wmHelpBtn")?.addEventListener("click", () => {
+        this.cb.onOpenGuide?.();
+      });
+      this.hub.querySelector("#wmSquadBtn")?.addEventListener("click", () => {
+        if (this.cb.onOpenSquad) this.cb.onOpenSquad();
+        else this.cb.onOpenClasses?.();
+      });
+      this.hub.querySelector("#wmBagBtn")?.addEventListener("click", () => {
+        if (this.bagDialog && !this.bagDialog.open) this.bagDialog.showModal();
+      });
+      this.hub.querySelector("#wmCustomBtn")?.addEventListener("click", () => {
+        if (this.customDialog && !this.customDialog.open) this.customDialog.showModal();
+      });
+      this.hub.querySelector("#wmOptionsBtn")?.addEventListener("click", () => {
+        this.syncOptionsDialogButtons();
+        if (this.optionsDialog && !this.optionsDialog.open) this.optionsDialog.showModal();
+      });
+      this.hub.querySelector("#wmTitleBtn")?.addEventListener("click", () => {
+        this.cb.onOpenTitle?.();
+      });
+      this.hub.querySelector("#wmPrepBattleBtn")?.addEventListener("click", () => {
+        if (!activeUnlocked) {
+          this.showLockWarning("\u{1F512} Conclua a fase anterior para liberar");
+          return;
+        }
+        this.cb.onStartStage(this.selectedIdx);
+      });
+      if (wasBagOpen && this.bagDialog) this.bagDialog.showModal();
+      if (wasCustomOpen && this.customDialog) this.customDialog.showModal();
+      if (wasOptionsOpen && this.optionsDialog) {
+        this.syncOptionsDialogButtons();
+        this.optionsDialog.showModal();
+      }
+    }
+    buildBagDialog(engine) {
+      const save = engine.save;
+      const dlg = document.createElement("dialog");
+      dlg.className = "wmh-dialog";
+      dlg.setAttribute("aria-labelledby", "wmhBagTitle");
+      const equipCardsHtml = save.ownedEquipment.length === 0 ? '<div class="wmh-empty">Nenhum equipamento no ba\xFA.</div>' : `<div class="wmh-inv-grid">${save.ownedEquipment.map((owned) => {
+        const def = EQUIPMENT[owned.defId];
+        if (!def) return "";
+        const rarity = owned.rarity;
+        const col = EQUIP_RARITY_COLOR[rarity] ?? "#cbd5e1";
+        const rLabel = EQUIP_RARITY_LABEL[rarity] ?? "Comum";
+        const owner = findEquipmentOwner(save, owned.instanceId);
+        const ownerName = owner ? engine.getHeroClass(owner.heroId).shortName : null;
+        const ownerBadge = ownerName ? `<span class="wmh-owner-tag">Com: ${esc(ownerName)}</span>` : '<span class="wmh-owner-tag free">No Ba\xFA</span>';
+        const stats = formatStatBonuses(resolveEquipmentStats(def.id, rarity));
+        return `
+                <div class="wmh-inv-card" style="--rarity-col:${col}">
+                  <div class="wmh-inv-ico">${esc(def.icon)}</div>
+                  <div class="wmh-inv-meta">
+                    <div class="wmh-inv-name">${esc(def.name)}</div>
+                    <div class="wmh-inv-sub">
+                      <span>${esc(rLabel)} \u2022 ${esc(SLOT_LABEL[def.kind] ?? def.slot)}</span>
+                      ${ownerBadge}
+                    </div>
+                    <div class="wmh-inv-stats">${esc(stats.join(" \u2022 ") || def.desc)}</div>
+                  </div>
+                </div>
+              `;
+      }).join("")}</div>`;
+      const validCards = Object.entries(save.ownedCards ?? {}).filter(
+        ([cid, qty]) => qty > 0 && Boolean(CARDS[cid])
+      );
+      const cardsHtml = validCards.length === 0 ? '<div class="wmh-empty">Nenhuma carta de monstro encontrada ainda.</div>' : `<div class="wmh-inv-grid">${validCards.map(([cid, qty]) => {
+        const card = CARDS[cid];
+        const col = EQUIP_RARITY_COLOR[card.rarity] ?? card.accent;
+        const used = getCardEquippedCount(save, cid);
+        const stats = formatStatBonuses(card.effects);
+        return `
+                <div class="wmh-inv-card" style="--rarity-col:${col}">
+                  <div class="wmh-inv-ico">${esc(card.icon)}</div>
+                  <div class="wmh-inv-meta">
+                    <div class="wmh-inv-name">${esc(card.name)} <span style="color:#fef08a">\xD7${qty}</span></div>
+                    <div class="wmh-inv-sub">
+                      <span>${esc(EQUIP_RARITY_LABEL[card.rarity])} \u2022 ${esc(card.subtitle)}</span>
+                      <span class="wmh-owner-tag ${used === 0 ? "free" : ""}">Em uso: ${used}/${qty}</span>
+                    </div>
+                    <div class="wmh-inv-stats">${esc(stats.join(" \u2022 ") || card.desc)}</div>
+                  </div>
+                </div>
+              `;
+      }).join("")}</div>`;
+      dlg.innerHTML = `
+      <div class="wmh-dlg-body">
+        <div class="wmh-dlg-head">
+          <h1 id="wmhBagTitle" class="wmh-dlg-title">\u{1F392} Ba\xFA &amp; Cartas da Companhia</h1>
+          <button type="button" class="wmh-dlg-close" aria-label="Fechar ba\xFA">\xD7</button>
+        </div>
+
+        <div>
+          <h2 class="wmh-sec-title">Equipamentos (${save.ownedEquipment.length})</h2>
+          ${equipCardsHtml}
+        </div>
+
+        <div>
+          <h2 class="wmh-sec-title">Cartas T\xE1ticas (${validCards.reduce((a, [, q]) => a + q, 0)} unid.)</h2>
+          ${cardsHtml}
+        </div>
+
+        <div class="wmh-dlg-foot">
+          <span style="font-size:11.5px;color:#fde68a;font-weight:700">\u{1F4B0} Ouro: ${save.gold}</span>
+          <button type="button" class="wmh-dlg-btn primary" data-close>Fechar</button>
+        </div>
+      </div>
+    `;
+      dlg.querySelector(".wmh-dlg-close")?.addEventListener("click", () => dlg.close());
+      dlg.querySelector("[data-close]")?.addEventListener("click", () => dlg.close());
+      this.enableLightDismiss(dlg);
+      return dlg;
+    }
+    buildCustomDialog(customStages) {
+      const dlg = document.createElement("dialog");
+      dlg.className = "wmh-dialog narrow";
+      dlg.setAttribute("aria-labelledby", "wmhCustomTitle");
+      const listHtml = customStages.length === 0 ? `<div class="wmh-empty">
+             Nenhuma fase customizada encontrada.<br/>
+             Crie arenas no Editor de Fases ou importe um JSON na Capa!
+           </div>` : `<div style="display:flex;flex-direction:column;gap:8px">${customStages.map(({ st, idx }) => {
+        const enemies = st.spawns.filter((s) => s.team === "enemy").length;
+        return `
+                <div class="wmh-custom-row">
+                  <div>
+                    <strong>${esc(st.name)}</strong>
+                    <span>${esc(st.subtitle)} \u2022 ${st.gridSize}\xD7${st.gridSize} \u2022 ${enemies} inimigos</span>
+                  </div>
+                  <button type="button" class="wmh-dlg-btn primary" data-play-custom="${idx}">\u25B6 Jogar</button>
+                </div>
+              `;
+      }).join("")}</div>`;
+      dlg.innerHTML = `
+      <div class="wmh-dlg-body">
+        <div class="wmh-dlg-head">
+          <h1 id="wmhCustomTitle" class="wmh-dlg-title">\u{1F5FA} Fases Customizadas</h1>
+          <button type="button" class="wmh-dlg-close" aria-label="Fechar fases custom">\xD7</button>
+        </div>
+
+        ${listHtml}
+
+        <div class="wmh-dlg-foot">
+          <a href="./editor.html" class="wmh-dlg-btn">\u{1F5FA} Abrir Editor de Fases</a>
+          <button type="button" class="wmh-dlg-btn primary" data-close>Fechar</button>
+        </div>
+      </div>
+    `;
+      dlg.querySelector(".wmh-dlg-close")?.addEventListener("click", () => dlg.close());
+      dlg.querySelector("[data-close]")?.addEventListener("click", () => dlg.close());
+      dlg.querySelectorAll("[data-play-custom]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.playCustom);
+          dlg.close();
+          if (Number.isFinite(idx)) {
+            this.cb.onStartStage(idx);
+          }
+        });
+      });
+      this.enableLightDismiss(dlg);
+      return dlg;
+    }
+    buildOptionsDialog() {
+      const dlg = document.createElement("dialog");
+      dlg.className = "wmh-dialog narrow";
+      dlg.setAttribute("aria-labelledby", "wmhOptTitle");
+      dlg.innerHTML = `
+      <div class="wmh-dlg-body">
+        <div class="wmh-dlg-head">
+          <h1 id="wmhOptTitle" class="wmh-dlg-title">\u2699 Op\xE7\xF5es</h1>
+          <button type="button" class="wmh-dlg-close" aria-label="Fechar op\xE7\xF5es">\xD7</button>
+        </div>
+
+        <div class="wmh-opt-list">
+          <div class="wmh-opt-row">
+            <div><strong>\u266B M\xFAsica Ambiente</strong><span>Trilha atmosf\xE9rica sintetizada</span></div>
+            <button id="wmhOptMusic" type="button" class="wmh-dlg-btn"></button>
+          </div>
+          <div class="wmh-opt-row">
+            <div><strong>\u{1F50A} Efeitos Sonoros (SFX)</strong><span>Feedback t\xE1tico e impactos</span></div>
+            <button id="wmhOptSfx" type="button" class="wmh-dlg-btn"></button>
+          </div>
+          <div class="wmh-opt-row">
+            <div><strong>\u26A1 Velocidade de Batalha</strong><span>Ritmo de IA e anima\xE7\xF5es</span></div>
+            <button id="wmhOptSpeed" type="button" class="wmh-dlg-btn"></button>
+          </div>
+          <div class="wmh-opt-row">
+            <div><strong>? Guia T\xE1tico &amp; Atalhos</strong><span>Regras e teclas de combate</span></div>
+            <button id="wmhOptGuide" type="button" class="wmh-dlg-btn">Abrir Guia</button>
+          </div>
+        </div>
+
+        <div class="wmh-dlg-foot" style="justify-content:flex-end">
+          <button type="button" class="wmh-dlg-btn primary" data-close>Fechar</button>
+        </div>
+      </div>
+    `;
+      dlg.querySelector(".wmh-dlg-close")?.addEventListener("click", () => dlg.close());
+      dlg.querySelector("[data-close]")?.addEventListener("click", () => dlg.close());
+      dlg.querySelector("#wmhOptMusic")?.addEventListener("click", () => {
+        this.optionsState.musicMuted = !this.optionsState.musicMuted;
+        this.syncOptionsDialogButtons();
+        this.cb.onToggleMusic?.();
+      });
+      dlg.querySelector("#wmhOptSfx")?.addEventListener("click", () => {
+        this.optionsState.muted = !this.optionsState.muted;
+        this.syncOptionsDialogButtons();
+        this.cb.onToggleMute?.();
+      });
+      dlg.querySelector("#wmhOptSpeed")?.addEventListener("click", () => {
+        this.optionsState.fastMode = !this.optionsState.fastMode;
+        this.syncOptionsDialogButtons();
+        this.cb.onToggleSpeed?.();
+      });
+      dlg.querySelector("#wmhOptGuide")?.addEventListener("click", () => {
+        dlg.close();
+        this.cb.onOpenGuide?.();
+      });
+      this.enableLightDismiss(dlg);
+      return dlg;
+    }
+    syncOptionsDialogButtons() {
+      if (!this.optionsDialog) return;
+      const mBtn = this.optionsDialog.querySelector("#wmhOptMusic");
+      const sBtn = this.optionsDialog.querySelector("#wmhOptSfx");
+      const spBtn = this.optionsDialog.querySelector("#wmhOptSpeed");
+      if (mBtn) {
+        const on = !this.optionsState.musicMuted;
+        mBtn.textContent = on ? "\u266B Ligada" : "\u{1F507} Desligada";
+        mBtn.classList.toggle("on", on);
+        mBtn.setAttribute("aria-pressed", String(on));
+      }
+      if (sBtn) {
+        const on = !this.optionsState.muted;
+        sBtn.textContent = on ? "\u{1F50A} Ligado" : "\u{1F507} Mudo";
+        sBtn.classList.toggle("on", on);
+        sBtn.setAttribute("aria-pressed", String(on));
+      }
+      if (spBtn) {
+        const fast = this.optionsState.fastMode;
+        spBtn.textContent = fast ? "2\xD7 R\xE1pido" : "1\xD7 Normal";
+        spBtn.classList.toggle("on", fast);
+        spBtn.setAttribute("aria-pressed", String(fast));
+      }
+    }
+  };
+
+  // src/ui/squadScreen.ts
+  var STYLE_ID4 = "juno-squad-css";
+  var OVERLAY_ID2 = "squadScreenOverlay";
+  var FILTER_TABS = [
+    { id: "all", label: "Todos" },
+    { id: "vanguard", label: "Vanguarda" },
+    { id: "ranged", label: "Atirador" },
+    { id: "support", label: "Suporte" }
+  ];
+  var AI_ROLES = [
+    { id: "guardian", label: "\u{1F6E1} Guardi\xE3o" },
+    { id: "tactical", label: "\u{1F3AF} T\xE1tico" },
+    { id: "aggressive", label: "\u2694 Agressivo" },
+    { id: "support", label: "\u271A Suporte" }
+  ];
+  var SLOT_META = [
+    { slot: "mainHand", short: "M1", label: "M\xE3o 1" },
+    { slot: "offHand", short: "M2", label: "M\xE3o 2" },
+    { slot: "armor", short: "ARM", label: "Armadura" }
+  ];
+  function esc2(value) {
+    return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function classifyHeroCategory(classId, derived) {
+    if (classId === "swordsman" || classId === "knight" || classId === "templar" || classId === "monk") {
+      return "vanguard";
+    }
+    if (classId === "archer_novice" || classId === "hunter" || classId === "druid") {
+      return "ranged";
+    }
+    if (classId === "acolyte" || classId === "priestess") {
+      return "support";
+    }
+    if (derived.rangedAtk >= derived.atk && derived.rangedAtk >= derived.matk) return "ranged";
+    if (derived.matk > derived.atk) return "support";
+    return "vanguard";
+  }
+  function getPrimaryOffense(classId, derived) {
+    if (classId === "archer_novice" || classId === "hunter") {
+      return { label: "DIST", value: derived.rangedAtk };
+    }
+    if (classId === "acolyte" || classId === "priestess" || classId === "druid") {
+      return { label: "MATK", value: derived.matk };
+    }
+    return { label: "ATK", value: derived.atk };
+  }
+  var SQUAD_CSS = `
+/* \u2500\u2500 Cr\xF4nicas de Juno: Squad Screen \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+#${OVERLAY_ID2} {
+  position: fixed;
+  inset: 0;
+  z-index: 54;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px 20px;
+  color: #f8f5ec;
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(56, 102, 162, 0.22), transparent 55%),
+    linear-gradient(165deg, rgba(16, 24, 40, 0.96), rgba(9, 14, 24, 0.98));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  overflow: hidden;
+}
+#${OVERLAY_ID2}.hidden {
+  display: none !important;
+}
+.jsq-shell {
+  max-width: 1240px;
+  width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+/* Header */
+.jsq-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(28, 41, 64, 0.94), rgba(14, 21, 36, 0.96));
+  border: 1.5px solid rgba(229, 201, 132, 0.78);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 245, 212, 0.16);
+}
+.jsq-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.jsq-back-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(223, 195, 125, 0.65);
+  background: rgba(16, 24, 40, 0.92);
+  color: #faeed0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: filter 0.12s, border-color 0.12s, transform 0.12s;
+}
+.jsq-back-btn:hover {
+  border-color: #fef08a;
+  filter: brightness(1.14);
+  transform: translateX(-2px);
+}
+.jsq-title-wrap h1 {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 21px;
+  color: #fae3a2;
+  line-height: 1.15;
+}
+.jsq-title-wrap span {
+  display: block;
+  font-size: 11px;
+  color: #bae6fd;
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.jsq-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.jsq-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.jsq-filter-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.38);
+  background: rgba(13, 20, 34, 0.85);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+.jsq-filter-btn:hover {
+  border-color: #fde68a;
+  color: #fffbeb;
+}
+.jsq-filter-btn.active {
+  background: linear-gradient(135deg, rgba(196, 134, 24, 0.92), rgba(124, 74, 16, 0.95));
+  border-color: #fef08a;
+  color: #fffbeb;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.32);
+}
+.jsq-gold-pill {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: rgba(180, 120, 20, 0.22);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fef08a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scrollable Grid Area */
+.jsq-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 4px 10px;
+}
+.jsq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(335px, 1fr));
+  gap: 14px;
+}
+.jsq-empty {
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: 14px;
+  background: rgba(14, 22, 38, 0.72);
+  border: 1px dashed rgba(223, 195, 125, 0.35);
+  color: #9eb0c9;
+  font-size: 13.5px;
+}
+
+/* Hero Card */
+.jsq-card {
+  border-radius: 15px;
+  background: linear-gradient(155deg, rgba(28, 41, 64, 0.92), rgba(14, 21, 36, 0.96));
+  border: 1.5px solid rgba(223, 195, 125, 0.55);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 245, 212, 0.14);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s, box-shadow 0.16s;
+}
+.jsq-card:hover {
+  transform: translateY(-2px);
+  border-color: #fae3a2;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.62), 0 0 22px rgba(250, 204, 21, 0.16);
+}
+.jsq-card.evo-ready {
+  border-color: rgba(52, 211, 153, 0.8);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), 0 0 18px rgba(52, 211, 153, 0.22);
+}
+
+.jsq-card-main {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 13px 14px 11px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.jsq-card-main:focus-visible,
+.jsq-back-btn:focus-visible,
+.jsq-filter-btn:focus-visible,
+.jsq-ai-select:focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 2px;
+}
+
+.jsq-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.jsq-visuals {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+.jsq-portrait {
+  width: 68px;
+  height: 68px;
+  border-radius: 11px;
+  object-fit: cover;
+  border: 1.5px solid var(--cls-accent, #dfc37d);
+  background: #141e30;
+  display: block;
+}
+.jsq-sprite {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.85));
+  pointer-events: none;
+}
+
+.jsq-identity {
+  flex: 1;
+  min-width: 0;
+}
+.jsq-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.jsq-name {
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #fae3a2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jsq-tier-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(12, 18, 32, 0.9);
+  border: 1px solid rgba(223, 195, 125, 0.48);
+  color: #fde68a;
+  white-space: nowrap;
+}
+.jsq-role {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--cls-accent, #bae6fd);
+}
+.jsq-xp-row {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  color: #dce6f5;
+  font-variant-numeric: tabular-nums;
+}
+.jsq-xp-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(10, 15, 26, 0.92);
+  border: 1px solid rgba(223, 195, 125, 0.34);
+  overflow: hidden;
+}
+.jsq-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b45309, #facc15);
+}
+
+/* Pending Badges */
+.jsq-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.jsq-pending {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.25px;
+}
+.jsq-pending.stat {
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+.jsq-pending.skill {
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.62);
+  color: #fef08a;
+}
+.jsq-pending.evo {
+  background: rgba(16, 185, 129, 0.24);
+  border: 1px solid rgba(52, 211, 153, 0.72);
+  color: #a7f3d0;
+}
+
+/* Derived Stats Grid */
+.jsq-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.jsq-stat-box {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(11, 17, 30, 0.72);
+  border: 1px solid rgba(223, 195, 125, 0.2);
+  text-align: center;
+}
+.jsq-stat-lbl {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #9eb0c9;
+}
+.jsq-stat-val {
+  margin-top: 2px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fff8e7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Loadout Mini-Indicators */
+.jsq-loadout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(10, 15, 26, 0.64);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.jsq-slots-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.jsq-eq-slot {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: rgba(18, 28, 46, 0.9);
+  border: 1.5px solid var(--slot-col, rgba(148, 163, 184, 0.3));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #e2e8f0;
+}
+.jsq-eq-slot.empty {
+  opacity: 0.45;
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.jsq-card-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+}
+.jsq-card-pip {
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  border: 1.5px solid var(--pip-col, rgba(148, 163, 184, 0.45));
+  background: rgba(12, 18, 32, 0.92);
+}
+.jsq-card-pip.on {
+  background: var(--pip-col, #facc15);
+  box-shadow: 0 0 8px var(--pip-col, rgba(250, 204, 21, 0.6));
+}
+.jsq-skills-chip {
+  font-size: 11px;
+  font-weight: 700;
+  color: #dce6f5;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(24, 34, 54, 0.88);
+  border: 1px solid rgba(223, 195, 125, 0.3);
+}
+
+/* Card Footer Bar (AI Role + Open CTA hint) */
+.jsq-card-footer {
+  padding: 8px 14px;
+  background: rgba(10, 15, 26, 0.78);
+  border-top: 1px solid rgba(223, 195, 125, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.jsq-ai-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9eb0c9;
+}
+.jsq-ai-select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(223, 195, 125, 0.48);
+  background: rgba(20, 30, 48, 0.95);
+  color: #faeed0;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.jsq-ai-select:hover { border-color: #fef08a; }
+.jsq-open-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  #${OVERLAY_ID2} { padding: 12px; }
+  .jsq-grid { grid-template-columns: 1fr; }
+}
+`;
+  var SquadScreenUI = class {
+    constructor(cb) {
+      __publicField(this, "cb");
+      __publicField(this, "overlay");
+      __publicField(this, "visible", false);
+      __publicField(this, "filter", "all");
+      __publicField(this, "engineRef", null);
+      __publicField(this, "keyBound", false);
+      __publicField(this, "onWindowKeyDown", (e) => {
+        if (!this.visible) return;
+        if (document.querySelector(".jc-help-backdrop, dialog[open]")) return;
+        const sheet = document.getElementById("junoCharacterSheetOverlay");
+        if (sheet && !sheet.classList.contains("hidden")) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          this.cb.onBackToMap();
+        }
+      });
+      this.cb = cb;
+      this.ensureStyles();
+      this.overlay = this.createOverlay();
+      document.body.appendChild(this.overlay);
+    }
+    ensureStyles() {
+      if (document.getElementById(STYLE_ID4)) return;
+      const style = document.createElement("style");
+      style.id = STYLE_ID4;
+      style.textContent = SQUAD_CSS;
+      document.head.appendChild(style);
+    }
+    createOverlay() {
+      const existing = document.getElementById(OVERLAY_ID2);
+      if (existing) existing.remove();
+      const el2 = document.createElement("div");
+      el2.id = OVERLAY_ID2;
+      el2.className = "hidden";
+      return el2;
+    }
+    bindKeys(bind) {
+      if (bind && !this.keyBound) {
+        window.addEventListener("keydown", this.onWindowKeyDown, true);
+        this.keyBound = true;
+      } else if (!bind && this.keyBound) {
+        window.removeEventListener("keydown", this.onWindowKeyDown, true);
+        this.keyBound = false;
+      }
+    }
+    show(engine) {
+      this.engineRef = engine;
+      this.visible = true;
+      this.overlay.classList.remove("hidden");
+      this.bindKeys(true);
+      this.render(engine);
+    }
+    hide() {
+      this.visible = false;
+      this.overlay.classList.add("hidden");
+      this.bindKeys(false);
+    }
+    isVisible() {
+      return this.visible;
+    }
+    render(engine) {
+      const save = engine.save;
+      const heroIds = Object.keys(save.heroes);
+      const heroEntries = heroIds.map((hid) => {
+        const prog = save.heroes[hid];
+        const cls = engine.getHeroClass(hid);
+        const spawn = engine.state.stage.spawns.find((s) => s.id === hid);
+        const derived = computeHeroDerivedStats(hid, prog, spawn, save.ownedEquipment);
+        const category = classifyHeroCategory(cls.id, derived);
+        return { hid, prog, cls, derived, category };
+      });
+      const counts = {
+        all: heroEntries.length,
+        vanguard: heroEntries.filter((h) => h.category === "vanguard").length,
+        ranged: heroEntries.filter((h) => h.category === "ranged").length,
+        support: heroEntries.filter((h) => h.category === "support").length
+      };
+      const filtered = this.filter === "all" ? heroEntries : heroEntries.filter((h) => h.category === this.filter);
+      const cardsHtml = filtered.length === 0 ? '<div class="jsq-empty">Nenhum personagem corresponde a este filtro no momento.</div>' : `<div class="jsq-grid">${filtered.map(({ hid, prog, cls, derived }) => {
+        const needXp = xpForNextLevel(prog.level);
+        const xpPct = Math.min(100, Math.round(prog.xp / needXp * 100));
+        const canEvolve = engine.canEvolve(hid);
+        const offense = getPrimaryOffense(cls.id, derived);
+        const curRole = prog.aiRole ?? DEFAULT_HERO_AI_ROLES[hid] ?? "tactical";
+        const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, save.ownedEquipment);
+        const mainIs2h = mainRef?.def.kind === "weapon2h";
+        const slotsHtml = SLOT_META.map(({ slot, short, label }) => {
+          const ref = resolveOwnedEquipmentRef(prog.equipped?.[slot], save.ownedEquipment);
+          if (ref) {
+            const rarity = ref.rarity;
+            const col = EQUIP_RARITY_COLOR[rarity] ?? "#cbd5e1";
+            const rLbl = EQUIP_RARITY_LABEL[rarity] ?? "Comum";
+            return `<span class="jsq-eq-slot" style="--slot-col:${col}" title="${esc2(`${label}: ${ref.def.name} (${rLbl})`)}">${esc2(ref.def.icon)}</span>`;
+          }
+          const blocked2h = slot === "offHand" && mainIs2h;
+          return `<span class="jsq-eq-slot empty" title="${esc2(blocked2h ? `${label}: Ocupada por arma de 2 m\xE3os` : `${label}: Vazio`)}">${blocked2h ? "2M" : short}</span>`;
+        }).join("");
+        const cardsPipsHtml = [0, 1, 2].map((i) => {
+          const cid = prog.equippedCards?.[i] ?? null;
+          const card = cid ? CARDS[cid] : void 0;
+          if (card) {
+            const col = EQUIP_RARITY_COLOR[card.rarity] ?? card.accent;
+            return `<span class="jsq-card-pip on" style="--pip-col:${col}" title="${esc2(`Carta ${i + 1}: ${card.name}`)}"></span>`;
+          }
+          return `<span class="jsq-card-pip" title="Slot de Carta ${i + 1}: Vazio"></span>`;
+        }).join("");
+        const validEquippedSkills = (prog.equippedSkills ?? []).filter(
+          (sid) => Boolean(SKILLS[sid]) && !SKILLS[sid].isUltimate && (prog.skills[sid] ?? 0) >= 1
+        ).length;
+        const pendingBadges = [];
+        if ((prog.statPoints ?? 0) > 0) {
+          pendingBadges.push(`<span class="jsq-pending stat">+${prog.statPoints} Atrib</span>`);
+        }
+        if ((prog.skillPoints ?? 0) > 0) {
+          pendingBadges.push(`<span class="jsq-pending skill">+${prog.skillPoints} Skill</span>`);
+        }
+        if (canEvolve) {
+          pendingBadges.push('<span class="jsq-pending evo">\u2605 Evolu\xE7\xE3o!</span>');
+        }
+        const roleOptionsHtml = AI_ROLES.map(
+          (r) => `<option value="${r.id}" ${curRole === r.id ? "selected" : ""}>${esc2(r.label)}</option>`
+        ).join("");
+        return `
+                <article class="jsq-card ${canEvolve ? "evo-ready" : ""}" style="--cls-accent:${esc2(cls.accent)}">
+                  <button type="button" class="jsq-card-main" data-hero-id="${esc2(hid)}" aria-label="Abrir ficha de ${esc2(cls.name)}">
+                    <div class="jsq-card-top">
+                      <div class="jsq-visuals">
+                        <img class="jsq-portrait" src="${esc2(PORTRAIT_URLS[cls.portrait])}" alt="${esc2(cls.name)}" />
+                        <img class="jsq-sprite" src="${esc2(SPRITE_URLS[cls.sprite])}" alt="" aria-hidden="true" />
+                      </div>
+                      <div class="jsq-identity">
+                        <div class="jsq-name-row">
+                          <span class="jsq-name">${esc2(cls.emblem)} ${esc2(cls.name)}</span>
+                          <span class="jsq-tier-pill">Tier ${cls.tier} \u2022 Nvl ${prog.level}</span>
+                        </div>
+                        <div class="jsq-role">${esc2(cls.role)}</div>
+                        <div class="jsq-xp-row">
+                          <div class="jsq-xp-track"><div class="jsq-xp-fill" style="width:${xpPct}%"></div></div>
+                          <span>${prog.xp}/${needXp} XP</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    ${pendingBadges.length > 0 ? `<div class="jsq-badges">${pendingBadges.join("")}</div>` : ""}
+
+                    <div class="jsq-stats">
+                      <div class="jsq-stat-box">
+                        <div class="jsq-stat-lbl">HP</div>
+                        <div class="jsq-stat-val">${derived.maxHp}</div>
+                      </div>
+                      <div class="jsq-stat-box">
+                        <div class="jsq-stat-lbl">${esc2(offense.label)}</div>
+                        <div class="jsq-stat-val">${offense.value}</div>
+                      </div>
+                      <div class="jsq-stat-box">
+                        <div class="jsq-stat-lbl">DEF</div>
+                        <div class="jsq-stat-val">${derived.def}</div>
+                      </div>
+                      <div class="jsq-stat-box">
+                        <div class="jsq-stat-lbl">VEL</div>
+                        <div class="jsq-stat-val">${derived.spd}</div>
+                      </div>
+                    </div>
+
+                    <div class="jsq-loadout">
+                      <div class="jsq-slots-group" title="Equipamentos: M\xE3o 1, M\xE3o 2, Armadura">
+                        ${slotsHtml}
+                      </div>
+                      <div class="jsq-card-pips" title="Cartas equipadas (at\xE9 3)">
+                        ${cardsPipsHtml}
+                      </div>
+                      <span class="jsq-skills-chip">Skills: ${validEquippedSkills}/${MAX_EQUIPPED_SKILLS}</span>
+                    </div>
+                  </button>
+
+                  <div class="jsq-card-footer">
+                    <label class="jsq-ai-wrap">
+                      <span>IA:</span>
+                      <select
+                        class="jsq-ai-select"
+                        data-ai-hero="${esc2(hid)}"
+                        aria-label="Papel de IA para ${esc2(cls.name)}"
+                      >
+                        ${roleOptionsHtml}
+                      </select>
+                    </label>
+                    <span class="jsq-open-hint">Abrir Ficha \u2192</span>
+                  </div>
+                </article>
+              `;
+      }).join("")}</div>`;
+      this.overlay.innerHTML = `
+      <div class="jsq-shell">
+        <header class="jsq-header">
+          <div class="jsq-head-left">
+            <button id="jsqBackBtn" type="button" class="jsq-back-btn">
+              <span>\u2190</span>
+              <span>Mapa do Continente</span>
+            </button>
+            <div class="jsq-title-wrap">
+              <h1>\u2694 Equipe de Juno</h1>
+              <span>${heroEntries.length} ${heroEntries.length === 1 ? "Her\xF3i" : "Her\xF3is"} na Companhia \u2022 Clique em um cart\xE3o para abrir Ficha &amp; Invent\xE1rio</span>
+            </div>
+          </div>
+
+          <div class="jsq-head-right">
+            <div class="jsq-filters" role="group" aria-label="Filtrar her\xF3is por fun\xE7\xE3o">
+              ${FILTER_TABS.map(
+        (t) => `
+                  <button
+                    type="button"
+                    class="jsq-filter-btn ${this.filter === t.id ? "active" : ""}"
+                    data-filter="${t.id}"
+                    aria-pressed="${this.filter === t.id ? "true" : "false"}"
+                  >
+                    ${esc2(t.label)} (${counts[t.id]})
+                  </button>
+                `
+      ).join("")}
+            </div>
+            <div class="jsq-gold-pill" title="Ouro dispon\xEDvel">
+              <span>\u{1F4B0}</span>
+              <span>${save.gold}</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="jsq-grid-wrap">
+          ${cardsHtml}
+        </div>
+      </div>
+    `;
+      this.overlay.querySelector("#jsqBackBtn")?.addEventListener("click", () => {
+        this.cb.onBackToMap();
+      });
+      this.overlay.querySelectorAll("[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.dataset.filter;
+          if (next && this.filter !== next) {
+            this.filter = next;
+            if (this.engineRef) this.render(this.engineRef);
+          }
+        });
+      });
+      this.overlay.querySelectorAll(".jsq-card-main").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const hid = btn.dataset.heroId;
+          if (hid) this.cb.onSelectHero(hid);
+        });
+      });
+      this.overlay.querySelectorAll(".jsq-ai-select").forEach((sel) => {
+        sel.addEventListener("click", (e) => e.stopPropagation());
+        sel.addEventListener("pointerdown", (e) => e.stopPropagation());
+        sel.addEventListener("change", (e) => {
+          e.stopPropagation();
+          const hid = sel.dataset.aiHero;
+          const role = sel.value;
+          if (hid && role) {
+            this.cb.onSetHeroAIRole(hid, role);
+          }
+        });
+      });
+    }
+  };
+
+  // src/ui/skillTilePreview.ts
+  var STYLE_ID5 = "juno-skill-preview-css";
+  var GRID_SIZE = 7;
+  var HERO_COORD = { x: 3, y: 3 };
+  var ABYSS_COORD = { x: 6, y: 3 };
+  var PILLAR_COORD = { x: 3, y: 5 };
+  var HIGH_STEP_COORDS = [
+    { x: 1, y: 3 },
+    { x: 2, y: 3 }
+  ];
+  var WIDGET_CSS = `
+/* \u2500\u2500 Cr\xF4nicas de Juno: Skill Tile Preview Widget \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.jsp-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(22, 33, 52, 0.96), rgba(12, 18, 30, 0.98));
+  border: 1.5px solid rgba(223, 195, 125, 0.62);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 244, 210, 0.14);
+  color: #f8f5ec;
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.jsp-root *,
+.jsp-root *::before,
+.jsp-root *::after {
+  box-sizing: border-box;
+}
+
+.jsp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jsp-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.jsp-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  flex-shrink: 0;
+}
+
+.jsp-title {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff6db;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jsp-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.jsp-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.jsp-badge.cost {
+  border-color: rgba(125, 211, 252, 0.6);
+  color: #bae6fd;
+}
+
+.jsp-badge.ult {
+  border-color: rgba(253, 224, 71, 0.8);
+  background: rgba(133, 77, 14, 0.55);
+  color: #fef08a;
+}
+
+.jsp-badge.passive {
+  border-color: rgba(196, 181, 253, 0.65);
+  background: rgba(76, 29, 149, 0.45);
+  color: #ede9fe;
+}
+
+.jsp-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 185px;
+  max-height: 260px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(223, 195, 125, 0.36);
+  background: radial-gradient(circle at 30% 18%, rgba(56, 86, 126, 0.58), rgba(14, 21, 36, 0.96) 76%);
+}
+
+.jsp-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.jsp-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  color: rgba(226, 232, 240, 0.84);
+  padding: 0 2px;
+}
+
+.jsp-legend-items {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jsp-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.jsp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+}
+
+.jsp-dot.range { background: rgba(56, 189, 248, 0.72); border-color: #bae6fd; }
+.jsp-dot.heal { background: rgba(74, 222, 128, 0.74); border-color: #bbf7d0; }
+.jsp-dot.aoe { background: rgba(249, 115, 22, 0.78); border-color: #fed7aa; }
+.jsp-dot.kb { background: rgba(239, 68, 68, 0.85); border-color: #fef08a; border-radius: 999px; }
+
+.jsp-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(11, 16, 28, 0.76);
+  border: 1px solid rgba(223, 195, 125, 0.34);
+}
+
+.jsp-lvl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.jsp-btn {
+  appearance: none;
+  min-inline-size: 48px;
+  min-block-size: 28px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(158, 176, 201, 0.38);
+  background: rgba(22, 32, 50, 0.9);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jsp-btn {
+    transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease, filter 0.14s ease;
+  }
+}
+
+@media (hover: hover) {
+  .jsp-btn:hover {
+    border-color: #fae3a2;
+    filter: brightness(1.14);
+  }
+}
+
+.jsp-btn:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}
+
+.jsp-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(180, 122, 24, 0.96), rgba(112, 68, 14, 0.98));
+  border-color: #fef08a;
+  color: #fffbeb;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.35), inset 0 1px 0 rgba(255, 251, 235, 0.28);
+}
+
+.jsp-sep {
+  width: 1px;
+  height: 20px;
+  border-left: 1px solid rgba(223, 195, 125, 0.35);
+}
+
+.jsp-sim-btn {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: linear-gradient(135deg, rgba(30, 82, 124, 0.95), rgba(18, 48, 82, 0.98));
+  color: #fef3c7;
+  padding: 4px 12px;
+}
+
+.jsp-sim-btn:active {
+  transform: scale(0.97);
+}
+
+.jsp-summary-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.jsp-metrics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.jsp-metric {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.jsp-metric strong {
+  color: #fef08a;
+}
+
+.jsp-summary-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
+  line-height: 1.35;
+}
+
+.jsp-hover-hint {
+  font-size: 10.5px;
+  color: rgba(203, 213, 225, 0.88);
+  line-height: 1.3;
+}
+
+@media (pointer: coarse) {
+  .jsp-btn {
+    min-block-size: 36px;
+    padding: 6px 12px;
+  }
+}
+
+@media (forced-colors: active) {
+  .jsp-btn[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    color: HighlightText;
+    background: Highlight;
+  }
+  .jsp-sep {
+    border-color: ButtonText;
+  }
+}
+`;
+  function injectStyles() {
+    if (typeof document === "undefined") return;
+    if (document.getElementById(STYLE_ID5)) return;
+    const style = document.createElement("style");
+    style.id = STYLE_ID5;
+    style.textContent = WIDGET_CSS;
+    document.head.appendChild(style);
+  }
+  function coordKey(x, y) {
+    return `${x},${y}`;
+  }
+  function aoeLabel(sk) {
+    switch (sk.aoe) {
+      case "cross":
+        return "Cruz (5)";
+      case "cross2":
+        return "Cruz++ (13)";
+      case "global":
+        return "Global";
+      default:
+        return sk.selfCastOnly ? "Pr\xF3prio" : "1 Tile";
+    }
+  }
+  function rangeLabel(sk) {
+    if (sk.isPassive) return "Passiva";
+    if (sk.selfCastOnly || sk.minRange === 0 && sk.maxRange === 0) return "Pr\xF3prio";
+    if (sk.minRange === sk.maxRange) return `${sk.minRange}`;
+    return `${sk.minRange}\u2013${sk.maxRange}`;
+  }
+  function loadOptionalImage(src, onLoad) {
+    if (typeof Image === "undefined") return null;
+    const img = new Image();
+    img.onload = onLoad;
+    img.onerror = () => {
+    };
+    img.src = src;
+    return img;
+  }
+  var SkillTilePreviewWidget = class {
+    constructor(container) {
+      __publicField(this, "container");
+      __publicField(this, "rootEl");
+      __publicField(this, "headerTitleEl");
+      __publicField(this, "headerIconEl");
+      __publicField(this, "headerBadgesEl");
+      __publicField(this, "canvasWrapEl");
+      __publicField(this, "canvas");
+      __publicField(this, "ctx");
+      __publicField(this, "levelBtns", []);
+      __publicField(this, "simBtn");
+      __publicField(this, "metricsEl");
+      __publicField(this, "summaryEl");
+      __publicField(this, "hintEl");
+      __publicField(this, "legRangeDotEl");
+      __publicField(this, "legRangeLblEl");
+      __publicField(this, "legAoeDotEl");
+      __publicField(this, "legAoeLblEl");
+      __publicField(this, "skill", null);
+      __publicField(this, "level", 1);
+      __publicField(this, "resolved", null);
+      __publicField(this, "dummyCoord", { x: 5, y: 3 });
+      __publicField(this, "simState", null);
+      __publicField(this, "validTiles", []);
+      __publicField(this, "validSet", /* @__PURE__ */ new Set());
+      __publicField(this, "hoverTile", null);
+      __publicField(this, "hoverBlockedLoS", false);
+      __publicField(this, "hoverOutOfRange", false);
+      __publicField(this, "width", 340);
+      __publicField(this, "height", 212);
+      __publicField(this, "dpr", 1);
+      __publicField(this, "cam", {
+        zoom: 1,
+        panX: 0,
+        panY: 16,
+        rotation: 0,
+        tileW: 40,
+        tileH: 20,
+        elevH: 11
+      });
+      __publicField(this, "rafId", null);
+      __publicField(this, "lastTs", 0);
+      __publicField(this, "simTime", 0);
+      __publicField(this, "pulseRemaining", 0);
+      __publicField(this, "pulseDuration", 0.95);
+      __publicField(this, "sparks", []);
+      __publicField(this, "resizeObserver", null);
+      __publicField(this, "onWindowResize", () => this.resizeCanvas());
+      __publicField(this, "destroyed", false);
+      __publicField(this, "heroImg", null);
+      __publicField(this, "harpyImg", null);
+      __publicField(this, "pillarImg", null);
+      __publicField(this, "handlePointerMove", (e) => {
+        const rect = this.canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const hit = screenToTile(mx, my, GRID_SIZE, this.cam, this.width, this.height, (x, y) => this.getSimElev(x, y));
+        if (!hit) {
+          this.hoverTile = null;
+          this.hoverBlockedLoS = false;
+          this.hoverOutOfRange = false;
+          this.updateHoverHint();
+          return;
+        }
+        this.hoverTile = hit;
+        const isValid = this.validSet.has(coordKey(hit.x, hit.y));
+        this.hoverBlockedLoS = false;
+        this.hoverOutOfRange = false;
+        if (!isValid && this.resolved && this.simState) {
+          const d = distM(HERO_COORD.x, HERO_COORD.y, hit.x, hit.y);
+          const inRange = d >= this.resolved.minRange && d <= this.resolved.maxRange;
+          if (inRange && (this.resolved.requiresLoS || this.resolved.requiresLine)) {
+            if (this.resolved.requiresLoS && !hasLineOfSight(this.simState, HERO_COORD, hit)) {
+              this.hoverBlockedLoS = true;
+            } else if (this.resolved.requiresLine) {
+              this.hoverBlockedLoS = hit.x === HERO_COORD.x || hit.y === HERO_COORD.y;
+            }
+          }
+          if (!this.hoverBlockedLoS) {
+            this.hoverOutOfRange = true;
+          }
+        }
+        this.updateHoverHint();
+      });
+      __publicField(this, "handlePointerLeave", () => {
+        this.hoverTile = null;
+        this.hoverBlockedLoS = false;
+        this.hoverOutOfRange = false;
+        this.updateHoverHint();
+      });
+      __publicField(this, "handleCanvasClick", (e) => {
+        const rect = this.canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const hit = screenToTile(mx, my, GRID_SIZE, this.cam, this.width, this.height, (x, y) => this.getSimElev(x, y));
+        if (hit && this.validSet.has(coordKey(hit.x, hit.y))) {
+          this.hoverTile = hit;
+          this.updateHoverHint();
+          this.playPulse();
+        }
+      });
+      this.container = container;
+      injectStyles();
+      this.buildDom();
+      this.heroImg = loadOptionalImage("./assets/sprites/knight.png", () => this.drawFrame());
+      this.harpyImg = loadOptionalImage("./assets/sprites/harpy-wind.png", () => this.drawFrame());
+      this.pillarImg = loadOptionalImage("./assets/props/pillar.png", () => this.drawFrame());
+      this.bindEvents();
+      this.resizeCanvas();
+      this.startLoop();
+    }
+    buildDom() {
+      this.container.innerHTML = "";
+      const root = document.createElement("div");
+      root.className = "jsp-root";
+      root.innerHTML = `
+      <div class="jsp-header">
+        <div class="jsp-title-wrap">
+          <span class="jsp-icon" aria-hidden="true">\u2726</span>
+          <h4 class="jsp-title">Preview T\xE1tico</h4>
+        </div>
+        <div class="jsp-badges"></div>
+      </div>
+
+      <div class="jsp-canvas-wrap">
+        <canvas class="jsp-canvas" aria-label="Mini-tabuleiro isom\xE9trico 7 por 7 de alcance da habilidade"></canvas>
+      </div>
+
+      <div class="jsp-legend">
+        <div class="jsp-legend-items">
+          <span class="jsp-leg"><span class="jsp-dot range"></span><span class="jsp-leg-range">Alcance</span></span>
+          <span class="jsp-leg"><span class="jsp-dot aoe"></span><span class="jsp-leg-aoe">Impacto / AoE</span></span>
+          <span class="jsp-leg"><span class="jsp-dot kb"></span><span>KB / Colis\xE3o / Ring-Out</span></span>
+        </div>
+        <span>7\xD77 \u2022 \u2191 Terreno Alto</span>
+      </div>
+
+      <div class="jsp-controls" role="toolbar" focusgroup="toolbar wrap" aria-label="Controles de preview da habilidade">
+        <div class="jsp-lvl-group" role="group" aria-label="N\xEDvel da habilidade">
+          <button type="button" class="jsp-btn" data-level="1" aria-pressed="true">Nvl 1</button>
+          <button type="button" class="jsp-btn" data-level="2" aria-pressed="false">Nvl 2</button>
+          <button type="button" class="jsp-btn" data-level="3" aria-pressed="false">Nvl 3</button>
+        </div>
+        <span class="jsp-sep" role="separator" aria-orientation="vertical"></span>
+        <button type="button" class="jsp-btn jsp-sim-btn">\u25B6 Simular</button>
+      </div>
+
+      <div class="jsp-summary-box" role="status" aria-live="polite">
+        <div class="jsp-metrics"></div>
+        <div class="jsp-summary-text">Selecione uma habilidade para visualizar alcance e impacto.</div>
+        <div class="jsp-hover-hint">Passe o mouse nos tiles do 7\xD77 para testar alcance, AoE, Pilar e Abismo.</div>
+      </div>
+    `;
+      this.container.appendChild(root);
+      this.rootEl = root;
+      this.headerIconEl = root.querySelector(".jsp-icon");
+      this.headerTitleEl = root.querySelector(".jsp-title");
+      this.headerBadgesEl = root.querySelector(".jsp-badges");
+      this.canvasWrapEl = root.querySelector(".jsp-canvas-wrap");
+      this.canvas = root.querySelector(".jsp-canvas");
+      const ctx = this.canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas 2D unavailable");
+      this.ctx = ctx;
+      this.levelBtns = Array.from(root.querySelectorAll("[data-level]"));
+      this.simBtn = root.querySelector(".jsp-sim-btn");
+      this.metricsEl = root.querySelector(".jsp-metrics");
+      this.summaryEl = root.querySelector(".jsp-summary-text");
+      this.hintEl = root.querySelector(".jsp-hover-hint");
+      this.legRangeDotEl = root.querySelector(".jsp-dot.range");
+      this.legRangeLblEl = root.querySelector(".jsp-leg-range");
+      this.legAoeDotEl = root.querySelector(".jsp-dot.aoe");
+      this.legAoeLblEl = root.querySelector(".jsp-leg-aoe");
+    }
+    bindEvents() {
+      this.levelBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const lvl = Number(btn.dataset.level);
+          if (lvl === 1 || lvl === 2 || lvl === 3) {
+            this.setLevel(lvl);
+          }
+        });
+      });
+      const toolbar = this.rootEl.querySelector('[role="toolbar"]');
+      if (toolbar && !("focusGroup" in HTMLElement.prototype)) {
+        const items = [...this.levelBtns, this.simBtn];
+        items.forEach((b, i) => {
+          b.tabIndex = i === 0 ? 0 : -1;
+        });
+        toolbar.addEventListener("focusin", (e) => {
+          const target = e.target;
+          if (items.includes(target)) {
+            items.forEach((b) => {
+              b.tabIndex = b === target ? 0 : -1;
+            });
+          }
+        });
+        toolbar.addEventListener("keydown", (e) => {
+          const curIdx = items.indexOf(document.activeElement);
+          if (curIdx < 0) return;
+          const rtl = getComputedStyle(toolbar).direction === "rtl";
+          let nextIdx = -1;
+          if (e.key === "ArrowRight") nextIdx = (curIdx + (rtl ? -1 : 1) + items.length) % items.length;
+          else if (e.key === "ArrowLeft") nextIdx = (curIdx + (rtl ? 1 : -1) + items.length) % items.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = items.length - 1;
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            items[nextIdx].focus();
+          }
+        });
+      }
+      this.simBtn.addEventListener("click", () => {
+        this.playPulse();
+      });
+      this.canvas.addEventListener("pointermove", this.handlePointerMove);
+      this.canvas.addEventListener("pointerleave", this.handlePointerLeave);
+      this.canvas.addEventListener("click", this.handleCanvasClick);
+      if (typeof ResizeObserver !== "undefined") {
+        this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
+        this.resizeObserver.observe(this.canvasWrapEl);
+      }
+      window.addEventListener("resize", this.onWindowResize);
+    }
+    resizeCanvas() {
+      if (this.destroyed) return;
+      const rect = this.canvasWrapEl.getBoundingClientRect();
+      const w = Math.max(220, Math.floor(rect.width || 340));
+      const h = Math.max(150, Math.floor(rect.height || 212));
+      this.dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.width = w;
+      this.height = h;
+      this.canvas.width = Math.floor(w * this.dpr);
+      this.canvas.height = Math.floor(h * this.dpr);
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      const fitW = w / (GRID_SIZE * 1.15);
+      const fitH = h * 0.88 / (GRID_SIZE * 0.65);
+      this.cam.tileW = Math.max(24, Math.min(54, Math.floor(Math.min(fitW, fitH))));
+      this.cam.tileH = Math.floor(this.cam.tileW / 2);
+      this.cam.elevH = Math.max(6, Math.floor(this.cam.tileH * 0.56));
+      this.cam.panX = 0;
+      this.cam.panY = Math.round(h * 0.04);
+      this.drawFrame();
+    }
+    setSkill(skill, initialLevel = 1) {
+      if (this.destroyed) return;
+      this.skill = skill;
+      const clamped = Math.max(1, Math.min(3, Math.floor(initialLevel || 1)));
+      this.level = clamped;
+      this.hoverTile = null;
+      this.hoverBlockedLoS = false;
+      this.hoverOutOfRange = false;
+      this.sparks = [];
+      this.rebuildSimulation();
+      this.syncUi();
+      this.drawFrame();
+    }
+    setLevel(lvl) {
+      if (this.level === lvl) return;
+      this.level = lvl;
+      this.rebuildSimulation();
+      this.syncUi();
+      this.playPulse();
+    }
+    playPulse() {
+      if (this.destroyed) return;
+      this.pulseRemaining = this.pulseDuration;
+      this.sparks = [];
+      const target = this.getActivePreviewTarget();
+      if (this.resolved) {
+        const tiles = this.getPreviewAffectedTiles(target);
+        const col = this.isSupportSkill(this.resolved) ? "#6ee7b7" : this.resolved.color || "#fb923c";
+        for (const t of tiles) {
+          const elev = Math.max(0, this.getSimElev(t.x, t.y));
+          const pt = isoProject(t.x, t.y, elev, GRID_SIZE, this.cam, this.width, this.height);
+          for (let i = 0; i < 4; i++) {
+            const ang = Math.PI * 2 * i / 4 + Math.random() * 0.9;
+            const spd = 22 + Math.random() * 44;
+            this.sparks.push({
+              x: pt.sx,
+              y: pt.sy - 4,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd * 0.65 - 18,
+              life: 0.55 + Math.random() * 0.25,
+              max: 0.75,
+              color: col,
+              size: 2 + Math.random() * 1.6
+            });
+          }
+        }
+      }
+      this.drawFrame();
+    }
+    destroy() {
+      if (this.destroyed) return;
+      this.destroyed = true;
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      if (this.resizeObserver) {
+        this.resizeObserver.disconnect();
+        this.resizeObserver = null;
+      }
+      window.removeEventListener("resize", this.onWindowResize);
+      this.canvas.removeEventListener("pointermove", this.handlePointerMove);
+      this.canvas.removeEventListener("pointerleave", this.handlePointerLeave);
+      this.canvas.removeEventListener("click", this.handleCanvasClick);
+      this.container.innerHTML = "";
+    }
+    getSimElev(x, y) {
+      if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) return -1;
+      if (x === ABYSS_COORD.x && y === ABYSS_COORD.y) return -1;
+      if (HIGH_STEP_COORDS.some((c) => c.x === x && c.y === y)) return 2;
+      return 0;
+    }
+    isSupportSkill(sk) {
+      return sk.kind === "heal" || sk.kind === "buff" || sk.kind === "transform" || sk.isPassive;
+    }
+    rebuildSimulation() {
+      if (!this.skill) return;
+      this.resolved = resolveSkill(this.skill, this.level);
+      const lv1 = this.skill.levels[0];
+      this.dummyCoord = lv1.maxRange <= 1 ? { x: 4, y: 3 } : { x: 5, y: 3 };
+      const elevMap = [];
+      for (let y = 0; y < GRID_SIZE; y++) {
+        const row = [];
+        for (let x = 0; x < GRID_SIZE; x++) {
+          row.push(this.getSimElev(x, y));
+        }
+        elevMap.push(row);
+      }
+      const stage = {
+        id: "skill-preview-7x7",
+        number: 0,
+        name: "Simula\xE7\xE3o 7\xD77",
+        subtitle: "Preview T\xE1tico",
+        theme: "morning",
+        turnLimit: 10,
+        gridSize: GRID_SIZE,
+        elevMap,
+        waterTiles: [],
+        stairs: [],
+        bridges: [],
+        walls: [],
+        vines: [],
+        waterfallEdges: [],
+        props: {
+          [coordKey(PILLAR_COORD.x, PILLAR_COORD.y)]: "pillar"
+        },
+        spawns: []
+      };
+      const hero = this.makeSimUnit("sim-hero", "Her\xF3i de Juno", "hero", "knight", HERO_COORD, "E", false);
+      const dummy = this.makeSimUnit("sim-dummy", "Harpia Alvo", "enemy", "harpy-wind", this.dummyCoord, "W", true);
+      this.simState = {
+        stage,
+        gridSize: GRID_SIZE,
+        elevMap,
+        props: { ...stage.props },
+        units: [hero, dummy],
+        turnOrder: [hero.id, dummy.id],
+        activeIdx: 0,
+        turnNumber: 1,
+        fallKills: 0,
+        collisionDamageTotal: 0,
+        barrelExplosions: 0,
+        fury: 100,
+        ultimatesUsed: 0,
+        backstabsCount: 0,
+        xpEarnedThisBattle: {},
+        levelsGainedThisBattle: {},
+        undoStack: [],
+        pendingLoot: { gold: 0, equipment: [], cards: [] },
+        ended: false,
+        winner: null
+      };
+      if (this.resolved.isPassive) {
+        this.validTiles = [{ x: HERO_COORD.x, y: HERO_COORD.y }];
+      } else {
+        this.validTiles = getSkillTiles(this.simState, hero, this.resolved);
+      }
+      this.validSet = new Set(this.validTiles.map((t) => coordKey(t.x, t.y)));
+    }
+    makeSimUnit(id, name, team, sprite, at, facing, flying) {
+      return {
+        id,
+        name,
+        lvl: 1,
+        xp: 0,
+        team,
+        role: team === "hero" ? "Simula\xE7\xE3o" : "Alvo",
+        emblem: team === "hero" ? "\u{1F6E1}" : "\u{1FAB6}",
+        emblemBg: team === "hero" ? "#0369a1" : "#7e22ce",
+        sprite,
+        x: at.x,
+        y: at.y,
+        facing,
+        hp: 100,
+        maxHp: 100,
+        pa: 3,
+        maxPa: 3,
+        pm: 4,
+        maxPm: 4,
+        spd: 14,
+        jump: 2,
+        flying,
+        skills: [],
+        equippedPassives: [],
+        skillLevels: {},
+        atk: 16,
+        matk: 16,
+        rangedAtk: 16,
+        def: 8,
+        mdef: 8,
+        alive: true,
+        falling: false,
+        statuses: { burn: 0, vulnerable: 0, shield: 0, bonusPm: 0 }
+      };
+    }
+    getDefaultPreviewTarget() {
+      if (!this.resolved) return this.dummyCoord;
+      if (this.resolved.isPassive || this.resolved.selfCastOnly) return HERO_COORD;
+      if (this.resolved.kind === "heal" || this.resolved.kind === "buff") {
+        if (this.validSet.has(coordKey(HERO_COORD.x, HERO_COORD.y))) return HERO_COORD;
+      }
+      if (this.resolved.kind === "leap") {
+        if (this.validSet.has(coordKey(2, 3))) return { x: 2, y: 3 };
+      }
+      if (this.validSet.has(coordKey(this.dummyCoord.x, this.dummyCoord.y))) {
+        return this.dummyCoord;
+      }
+      if (this.validTiles.length > 0) {
+        let best = this.validTiles[0];
+        let bestD = distM(best.x, best.y, this.dummyCoord.x, this.dummyCoord.y);
+        for (const t of this.validTiles) {
+          const d = distM(t.x, t.y, this.dummyCoord.x, this.dummyCoord.y);
+          if (d < bestD) {
+            best = t;
+            bestD = d;
+          }
+        }
+        return { x: best.x, y: best.y };
+      }
+      return HERO_COORD;
+    }
+    getActivePreviewTarget() {
+      if (this.hoverTile && this.validSet.has(coordKey(this.hoverTile.x, this.hoverTile.y))) {
+        return this.hoverTile;
+      }
+      return this.getDefaultPreviewTarget();
+    }
+    getPreviewAffectedTiles(target) {
+      if (!this.resolved || !this.simState) return [];
+      if (this.resolved.isPassive && this.skill) {
+        const spec = this.skill.levels[this.level - 1];
+        if (spec.auraHeal || spec.auraShield) {
+          const out = [];
+          for (let y = 0; y < GRID_SIZE; y++) {
+            for (let x = 0; x < GRID_SIZE; x++) {
+              if (this.getSimElev(x, y) >= 0 && distM(HERO_COORD.x, HERO_COORD.y, x, y) <= 2) {
+                out.push({ x, y });
+              }
+            }
+          }
+          return out;
+        }
+        return [{ x: HERO_COORD.x, y: HERO_COORD.y }];
+      }
+      return getAffectedTiles(this.simState, this.resolved, target);
+    }
+    computePreviewKnockbacks(target, affected) {
+      if (!this.resolved || !this.simState || this.resolved.isPassive) return [];
+      const hero = this.simState.units[0];
+      const effectiveKb = getEffectiveKnockback(hero, this.resolved);
+      if (effectiveKb <= 0) return [];
+      const fromCoord = this.resolved.kind === "dash" ? {
+        x: target.x - kbVec(HERO_COORD.x, HERO_COORD.y, target.x, target.y).x,
+        y: target.y - kbVec(HERO_COORD.x, HERO_COORD.y, target.x, target.y).y
+      } : { x: HERO_COORD.x, y: HERO_COORD.y };
+      const out = [];
+      const dummy = this.simState.units[1];
+      const inAffected = affected.some((t) => t.x === dummy.x && t.y === dummy.y);
+      const hitByGlobal = this.resolved.aoe === "global" && distM(HERO_COORD.x, HERO_COORD.y, dummy.x, dummy.y) <= 2;
+      if (inAffected || hitByGlobal) {
+        out.push(predictKnockback(this.simState, fromCoord, dummy, effectiveKb, hero));
+      } else if (!this.isSupportSkill(this.resolved) && this.resolved.kind !== "leap" && !(target.x === HERO_COORD.x && target.y === HERO_COORD.y) && !(target.x === PILLAR_COORD.x && target.y === PILLAR_COORD.y)) {
+        const phantom = this.makeSimUnit("sim-phantom", "Alvo Simulado", "enemy", "harpy-wind", target, "W", true);
+        out.push(predictKnockback(this.simState, fromCoord, phantom, effectiveKb, hero));
+      }
+      return out;
+    }
+    syncUi() {
+      const sk = this.resolved;
+      const def = this.skill;
+      if (!sk || !def) return;
+      this.headerIconEl.textContent = sk.icon;
+      this.headerTitleEl.textContent = sk.name;
+      this.headerIconEl.style.borderColor = sk.color;
+      const badges = [];
+      if (sk.isPassive) {
+        badges.push(`<span class="jsp-badge passive">Passiva</span>`);
+      } else if (sk.isUltimate) {
+        badges.push(`<span class="jsp-badge ult">Suprema \u2022 0 PA</span>`);
+      } else {
+        badges.push(`<span class="jsp-badge cost">${sk.pa} PA</span>`);
+      }
+      if (sk.requiresLine) badges.push(`<span class="jsp-badge">Linha Reta</span>`);
+      if (sk.requiresLoS) badges.push(`<span class="jsp-badge">Requer LoS</span>`);
+      if (sk.arcShot) badges.push(`<span class="jsp-badge">Tiro em Arco</span>`);
+      if (sk.kind === "leap") badges.push(`<span class="jsp-badge">Salto (\u0394\u22642)</span>`);
+      if (sk.selfCastOnly) badges.push(`<span class="jsp-badge">Alvo Pr\xF3prio</span>`);
+      this.headerBadgesEl.innerHTML = badges.join("");
+      this.levelBtns.forEach((btn) => {
+        const lvl = Number(btn.dataset.level);
+        btn.setAttribute("aria-pressed", lvl === this.level ? "true" : "false");
+      });
+      const support = this.isSupportSkill(sk);
+      this.legRangeDotEl.className = `jsp-dot ${support ? "heal" : "range"}`;
+      this.legRangeLblEl.textContent = support ? "Alcance / Aura" : "Alcance";
+      this.legAoeDotEl.className = `jsp-dot ${support ? "heal" : "aoe"}`;
+      this.legAoeLblEl.textContent = support ? "Cura / Buff" : "Impacto / AoE";
+      const metricParts = [];
+      metricParts.push(`<span class="jsp-metric">Alcance: <strong>${rangeLabel(sk)}</strong></span>`);
+      metricParts.push(`<span class="jsp-metric">AoE: <strong>${aoeLabel(sk)}</strong></span>`);
+      if (sk.kb && sk.kb > 0) {
+        metricParts.push(`<span class="jsp-metric">Empurr\xE3o: <strong>KB ${sk.kb}</strong></span>`);
+      }
+      if (sk.dmg) {
+        metricParts.push(`<span class="jsp-metric">Base: <strong>${sk.dmg} Dano</strong></span>`);
+      } else if (sk.heal) {
+        metricParts.push(`<span class="jsp-metric">Base: <strong>+${sk.heal} HP</strong></span>`);
+      } else if (sk.shield) {
+        metricParts.push(`<span class="jsp-metric">Barreira: <strong>+${sk.shield} Esc</strong></span>`);
+      }
+      this.metricsEl.innerHTML = metricParts.join("");
+      this.summaryEl.textContent = `Nvl ${this.level}: ${sk.summary}`;
+      this.updateHoverHint();
+    }
+    updateHoverHint() {
+      if (!this.resolved) return;
+      if (this.hoverBlockedLoS && this.hoverTile) {
+        this.hintEl.textContent = `\u{1F9F1} (${this.hoverTile.x},${this.hoverTile.y}) bloqueado pelo Pilar de Pedra (${PILLAR_COORD.x},${PILLAR_COORD.y}).`;
+        return;
+      }
+      if (this.hoverTile && this.hoverTile.x === PILLAR_COORD.x && this.hoverTile.y === PILLAR_COORD.y) {
+        this.hintEl.textContent = `\u{1F9F1} Pilar de Pedra (${PILLAR_COORD.x},${PILLAR_COORD.y}) \u2014 bloqueia LoS e causa COLIS\xC3O!`;
+        return;
+      }
+      if (this.hoverOutOfRange && this.hoverTile) {
+        this.hintEl.textContent = `\u2715 (${this.hoverTile.x},${this.hoverTile.y}) fora do alcance v\xE1lido (${rangeLabel(this.resolved)}).`;
+        return;
+      }
+      const target = this.getActivePreviewTarget();
+      const affected = this.getPreviewAffectedTiles(target);
+      const kbs = this.computePreviewKnockbacks(target, affected);
+      const ro = kbs.find((k) => k.outcome === "ringout");
+      const col = kbs.find((k) => k.outcome === "collision-prop" || k.outcome === "collision-unit");
+      const isHighStep = HIGH_STEP_COORDS.some((c) => c.x === target.x && c.y === target.y);
+      if (ro) {
+        this.hintEl.textContent = `\u{1F480} RING-OUT! Empurra at\xE9 o Abismo (${ABYSS_COORD.x},${ABYSS_COORD.y}) \u2014 queda fatal imediata!`;
+      } else if (col) {
+        this.hintEl.textContent = `\u{1F4A5} COLIS\xC3O! Alvo bate contra o obst\xE1culo em (${col.to.x},${col.to.y}) e sofre dano extra!`;
+      } else if (isHighStep && this.hoverTile) {
+        this.hintEl.textContent = `\u25B2 Degrau Elevado (${target.x},${target.y}) \u2022 Elev +2 garante b\xF4nus de terreno alto!`;
+      } else if (this.hoverTile) {
+        this.hintEl.textContent = `Alvo em (${target.x},${target.y}) \u2022 Clique no tile ou em "\u25B6 Simular" para animar o impacto.`;
+      } else {
+        this.hintEl.textContent = `Alvo padr\xE3o: (${target.x},${target.y}) \u2022 Passe o mouse em (${PILLAR_COORD.x},${PILLAR_COORD.y - 1}) ou (${ABYSS_COORD.x - 1},${ABYSS_COORD.y}) para testar Colis\xE3o/Abismo.`;
+      }
+    }
+    startLoop() {
+      const step = (ts) => {
+        if (this.destroyed) return;
+        const rawDt = this.lastTs ? Math.min(0.05, (ts - this.lastTs) / 1e3) : 0.016;
+        this.lastTs = ts;
+        if (this.width > 0 && this.height > 0 && this.canvas.offsetParent !== null) {
+          this.simTime += rawDt;
+          if (this.pulseRemaining > 0) {
+            this.pulseRemaining = Math.max(0, this.pulseRemaining - rawDt);
+          }
+          for (let i = this.sparks.length - 1; i >= 0; i--) {
+            const sp = this.sparks[i];
+            sp.life -= rawDt;
+            sp.x += sp.vx * rawDt;
+            sp.y += sp.vy * rawDt;
+            sp.vy += 68 * rawDt;
+            if (sp.life <= 0) this.sparks.splice(i, 1);
+          }
+          this.drawFrame();
+        }
+        this.rafId = requestAnimationFrame(step);
+      };
+      this.rafId = requestAnimationFrame(step);
+    }
+    drawDiamond(sx, sy, tw, th, fill, stroke, lw = 1.2) {
+      const ctx = this.ctx;
+      const hw = tw / 2;
+      const hh = th / 2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - hh);
+      ctx.lineTo(sx + hw, sy);
+      ctx.lineTo(sx, sy + hh);
+      ctx.lineTo(sx - hw, sy);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+    }
+    drawTerrainTile(x, y, elev) {
+      const ctx = this.ctx;
+      const p = isoProject(x, y, Math.max(0, elev), GRID_SIZE, this.cam, this.width, this.height);
+      const { sx, sy, tw, th, eh } = p;
+      const hw = tw / 2;
+      const hh = th / 2;
+      if (elev < 0) {
+        const abyssGrad = ctx.createRadialGradient(sx, sy + 4, 2, sx, sy + 4, tw * 0.62);
+        abyssGrad.addColorStop(0, "rgba(6, 12, 24, 0.94)");
+        abyssGrad.addColorStop(0.75, "rgba(15, 28, 52, 0.72)");
+        abyssGrad.addColorStop(1, "rgba(30, 58, 92, 0)");
+        ctx.fillStyle = abyssGrad;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 4, tw * 0.56, th * 0.56, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const pulse = 0.5 + Math.sin(this.simTime * 4.5) * 0.5;
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        this.drawDiamond(sx, sy, tw * 0.88, th * 0.88, "rgba(15, 23, 42, 0.55)", `rgba(248, 113, 113, ${0.58 + pulse * 0.34})`, 1.4);
+        ctx.setLineDash([]);
+        ctx.font = "800 8.5px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(254, 202, 202, 0.9)";
+        ctx.fillText("ABISMO", sx, sy + 3);
+        ctx.restore();
+        return;
+      }
+      const depth = (elev + 1.5) * eh;
+      ctx.beginPath();
+      ctx.moveTo(sx - hw, sy);
+      ctx.lineTo(sx, sy + hh);
+      ctx.lineTo(sx, sy + hh + depth);
+      ctx.lineTo(sx - hw, sy + depth);
+      ctx.closePath();
+      ctx.fillStyle = elev >= 2 ? "#cbb78d" : "#b7a47e";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(42, 34, 28, 0.42)";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sx + hw, sy);
+      ctx.lineTo(sx, sy + hh);
+      ctx.lineTo(sx, sy + hh + depth);
+      ctx.lineTo(sx + hw, sy + depth);
+      ctx.closePath();
+      ctx.fillStyle = elev >= 2 ? "#606d86" : "#505c74";
+      ctx.fill();
+      ctx.stroke();
+      const checker = (x + y) % 2 === 0;
+      const topColor = elev >= 2 ? checker ? "#ebe0c4" : "#dfd2b1" : checker ? "#cbd3a6" : "#bec796";
+      this.drawDiamond(sx, sy, tw, th, topColor, "rgba(62, 50, 38, 0.36)", 0.9);
+      if (elev >= 2) {
+        ctx.strokeStyle = "rgba(255, 248, 220, 0.55)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(sx - hw + 1, sy);
+        ctx.lineTo(sx, sy - hh + 1);
+        ctx.stroke();
+        ctx.font = "800 8px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(54, 42, 24, 0.72)";
+        ctx.fillText("\u25B2+2", sx, sy + 3);
+      }
+    }
+    drawPillar(x, y) {
+      const ctx = this.ctx;
+      const p = isoProject(x, y, Math.max(0, this.getSimElev(x, y)), GRID_SIZE, this.cam, this.width, this.height);
+      const { sx, sy, tw, th } = p;
+      ctx.save();
+      ctx.fillStyle = "rgba(18, 24, 40, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(sx + 3, sy + 2, tw * 0.28, th * 0.24, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      if (this.pillarImg && this.pillarImg.complete && this.pillarImg.naturalWidth > 0) {
+        const h = tw * 1.48;
+        const w = h * 0.68;
+        ctx.drawImage(this.pillarImg, sx - w / 2, sy - h * 0.9 + th * 0.15, w, h);
+        ctx.restore();
+        return;
+      }
+      const pw = tw * 0.38;
+      const ph = tw * 0.92;
+      const grad = ctx.createLinearGradient(sx - pw / 2, sy - ph, sx + pw / 2, sy);
+      grad.addColorStop(0, "#f3ebd4");
+      grad.addColorStop(0.55, "#cfc3a6");
+      grad.addColorStop(1, "#798199");
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = "#3b332b";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.roundRect(sx - pw / 2, sy - ph, pw, ph, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fae6b1";
+      ctx.beginPath();
+      ctx.roundRect(sx - pw * 0.65, sy - ph - 3, pw * 1.3, 6, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawHero(x, y) {
+      const ctx = this.ctx;
+      const elev = Math.max(0, this.getSimElev(x, y));
+      const p = isoProject(x, y, elev, GRID_SIZE, this.cam, this.width, this.height);
+      const { sx, sy, tw, th } = p;
+      const pulse = 0.5 + Math.sin(this.simTime * 4.2) * 0.5;
+      ctx.save();
+      const spot = ctx.createRadialGradient(sx, sy, 2, sx, sy, tw * 0.58);
+      spot.addColorStop(0, `rgba(56, 189, 248, ${0.38 + pulse * 0.16})`);
+      spot.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = spot;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 1, tw * 0.52, th * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 1, tw * 0.36, th * 0.32, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      const fx = sx + tw * 0.31;
+      const fy = sy + th * 0.31;
+      ctx.fillStyle = "#fde047";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(fx + 5, fy + 2);
+      ctx.lineTo(fx - 2, fy - 3);
+      ctx.lineTo(fx - 3, fy + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      const bob = Math.sin(this.simTime * 3.1) * 1.4;
+      if (this.heroImg && this.heroImg.complete && this.heroImg.naturalWidth > 0) {
+        const sz = tw * 1.08;
+        ctx.drawImage(this.heroImg, sx - sz / 2, sy - sz * 0.86 + th * 0.14 + bob, sz, sz);
+      } else {
+        const r = tw * 0.24;
+        const gy = sy - r * 1.35 + bob;
+        ctx.fillStyle = "#1d4ed8";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(sx, gy - r * 1.25);
+        ctx.lineTo(sx + r, gy + r * 0.75);
+        ctx.lineTo(sx - r, gy + r * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(sx, gy - r * 1.05, r * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    drawDummy(x, y, shakeOffset, flashAlpha) {
+      const ctx = this.ctx;
+      const elev = Math.max(0, this.getSimElev(x, y));
+      const p = isoProject(x, y, elev, GRID_SIZE, this.cam, this.width, this.height);
+      const sx = p.sx + shakeOffset;
+      const { sy, tw, th } = p;
+      ctx.save();
+      ctx.fillStyle = "rgba(22, 26, 40, 0.30)";
+      ctx.beginPath();
+      ctx.ellipse(p.sx + 2, sy + 2, tw * 0.24, th * 0.22, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(248, 113, 113, 0.78)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(p.sx, sy + 1, tw * 0.34, th * 0.3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      const hoverLift = 7;
+      const bob = Math.sin(this.simTime * 5.2) * 3.2;
+      if (this.harpyImg && this.harpyImg.complete && this.harpyImg.naturalWidth > 0) {
+        const sz = tw * 1.1;
+        ctx.save();
+        ctx.translate(sx, sy - hoverLift + bob + th * 0.14);
+        ctx.scale(-1, 1);
+        ctx.drawImage(this.harpyImg, -sz / 2, -sz * 0.86, sz, sz);
+        ctx.restore();
+      } else {
+        const r = tw * 0.24;
+        const gy = sy - r * 1.5 - hoverLift + bob;
+        ctx.fillStyle = "#9333ea";
+        ctx.strokeStyle = "#fda4af";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(sx, gy, r * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (flashAlpha > 0.02) {
+        ctx.fillStyle = `rgba(255, 251, 235, ${flashAlpha})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy - tw * 0.44, tw * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.font = "800 8.5px Inter, sans-serif";
+      ctx.textAlign = "center";
+      const lbl = "Harpia Alvo";
+      const lw = ctx.measureText(lbl).width + 8;
+      const ly = sy - tw * 1.02 - hoverLift + bob;
+      ctx.fillStyle = "rgba(28, 16, 28, 0.86)";
+      ctx.strokeStyle = "rgba(253, 164, 175, 0.75)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(p.sx - lw / 2, ly - 10, lw, 13, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffe4e6";
+      ctx.fillText(lbl, p.sx, ly - 0.5);
+      ctx.restore();
+    }
+    drawFrame() {
+      if (this.destroyed) return;
+      const ctx = this.ctx;
+      ctx.clearRect(0, 0, this.width, this.height);
+      const sun = ctx.createRadialGradient(this.width * 0.16, this.height * 0.1, 4, this.width * 0.16, this.height * 0.1, this.width * 0.75);
+      sun.addColorStop(0, "rgba(255, 232, 168, 0.18)");
+      sun.addColorStop(1, "rgba(255, 232, 168, 0)");
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, this.width, this.height);
+      const sk = this.resolved;
+      const support = sk ? this.isSupportSkill(sk) : false;
+      const target = this.getActivePreviewTarget();
+      const affected = sk ? this.getPreviewAffectedTiles(target) : [];
+      const affectedSet = new Set(affected.map((t) => coordKey(t.x, t.y)));
+      const kbs = sk ? this.computePreviewKnockbacks(target, affected) : [];
+      const pulseWave = Math.sin(this.simTime * 5.2);
+      this.drawTerrainTile(ABYSS_COORD.x, ABYSS_COORD.y, -1);
+      for (let sum = 0; sum <= (GRID_SIZE - 1) * 2; sum++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          const y = sum - x;
+          if (y < 0 || y >= GRID_SIZE) continue;
+          const elev = this.getSimElev(x, y);
+          if (elev < 0) continue;
+          this.drawTerrainTile(x, y, elev);
+          if (!sk) continue;
+          const p = isoProject(x, y, elev, GRID_SIZE, this.cam, this.width, this.height);
+          const k = coordKey(x, y);
+          const inValid = this.validSet.has(k);
+          const inAffected = affectedSet.has(k);
+          if (inValid) {
+            this.drawDiamond(
+              p.sx,
+              p.sy,
+              p.tw * 0.86,
+              p.th * 0.86,
+              support ? "rgba(74, 222, 128, 0.30)" : "rgba(56, 189, 248, 0.32)",
+              support ? "rgba(187, 247, 208, 0.92)" : "rgba(186, 230, 253, 0.92)",
+              1.4
+            );
+          }
+          if (inAffected) {
+            const sc = 0.88 + pulseWave * 0.03;
+            this.drawDiamond(
+              p.sx,
+              p.sy,
+              p.tw * sc,
+              p.th * sc,
+              support ? "rgba(52, 211, 153, 0.44)" : "rgba(249, 115, 22, 0.44)",
+              support ? "#a7f3d0" : "#fef08a",
+              2
+            );
+          }
+          if (this.hoverTile && this.hoverTile.x === x && this.hoverTile.y === y) {
+            this.drawDiamond(
+              p.sx,
+              p.sy,
+              p.tw * 0.92,
+              p.th * 0.92,
+              inValid ? "rgba(255, 251, 235, 0.34)" : "rgba(248, 113, 113, 0.22)",
+              inValid ? "#ffffff" : "rgba(252, 165, 165, 0.88)",
+              2
+            );
+          }
+        }
+      }
+      const pulseProg = this.pulseRemaining > 0 ? 1 - this.pulseRemaining / this.pulseDuration : 0;
+      const hitDummy = affectedSet.has(coordKey(this.dummyCoord.x, this.dummyCoord.y));
+      const dummyShake = hitDummy && pulseProg > 0.25 && pulseProg < 0.72 ? Math.sin(pulseProg * 58) * 3.5 * (1 - pulseProg) : 0;
+      const dummyFlash = hitDummy && pulseProg > 0.22 && pulseProg < 0.48 ? Math.sin((pulseProg - 0.22) / 0.26 * Math.PI) * 0.72 : 0;
+      for (let sum = 0; sum <= (GRID_SIZE - 1) * 2; sum++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          const y = sum - x;
+          if (y < 0 || y >= GRID_SIZE) continue;
+          if (x === PILLAR_COORD.x && y === PILLAR_COORD.y) this.drawPillar(x, y);
+          if (x === HERO_COORD.x && y === HERO_COORD.y) this.drawHero(x, y);
+          if (x === this.dummyCoord.x && y === this.dummyCoord.y) {
+            this.drawDummy(x, y, dummyShake, dummyFlash);
+          }
+        }
+      }
+      if (this.hoverBlockedLoS && this.hoverTile) {
+        const hp = isoProject(HERO_COORD.x, HERO_COORD.y, Math.max(0, this.getSimElev(HERO_COORD.x, HERO_COORD.y)), GRID_SIZE, this.cam, this.width, this.height);
+        const pp = isoProject(PILLAR_COORD.x, PILLAR_COORD.y, 0, GRID_SIZE, this.cam, this.width, this.height);
+        const tp = isoProject(this.hoverTile.x, this.hoverTile.y, Math.max(0, this.getSimElev(this.hoverTile.x, this.hoverTile.y)), GRID_SIZE, this.cam, this.width, this.height);
+        ctx.save();
+        ctx.strokeStyle = "rgba(248, 113, 113, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(hp.sx, hp.sy - 8);
+        ctx.lineTo(pp.sx, pp.sy - 14);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+        ctx.beginPath();
+        ctx.moveTo(pp.sx, pp.sy - 14);
+        ctx.lineTo(tp.sx, tp.sy - 6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "800 9.5px Inter, sans-serif";
+        ctx.textAlign = "center";
+        const lbl = "BLOQUEADO!";
+        const lw = ctx.measureText(lbl).width + 10;
+        ctx.fillStyle = "rgba(36, 14, 18, 0.92)";
+        ctx.strokeStyle = "#f87171";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(pp.sx - lw / 2, pp.sy - pp.tw * 1.15, lw, 16, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fecaca";
+        ctx.fillText(lbl, pp.sx, pp.sy - pp.tw * 1.15 + 11.2);
+        ctx.restore();
+      }
+      const zoomScale = Math.max(0.58, this.cam.tileW / 54);
+      for (const kb of kbs) {
+        const e1 = Math.max(0, this.getSimElev(kb.from.x, kb.from.y));
+        const p1 = isoProject(kb.from.x, kb.from.y, e1, GRID_SIZE, this.cam, this.width, this.height);
+        const p2 = kb.destElev < 0 ? isoProject(kb.to.x, kb.to.y, Math.max(0, e1 - 1), GRID_SIZE, this.cam, this.width, this.height) : isoProject(kb.to.x, kb.to.y, Math.max(0, kb.destElev), GRID_SIZE, this.cam, this.width, this.height);
+        const effKb = sk ? getEffectiveKnockback(this.simState.units[0], sk) : 1;
+        const lbl = kb.outcome === "ringout" ? "RING-OUT!" : kb.outcome === "collision-prop" || kb.outcome === "collision-unit" ? "COLIS\xC3O!" : kb.outcome === "fall-drop" ? `KB ${effKb} \u2022 \u2193` : `KB ${effKb}`;
+        drawMarchingKnockback(
+          ctx,
+          { sx: p1.sx, sy: p1.sy - 6 },
+          { sx: p2.sx, sy: p2.sy - 6 },
+          kb.outcome,
+          lbl,
+          this.simTime,
+          zoomScale
+        );
+      }
+      if (this.pulseRemaining > 0 && sk) {
+        this.drawSimulationPulse(pulseProg, sk, target, affected, support);
+      }
+      if (this.sparks.length > 0) {
+        ctx.save();
+        for (const sp of this.sparks) {
+          ctx.globalAlpha = Math.max(0, sp.life / sp.max);
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    drawSimulationPulse(prog, sk, target, affected, support) {
+      const ctx = this.ctx;
+      const hp = isoProject(HERO_COORD.x, HERO_COORD.y, 0, GRID_SIZE, this.cam, this.width, this.height);
+      const tp = isoProject(target.x, target.y, Math.max(0, this.getSimElev(target.x, target.y)), GRID_SIZE, this.cam, this.width, this.height);
+      const color = support ? "#6ee7b7" : sk.color || "#fde047";
+      ctx.save();
+      if ((target.x !== HERO_COORD.x || target.y !== HERO_COORD.y) && prog < 0.42) {
+        const t = Math.min(1, prog / 0.32);
+        const lift = sk.arcShot ? Math.sin(t * Math.PI) * 38 : 0;
+        const px = hp.sx + (tp.sx - hp.sx) * t;
+        const py = hp.sy - 10 + (tp.sy - hp.sy) * t - lift;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.85 * (1 - prog / 0.42);
+        ctx.beginPath();
+        ctx.moveTo(hp.sx, hp.sy - 10);
+        if (sk.arcShot) {
+          ctx.quadraticCurveTo((hp.sx + tp.sx) / 2, Math.min(hp.sy, tp.sy) - 44, px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.fillStyle = "#fffbeb";
+        ctx.beginPath();
+        ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const waveProg = Math.max(0, Math.min(1, (prog - 0.14) / 0.86));
+      if (waveProg > 0) {
+        const alpha = (1 - waveProg) * 0.9;
+        for (const t of affected) {
+          const elev = Math.max(0, this.getSimElev(t.x, t.y));
+          const p = isoProject(t.x, t.y, elev, GRID_SIZE, this.cam, this.width, this.height);
+          const rX = p.tw * (0.18 + waveProg * 0.44);
+          const rY = p.th * (0.18 + waveProg * 0.44);
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.4 * (1 - waveProg * 0.5);
+          ctx.beginPath();
+          ctx.ellipse(p.sx, p.sy, rX, rY, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  };
+
+  // src/ui/characterSheet.ts
+  var STYLE_ID6 = "juno-charsheet-css";
+  var OVERLAY_ID3 = "junoCharacterSheetOverlay";
+  var TAB_DEFS = [
+    { id: "overview", icon: "\u{1F464}", label: "Vis\xE3o Geral / Retrato", short: "Retrato" },
+    { id: "equipment", icon: "\u2694", label: "Invent\xE1rio (Equipamentos)", short: "Equipamentos" },
+    { id: "cards", icon: "\u{1F0CF}", label: "Cartas (3 Slots)", short: "Cartas" },
+    { id: "skills", icon: "\u2726", label: "Skills & Evolu\xE7\xF5es", short: "Skills & Evo" },
+    { id: "preview", icon: "\u{1F441}", label: "Preview de Tiles", short: "Preview Tiles" }
+  ];
+  var EQUIP_SLOTS = ["mainHand", "offHand", "armor"];
+  var SLOT_LABELS = {
+    mainHand: "M\xE3o Principal",
+    offHand: "M\xE3o Secund\xE1ria",
+    armor: "Armadura"
+  };
+  var KIND_LABELS = {
+    weapon1h: "Arma 1M",
+    weapon2h: "Arma 2M",
+    shield: "Escudo",
+    armor: "Armadura"
+  };
+  var AI_ROLE_LABELS = {
+    guardian: "\u{1F6E1} Guardi\xE3o",
+    tactical: "\u{1F3AF} T\xE1tico",
+    aggressive: "\u2694 Agressivo",
+    support: "\u271A Suporte"
+  };
+  var RARITY_RANK = {
+    epic: 4,
+    rare: 3,
+    uncommon: 2,
+    common: 1
+  };
+  var BONUS_META = [
+    { key: "maxHp", label: "HP" },
+    { key: "atk", label: "ATK" },
+    { key: "matk", label: "MATK" },
+    { key: "rangedAtk", label: "DIST" },
+    { key: "def", label: "DEF" },
+    { key: "mdef", label: "DEFM" },
+    { key: "spd", label: "Vel" },
+    { key: "maxPm", label: "PM" },
+    { key: "jump", label: "Salto" },
+    { key: "critPct", label: "CRIT", suffix: "%" },
+    { key: "evasionPct", label: "ESQ", suffix: "%" },
+    {
+      key: "vsFlyingBonusPct",
+      label: "Luz vs Voador",
+      suffix: "%",
+      isSpecial: true,
+      format: (v) => `+${v}% Luz vs Voador`
+    },
+    {
+      key: "turn1BonusPm",
+      label: "PM Turno 1",
+      isSpecial: true,
+      format: (v) => `+${v} PM Turno 1`
+    },
+    {
+      key: "regenPerTurn",
+      label: "Regen",
+      isSpecial: true,
+      format: (v) => `Regen +${v} HP/t`
+    },
+    {
+      key: "startShield",
+      label: "Escudo Inicial",
+      isSpecial: true,
+      format: (v) => `Escudo Inicial +${v}`
+    },
+    {
+      key: "collisionBonusPct",
+      label: "Colis\xE3o",
+      suffix: "%",
+      isSpecial: true,
+      format: (v) => `+${v}% Dano Colis\xE3o`
+    },
+    {
+      key: "collisionDmgRedPct",
+      label: "Res. Colis\xE3o",
+      suffix: "%",
+      isSpecial: true,
+      format: (v) => `-${v}% Dano Colis\xE3o`
+    },
+    {
+      key: "kbBonus",
+      label: "Empurr\xE3o",
+      isSpecial: true,
+      format: (v) => `+${v} KB Corpo-a-Corpo`
+    },
+    {
+      key: "backstabBonusPct",
+      label: "Costas",
+      suffix: "%",
+      isSpecial: true,
+      format: (v) => `+${v}% Dano Costas`
+    },
+    {
+      key: "highGroundBonusPct",
+      label: "Terreno Alto",
+      suffix: "%",
+      isSpecial: true,
+      format: (v) => `+${v}% Terreno Alto`
+    },
+    {
+      key: "healBonusPct",
+      label: "Cura",
+      suffix: "%",
+      isSpecial: true,
+      format: (v) => `+${v}% Cura`
+    },
+    {
+      key: "elemDmgPct",
+      label: "Elemental",
+      suffix: "%",
+      isSpecial: true,
+      format: (v) => `+${v}% Dano Elemental`
+    },
+    {
+      key: "furyGainPct",
+      label: "F\xFAria",
+      suffix: "%",
+      isSpecial: true,
+      format: (v) => `+${v}% Ganho de F\xFAria`
+    }
+  ];
+  var DERIVED_DISPLAY_META = [
+    { key: "maxHp", label: "HP" },
+    { key: "atk", label: "ATK" },
+    { key: "matk", label: "MATK" },
+    { key: "rangedAtk", label: "DIST" },
+    { key: "def", label: "DEF" },
+    { key: "mdef", label: "DEFM" },
+    { key: "spd", label: "VEL" },
+    { key: "critPct", label: "CRIT%", suffix: "%" },
+    { key: "evasionPct", label: "ESQ%", suffix: "%" }
+  ];
+  var DELTA_STAT_META = [
+    { key: "maxHp", label: "HP" },
+    { key: "atk", label: "ATK" },
+    { key: "matk", label: "MATK" },
+    { key: "rangedAtk", label: "DIST" },
+    { key: "def", label: "DEF" },
+    { key: "mdef", label: "DEFM" },
+    { key: "spd", label: "VEL" },
+    { key: "maxPm", label: "PM" },
+    { key: "jump", label: "Salto" },
+    { key: "critPct", label: "CRIT", suffix: "%" },
+    { key: "evasionPct", label: "ESQ", suffix: "%" },
+    { key: "startShield", label: "Esc.Inic" },
+    { key: "regenPerTurn", label: "Regen" },
+    { key: "vsFlyingBonusPct", label: "vs Voador", suffix: "%" },
+    { key: "collisionBonusPct", label: "Colis\xE3o", suffix: "%" },
+    { key: "collisionDmgRedPct", label: "Res.Col", suffix: "%" },
+    { key: "kbBonus", label: "KB" },
+    { key: "backstabBonusPct", label: "Costas", suffix: "%" },
+    { key: "highGroundBonusPct", label: "Alt", suffix: "%" },
+    { key: "healBonusPct", label: "Cura", suffix: "%" },
+    { key: "elemDmgPct", label: "Elem", suffix: "%" },
+    { key: "furyGainPct", label: "F\xFAria", suffix: "%" },
+    { key: "turn1BonusPm", label: "PM T1" }
+  ];
+  function escapeHtml(text) {
+    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  }
+  function cloneRoStats(ro) {
+    return {
+      str: ro.str,
+      agi: ro.agi,
+      vit: ro.vit,
+      int: ro.int,
+      dex: ro.dex,
+      luk: ro.luk
+    };
+  }
+  function roStatsEqual(a, b) {
+    return RO_ATTR_KEYS.every((k) => a[k] === b[k]);
+  }
+  function getHeroRosterIds(engine) {
+    const keys = Object.keys(engine.save.heroes);
+    const preferred = ["h1", "h2", "h3"];
+    return [
+      ...preferred.filter((k) => keys.includes(k)),
+      ...keys.filter((k) => !preferred.includes(k))
+    ];
+  }
+  function getHeroNumberLabel(roster, heroId) {
+    const idx = roster.indexOf(heroId);
+    const n = idx >= 0 ? idx + 1 : 1;
+    return `N\xBA ${String(n).padStart(2, "0")}`;
+  }
+  function formatBonusChips(bonuses, limit = 6) {
+    const chips = [];
+    for (const meta of BONUS_META) {
+      const val = bonuses[meta.key];
+      if (typeof val !== "number" || val === 0) continue;
+      if (meta.format) {
+        chips.push(meta.format(val));
+      } else {
+        const sign = val > 0 ? "+" : "";
+        chips.push(`${sign}${val}${meta.suffix ?? ""} ${meta.label}`);
+      }
+      if (chips.length >= limit) break;
+    }
+    return chips;
+  }
+  function collectActiveEquipmentAndCardPerks(engine, heroId) {
+    const prog = engine.save.heroes[heroId];
+    if (!prog) return [];
+    const totals = {};
+    const addFrom = (bonuses, offenseScale = 1) => {
+      for (const [k, raw] of Object.entries(bonuses)) {
+        if (typeof raw !== "number" || raw === 0) continue;
+        const isOffense = k === "atk" || k === "matk" || k === "rangedAtk";
+        const scaled = isOffense ? Math.round(raw * offenseScale) : raw;
+        totals[k] = (totals[k] ?? 0) + scaled;
+      }
+    };
+    const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, engine.save.ownedEquipment);
+    const offRef = resolveOwnedEquipmentRef(prog.equipped?.offHand, engine.save.ownedEquipment);
+    const armorRef = resolveOwnedEquipmentRef(prog.equipped?.armor, engine.save.ownedEquipment);
+    const isDualWield = mainRef?.def.kind === "weapon1h" && offRef?.def.kind === "weapon1h";
+    if (mainRef) addFrom(resolveEquipmentStats(mainRef.def.id, mainRef.rarity), 1);
+    if (offRef) addFrom(resolveEquipmentStats(offRef.def.id, offRef.rarity), isDualWield ? 0.5 : 1);
+    if (armorRef) addFrom(resolveEquipmentStats(armorRef.def.id, armorRef.rarity), 1);
+    for (const cid of (prog.equippedCards ?? []).slice(0, 3)) {
+      if (!cid) continue;
+      const def = CARDS[cid];
+      if (def) addFrom(def.effects, 1);
+    }
+    const specials = [];
+    const basics = [];
+    for (const meta of BONUS_META) {
+      const val = totals[meta.key];
+      if (typeof val !== "number" || val === 0) continue;
+      if (meta.isSpecial) {
+        const txt = meta.format ? meta.format(val) : `+${val}${meta.suffix ?? ""} ${meta.label}`;
+        specials.push({ text: txt, kind: "special" });
+      } else {
+        const sign = val > 0 ? "+" : "";
+        basics.push({ text: `${sign}${val}${meta.suffix ?? ""} ${meta.label}`, kind: "base" });
+      }
+    }
+    return [...specials, ...basics];
+  }
+  function simulateEquipmentComparison(engine, heroId, owned, targetSlot) {
+    const prog = engine.save.heroes[heroId];
+    const def = EQUIPMENT[owned.defId];
+    if (!prog || !def) return null;
+    const spawn = engine.state.stage.spawns.find((s) => s.id === heroId);
+    const before = computeHeroDerivedStats(heroId, prog, spawn, engine.save.ownedEquipment);
+    const nextEquipped = {
+      mainHand: prog.equipped?.mainHand ?? null,
+      offHand: prog.equipped?.offHand ?? null,
+      armor: prog.equipped?.armor ?? null
+    };
+    if (def.kind === "weapon2h") {
+      nextEquipped.mainHand = owned.instanceId;
+      nextEquipped.offHand = null;
+    } else if (targetSlot === "offHand") {
+      const mainRef = resolveOwnedEquipmentRef(nextEquipped.mainHand, engine.save.ownedEquipment);
+      if (mainRef?.def.kind === "weapon2h") nextEquipped.mainHand = null;
+      if (nextEquipped.mainHand === owned.instanceId) nextEquipped.mainHand = null;
+      nextEquipped.offHand = owned.instanceId;
+    } else if (targetSlot === "mainHand") {
+      if (nextEquipped.offHand === owned.instanceId) nextEquipped.offHand = null;
+      nextEquipped.mainHand = owned.instanceId;
+    } else {
+      nextEquipped.armor = owned.instanceId;
+    }
+    const after = computeHeroDerivedStats(
+      heroId,
+      { ...prog, equipped: nextEquipped },
+      spawn,
+      engine.save.ownedEquipment
+    );
+    const deltas = {};
+    for (const k of Object.keys(before)) {
+      deltas[k] = after[k] - before[k];
+    }
+    return deltas;
+  }
+  function getCompleteHeroSkillIds(engine, heroId) {
+    const prog = engine.save.heroes[heroId];
+    if (!prog) return [];
+    const baseId = HERO_BASE_CLASS[heroId] ?? "swordsman";
+    const baseCls = HERO_CLASSES[baseId];
+    const curCls = engine.getHeroClass(heroId);
+    const seen = /* @__PURE__ */ new Set();
+    const result = [];
+    const pushId = (sid, source) => {
+      if (!sid || seen.has(sid)) return;
+      const def = engine.getSkillDef(sid) ?? SKILLS[sid];
+      if (!def || def.isUltimate) return;
+      seen.add(sid);
+      result.push({ id: sid, source });
+    };
+    if (baseCls) {
+      baseCls.skills.forEach((sid) => pushId(sid, "tier1"));
+      pushId(baseCls.passiveId, "tier1");
+    }
+    if (curCls && curCls.id !== baseCls?.id) {
+      curCls.skills.forEach((sid) => pushId(sid, "tier2"));
+      pushId(curCls.passiveId, "tier2");
+    }
+    for (const sid of engine.getHeroSkillPool(heroId)) {
+      pushId(sid, "learned");
+    }
+    return result;
+  }
+  var CHARSHEET_CSS = `
+/* \u2500\u2500 Cr\xF4nicas de Juno: Tela 4 \u2014 Ficha & Invent\xE1rio (Tactics Ogre \xD7 RO) \u2500\u2500 */
+#${OVERLAY_ID3} {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse at 50% 10%, rgba(72, 108, 168, 0.28) 0%, rgba(11, 17, 30, 0.94) 68%),
+    linear-gradient(180deg, rgba(14, 21, 36, 0.98), rgba(8, 13, 24, 0.99));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f6f0df;
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+#${OVERLAY_ID3}.hidden {
+  display: none !important;
+}
+
+#${OVERLAY_ID3} * {
+  box-sizing: border-box;
+}
+
+#${OVERLAY_ID3} :where(button, [tabindex]):focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}
+
+.jcs-font-title {
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+}
+
+.jcs-shell {
+  width: min(1480px, 100%);
+  height: 100dvh;
+  margin: 0 auto;
+  padding: 10px 14px 9px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  position: relative;
+}
+
+/* Custom themed scrollbars */
+.jcs-scroll {
+  --scrollbar-thumb: rgba(223, 195, 125, 0.56);
+  --scrollbar-track: rgba(11, 17, 30, 0.65);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .jcs-scroll {
+    scrollbar-width: auto;
+  }
+  .jcs-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .jcs-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 999px;
+  }
+  .jcs-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+}
+
+.jcs-card {
+  background: linear-gradient(155deg, rgba(25, 37, 58, 0.94), rgba(13, 20, 34, 0.97));
+  border: 1px solid rgba(223, 195, 125, 0.42);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 245, 214, 0.1);
+  border-radius: 12px;
+}
+
+/* \u2500\u2500 HEADER \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.jcs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  background: linear-gradient(90deg, rgba(30, 44, 70, 0.95) 0%, rgba(19, 29, 48, 0.96) 55%, rgba(28, 40, 62, 0.95) 100%);
+  border: 1px solid rgba(229, 201, 132, 0.58);
+  border-radius: 12px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 244, 210, 0.14);
+}
+
+.jcs-head-hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.jcs-sprite-pedestal {
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 62%, rgba(250, 227, 162, 0.24), rgba(12, 18, 32, 0.92) 72%);
+  border: 1.5px solid rgba(229, 201, 132, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.jcs-sprite-pedestal img {
+  display: block;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.75));
+}
+
+.jcs-head-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.jcs-head-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.jcs-hero-num {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #17141d;
+  background: linear-gradient(135deg, #fae3a2, #cfa044);
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.jcs-hero-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff6dc;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.jcs-tier-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.jcs-tier-badge.t1 {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  color: #bae6fd;
+}
+
+.jcs-tier-badge.t2 {
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(253, 224, 71, 0.72);
+  color: #fef08a;
+}
+
+.jcs-head-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.jcs-lvl-pill {
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.jcs-xp-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.jcs-xp-track {
+  width: 116px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.92);
+  border: 1px solid rgba(223, 195, 125, 0.42);
+  overflow: hidden;
+}
+
+.jcs-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b45309, #facc15 65%, #fef08a);
+  transition: width 0.25s ease;
+}
+
+.jcs-xp-txt {
+  font-size: 10px;
+  font-weight: 700;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.jcs-head-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.jcs-stat-chip {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(11, 17, 30, 0.8);
+  border: 1px solid rgba(223, 195, 125, 0.34);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 50px;
+  line-height: 1.1;
+}
+
+.jcs-stat-chip span {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #dfc37d;
+  text-transform: uppercase;
+}
+
+.jcs-stat-chip strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff8e7;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.jcs-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.jcs-gold-pill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(14, 21, 36, 0.86);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.jcs-back-btn {
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 9px;
+  border: 1px solid rgba(250, 227, 162, 0.78);
+  background: linear-gradient(145deg, rgba(44, 62, 92, 0.96), rgba(24, 35, 56, 0.98));
+  color: #fff6dc;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.14s, transform 0.12s;
+}
+
+.jcs-back-btn:hover {
+  filter: brightness(1.16);
+  transform: translateY(-1px);
+}
+
+/* \u2500\u2500 MAIN 4-AREA BODY \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.jcs-body {
+  display: grid;
+  grid-template-columns: 162px minmax(262px, 292px) minmax(0, 1fr) minmax(286px, 316px);
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* 1. LEFT VERTICAL TAB RAIL */
+.jcs-rail {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.jcs-rail-title {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #dfc37d;
+  padding: 3px 6px 6px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.24);
+}
+
+.jcs-tablist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jcs-tab-btn {
+  position: relative;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(12, 18, 32, 0.78);
+  color: #d6deeb;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+
+.jcs-tab-btn:hover {
+  background: rgba(34, 49, 76, 0.88);
+  border-color: rgba(223, 195, 125, 0.56);
+  color: #fff8e7;
+}
+
+.jcs-tab-btn[aria-selected="true"] {
+  background: linear-gradient(90deg, rgba(164, 114, 24, 0.45), rgba(34, 50, 78, 0.94));
+  border-color: #fae3a2;
+  color: #fffbeb;
+}
+
+/* Shape indicator (WCAG 1.4.1 non-color selection cue without layout shift) */
+.jcs-tab-btn[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 3px;
+  border-inline-start: 3px solid #fde047;
+  border-radius: 2px;
+}
+
+.jcs-tab-ico {
+  font-size: 15px;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.jcs-tab-lbl {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.jcs-tab-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #17141d;
+  flex-shrink: 0;
+}
+
+.jcs-tab-badge.evo {
+  background: #10b981;
+  color: #052e16;
+}
+
+.jcs-rail-foot {
+  margin-top: auto;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: rgba(10, 16, 28, 0.72);
+  border: 1px solid rgba(223, 195, 125, 0.2);
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #a9b8ce;
+}
+
+.jcs-rail-foot strong {
+  color: #fae3a2;
+}
+
+/* SHARED COLUMN CONTAINERS */
+.jcs-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.jcs-col-inner {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.jcs-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.26);
+}
+
+.jcs-sec-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fae3a2;
+}
+
+.jcs-sec-meta {
+  font-size: 10px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
+/* 2. LEFT COLUMN: EQUIP + CARDS + PERKS */
+.jcs-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.jcs-equip-slot {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  border-radius: 9px;
+  background: rgba(11, 17, 30, 0.84);
+  border: 1px solid rgba(223, 195, 125, 0.28);
+  padding: 5px 6px;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.jcs-equip-slot.focused {
+  border-color: #fde047;
+  background: rgba(34, 50, 78, 0.86);
+}
+
+.jcs-equip-slot.locked-2h {
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.34);
+  background: rgba(12, 18, 30, 0.56);
+}
+
+.jcs-slot-main-btn {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jcs-slot-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: rgba(20, 30, 48, 0.96);
+  border: 1px solid rgba(223, 195, 125, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.jcs-slot-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.jcs-slot-kicker {
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9eb0c9;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.jcs-rarity-tag {
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid currentColor;
+}
+
+.jcs-slot-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8f5ec;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.jcs-slot-sub {
+  font-size: 10px;
+  color: #b4c2d6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.jcs-clear-btn {
+  width: 24px;
+  min-height: 24px;
+  align-self: center;
+  border-radius: 6px;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  background: rgba(127, 29, 29, 0.34);
+  color: #fecaca;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.jcs-clear-btn:hover {
+  background: rgba(185, 28, 28, 0.72);
+  border-color: #fca5a5;
+}
+
+.jcs-slot-hint {
+  font-size: 9.5px;
+  color: #93c5fd;
+  padding: 0 2px;
+  line-height: 1.25;
+}
+
+/* Cards in Left Column */
+.jcs-card-slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(11, 17, 30, 0.84);
+  border: 1px solid rgba(223, 195, 125, 0.28);
+}
+
+.jcs-card-slot.focused {
+  border-color: #fde047;
+  background: rgba(34, 50, 78, 0.86);
+}
+
+.jcs-card-slot-btn {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.jcs-card-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: rgba(20, 30, 48, 0.96);
+  border: 1px solid rgba(223, 195, 125, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+/* Perks Summary */
+.jcs-perks-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.jcs-perk-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(223, 195, 125, 0.34);
+  color: #e2e8f0;
+}
+
+.jcs-perk-pill.special {
+  background: rgba(202, 138, 4, 0.16);
+  border-color: rgba(250, 204, 21, 0.56);
+  color: #fef08a;
+}
+
+/* 3. CENTER COLUMN (CONTEXTUAL) */
+.jcs-center-head {
+  padding: 9px 12px 7px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: rgba(14, 22, 38, 0.55);
+}
+
+.jcs-center-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fce29d;
+}
+
+.jcs-center-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Overview Portrait View */
+.jcs-portrait-stage {
+  display: grid;
+  grid-template-columns: minmax(175px, 215px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  padding: 10px;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 25% 30%, rgba(250, 227, 162, 0.14), transparent 58%),
+    rgba(10, 16, 28, 0.72);
+  border: 1px solid rgba(223, 195, 125, 0.35);
+}
+
+.jcs-portrait-frame {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid rgba(235, 208, 138, 0.76);
+  background: #10192b;
+  aspect-ratio: 3 / 4;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
+}
+
+.jcs-portrait-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.jcs-portrait-emblem {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(11, 17, 30, 0.88);
+  border: 1px solid rgba(235, 208, 138, 0.65);
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.jcs-overview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.jcs-parchment-note {
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: linear-gradient(145deg, rgba(244, 232, 198, 0.1), rgba(223, 195, 125, 0.04));
+  border-left: 3px solid #dfc37d;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #f3ebd3;
+}
+
+.jcs-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.jcs-mini-box {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-size: 11px;
+}
+
+.jcs-mini-box span {
+  display: block;
+  font-size: 9.5px;
+  color: #9eb0c9;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+.jcs-mini-box strong {
+  display: block;
+  margin-top: 2px;
+  color: #fff8e7;
+  font-size: 12px;
+}
+
+.jcs-role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.jcs-pill-btn {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.36);
+  background: rgba(13, 20, 34, 0.86);
+  color: #d6deeb;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.jcs-pill-btn:hover {
+  border-color: #fde68a;
+  color: #fff;
+}
+
+.jcs-pill-btn.active {
+  background: linear-gradient(135deg, rgba(196, 134, 24, 0.85), rgba(124, 74, 16, 0.92));
+  border-color: #fef08a;
+  color: #fffbeb;
+}
+
+.jcs-quick-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: auto;
+}
+
+.jcs-action-btn {
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(223, 195, 125, 0.62);
+  background: linear-gradient(160deg, rgba(36, 52, 80, 0.94), rgba(18, 28, 46, 0.98));
+  color: #fae8be;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: filter 0.12s, transform 0.1s;
+}
+
+.jcs-action-btn:hover:not(:disabled) {
+  filter: brightness(1.16);
+  border-color: #fef08a;
+}
+
+.jcs-action-btn.primary {
+  background: linear-gradient(180deg, #fae094, #cf9122);
+  border-color: #fef3c7;
+  color: #17141d;
+  font-weight: 800;
+}
+
+.jcs-action-btn.emerald {
+  background: linear-gradient(180deg, #34d399, #059669);
+  border-color: #6ee7b7;
+  color: #052e16;
+  font-weight: 800;
+}
+
+.jcs-action-btn.danger {
+  background: rgba(127, 29, 29, 0.55);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+
+.jcs-action-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* Equipment & Card Selectors */
+.jcs-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.jcs-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.jcs-banner-warn {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(180, 83, 9, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  font-size: 11px;
+  color: #fde68a;
+}
+
+.jcs-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.jcs-item-row {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(12, 19, 34, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jcs-item-row.equipped {
+  border-color: #fde047;
+  background: linear-gradient(155deg, rgba(46, 62, 92, 0.56), rgba(14, 22, 38, 0.92));
+}
+
+.jcs-item-row.incompat {
+  opacity: 0.62;
+}
+
+.jcs-item-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 9px;
+}
+
+.jcs-item-ident {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.jcs-item-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(20, 31, 50, 0.95);
+  border: 1px solid rgba(223, 195, 125, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.jcs-item-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.jcs-item-desc {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+.jcs-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.jcs-stat-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #e2e8f0;
+}
+
+.jcs-delta-pos {
+  background: rgba(22, 101, 52, 0.42);
+  border-color: rgba(74, 222, 128, 0.62);
+  color: #86efac;
+}
+
+.jcs-delta-neg {
+  background: rgba(127, 29, 29, 0.44);
+  border-color: rgba(248, 113, 113, 0.62);
+  color: #fca5a5;
+}
+
+.jcs-owner-warn {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fbbf24;
+  background: rgba(146, 64, 14, 0.25);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  padding: 2px 7px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Skills & Evolutions */
+.jcs-evo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.jcs-evo-card {
+  padding: 9px;
+  border-radius: 10px;
+  background: rgba(12, 19, 34, 0.88);
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jcs-evo-card.current {
+  border-color: var(--evo-accent, #fde047);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.2);
+}
+
+.jcs-evo-card.ready {
+  border-color: rgba(52, 211, 153, 0.72);
+}
+
+.jcs-evo-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jcs-evo-top img {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1.5px solid var(--evo-accent, #dfc37d);
+  flex-shrink: 0;
+}
+
+.jcs-evo-skills-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.jcs-evo-skill-chip {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(20, 30, 50, 0.94);
+  border: 1px solid rgba(223, 195, 125, 0.36);
+  color: #f8f5ec;
+  cursor: default;
+}
+
+.jcs-evo-skill-chip.ult {
+  background: rgba(180, 83, 9, 0.26);
+  border-color: rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+}
+
+.jcs-skill-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.jcs-skill-card {
+  padding: 9px;
+  border-radius: 10px;
+  background: rgba(13, 20, 35, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.jcs-skill-card.unlocked {
+  border-color: rgba(223, 195, 125, 0.54);
+}
+
+.jcs-skill-card.equipped {
+  border-color: #fde047;
+  background: linear-gradient(155deg, rgba(44, 60, 88, 0.68), rgba(14, 22, 36, 0.94));
+}
+
+.jcs-skill-card.passive {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.jcs-skill-card.ultimate {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: linear-gradient(155deg, rgba(92, 52, 16, 0.45), rgba(18, 24, 40, 0.95));
+}
+
+.jcs-sk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jcs-sk-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: rgba(10, 16, 28, 0.95);
+  border: 1px solid rgba(223, 195, 125, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.jcs-pips {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.jcs-pip {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(235, 210, 140, 0.75);
+  background: rgba(10, 16, 28, 0.92);
+}
+
+.jcs-pip.on {
+  background: #facc15;
+  box-shadow: 0 0 6px #fde047;
+}
+
+.jcs-tag {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.jcs-tag.act { background: rgba(217, 119, 6, 0.7); color: #fffbeb; }
+.jcs-tag.pas { background: rgba(14, 116, 144, 0.8); color: #e0f2fe; }
+.jcs-tag.ult { background: rgba(202, 138, 4, 0.85); color: #17141d; }
+.jcs-tag.tier { background: rgba(30, 41, 59, 0.95); border: 1px solid rgba(148, 163, 184, 0.45); color: #cbd5e1; }
+
+.jcs-sk-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 3px;
+}
+
+.jcs-sk-actions .jcs-action-btn {
+  min-height: 27px;
+  padding: 3px 8px;
+  font-size: 10.5px;
+}
+
+/* Preview Tab */
+.jcs-preview-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.jcs-preview-stage {
+  flex: 1;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.jcs-preview-widget-host {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 4. RIGHT COLUMN: LOADOUT + DERIVED + RO STATS */
+.jcs-loadout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jcs-loadout-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 23px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: rgba(11, 17, 30, 0.84);
+  border: 1px solid rgba(223, 195, 125, 0.28);
+  font-size: 10.5px;
+}
+
+.jcs-loadout-row.empty {
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.26);
+  color: #7e8fa8;
+}
+
+.jcs-loadout-row.ult {
+  margin-top: 2px;
+  background: linear-gradient(90deg, rgba(164, 102, 18, 0.3), rgba(14, 22, 38, 0.92));
+  border-color: rgba(250, 204, 21, 0.62);
+}
+
+.jcs-loadout-row.ult.locked {
+  background: rgba(12, 18, 30, 0.62);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+}
+
+.jcs-loadout-main {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.jcs-slot-idx {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #dfc37d;
+  width: 18px;
+  flex-shrink: 0;
+}
+
+.jcs-derived-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.jcs-derived-cell {
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: rgba(11, 17, 30, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.jcs-derived-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  color: #9eb0c9;
+  letter-spacing: 0.04em;
+}
+
+.jcs-derived-val {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fff8e7;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.jcs-d-pos { color: #4ade80; font-size: 10px; font-weight: 800; }
+.jcs-d-neg { color: #f87171; font-size: 10px; font-weight: 800; }
+
+/* RO Stats Allocation */
+.jcs-ro-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jcs-ro-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: rgba(11, 17, 30, 0.84);
+  border: 1px solid rgba(223, 195, 125, 0.22);
+}
+
+.jcs-ro-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.jcs-ro-short {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fae3a2;
+  width: 32px;
+  flex-shrink: 0;
+}
+
+.jcs-ro-name {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jcs-ro-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.jcs-ro-val {
+  min-width: 36px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff8e7;
+  font-variant-numeric: tabular-nums;
+}
+
+.jcs-ro-val.changed {
+  color: #4ade80;
+}
+
+.jcs-ro-val.lowered {
+  color: #fca5a5;
+}
+
+.jcs-step-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid rgba(223, 195, 125, 0.52);
+  background: rgba(24, 35, 56, 0.94);
+  color: #fef3c7;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.jcs-step-btn:hover:not(:disabled) {
+  border-color: #fef08a;
+  background: rgba(54, 72, 104, 0.96);
+}
+
+.jcs-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.jcs-ro-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.jcs-ro-actions .jcs-action-btn {
+  flex: 1;
+  min-height: 30px;
+  font-size: 11px;
+}
+
+/* 5. FOOTER CAROUSEL */
+.jcs-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(22, 33, 52, 0.94), rgba(12, 18, 30, 0.98));
+  border: 1px solid rgba(223, 195, 125, 0.45);
+}
+
+.jcs-nav-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(223, 195, 125, 0.6);
+  background: rgba(20, 30, 48, 0.92);
+  color: #fde68a;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.jcs-nav-arrow:hover {
+  border-color: #fef08a;
+  filter: brightness(1.18);
+}
+
+.jcs-roster-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 4px;
+}
+
+.jcs-roster-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 11px 4px 6px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  background: rgba(12, 18, 32, 0.85);
+  color: #dce6f5;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+}
+
+.jcs-roster-chip:hover {
+  border-color: rgba(250, 227, 162, 0.72);
+  transform: translateY(-1px);
+}
+
+.jcs-roster-chip.active {
+  border-color: #fef08a;
+  background: linear-gradient(135deg, rgba(164, 114, 24, 0.42), rgba(28, 42, 68, 0.95));
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.36);
+  transform: translateY(-2px);
+}
+
+.jcs-roster-chip img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: rgba(16, 24, 40, 0.9);
+  border: 1px solid rgba(223, 195, 125, 0.42);
+}
+
+.jcs-roster-meta {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.jcs-roster-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fff8e7;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.jcs-roster-sub {
+  font-size: 10px;
+  color: #9eb0c9;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.jcs-dot-pts {
+  color: #facc15;
+  font-weight: 800;
+}
+
+.jcs-dot-evo {
+  color: #34d399;
+  font-weight: 800;
+}
+
+/* INTERNAL TOAST */
+.jcs-toast {
+  position: absolute;
+  bottom: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, rgba(28, 40, 62, 0.97), rgba(14, 21, 34, 0.99));
+  border: 1px solid rgba(250, 227, 162, 0.82);
+  color: #fff6dc;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.jcs-toast.hidden {
+  display: none;
+}
+
+@media (max-width: 1140px) {
+  .jcs-shell {
+    overflow-y: auto;
+  }
+  .jcs-body {
+    grid-template-columns: 148px minmax(250px, 1fr) minmax(260px, 1fr);
+    grid-template-rows: auto auto;
+    overflow: visible;
+  }
+  .jcs-col-center {
+    grid-column: 2 / -1;
+    min-height: 440px;
+  }
+}
+
+@media (max-width: 820px) {
+  .jcs-body {
+    grid-template-columns: 1fr;
+  }
+  .jcs-col-center {
+    grid-column: auto;
+  }
+  .jcs-portrait-stage,
+  .jcs-evo-grid {
+    grid-template-columns: 1fr;
+  }
+}
+`;
+  var CharacterSheetUI = class {
+    constructor(cb) {
+      __publicField(this, "cb");
+      __publicField(this, "engine", null);
+      __publicField(this, "selectedHeroId", "h1");
+      __publicField(this, "activeTab", "overview");
+      __publicField(this, "equipSlotFilter", "all");
+      __publicField(this, "equipCompatOnly", true);
+      __publicField(this, "selectedCardSlot", 0);
+      __publicField(this, "selectedPreviewSkillId", "");
+      __publicField(this, "draftRoStats", getBaseRoStatsForHero("h1"));
+      __publicField(this, "previewWidget", null);
+      __publicField(this, "tooltipDisposers", []);
+      __publicField(this, "visible", false);
+      __publicField(this, "root");
+      __publicField(this, "toastEl");
+      __publicField(this, "toastTimer", null);
+      __publicField(this, "previousFocus", null);
+      __publicField(this, "keyHandler");
+      this.cb = cb;
+      this.ensureStyles();
+      this.root = this.ensureRoot();
+      this.toastEl = this.ensureToastEl();
+      this.keyHandler = (e) => {
+        if (!this.visible) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          this.cb.onPlaySfx?.("click");
+          this.cb.onBackToSquad();
+        }
+      };
+      window.addEventListener("keydown", this.keyHandler);
+    }
+    show(engine, heroId) {
+      this.engine = engine;
+      const roster = getHeroRosterIds(engine);
+      this.selectedHeroId = engine.save.heroes[heroId] ? heroId : roster[0] ?? "h1";
+      this.syncDraftFromSaved();
+      this.ensureValidPreviewSkill();
+      if (!this.visible) {
+        this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      }
+      this.visible = true;
+      this.root.classList.remove("hidden");
+      this.render(false);
+      const backBtn = this.root.querySelector("#jcsBackBtn");
+      backBtn?.focus();
+    }
+    refresh(engine) {
+      this.engine = engine;
+      if (!engine.save.heroes[this.selectedHeroId]) {
+        const roster = getHeroRosterIds(engine);
+        this.selectedHeroId = roster[0] ?? "h1";
+        this.syncDraftFromSaved();
+      } else {
+        const preview = engine.previewHeroRoStats(this.selectedHeroId, this.draftRoStats);
+        if (!preview || !preview.valid) {
+          this.syncDraftFromSaved();
+        }
+      }
+      this.ensureValidPreviewSkill();
+      if (this.visible) {
+        this.render(true);
+      }
+    }
+    hide() {
+      this.visible = false;
+      this.disposeTooltips();
+      hideSkillTooltip();
+      this.destroyPreviewWidget();
+      this.root.classList.add("hidden");
+      if (this.toastTimer !== null) {
+        window.clearTimeout(this.toastTimer);
+        this.toastTimer = null;
+      }
+      this.toastEl.classList.add("hidden");
+      if (this.previousFocus && document.contains(this.previousFocus)) {
+        this.previousFocus.focus();
+      }
+      this.previousFocus = null;
+    }
+    isVisible() {
+      return this.visible;
+    }
+    getSelectedHeroId() {
+      return this.selectedHeroId;
+    }
+    ensureStyles() {
+      if (document.getElementById(STYLE_ID6)) return;
+      const style = document.createElement("style");
+      style.id = STYLE_ID6;
+      style.textContent = CHARSHEET_CSS;
+      document.head.appendChild(style);
+    }
+    ensureRoot() {
+      const existing = document.getElementById(OVERLAY_ID3);
+      if (existing) return existing;
+      const el2 = document.createElement("div");
+      el2.id = OVERLAY_ID3;
+      el2.className = "hidden";
+      el2.setAttribute("role", "dialog");
+      el2.setAttribute("aria-modal", "true");
+      el2.setAttribute("aria-labelledby", "jcsHeroNameHeading");
+      document.body.appendChild(el2);
+      return el2;
+    }
+    ensureToastEl() {
+      const existing = this.root.querySelector(".jcs-toast");
+      if (existing) return existing;
+      const el2 = document.createElement("div");
+      el2.className = "jcs-toast hidden";
+      el2.setAttribute("role", "status");
+      el2.setAttribute("aria-live", "polite");
+      return el2;
+    }
+    notifyToast(msg) {
+      this.toastEl.textContent = msg;
+      this.toastEl.classList.remove("hidden");
+      if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+      this.toastTimer = window.setTimeout(() => {
+        this.toastEl.classList.add("hidden");
+        this.toastTimer = null;
+      }, 2400);
+    }
+    destroyPreviewWidget() {
+      if (this.previewWidget) {
+        this.previewWidget.destroy();
+        this.previewWidget = null;
+      }
+    }
+    disposeTooltips() {
+      for (const dispose of this.tooltipDisposers) {
+        dispose();
+      }
+      this.tooltipDisposers = [];
+    }
+    registerTooltip(el2, getData) {
+      this.tooltipDisposers.push(attachSkillHoverTooltip(el2, getData, 1e3));
+    }
+    syncDraftFromSaved() {
+      if (!this.engine) return;
+      const prog = this.engine.save.heroes[this.selectedHeroId];
+      const base = getBaseRoStatsForHero(this.selectedHeroId);
+      this.draftRoStats = cloneRoStats(prog?.roStats ?? base);
+    }
+    hasUnsavedRoDraft() {
+      if (!this.engine) return false;
+      const prog = this.engine.save.heroes[this.selectedHeroId];
+      if (!prog) return false;
+      const saved = prog.roStats ?? getBaseRoStatsForHero(this.selectedHeroId);
+      return !roStatsEqual(this.draftRoStats, saved);
+    }
+    ensureValidPreviewSkill() {
+      if (!this.engine) return;
+      const heroSkills = this.getPreviewableSkillIds(this.selectedHeroId);
+      if (heroSkills.length === 0) {
+        this.selectedPreviewSkillId = "";
+        return;
+      }
+      if (!this.selectedPreviewSkillId || !heroSkills.includes(this.selectedPreviewSkillId)) {
+        const prog = this.engine.save.heroes[this.selectedHeroId];
+        const preferred = prog?.equippedSkills?.[0];
+        this.selectedPreviewSkillId = preferred && heroSkills.includes(preferred) ? preferred : heroSkills[0];
+      }
+    }
+    getPreviewableSkillIds(heroId) {
+      if (!this.engine) return [];
+      const cls = this.engine.getHeroClass(heroId);
+      const list = getCompleteHeroSkillIds(this.engine, heroId).map((s) => s.id);
+      if (cls.ultimateId && (this.engine.getSkillDef(cls.ultimateId) ?? SKILLS[cls.ultimateId])) {
+        list.push(cls.ultimateId);
+      }
+      return list;
+    }
+    switchHero(nextHeroId) {
+      if (!this.engine || nextHeroId === this.selectedHeroId) return;
+      if (this.hasUnsavedRoDraft()) {
+        this.notifyToast("Rascunho de atributos n\xE3o salvo descartado.");
+      }
+      this.cb.onPlaySfx?.("click");
+      this.selectedHeroId = nextHeroId;
+      this.syncDraftFromSaved();
+      this.selectedPreviewSkillId = "";
+      this.ensureValidPreviewSkill();
+      this.render(false);
+    }
+    switchTab(tab) {
+      if (this.activeTab === tab) return;
+      this.cb.onPlaySfx?.("click");
+      this.activeTab = tab;
+      if (tab === "preview") this.ensureValidPreviewSkill();
+      this.render(false);
+    }
+    render(preserveScroll = true) {
+      if (!this.engine) return;
+      const engine = this.engine;
+      const heroId = this.selectedHeroId;
+      const prog = engine.save.heroes[heroId];
+      if (!prog) return;
+      const prevLeftScroll = preserveScroll ? this.root.querySelector(".jcs-left-scroll")?.scrollTop ?? 0 : 0;
+      const prevCenterScroll = preserveScroll ? this.root.querySelector(".jcs-center-scroll")?.scrollTop ?? 0 : 0;
+      const prevRightScroll = preserveScroll ? this.root.querySelector(".jcs-right-scroll")?.scrollTop ?? 0 : 0;
+      this.disposeTooltips();
+      hideSkillTooltip();
+      this.destroyPreviewWidget();
+      this.root.innerHTML = "";
+      const shell = document.createElement("div");
+      shell.className = "jcs-shell";
+      shell.appendChild(this.buildHeader(engine, heroId, prog));
+      const body = document.createElement("div");
+      body.className = "jcs-body";
+      body.appendChild(this.buildTabRail(engine, heroId, prog));
+      body.appendChild(this.buildLeftColumn(engine, heroId, prog));
+      body.appendChild(this.buildCenterColumn(engine, heroId, prog));
+      body.appendChild(this.buildRightColumn(engine, heroId, prog));
+      shell.appendChild(body);
+      shell.appendChild(this.buildFooterCarousel(engine, heroId));
+      shell.appendChild(this.toastEl);
+      this.root.appendChild(shell);
+      if (preserveScroll) {
+        const leftEl = this.root.querySelector(".jcs-left-scroll");
+        const centerEl = this.root.querySelector(".jcs-center-scroll");
+        const rightEl = this.root.querySelector(".jcs-right-scroll");
+        if (leftEl) leftEl.scrollTop = prevLeftScroll;
+        if (centerEl) centerEl.scrollTop = prevCenterScroll;
+        if (rightEl) rightEl.scrollTop = prevRightScroll;
+      }
+    }
+    buildHeader(engine, heroId, prog) {
+      const cls = engine.getHeroClass(heroId);
+      const roster = getHeroRosterIds(engine);
+      const numLabel = getHeroNumberLabel(roster, heroId);
+      const needXp = xpForNextLevel(prog.level);
+      const xpPct = Math.min(100, Math.round(prog.xp / Math.max(1, needXp) * 100));
+      const preview = engine.previewHeroRoStats(heroId, this.draftRoStats);
+      const stats = preview?.next ?? engine.getHeroDerivedStats(heroId);
+      const pa = DEFAULT_HERO_SPAWN_BASE[heroId]?.maxPa ?? 3;
+      const header = document.createElement("header");
+      header.className = "jcs-header";
+      header.innerHTML = `
+      <div class="jcs-head-hero">
+        <div class="jcs-sprite-pedestal">
+          <img src="${SPRITE_URLS[cls.sprite]}" alt="${escapeHtml(cls.name)}" />
+        </div>
+        <div class="jcs-head-titles">
+          <div class="jcs-head-title-row">
+            <span class="jcs-hero-num">${numLabel}</span>
+            <h1 id="jcsHeroNameHeading" class="jcs-font-title jcs-hero-name">${escapeHtml(cls.emblem)} ${escapeHtml(cls.name)}</h1>
+            <span class="jcs-tier-badge ${cls.tier === 2 ? "t2" : "t1"}">Tier ${cls.tier}</span>
+          </div>
+          <div class="jcs-head-sub-row">
+            <span style="color:${cls.accent};font-weight:700">${escapeHtml(cls.role)}</span>
+            <span class="jcs-lvl-pill">Nvl ${prog.level}</span>
+            <div class="jcs-xp-wrap" title="Experi\xEAncia para o pr\xF3ximo n\xEDvel">
+              <div class="jcs-xp-track"><div class="jcs-xp-fill" style="width:${xpPct}%"></div></div>
+              <span class="jcs-xp-txt">${prog.xp}/${needXp} XP</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="jcs-head-stats" aria-label="Resumo de atributos principais">
+        <div class="jcs-stat-chip"><span>HP</span><strong>${stats?.maxHp ?? 0}</strong></div>
+        <div class="jcs-stat-chip"><span>PA</span><strong>${pa}</strong></div>
+        <div class="jcs-stat-chip"><span>PM</span><strong>${stats?.maxPm ?? 4}</strong></div>
+        <div class="jcs-stat-chip"><span>Salto</span><strong>${stats?.jump ?? 1}</strong></div>
+        <div class="jcs-stat-chip"><span>Vel</span><strong>${stats?.spd ?? 10}</strong></div>
+      </div>
+
+      <div class="jcs-head-right">
+        <div class="jcs-gold-pill" title="Tesouro do esquadr\xE3o">\u{1FA99} ${engine.save.gold} Ouro</div>
+        <button id="jcsBackBtn" type="button" class="jcs-back-btn">\u2190 Voltar \xE0 Equipe</button>
+      </div>
+    `;
+      header.querySelector("#jcsBackBtn").onclick = () => {
+        this.cb.onPlaySfx?.("click");
+        this.cb.onBackToSquad();
+      };
+      return header;
+    }
+    buildTabRail(engine, heroId, prog) {
+      const aside = document.createElement("aside");
+      aside.className = "jcs-card jcs-rail";
+      aside.setAttribute("aria-label", "Navega\xE7\xE3o da ficha");
+      const title = document.createElement("div");
+      title.className = "jcs-rail-title";
+      title.textContent = "Se\xE7\xF5es da Ficha";
+      aside.appendChild(title);
+      const tablist = document.createElement("div");
+      tablist.className = "jcs-tablist";
+      tablist.setAttribute("role", "tablist");
+      tablist.setAttribute("aria-orientation", "vertical");
+      tablist.setAttribute("aria-label", "Abas do painel central");
+      const canEvo = engine.canEvolve(heroId);
+      const tabButtons = [];
+      TAB_DEFS.forEach((t, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = `jcs-tab-${t.id}`;
+        btn.className = "jcs-tab-btn";
+        btn.setAttribute("role", "tab");
+        const selected = this.activeTab === t.id;
+        btn.setAttribute("aria-selected", String(selected));
+        btn.tabIndex = selected ? 0 : -1;
+        let badgeHtml = "";
+        if (t.id === "skills") {
+          if (canEvo) badgeHtml = '<span class="jcs-tab-badge evo">EVO!</span>';
+          else if (prog.skillPoints > 0) badgeHtml = `<span class="jcs-tab-badge">${prog.skillPoints}</span>`;
+        } else if (t.id === "cards") {
+          const used = (prog.equippedCards ?? []).filter(Boolean).length;
+          badgeHtml = `<span style="font-size:10px;color:#9eb0c9">${used}/3</span>`;
+        }
+        btn.innerHTML = `
+        <span class="jcs-tab-ico">${t.icon}</span>
+        <span class="jcs-tab-lbl">${escapeHtml(t.label)}</span>
+        ${badgeHtml}
+      `;
+        btn.onclick = () => this.switchTab(t.id);
+        btn.onkeydown = (e) => {
+          let nextIdx = -1;
+          if (e.key === "ArrowDown") nextIdx = (idx + 1) % TAB_DEFS.length;
+          else if (e.key === "ArrowUp") nextIdx = (idx - 1 + TAB_DEFS.length) % TAB_DEFS.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = TAB_DEFS.length - 1;
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            const nextTab = TAB_DEFS[nextIdx];
+            this.switchTab(nextTab.id);
+            this.root.querySelector(`#jcs-tab-${nextTab.id}`)?.focus();
+          }
+        };
+        tabButtons.push(btn);
+        tablist.appendChild(btn);
+      });
+      aside.appendChild(tablist);
+      const foot = document.createElement("div");
+      foot.className = "jcs-rail-foot";
+      foot.innerHTML = `
+      <div><strong>Dica T\xE1tica:</strong></div>
+      <div>Passe o mouse <strong>1s</strong> sobre qualquer skill para detalhes completos, ou clique em <strong>\u{1F441} Tiles</strong> para testar no grid 7\xD77.</div>
+    `;
+      aside.appendChild(foot);
+      return aside;
+    }
+    buildLeftColumn(engine, heroId, prog) {
+      const col = document.createElement("section");
+      col.className = "jcs-card jcs-col";
+      col.setAttribute("aria-label", "Equipamentos, Cartas e B\xF4nus Ativos");
+      const inner = document.createElement("div");
+      inner.className = "jcs-col-inner jcs-scroll jcs-left-scroll";
+      const cls = engine.getHeroClass(heroId);
+      const dualWield = canClassDualWield(cls.id);
+      const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, engine.save.ownedEquipment);
+      const mainIs2H = mainRef?.def.kind === "weapon2h";
+      const eqHead = document.createElement("div");
+      eqHead.className = "jcs-sec-head";
+      eqHead.innerHTML = `
+      <h2 class="jcs-sec-title">Equipamentos</h2>
+      <span class="jcs-sec-meta">${dualWield ? "Dual Wield \u2694" : "Arma + Escudo"}</span>
+    `;
+      inner.appendChild(eqHead);
+      const eqList = document.createElement("div");
+      eqList.className = "jcs-slot-list";
+      for (const slot of EQUIP_SLOTS) {
+        const slotId = prog.equipped?.[slot] ?? null;
+        const ref = resolveOwnedEquipmentRef(slotId, engine.save.ownedEquipment);
+        const lockedBy2H = slot === "offHand" && mainIs2H;
+        const isFocused = this.activeTab === "equipment" && this.equipSlotFilter === slot;
+        const row = document.createElement("div");
+        row.className = `jcs-equip-slot ${isFocused ? "focused" : ""} ${lockedBy2H ? "locked-2h" : ""}`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "jcs-slot-main-btn";
+        if (lockedBy2H) {
+          btn.innerHTML = `
+          <span class="jcs-slot-ico">\u{1F512}</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">${SLOT_LABELS[slot]}</span>
+            <span class="jcs-slot-name" style="color:#94a3b8">\u{1F512} Ocupado por Arma 2M</span>
+            <span class="jcs-slot-sub">${escapeHtml(mainRef.def.name)}</span>
+          </span>
+        `;
+        } else if (ref) {
+          const stats = resolveEquipmentStats(ref.def.id, ref.rarity);
+          const chips = formatBonusChips(stats, 3).join(" \u2022 ");
+          const rColor = EQUIP_RARITY_COLOR[ref.rarity];
+          const rLabel = EQUIP_RARITY_LABEL[ref.rarity];
+          btn.innerHTML = `
+          <span class="jcs-slot-ico">${ref.def.icon}</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">
+              <span>${SLOT_LABELS[slot]}</span>
+              <span class="jcs-rarity-tag" style="color:${rColor}">${rLabel}</span>
+            </span>
+            <span class="jcs-slot-name" style="color:${rColor}">${escapeHtml(ref.def.name)}</span>
+            <span class="jcs-slot-sub">${escapeHtml(chips || ref.def.desc)}</span>
+          </span>
+        `;
+        } else {
+          btn.innerHTML = `
+          <span class="jcs-slot-ico" style="opacity:0.45">+</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">${SLOT_LABELS[slot]}</span>
+            <span class="jcs-slot-name" style="color:#94a3b8">\u2014 Vazio \u2014</span>
+            <span class="jcs-slot-sub">Clique para equipar</span>
+          </span>
+        `;
+        }
+        btn.onclick = () => {
+          this.cb.onPlaySfx?.("click");
+          this.activeTab = "equipment";
+          this.equipSlotFilter = slot;
+          this.render(false);
+        };
+        row.appendChild(btn);
+        if (ref && !lockedBy2H) {
+          const clearBtn = document.createElement("button");
+          clearBtn.type = "button";
+          clearBtn.className = "jcs-clear-btn";
+          clearBtn.textContent = "\xD7";
+          clearBtn.setAttribute("aria-label", `Desequipar ${SLOT_LABELS[slot]}`);
+          clearBtn.title = `Remover ${ref.def.name}`;
+          clearBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (engine.unequipHeroSlot(heroId, slot)) {
+              this.cb.onPlaySfx?.("undo");
+              this.notifyToast(`${ref.def.name} removido de ${SLOT_LABELS[slot]}.`);
+              this.cb.onDataChanged();
+              this.render(true);
+            }
+          };
+          row.appendChild(clearBtn);
+        }
+        eqList.appendChild(row);
+      }
+      const offHint = document.createElement("div");
+      offHint.className = "jcs-slot-hint";
+      offHint.textContent = dualWield ? "M\xE3o Secund\xE1ria: Aceita Escudo ou 2\xAA Arma 1M (50% ATK)" : "M\xE3o Secund\xE1ria: Aceita Escudo ou Vazio";
+      eqList.appendChild(offHint);
+      inner.appendChild(eqList);
+      const cardHead = document.createElement("div");
+      cardHead.className = "jcs-sec-head";
+      const equippedCardsCount = (prog.equippedCards ?? []).filter(Boolean).length;
+      cardHead.innerHTML = `
+      <h2 class="jcs-sec-title">Cartas no Personagem</h2>
+      <span class="jcs-sec-meta">${equippedCardsCount}/3</span>
+    `;
+      inner.appendChild(cardHead);
+      const cardList = document.createElement("div");
+      cardList.className = "jcs-slot-list";
+      [0, 1, 2].forEach((slotIdx) => {
+        const cardId = prog.equippedCards?.[slotIdx] ?? null;
+        const cardDef = cardId ? CARDS[cardId] : void 0;
+        const isFocused = this.activeTab === "cards" && this.selectedCardSlot === slotIdx;
+        const row = document.createElement("div");
+        row.className = `jcs-card-slot ${isFocused ? "focused" : ""}`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "jcs-card-slot-btn";
+        if (cardDef) {
+          const owned = engine.save.ownedCards?.[cardDef.id] ?? 0;
+          const usedTotal = getCardEquippedCount(engine.save, cardDef.id);
+          const rColor = EQUIP_RARITY_COLOR[cardDef.rarity];
+          const summary = formatBonusChips(cardDef.effects, 2).join(" \u2022 ");
+          btn.innerHTML = `
+          <span class="jcs-card-ico" style="border-color:${rColor}">${cardDef.icon}</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">
+              <span>Slot ${slotIdx + 1}</span>
+              <span style="color:#fde68a">(${usedTotal}/${owned} uso)</span>
+            </span>
+            <span class="jcs-slot-name" style="color:${rColor}">${escapeHtml(cardDef.name)}</span>
+            <span class="jcs-slot-sub">${escapeHtml(summary)}</span>
+          </span>
+        `;
+        } else {
+          btn.innerHTML = `
+          <span class="jcs-card-ico" style="opacity:0.45">\u{1F0CF}</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">Slot ${slotIdx + 1}</span>
+            <span class="jcs-slot-name" style="color:#94a3b8">\u2014 Vazio \u2014</span>
+            <span class="jcs-slot-sub">Clique para escolher carta</span>
+          </span>
+        `;
+        }
+        btn.onclick = () => {
+          this.cb.onPlaySfx?.("click");
+          this.activeTab = "cards";
+          this.selectedCardSlot = slotIdx;
+          this.render(false);
+        };
+        row.appendChild(btn);
+        if (cardDef) {
+          const clearBtn = document.createElement("button");
+          clearBtn.type = "button";
+          clearBtn.className = "jcs-clear-btn";
+          clearBtn.textContent = "\xD7";
+          clearBtn.setAttribute("aria-label", `Remover carta do Slot ${slotIdx + 1}`);
+          clearBtn.title = `Remover ${cardDef.name}`;
+          clearBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (engine.unequipHeroCard(heroId, slotIdx)) {
+              this.cb.onPlaySfx?.("undo");
+              this.notifyToast(`${cardDef.name} removida do Slot ${slotIdx + 1}.`);
+              this.cb.onDataChanged();
+              this.render(true);
+            }
+          };
+          row.appendChild(clearBtn);
+        }
+        cardList.appendChild(row);
+      });
+      inner.appendChild(cardList);
+      const perksHead = document.createElement("div");
+      perksHead.className = "jcs-sec-head";
+      perksHead.innerHTML = `<h2 class="jcs-sec-title">Resumo de B\xF4nus Ativos</h2>`;
+      inner.appendChild(perksHead);
+      const perks = collectActiveEquipmentAndCardPerks(engine, heroId);
+      const perksBox = document.createElement("div");
+      perksBox.className = "jcs-perks-wrap";
+      if (perks.length === 0) {
+        perksBox.innerHTML = `<span style="font-size:10.5px;color:#94a3b8">Nenhum b\xF4nus especial ativo de equipamentos ou cartas.</span>`;
+      } else {
+        for (const p of perks) {
+          const pill = document.createElement("span");
+          pill.className = `jcs-perk-pill ${p.kind === "special" ? "special" : ""}`;
+          pill.textContent = p.text;
+          perksBox.appendChild(pill);
+        }
+      }
+      inner.appendChild(perksBox);
+      col.appendChild(inner);
+      return col;
+    }
+    buildCenterColumn(engine, heroId, prog) {
+      const col = document.createElement("main");
+      col.className = "jcs-card jcs-col jcs-col-center";
+      col.setAttribute("role", "tabpanel");
+      col.setAttribute("aria-labelledby", `jcs-tab-${this.activeTab}`);
+      const tabMeta = TAB_DEFS.find((t) => t.id === this.activeTab) ?? TAB_DEFS[0];
+      const head = document.createElement("div");
+      head.className = "jcs-center-head";
+      head.innerHTML = `
+      <h2 class="jcs-font-title jcs-center-title">${tabMeta.icon} ${escapeHtml(tabMeta.label)}</h2>
+      <span style="font-size:11px;color:#9eb0c9">${escapeHtml(engine.getHeroClass(heroId).name)}</span>
+    `;
+      col.appendChild(head);
+      const scroll = document.createElement("div");
+      scroll.className = "jcs-center-scroll jcs-scroll";
+      switch (this.activeTab) {
+        case "overview":
+          this.renderOverviewPanel(scroll, engine, heroId, prog);
+          break;
+        case "equipment":
+          this.renderEquipmentPanel(scroll, engine, heroId, prog);
+          break;
+        case "cards":
+          this.renderCardsPanel(scroll, engine, heroId, prog);
+          break;
+        case "skills":
+          this.renderSkillsPanel(scroll, engine, heroId, prog);
+          break;
+        case "preview":
+          this.renderPreviewPanel(scroll, engine, heroId, prog);
+          break;
+      }
+      col.appendChild(scroll);
+      return col;
+    }
+    renderOverviewPanel(container, engine, heroId, prog) {
+      const cls = engine.getHeroClass(heroId);
+      const dualWield = canClassDualWield(cls.id);
+      const eqCount = EQUIP_SLOTS.filter((s) => Boolean(prog.equipped?.[s])).length;
+      const cardCount = (prog.equippedCards ?? []).filter(Boolean).length;
+      const canEvo = engine.canEvolve(heroId);
+      const stage = document.createElement("div");
+      stage.className = "jcs-portrait-stage";
+      stage.innerHTML = `
+      <div class="jcs-portrait-frame">
+        <img src="${PORTRAIT_URLS[cls.portrait]}" alt="Retrato de ${escapeHtml(cls.name)}" />
+        <span class="jcs-portrait-emblem">${escapeHtml(cls.emblem)} Tier ${cls.tier}</span>
+      </div>
+      <div class="jcs-overview-info">
+        <div>
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:${cls.accent}">
+            ${escapeHtml(cls.role)}
+          </div>
+          <div class="jcs-font-title" style="font-size:21px;font-weight:700;color:#fff8e7;margin-top:2px">
+            ${escapeHtml(cls.name)}
+          </div>
+        </div>
+
+        <div class="jcs-parchment-note">${escapeHtml(cls.tagline)}</div>
+
+        <div class="jcs-overview-grid">
+          <div class="jcs-mini-box">
+            <span>Estilo de Armas</span>
+            <strong>${dualWield ? "\u2694 Dual Wield (1M + 1M)" : "\u{1F6E1} Arma + Escudo"}</strong>
+          </div>
+          <div class="jcs-mini-box">
+            <span>Equipamento / Cartas</span>
+            <strong>${eqCount}/3 Itens \u2022 ${cardCount}/3 Cartas</strong>
+          </div>
+          <div class="jcs-mini-box">
+            <span>Loadout de Skills</span>
+            <strong>${prog.equippedSkills.length}/${MAX_EQUIPPED_SKILLS} Slots \u2022 ${prog.skillPoints} pts livre(s)</strong>
+          </div>
+          <div class="jcs-mini-box">
+            <span>Arte Suprema</span>
+            <strong>${cls.ultimateId ? escapeHtml((engine.getSkillDef(cls.ultimateId) ?? SKILLS[cls.ultimateId])?.name ?? "Desbloqueada") : `\u{1F512} Tier 2 (Nvl ${DEMO_EVOLUTION_LEVEL})`}</strong>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#dfc37d;margin-bottom:4px">
+            Postura no Modo Autom\xE1tico
+          </div>
+          <div class="jcs-role-pills" id="jcsOverviewRoles"></div>
+        </div>
+
+        ${canEvo ? `
+          <button type="button" id="jcsOverviewEvoCta" class="jcs-action-btn emerald">
+            \u2605 Evolu\xE7\xE3o Tier 2 Dispon\xEDvel! Abrir Skills &amp; Evolu\xE7\xF5es \u2192
+          </button>
+        ` : ""}
+
+        <div class="jcs-quick-links">
+          <button type="button" class="jcs-action-btn" data-jump-tab="equipment">\u2694 Gerenciar Equipamentos</button>
+          <button type="button" class="jcs-action-btn" data-jump-tab="cards">\u{1F0CF} Equipar Cartas</button>
+          <button type="button" class="jcs-action-btn" data-jump-tab="skills">\u2726 Skills &amp; Loadout</button>
+          <button type="button" class="jcs-action-btn" data-jump-tab="preview">\u{1F441} Testar Tiles 7\xD77</button>
+        </div>
+      </div>
+    `;
+      const rolesWrap = stage.querySelector("#jcsOverviewRoles");
+      const currentRole = prog.aiRole ?? "tactical";
+      for (const r of ["guardian", "tactical", "aggressive", "support"]) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `jcs-pill-btn ${currentRole === r ? "active" : ""}`;
+        btn.textContent = AI_ROLE_LABELS[r];
+        btn.onclick = () => {
+          if (engine.setAIRole(heroId, r)) {
+            this.cb.onPlaySfx?.("click");
+            this.cb.onDataChanged();
+            this.render(true);
+          }
+        };
+        rolesWrap.appendChild(btn);
+      }
+      const evoCta = stage.querySelector("#jcsOverviewEvoCta");
+      if (evoCta) evoCta.onclick = () => this.switchTab("skills");
+      stage.querySelectorAll("[data-jump-tab]").forEach((b) => {
+        b.onclick = () => {
+          const next = b.dataset.jumpTab;
+          if (next) this.switchTab(next);
+        };
+      });
+      container.appendChild(stage);
+    }
+    renderEquipmentPanel(container, engine, heroId, prog) {
+      const cls = engine.getHeroClass(heroId);
+      const dualWield = canClassDualWield(cls.id);
+      const owned = engine.save.ownedEquipment ?? [];
+      const bar = document.createElement("div");
+      bar.className = "jcs-filter-bar";
+      const slotFilters = document.createElement("div");
+      slotFilters.className = "jcs-filter-group";
+      const slotChoices = [
+        { id: "all", label: "Todos" },
+        { id: "mainHand", label: "M\xE3o Principal" },
+        { id: "offHand", label: "M\xE3o Secund\xE1ria" },
+        { id: "armor", label: "Armadura" }
+      ];
+      for (const sc of slotChoices) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `jcs-pill-btn ${this.equipSlotFilter === sc.id ? "active" : ""}`;
+        btn.textContent = sc.label;
+        btn.onclick = () => {
+          this.cb.onPlaySfx?.("click");
+          this.equipSlotFilter = sc.id;
+          this.render(false);
+        };
+        slotFilters.appendChild(btn);
+      }
+      bar.appendChild(slotFilters);
+      const compatBtn = document.createElement("button");
+      compatBtn.type = "button";
+      compatBtn.className = `jcs-pill-btn ${this.equipCompatOnly ? "active" : ""}`;
+      compatBtn.textContent = this.equipCompatOnly ? `\u2713 Compat\xEDveis (${cls.shortName})` : "Mostrar Todos";
+      compatBtn.onclick = () => {
+        this.cb.onPlaySfx?.("click");
+        this.equipCompatOnly = !this.equipCompatOnly;
+        this.render(false);
+      };
+      bar.appendChild(compatBtn);
+      container.appendChild(bar);
+      const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, engine.save.ownedEquipment);
+      if (this.equipSlotFilter === "offHand") {
+        const note = document.createElement("div");
+        note.className = "jcs-banner-warn";
+        note.textContent = mainRef?.def.kind === "weapon2h" ? `\u{1F512} M\xE3o Principal usa "${mainRef.def.name}" (2 M\xE3os). Equipar um item aqui remover\xE1 a arma de 2 M\xE3os.` : dualWield ? "\u2694 Dual Wield ativo: aceita Escudos ou 2\xAA Arma 1M (ofensiva da 2\xAA arma aplica 50%)." : "\u{1F6E1} Esta classe aceita Escudos na M\xE3o Secund\xE1ria (ou pode ficar vazia).";
+        container.appendChild(note);
+      }
+      const resolveTargetSlotForItem = (def) => {
+        if (def.kind === "armor") return "armor";
+        if (def.kind === "shield") return "offHand";
+        if (def.kind === "weapon2h") return "mainHand";
+        if (this.equipSlotFilter === "offHand") return "offHand";
+        return "mainHand";
+      };
+      const matchesSlotFilter = (def) => {
+        if (this.equipSlotFilter === "all") return true;
+        if (this.equipSlotFilter === "mainHand") return def.kind === "weapon1h" || def.kind === "weapon2h";
+        if (this.equipSlotFilter === "offHand") return def.kind === "shield" || def.kind === "weapon1h";
+        return def.kind === "armor";
+      };
+      const entries = owned.map((item) => {
+        const def = EQUIPMENT[item.defId];
+        if (!def || !matchesSlotFilter(def)) return null;
+        const targetSlot = resolveTargetSlotForItem(def);
+        const compat = canClassUseEquipment(cls.id, def, targetSlot);
+        const owner = findEquipmentOwner(engine.save, item.instanceId);
+        const equippedHere = owner?.heroId === heroId && owner.slot === targetSlot;
+        return { item, def, targetSlot, compat, owner, equippedHere };
+      }).filter((e) => Boolean(e)).filter((e) => this.equipCompatOnly ? e.compat.ok || e.equippedHere : true).sort((a, b) => {
+        if (a.equippedHere !== b.equippedHere) return a.equippedHere ? -1 : 1;
+        if (a.compat.ok !== b.compat.ok) return a.compat.ok ? -1 : 1;
+        const rd = RARITY_RANK[b.item.rarity] - RARITY_RANK[a.item.rarity];
+        if (rd !== 0) return rd;
+        return a.def.name.localeCompare(b.def.name, "pt-BR");
+      });
+      const list = document.createElement("div");
+      list.className = "jcs-item-list";
+      if (entries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "jcs-mini-box";
+        empty.innerHTML = "<span>Invent\xE1rio</span><strong>Nenhum equipamento encontrado para este filtro.</strong>";
+        list.appendChild(empty);
+        container.appendChild(list);
+        return;
+      }
+      for (const entry of entries) {
+        const { item, def, targetSlot, compat, owner, equippedHere } = entry;
+        const rColor = EQUIP_RARITY_COLOR[item.rarity];
+        const rLabel = EQUIP_RARITY_LABEL[item.rarity];
+        const resolvedStats = resolveEquipmentStats(def.id, item.rarity);
+        const statChips = formatBonusChips(resolvedStats, 8);
+        const deltas = compat.ok && !equippedHere ? simulateEquipmentComparison(engine, heroId, item, targetSlot) : null;
+        const deltaChips = [];
+        if (deltas) {
+          for (const dm of DELTA_STAT_META) {
+            const d = deltas[dm.key];
+            if (!d) continue;
+            const sign = d > 0 ? "+" : "";
+            deltaChips.push(
+              `<span class="jcs-stat-pill ${d > 0 ? "jcs-delta-pos" : "jcs-delta-neg"}">${sign}${d}${dm.suffix ?? ""} ${dm.label}</span>`
+            );
+          }
+        }
+        let ownerHtml = "";
+        if (owner && owner.heroId !== heroId) {
+          const ownerCls = engine.getHeroClass(owner.heroId);
+          ownerHtml = `<span class="jcs-owner-warn">\u26A0 Em uso por ${escapeHtml(ownerCls.shortName)} (${SLOT_LABELS[owner.slot]})</span>`;
+        } else if (owner && owner.heroId === heroId && owner.slot !== targetSlot) {
+          ownerHtml = `<span class="jcs-stat-pill">Equipado na ${SLOT_LABELS[owner.slot]}</span>`;
+        }
+        const row = document.createElement("div");
+        row.className = `jcs-item-row ${equippedHere ? "equipped" : ""} ${!compat.ok ? "incompat" : ""}`;
+        row.innerHTML = `
+        <div class="jcs-item-top">
+          <div class="jcs-item-ident">
+            <span class="jcs-item-ico" style="border-color:${rColor}">${def.icon}</span>
+            <div style="min-width:0">
+              <div class="jcs-item-title">
+                <span style="color:${rColor}">${escapeHtml(def.name)}</span>
+                <span class="jcs-rarity-tag" style="color:${rColor}">${rLabel}</span>
+                <span class="jcs-stat-pill">${KIND_LABELS[def.kind]}</span>
+              </div>
+              <div class="jcs-item-desc">${escapeHtml(def.desc)}</div>
+            </div>
+          </div>
+          <div class="jcs-filter-group" style="flex-shrink:0"></div>
+        </div>
+        <div class="jcs-chips-row">
+          ${statChips.map((c) => `<span class="jcs-stat-pill">${escapeHtml(c)}</span>`).join("")}
+          ${ownerHtml}
+        </div>
+        ${deltaChips.length > 0 ? `
+          <div class="jcs-chips-row">
+            <span style="font-size:10px;color:#9eb0c9;font-weight:700;align-self:center">Ao equipar (${SLOT_LABELS[targetSlot]}):</span>
+            ${deltaChips.join("")}
+          </div>
+        ` : !compat.ok ? `
+          <div style="font-size:10.5px;color:#fca5a5">\u2715 ${escapeHtml(compat.reason ?? "Incompat\xEDvel")}</div>
+        ` : ""}
+      `;
+        const actionsEl = row.querySelector(".jcs-filter-group");
+        if (equippedHere) {
+          const unBtn = document.createElement("button");
+          unBtn.type = "button";
+          unBtn.className = "jcs-action-btn danger";
+          unBtn.textContent = "Desequipar";
+          unBtn.onclick = () => {
+            if (engine.unequipHeroSlot(heroId, targetSlot)) {
+              this.cb.onPlaySfx?.("undo");
+              this.notifyToast(`${def.name} desequipado.`);
+              this.cb.onDataChanged();
+              this.render(true);
+            }
+          };
+          actionsEl.appendChild(unBtn);
+        } else if (compat.ok) {
+          const eqBtn = document.createElement("button");
+          eqBtn.type = "button";
+          eqBtn.className = `jcs-action-btn ${owner && owner.heroId !== heroId ? "" : "primary"}`;
+          eqBtn.textContent = owner && owner.heroId !== heroId ? "Transferir & Equipar" : owner && owner.heroId === heroId && owner.slot !== targetSlot ? `Mover p/ ${targetSlot === "offHand" ? "M\xE3o 2" : "M\xE3o 1"}` : this.equipSlotFilter === "all" && def.kind === "weapon1h" ? "Equipar M\xE3o 1" : "Equipar";
+          eqBtn.onclick = () => {
+            const res = engine.equipHeroItem(heroId, item.instanceId, targetSlot);
+            if (res.ok) {
+              this.cb.onPlaySfx?.("equip");
+              this.notifyToast(`${def.name} equipado em ${SLOT_LABELS[targetSlot]}!`);
+              this.cb.onDataChanged();
+              this.render(true);
+            } else {
+              this.notifyToast(res.reason ?? "N\xE3o foi poss\xEDvel equipar.");
+            }
+          };
+          actionsEl.appendChild(eqBtn);
+          if (this.equipSlotFilter === "all" && def.kind === "weapon1h" && dualWield && !(owner?.heroId === heroId && owner.slot === "offHand")) {
+            const offBtn = document.createElement("button");
+            offBtn.type = "button";
+            offBtn.className = "jcs-action-btn";
+            offBtn.textContent = "M\xE3o 2 (50%)";
+            offBtn.title = "Equipar como 2\xAA Arma na M\xE3o Secund\xE1ria (50% ATK/MATK/Dist)";
+            offBtn.onclick = () => {
+              const res = engine.equipHeroItem(heroId, item.instanceId, "offHand");
+              if (res.ok) {
+                this.cb.onPlaySfx?.("equip");
+                this.notifyToast(`${def.name} equipado na M\xE3o Secund\xE1ria!`);
+                this.cb.onDataChanged();
+                this.render(true);
+              } else {
+                this.notifyToast(res.reason ?? "N\xE3o foi poss\xEDvel equipar.");
+              }
+            };
+            actionsEl.appendChild(offBtn);
+          }
+        }
+        list.appendChild(row);
+      }
+      container.appendChild(list);
+    }
+    renderCardsPanel(container, engine, heroId, prog) {
+      const topBar = document.createElement("div");
+      topBar.className = "jcs-filter-bar";
+      const slotGroup = document.createElement("div");
+      slotGroup.className = "jcs-filter-group";
+      [0, 1, 2].forEach((idx) => {
+        const cid = prog.equippedCards?.[idx] ?? null;
+        const cdef = cid ? CARDS[cid] : void 0;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `jcs-pill-btn ${this.selectedCardSlot === idx ? "active" : ""}`;
+        btn.textContent = cdef ? `Slot ${idx + 1}: ${cdef.icon} ${cdef.name.replace("Carta ", "")}` : `Slot ${idx + 1}: Vazio`;
+        btn.onclick = () => {
+          this.cb.onPlaySfx?.("click");
+          this.selectedCardSlot = idx;
+          this.render(false);
+        };
+        slotGroup.appendChild(btn);
+      });
+      topBar.appendChild(slotGroup);
+      const curCardId = prog.equippedCards?.[this.selectedCardSlot] ?? null;
+      if (curCardId) {
+        const remBtn = document.createElement("button");
+        remBtn.type = "button";
+        remBtn.className = "jcs-action-btn danger";
+        remBtn.style.minHeight = "28px";
+        remBtn.textContent = `Limpar Slot ${this.selectedCardSlot + 1}`;
+        remBtn.onclick = () => {
+          if (engine.unequipHeroCard(heroId, this.selectedCardSlot)) {
+            this.cb.onPlaySfx?.("undo");
+            this.notifyToast(`Slot ${this.selectedCardSlot + 1} limpo.`);
+            this.cb.onDataChanged();
+            this.render(true);
+          }
+        };
+        topBar.appendChild(remBtn);
+      }
+      container.appendChild(topBar);
+      const tip = document.createElement("div");
+      tip.className = "jcs-parchment-note";
+      tip.style.fontSize = "11px";
+      tip.textContent = "Cada her\xF3i possui 3 slots diretos de cartas. \xC9 permitido repetir a mesma carta se voc\xEA possuir c\xF3pias suficientes no grim\xF3rio!";
+      container.appendChild(tip);
+      const list = document.createElement("div");
+      list.className = "jcs-item-list";
+      for (const cardId of CARD_IDS) {
+        const card = CARDS[cardId];
+        if (!card) continue;
+        const owned = engine.save.ownedCards?.[cardId] ?? 0;
+        const usedTotal = getCardEquippedCount(engine.save, cardId);
+        const usedExcludingTarget = getCardEquippedCount(engine.save, cardId, { heroId, slotIndex: this.selectedCardSlot });
+        const availableForSlot = Math.max(0, owned - usedExcludingTarget);
+        const isInThisSlot = curCardId === cardId;
+        const rColor = EQUIP_RARITY_COLOR[card.rarity];
+        const rLabel = EQUIP_RARITY_LABEL[card.rarity];
+        const holders = [];
+        for (const hid of getHeroRosterIds(engine)) {
+          const hp = engine.save.heroes[hid];
+          const count = (hp?.equippedCards ?? []).filter((c) => c === cardId).length;
+          if (count > 0) {
+            holders.push({ hid, name: engine.getHeroClass(hid).shortName, count });
+          }
+        }
+        const otherHolder = holders.find((h) => h.hid !== heroId);
+        const row = document.createElement("div");
+        row.className = `jcs-item-row ${isInThisSlot ? "equipped" : ""} ${owned === 0 ? "incompat" : ""}`;
+        row.innerHTML = `
+        <div class="jcs-item-top">
+          <div class="jcs-item-ident">
+            <span class="jcs-item-ico" style="border-color:${rColor}">${card.icon}</span>
+            <div style="min-width:0">
+              <div class="jcs-item-title">
+                <span style="color:${rColor}">${escapeHtml(card.name)}</span>
+                <span class="jcs-rarity-tag" style="color:${rColor}">${rLabel}</span>
+                <span class="jcs-stat-pill" style="color:#fde68a">Estoque: ${owned} \u2022 Em uso: ${usedTotal} \u2022 Livres: ${Math.max(0, owned - usedTotal)}</span>
+              </div>
+              <div class="jcs-item-desc">${escapeHtml(card.subtitle)} \u2014 ${escapeHtml(card.desc)}</div>
+            </div>
+          </div>
+          <div class="jcs-filter-group" style="flex-shrink:0"></div>
+        </div>
+        <div class="jcs-chips-row">
+          ${formatBonusChips(card.effects, 6).map((c) => `<span class="jcs-stat-pill">${escapeHtml(c)}</span>`).join("")}
+          ${holders.map((h) => `<span class="jcs-owner-warn">Em ${escapeHtml(h.name)} \xD7${h.count}</span>`).join("")}
+        </div>
+      `;
+        const actBox = row.querySelector(".jcs-filter-group");
+        if (isInThisSlot) {
+          const remBtn = document.createElement("button");
+          remBtn.type = "button";
+          remBtn.className = "jcs-action-btn danger";
+          remBtn.textContent = "Remover";
+          remBtn.onclick = () => {
+            if (engine.unequipHeroCard(heroId, this.selectedCardSlot)) {
+              this.cb.onPlaySfx?.("undo");
+              this.notifyToast(`${card.name} removida do Slot ${this.selectedCardSlot + 1}.`);
+              this.cb.onDataChanged();
+              this.render(true);
+            }
+          };
+          actBox.appendChild(remBtn);
+        } else if (owned === 0) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "jcs-action-btn";
+          btn.disabled = true;
+          btn.textContent = "0 C\xF3pias";
+          actBox.appendChild(btn);
+        } else if (availableForSlot > 0) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "jcs-action-btn primary";
+          btn.textContent = `Equipar Slot ${this.selectedCardSlot + 1}`;
+          btn.onclick = () => {
+            const res = engine.equipHeroCard(heroId, this.selectedCardSlot, cardId, false);
+            if (res.ok) {
+              this.cb.onPlaySfx?.("equip");
+              this.notifyToast(`${card.name} equipada no Slot ${this.selectedCardSlot + 1}!`);
+              this.cb.onDataChanged();
+              this.render(true);
+            } else {
+              this.notifyToast(res.reason ?? "N\xE3o foi poss\xEDvel equipar carta.");
+            }
+          };
+          actBox.appendChild(btn);
+        } else if (otherHolder) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "jcs-action-btn";
+          btn.textContent = `Transferir de ${otherHolder.name}`;
+          btn.onclick = () => {
+            const res = engine.equipHeroCard(heroId, this.selectedCardSlot, cardId, true);
+            if (res.ok) {
+              this.cb.onPlaySfx?.("equip");
+              this.notifyToast(`${card.name} transferida de ${otherHolder.name} para Slot ${this.selectedCardSlot + 1}!`);
+              this.cb.onDataChanged();
+              this.render(true);
+            } else {
+              this.notifyToast(res.reason ?? "N\xE3o foi poss\xEDvel transferir.");
+            }
+          };
+          actBox.appendChild(btn);
+        } else {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "jcs-action-btn";
+          btn.disabled = true;
+          btn.textContent = "Todas neste her\xF3i";
+          actBox.appendChild(btn);
+        }
+        list.appendChild(row);
+      }
+      container.appendChild(list);
+    }
+    renderSkillsPanel(container, engine, heroId, prog) {
+      const cls = engine.getHeroClass(heroId);
+      const choices = getClassChoicesForHero(heroId);
+      const unlockedEvo = prog.level >= DEMO_EVOLUTION_LEVEL;
+      const evoHead = document.createElement("div");
+      evoHead.className = "jcs-sec-head";
+      evoHead.innerHTML = `
+      <h3 class="jcs-sec-title">\u26A1 Evolu\xE7\xF5es Tier 2 ${cls.tier === 1 ? "(Escolha um Caminho)" : "(Ramo Ativo \u2022 Pode alternar)"}</h3>
+      <span class="jcs-sec-meta">Demo: Nvl ${DEMO_EVOLUTION_LEVEL} \u2022 Campanha: Nvl ${RECOMMENDED_EVOLUTION_LEVEL}</span>
+    `;
+      container.appendChild(evoHead);
+      const evoGrid = document.createElement("div");
+      evoGrid.className = "jcs-evo-grid";
+      for (const ch of choices) {
+        evoGrid.appendChild(this.buildEvolutionCard(engine, heroId, prog, cls, ch, unlockedEvo));
+      }
+      container.appendChild(evoGrid);
+      const treeHead = document.createElement("div");
+      treeHead.className = "jcs-sec-head";
+      treeHead.innerHTML = `
+      <h3 class="jcs-sec-title">\u2726 \xC1rvore Completa &amp; Loadout Livre (Ativas + Passivas)</h3>
+      <span class="jcs-sec-meta">Pontos de Skill: <strong style="color:#fde047">${prog.skillPoints}</strong> \u2022 Loadout: <strong>${prog.equippedSkills.length}/${MAX_EQUIPPED_SKILLS}</strong></span>
+    `;
+      container.appendChild(treeHead);
+      const grid = document.createElement("div");
+      grid.className = "jcs-skill-grid";
+      const poolEntries = getCompleteHeroSkillIds(engine, heroId);
+      for (const { id: sid, source } of poolEntries) {
+        const def = engine.getSkillDef(sid) ?? SKILLS[sid];
+        if (!def) continue;
+        grid.appendChild(this.buildSkillTreeCard(engine, heroId, prog, def, source));
+      }
+      if (cls.ultimateId) {
+        const ultDef = engine.getSkillDef(cls.ultimateId) ?? SKILLS[cls.ultimateId];
+        if (ultDef) {
+          grid.appendChild(this.buildUltimateTreeCard(ultDef));
+        }
+      }
+      container.appendChild(grid);
+    }
+    buildEvolutionCard(engine, heroId, prog, curCls, choice, unlockedEvo) {
+      const isCurrent = curCls.id === choice.id;
+      const bonuses = [];
+      if (choice.bonusHp) bonuses.push(`+${choice.bonusHp} HP`);
+      if (choice.bonusPm) bonuses.push(`+${choice.bonusPm} PM`);
+      if (choice.bonusSpd) bonuses.push(`+${choice.bonusSpd} Vel`);
+      if (choice.bonusJump) bonuses.push(`+${choice.bonusJump} Salto`);
+      const card = document.createElement("div");
+      card.className = `jcs-evo-card ${isCurrent ? "current" : ""} ${unlockedEvo && !isCurrent ? "ready" : ""}`;
+      card.style.setProperty("--evo-accent", choice.accent);
+      card.innerHTML = `
+      <div class="jcs-evo-top">
+        <img src="${PORTRAIT_URLS[choice.portrait]}" alt="${escapeHtml(choice.name)}" />
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:800;color:#fff8e7">${escapeHtml(choice.emblem)} ${escapeHtml(choice.name)}</div>
+          <div style="font-size:10px;font-weight:700;color:${choice.accent}">${escapeHtml(choice.role)}</div>
+          <div style="font-size:9.5px;color:#fde68a;font-weight:700;margin-top:1px">${escapeHtml(bonuses.join(" \u2022 "))}</div>
+        </div>
+      </div>
+      <div style="font-size:10.5px;color:#cbd5e1;line-height:1.3">${escapeHtml(choice.tagline)}</div>
+      <div style="font-size:9.5px;font-weight:800;color:#9eb0c9;text-transform:uppercase;letter-spacing:0.04em">Desbloqueia:</div>
+      <div class="jcs-evo-skills-box"></div>
+      <button type="button" class="jcs-action-btn ${!isCurrent && unlockedEvo ? "emerald" : ""}" ${!unlockedEvo || isCurrent ? "disabled" : ""}>
+        ${isCurrent ? "\u2713 Classe Ativa" : unlockedEvo ? curCls.tier === 1 ? "\u2726 Evoluir!" : "\u21C4 Trocar Ramo" : `\u{1F512} Requer Nvl ${DEMO_EVOLUTION_LEVEL}`}
+      </button>
+    `;
+      const chipsBox = card.querySelector(".jcs-evo-skills-box");
+      for (const sid of [...choice.skills, choice.passiveId]) {
+        const def = engine.getSkillDef(sid) ?? SKILLS[sid];
+        if (!def) continue;
+        const chip = document.createElement("span");
+        chip.className = "jcs-evo-skill-chip";
+        chip.textContent = `${def.icon} ${def.name}`;
+        this.registerTooltip(
+          chip,
+          () => ({
+            skill: def,
+            level: prog.skills[sid] ?? 0,
+            equipped: prog.equippedSkills.includes(sid)
+          })
+        );
+        chipsBox.appendChild(chip);
+      }
+      if (choice.ultimateId) {
+        const ultDef = engine.getSkillDef(choice.ultimateId) ?? SKILLS[choice.ultimateId];
+        if (ultDef) {
+          const uChip = document.createElement("span");
+          uChip.className = "jcs-evo-skill-chip ult";
+          uChip.textContent = `\u2600 Suprema: ${ultDef.name}`;
+          this.registerTooltip(
+            uChip,
+            () => ({
+              skill: ultDef,
+              level: 1,
+              equipped: curCls.id === choice.id
+            })
+          );
+          chipsBox.appendChild(uChip);
+        }
+      }
+      const evoBtn = card.querySelector("button");
+      evoBtn.onclick = () => {
+        if (engine.evolveClass(heroId, choice.id)) {
+          this.cb.onPlaySfx?.("levelup");
+          this.notifyToast(`${curCls.name} evoluiu para ${choice.name}!`);
+          this.cb.onDataChanged();
+          this.render(true);
+        }
+      };
+      return card;
+    }
+    buildSkillTreeCard(engine, heroId, prog, def, source) {
+      const lvl = prog.skills[def.id] ?? 0;
+      const maxed = lvl >= MAX_SKILL_LEVEL;
+      const slotIndex = prog.equippedSkills.indexOf(def.id);
+      const isEquipped = slotIndex !== -1;
+      const canUpgrade = prog.skillPoints > 0 && !maxed;
+      const loadoutFull = prog.equippedSkills.length >= MAX_EQUIPPED_SKILLS;
+      let pipsHtml = "";
+      for (let i = 0; i < MAX_SKILL_LEVEL; i++) {
+        pipsHtml += `<span class="jcs-pip ${i < lvl ? "on" : ""}"></span>`;
+      }
+      const curText = lvl > 0 ? def.levels[lvl - 1].summary : "Bloqueada \u2014 invista 1 pt para aprender";
+      const nextText = !maxed ? `Pr\xF3x Lv ${lvl + 1}: ${def.levels[lvl].summary}` : "N\xEDvel M\xE1ximo (Lv 3)";
+      const card = document.createElement("div");
+      card.className = `jcs-skill-card ${lvl > 0 ? "unlocked" : ""} ${isEquipped ? "equipped" : ""} ${def.isPassive ? "passive" : ""}`;
+      card.innerHTML = `
+      <div class="jcs-sk-head">
+        <div class="jcs-sk-ico">${def.icon}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;font-weight:800;color:#fff8e7;line-height:1.15">${escapeHtml(def.name)}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:3px">
+            <span class="jcs-tag ${def.isPassive ? "pas" : "act"}">${def.isPassive ? "Passiva" : "Ativa"}</span>
+            <span class="jcs-tag tier">${source === "tier1" ? "Tier 1" : source === "tier2" ? "Tier 2" : "Extra"}</span>
+            <span class="jcs-pips">${pipsHtml}</span>
+            <span style="font-size:9.5px;color:#fde68a;font-weight:700">Lv ${lvl}/3</span>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:10.5px;color:#cbd5e1;line-height:1.3">${escapeHtml(def.desc)}</div>
+      <div style="font-size:10px;font-weight:700;color:#f8f5ec;padding:4px 6px;border-radius:6px;background:rgba(9,14,26,0.6)">
+        ${escapeHtml(curText)}
+      </div>
+      <div style="font-size:9.5px;font-weight:700;color:${maxed ? "#6ee7b7" : "#fde68a"}">
+        ${escapeHtml(nextText)}
+      </div>
+      <div class="jcs-sk-actions"></div>
+    `;
+      this.registerTooltip(
+        card,
+        () => ({
+          skill: def,
+          level: lvl,
+          equipped: isEquipped
+        })
+      );
+      const actions = card.querySelector(".jcs-sk-actions");
+      const upBtn = document.createElement("button");
+      upBtn.type = "button";
+      upBtn.className = `jcs-action-btn ${canUpgrade ? "primary" : ""}`;
+      upBtn.disabled = !canUpgrade;
+      upBtn.textContent = maxed ? "MAX" : lvl === 0 ? "Desbloquear (1 pt)" : "+ Evoluir (1 pt)";
+      upBtn.onclick = () => {
+        if (engine.upgradeSkill(heroId, def.id)) {
+          this.cb.onPlaySfx?.("levelup");
+          this.notifyToast(`${def.name} evoluiu para N\xEDvel ${lvl + 1}!`);
+          this.cb.onDataChanged();
+          this.render(true);
+        }
+      };
+      actions.appendChild(upBtn);
+      const eqBtn = document.createElement("button");
+      eqBtn.type = "button";
+      if (lvl === 0) {
+        eqBtn.className = "jcs-action-btn";
+        eqBtn.disabled = true;
+        eqBtn.textContent = "Bloqueada";
+      } else if (isEquipped) {
+        eqBtn.className = "jcs-action-btn danger";
+        eqBtn.textContent = `Desequipar [#${slotIndex + 1}]`;
+        eqBtn.onclick = () => {
+          if (engine.unequipHeroSkill(heroId, def.id)) {
+            this.cb.onPlaySfx?.("undo");
+            this.notifyToast(`${def.name} removida do loadout.`);
+            this.cb.onDataChanged();
+            this.render(true);
+          }
+        };
+      } else {
+        eqBtn.className = `jcs-action-btn ${!loadoutFull ? "emerald" : ""}`;
+        eqBtn.disabled = loadoutFull;
+        eqBtn.textContent = loadoutFull ? "Loadout 5/5" : "Equipar";
+        eqBtn.onclick = () => {
+          const res = engine.equipHeroSkill(heroId, def.id);
+          if (res.ok) {
+            this.cb.onPlaySfx?.("equip");
+            this.notifyToast(`${def.name} equipada no loadout!`);
+            this.cb.onDataChanged();
+            this.render(true);
+          } else {
+            this.notifyToast(res.reason ?? "Loadout cheio.");
+          }
+        };
+      }
+      actions.appendChild(eqBtn);
+      const tileBtn = document.createElement("button");
+      tileBtn.type = "button";
+      tileBtn.className = "jcs-action-btn";
+      tileBtn.setAttribute("aria-label", `Pr\xE9-visualizar tiles de ${def.name}`);
+      tileBtn.textContent = "\u{1F441} Tiles";
+      tileBtn.onclick = () => {
+        this.cb.onPlaySfx?.("click");
+        this.selectedPreviewSkillId = def.id;
+        this.activeTab = "preview";
+        this.render(false);
+      };
+      actions.appendChild(tileBtn);
+      return card;
+    }
+    buildUltimateTreeCard(def) {
+      const spec = def.levels[0];
+      const card = document.createElement("div");
+      card.className = "jcs-skill-card ultimate";
+      card.innerHTML = `
+      <div class="jcs-sk-head">
+        <div class="jcs-sk-ico" style="border-color:#fde047">${def.icon}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;font-weight:800;color:#fef08a">${escapeHtml(def.name)}</div>
+          <div style="display:flex;align-items:center;gap:4px;margin-top:3px">
+            <span class="jcs-tag ult">Arte Suprema</span>
+            <span class="jcs-tag tier">100% F\xFAria</span>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:10.5px;color:#f3ebd3;line-height:1.3">${escapeHtml(def.desc)}</div>
+      <div style="font-size:10px;font-weight:700;color:#fef08a;padding:4px 6px;border-radius:6px;background:rgba(9,14,26,0.6)">
+        ${escapeHtml(spec.summary)}
+      </div>
+      <div class="jcs-sk-actions">
+        <button type="button" class="jcs-action-btn" data-preview-ult="1">\u{1F441} Tiles</button>
+      </div>
+    `;
+      this.registerTooltip(card, () => ({ skill: def, level: 1, equipped: true }));
+      card.querySelector("[data-preview-ult]").onclick = () => {
+        this.cb.onPlaySfx?.("click");
+        this.selectedPreviewSkillId = def.id;
+        this.activeTab = "preview";
+        this.render(false);
+      };
+      return card;
+    }
+    renderPreviewPanel(container, engine, heroId, prog) {
+      this.ensureValidPreviewSkill();
+      const skillIds = this.getPreviewableSkillIds(heroId);
+      const pillsWrap = document.createElement("div");
+      pillsWrap.className = "jcs-preview-pills";
+      const resolveLearnedLevel = (def) => {
+        const raw = def.isUltimate ? 1 : prog.skills[def.id] ?? 1;
+        return Math.max(1, Math.min(3, raw));
+      };
+      const pillButtons = /* @__PURE__ */ new Map();
+      for (const sid of skillIds) {
+        const def = engine.getSkillDef(sid) ?? SKILLS[sid];
+        if (!def) continue;
+        const isSelected = this.selectedPreviewSkillId === sid;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `jcs-pill-btn ${isSelected ? "active" : ""}`;
+        btn.textContent = `${def.icon} ${def.name}${def.isUltimate ? " (Suprema)" : ""}`;
+        btn.onclick = () => {
+          this.cb.onPlaySfx?.("click");
+          this.selectedPreviewSkillId = sid;
+          pillButtons.forEach((b, id) => b.classList.toggle("active", id === sid));
+          if (this.previewWidget) {
+            this.previewWidget.setSkill(def, resolveLearnedLevel(def));
+            this.previewWidget.playPulse();
+          } else {
+            this.render(false);
+          }
+        };
+        pillButtons.set(sid, btn);
+        pillsWrap.appendChild(btn);
+      }
+      container.appendChild(pillsWrap);
+      const activeDef = this.selectedPreviewSkillId && (engine.getSkillDef(this.selectedPreviewSkillId) ?? SKILLS[this.selectedPreviewSkillId]) || null;
+      if (!activeDef) {
+        const empty = document.createElement("div");
+        empty.className = "jcs-mini-box";
+        empty.textContent = "Nenhuma habilidade dispon\xEDvel para pr\xE9-visualiza\xE7\xE3o.";
+        container.appendChild(empty);
+        return;
+      }
+      const stage = document.createElement("div");
+      stage.className = "jcs-preview-stage";
+      const host = document.createElement("div");
+      host.className = "jcs-preview-widget-host";
+      stage.appendChild(host);
+      container.appendChild(stage);
+      this.previewWidget = new SkillTilePreviewWidget(host);
+      this.previewWidget.setSkill(activeDef, resolveLearnedLevel(activeDef));
+      this.previewWidget.playPulse();
+    }
+    buildRightColumn(engine, heroId, prog) {
+      const col = document.createElement("section");
+      col.className = "jcs-card jcs-col";
+      col.setAttribute("aria-label", "Loadout de Skills e Atributos");
+      const inner = document.createElement("div");
+      inner.className = "jcs-col-inner jcs-scroll jcs-right-scroll";
+      const cls = engine.getHeroClass(heroId);
+      const baseRo = getBaseRoStatsForHero(heroId);
+      const savedRo = prog.roStats ?? baseRo;
+      const roPreview = engine.previewHeroRoStats(heroId, this.draftRoStats);
+      const derived = roPreview?.next ?? engine.getHeroDerivedStats(heroId);
+      const deltas = roPreview?.deltas;
+      const loadHead = document.createElement("div");
+      loadHead.className = "jcs-sec-head";
+      loadHead.innerHTML = `
+      <h2 class="jcs-sec-title">Loadout Atual</h2>
+      <span class="jcs-sec-meta">${prog.equippedSkills.length}/${MAX_EQUIPPED_SKILLS} Slots</span>
+    `;
+      inner.appendChild(loadHead);
+      const loadList = document.createElement("div");
+      loadList.className = "jcs-loadout-list";
+      for (let i = 0; i < MAX_EQUIPPED_SKILLS; i++) {
+        const sid = prog.equippedSkills[i];
+        const def = sid ? engine.getSkillDef(sid) ?? SKILLS[sid] : null;
+        const row = document.createElement("div");
+        row.className = `jcs-loadout-row ${def ? "" : "empty"}`;
+        if (def) {
+          const lvl = prog.skills[def.id] ?? 1;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "jcs-loadout-main";
+          btn.innerHTML = `
+          <span class="jcs-slot-idx">[${i + 1}]</span>
+          <span>${def.icon}</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#fff8e7">${escapeHtml(def.name)}</span>
+          <span class="jcs-tag ${def.isPassive ? "pas" : "act"}">${def.isPassive ? "Pas" : "Atv"}</span>
+          <span style="font-size:10px;color:#fde68a;font-weight:800">Lv${lvl}</span>
+        `;
+          btn.onclick = () => {
+            this.cb.onPlaySfx?.("click");
+            this.selectedPreviewSkillId = def.id;
+            this.activeTab = "preview";
+            this.render(false);
+          };
+          this.registerTooltip(btn, () => ({ skill: def, level: lvl, equipped: true }));
+          row.appendChild(btn);
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.className = "jcs-clear-btn";
+          rmBtn.style.width = "20px";
+          rmBtn.style.height = "20px";
+          rmBtn.style.minHeight = "20px";
+          rmBtn.textContent = "\xD7";
+          rmBtn.setAttribute("aria-label", `Desequipar ${def.name} do slot ${i + 1}`);
+          rmBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (engine.unequipHeroSkill(heroId, def.id)) {
+              this.cb.onPlaySfx?.("undo");
+              this.notifyToast(`${def.name} removida do loadout.`);
+              this.cb.onDataChanged();
+              this.render(true);
+            }
+          };
+          row.appendChild(rmBtn);
+        } else {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "jcs-loadout-main";
+          btn.innerHTML = `
+          <span class="jcs-slot-idx">[${i + 1}]</span>
+          <span>Slot livre \u2014 clique para escolher</span>
+        `;
+          btn.onclick = () => this.switchTab("skills");
+          row.appendChild(btn);
+        }
+        loadList.appendChild(row);
+      }
+      const ultDef = cls.ultimateId ? engine.getSkillDef(cls.ultimateId) ?? SKILLS[cls.ultimateId] : null;
+      const ultRow = document.createElement("div");
+      ultRow.className = `jcs-loadout-row ult ${ultDef ? "" : "locked"}`;
+      if (ultDef) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "jcs-loadout-main";
+        btn.innerHTML = `
+        <span>${ultDef.icon}</span>
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:#fef08a">${escapeHtml(ultDef.name)}</span>
+        <span class="jcs-tag ult">Suprema</span>
+      `;
+        btn.onclick = () => {
+          this.cb.onPlaySfx?.("click");
+          this.selectedPreviewSkillId = ultDef.id;
+          this.activeTab = "preview";
+          this.render(false);
+        };
+        this.registerTooltip(btn, () => ({ skill: ultDef, level: 1, equipped: true }));
+        ultRow.appendChild(btn);
+      } else {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "jcs-loadout-main";
+        btn.innerHTML = `<span>\u{1F512} Desbloqueia ao evoluir para Tier 2 (Nvl ${DEMO_EVOLUTION_LEVEL})</span>`;
+        btn.onclick = () => this.switchTab("skills");
+        ultRow.appendChild(btn);
+      }
+      loadList.appendChild(ultRow);
+      inner.appendChild(loadList);
+      const derHead = document.createElement("div");
+      derHead.className = "jcs-sec-head";
+      derHead.innerHTML = `
+      <h2 class="jcs-sec-title">Atributos Derivados</h2>
+      ${this.hasUnsavedRoDraft() ? '<span class="jcs-sec-meta" style="color:#4ade80">Pr\xE9via RO</span>' : ""}
+    `;
+      inner.appendChild(derHead);
+      const derGrid = document.createElement("div");
+      derGrid.className = "jcs-derived-grid";
+      for (const dm of DERIVED_DISPLAY_META) {
+        const val = derived?.[dm.key] ?? 0;
+        const d = deltas?.[dm.key] ?? 0;
+        const deltaHtml = d !== 0 ? `<span class="${d > 0 ? "jcs-d-pos" : "jcs-d-neg"}">${d > 0 ? "+" : ""}${d}${dm.suffix ?? ""}</span>` : "";
+        const cell = document.createElement("div");
+        cell.className = "jcs-derived-cell";
+        cell.innerHTML = `
+        <span class="jcs-derived-lbl">${dm.label}</span>
+        <span class="jcs-derived-val">${val}${dm.suffix ?? ""}${deltaHtml}</span>
+      `;
+        derGrid.appendChild(cell);
+      }
+      inner.appendChild(derGrid);
+      const remPts = roPreview?.remainingPoints ?? prog.statPoints;
+      const roHead = document.createElement("div");
+      roHead.className = "jcs-sec-head";
+      roHead.innerHTML = `
+      <h2 class="jcs-sec-title">Atributos (RO)</h2>
+      <span class="jcs-sec-meta" style="color:${remPts > 0 ? "#fde047" : "#cbd5e1"}">Pontos Livres: <strong>${remPts}</strong></span>
+    `;
+      inner.appendChild(roHead);
+      const roList = document.createElement("div");
+      roList.className = "jcs-ro-list";
+      for (const key of RO_ATTR_KEYS) {
+        const meta = RO_ATTR_META[key];
+        const curDraft = this.draftRoStats[key];
+        const curSaved = savedRo[key];
+        const diff = curDraft - curSaved;
+        const canDec = curDraft > baseRo[key];
+        const canInc = remPts > 0;
+        const row = document.createElement("div");
+        row.className = "jcs-ro-row";
+        row.title = `${meta.label}: ${meta.desc}`;
+        row.innerHTML = `
+        <div class="jcs-ro-meta">
+          <span class="jcs-ro-short">${meta.short}</span>
+          <span class="jcs-ro-name">${escapeHtml(meta.label)}</span>
+        </div>
+        <div class="jcs-ro-ctrl">
+          <button type="button" class="jcs-step-btn" data-ro-dec="${key}" aria-label="Diminuir ${meta.label}" ${canDec ? "" : "disabled"}>\u2212</button>
+          <span class="jcs-ro-val ${diff > 0 ? "changed" : diff < 0 ? "lowered" : ""}">
+            ${curDraft}${diff !== 0 ? `<small style="font-size:9px"> (${diff > 0 ? "+" : ""}${diff})</small>` : ""}
+          </span>
+          <button type="button" class="jcs-step-btn" data-ro-inc="${key}" aria-label="Aumentar ${meta.label}" ${canInc ? "" : "disabled"}>+</button>
+        </div>
+      `;
+        row.querySelector(`[data-ro-dec="${key}"]`).onclick = () => {
+          if (this.draftRoStats[key] > baseRo[key]) {
+            this.draftRoStats = { ...this.draftRoStats, [key]: this.draftRoStats[key] - 1 };
+            this.cb.onPlaySfx?.("click");
+            this.render(true);
+          }
+        };
+        row.querySelector(`[data-ro-inc="${key}"]`).onclick = () => {
+          if (remPts > 0) {
+            this.draftRoStats = { ...this.draftRoStats, [key]: this.draftRoStats[key] + 1 };
+            this.cb.onPlaySfx?.("click");
+            this.render(true);
+          }
+        };
+        roList.appendChild(row);
+      }
+      inner.appendChild(roList);
+      const hasDraft = this.hasUnsavedRoDraft();
+      const hasAllocated = RO_ATTR_KEYS.some((k) => savedRo[k] > baseRo[k]) || hasDraft;
+      const roActions = document.createElement("div");
+      roActions.className = "jcs-ro-actions";
+      const confirmBtn = document.createElement("button");
+      confirmBtn.type = "button";
+      confirmBtn.className = `jcs-action-btn ${hasDraft && roPreview?.valid ? "primary" : ""}`;
+      confirmBtn.disabled = !hasDraft || !roPreview?.valid;
+      confirmBtn.textContent = "Confirmar Pontos";
+      confirmBtn.onclick = () => {
+        const res = engine.applyHeroRoStats(heroId, this.draftRoStats);
+        if (res.ok) {
+          this.syncDraftFromSaved();
+          this.cb.onPlaySfx?.("levelup");
+          this.notifyToast("Atributos confirmados!");
+          this.cb.onDataChanged();
+          this.render(true);
+        } else {
+          this.notifyToast(res.reason ?? "N\xE3o foi poss\xEDvel aplicar atributos.");
+        }
+      };
+      roActions.appendChild(confirmBtn);
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "jcs-action-btn danger";
+      resetBtn.disabled = !hasAllocated;
+      resetBtn.textContent = "Resetar";
+      resetBtn.onclick = () => {
+        if (engine.resetHeroRoStats(heroId)) {
+          this.syncDraftFromSaved();
+          this.cb.onPlaySfx?.("undo");
+          this.notifyToast("Atributos resetados \u2014 pontos devolvidos!");
+          this.cb.onDataChanged();
+          this.render(true);
+        }
+      };
+      roActions.appendChild(resetBtn);
+      inner.appendChild(roActions);
+      col.appendChild(inner);
+      return col;
+    }
+    buildFooterCarousel(engine, heroId) {
+      const roster = getHeroRosterIds(engine);
+      const curIdx = Math.max(0, roster.indexOf(heroId));
+      const footer = document.createElement("footer");
+      footer.className = "jcs-footer";
+      footer.setAttribute("aria-label", "Carrossel de personagens da equipe");
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "jcs-nav-arrow";
+      prevBtn.textContent = "\u2190";
+      prevBtn.setAttribute("aria-label", "Personagem anterior");
+      prevBtn.onclick = () => {
+        if (roster.length <= 1) return;
+        const prevIdx = (curIdx - 1 + roster.length) % roster.length;
+        this.switchHero(roster[prevIdx]);
+      };
+      footer.appendChild(prevBtn);
+      const strip = document.createElement("div");
+      strip.className = "jcs-roster-strip";
+      roster.forEach((hid, idx) => {
+        const cls = engine.getHeroClass(hid);
+        const prog = engine.save.heroes[hid];
+        const canEvo = engine.canEvolve(hid);
+        const totalPts = (prog?.skillPoints ?? 0) + (prog?.statPoints ?? 0);
+        const isCur = hid === heroId;
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = `jcs-roster-chip ${isCur ? "active" : ""}`;
+        chip.setAttribute("aria-current", isCur ? "true" : "false");
+        chip.innerHTML = `
+        <img src="${SPRITE_URLS[cls.sprite]}" alt="${escapeHtml(cls.name)}" />
+        <div class="jcs-roster-meta">
+          <span class="jcs-roster-name">
+            <span style="color:#dfc37d;font-size:10px">${String(idx + 1).padStart(2, "0")}</span>
+            <span>${escapeHtml(cls.shortName)}</span>
+          </span>
+          <span class="jcs-roster-sub">
+            <span>Nvl ${prog?.level ?? 1}</span>
+            ${canEvo ? '<span class="jcs-dot-evo">\u2605 EVO</span>' : ""}
+            ${totalPts > 0 ? `<span class="jcs-dot-pts">+${totalPts} pt</span>` : ""}
+          </span>
+        </div>
+      `;
+        chip.onclick = () => this.switchHero(hid);
+        strip.appendChild(chip);
+      });
+      footer.appendChild(strip);
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "jcs-nav-arrow";
+      nextBtn.textContent = "\u2192";
+      nextBtn.setAttribute("aria-label", "Pr\xF3ximo personagem");
+      nextBtn.onclick = () => {
+        if (roster.length <= 1) return;
+        const nextIdx = (curIdx + 1) % roster.length;
+        this.switchHero(roster[nextIdx]);
+      };
+      footer.appendChild(nextBtn);
+      return footer;
+    }
+  };
+
+  // src/ui/stagePreview.ts
+  var STYLE_ID7 = "juno-stage-preview-css";
+  var OVERLAY_ID4 = "stagePreviewOverlay";
+  function esc3(value) {
+    return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function getHeroRosterIds2(heroes) {
+    const keys = Object.keys(heroes);
+    const preferred = ["h1", "h2", "h3"];
+    return [
+      ...preferred.filter((k) => keys.includes(k)),
+      ...keys.filter((k) => !preferred.includes(k))
+    ];
+  }
+  function sameTileRef(a, b) {
+    if (a.x !== b.x || a.y !== b.y) return false;
+    if (a.layerId && b.layerId) return a.layerId === b.layerId;
+    return true;
+  }
+  var STAGE_PREVIEW_CSS = `
+/* \u2500\u2500 Cr\xF4nicas de Juno: Tela 5 \u2014 Preview da Fase & Respawn \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+#${OVERLAY_ID4} {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 16px 14px;
+  color: #f8f5ec;
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+}
+#${OVERLAY_ID4}.hidden {
+  display: none !important;
+}
+#${OVERLAY_ID4} * {
+  box-sizing: border-box;
+}
+#${OVERLAY_ID4} :where(button):focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 2px;
+}
+
+/* Top Bar */
+.jsp-top {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(22, 33, 54, 0.92), rgba(11, 17, 30, 0.95));
+  border: 1.5px solid rgba(229, 201, 132, 0.76);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 245, 212, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.jsp-top-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.jsp-back-btn {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(223, 195, 125, 0.65);
+  background: rgba(16, 24, 42, 0.92);
+  color: #faeed0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: filter 0.12s, border-color 0.12s, transform 0.12s;
+}
+.jsp-back-btn:hover {
+  border-color: #fef08a;
+  filter: brightness(1.14);
+  transform: translateX(-2px);
+}
+.jsp-stage-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.jsp-stage-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #bae6fd;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jsp-stage-title {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 19px;
+  font-weight: 700;
+  color: #fae3a2;
+  line-height: 1.15;
+}
+.jsp-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.jsp-counter {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(14, 22, 38, 0.9);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  color: #e0f2fe;
+}
+.jsp-counter.full {
+  border-color: rgba(52, 211, 153, 0.75);
+  color: #a7f3d0;
+  background: rgba(6, 78, 59, 0.35);
+}
+.jsp-counter.empty {
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+}
+.jsp-tool-btn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid rgba(223, 195, 125, 0.56);
+  background: rgba(20, 30, 50, 0.92);
+  color: #faeed0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: filter 0.12s, border-color 0.12s, transform 0.1s;
+}
+.jsp-tool-btn:hover:not(:disabled) {
+  border-color: #fef08a;
+  filter: brightness(1.14);
+  transform: translateY(-1px);
+}
+.jsp-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jsp-tool-btn.auto {
+  border-color: rgba(56, 189, 248, 0.68);
+  background: linear-gradient(145deg, rgba(14, 72, 112, 0.88), rgba(14, 34, 58, 0.95));
+  color: #e0f2fe;
+}
+
+/* Bottom Dock */
+.jsp-dock-wrap {
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+}
+.jsp-dock {
+  pointer-events: auto;
+  max-width: 1180px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(22, 33, 54, 0.93), rgba(11, 17, 30, 0.96));
+  border: 1.5px solid rgba(229, 201, 132, 0.78);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 245, 212, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.jsp-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.jsp-dock-head strong {
+  color: #fde68a;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+}
+.jsp-dock-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.jsp-heroes {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(223, 195, 125, 0.5) rgba(11, 17, 30, 0.6);
+}
+.jsp-hero-card {
+  position: relative;
+  min-width: 240px;
+  max-width: 290px;
+  flex: 1 0 240px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(28, 41, 64, 0.9), rgba(14, 21, 36, 0.96));
+  border: 1.5px solid rgba(223, 195, 125, 0.44);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: grab;
+  transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s, opacity 0.14s;
+}
+.jsp-hero-card:hover {
+  border-color: rgba(250, 227, 162, 0.85);
+  transform: translateY(-2px);
+}
+.jsp-hero-card.placed {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: linear-gradient(155deg, rgba(22, 48, 72, 0.92), rgba(12, 22, 38, 0.96));
+}
+.jsp-hero-card.selected {
+  border-color: #fde047;
+  background: linear-gradient(155deg, rgba(96, 68, 22, 0.58), rgba(20, 30, 48, 0.96));
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.36);
+}
+.jsp-hero-card.dragging {
+  opacity: 0.58;
+  cursor: grabbing;
+}
+.jsp-card-visual {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+.jsp-portrait {
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1.5px solid var(--cls-accent, #dfc37d);
+  background: #141e30;
+  display: block;
+}
+.jsp-sprite {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+  pointer-events: none;
+}
+.jsp-card-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+}
+.jsp-card-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.jsp-card-name {
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fae3a2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jsp-card-lvl {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(12, 18, 32, 0.92);
+  border: 1px solid rgba(223, 195, 125, 0.48);
+  color: #fde68a;
+  flex-shrink: 0;
+}
+.jsp-role-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(16, 24, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: var(--cls-accent, #bae6fd);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jsp-status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 1px;
+}
+.jsp-status-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #9eb0c9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jsp-hero-card.placed .jsp-status-pill {
+  color: #7dd3fc;
+}
+.jsp-hero-card.selected .jsp-status-pill {
+  color: #fef08a;
+}
+.jsp-remove-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 113, 113, 0.65);
+  background: rgba(127, 29, 29, 0.72);
+  color: #fee2e2;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: filter 0.12s, transform 0.1s;
+}
+.jsp-remove-btn:hover {
+  filter: brightness(1.2);
+  transform: scale(1.08);
+}
+
+.jsp-play-btn {
+  height: 54px;
+  min-width: 172px;
+  padding: 0 22px;
+  border-radius: 12px;
+  border: 1px solid #fef3c7;
+  background: linear-gradient(110deg, #fae094 0%, #e2a732 45%, #fff5c8 55%, #bd7d14 100%);
+  background-size: 220% 100%;
+  color: #17141d;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.44);
+  transition: filter 0.12s, transform 0.12s;
+}
+.jsp-play-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.jsp-play-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.75);
+  box-shadow: none;
+  background: rgba(51, 65, 85, 0.85);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+}
+
+@media (max-width: 820px) {
+  #${OVERLAY_ID4} { padding: 8px 10px 10px; }
+  .jsp-dock-body { flex-direction: column; align-items: stretch; }
+  .jsp-play-btn { width: 100%; height: 44px; }
+}
+`;
+  var StagePreviewUI = class {
+    constructor(cb) {
+      __publicField(this, "cb");
+      __publicField(this, "overlay");
+      __publicField(this, "visible", false);
+      __publicField(this, "engine", null);
+      __publicField(this, "stage", null);
+      __publicField(this, "maxDeploy", 3);
+      __publicField(this, "deployTiles", []);
+      __publicField(this, "deployment", []);
+      __publicField(this, "lastDeployment", []);
+      __publicField(this, "selectedHeroId", null);
+      __publicField(this, "draggedHeroId", null);
+      __publicField(this, "keyBound", false);
+      __publicField(this, "onWindowKeyDown", (e) => {
+        if (!this.visible) return;
+        if (document.querySelector(".jc-help-backdrop, dialog[open]")) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          this.cb.onPlaySfx?.("click");
+          this.cb.onBackToMap();
+        }
+      });
+      this.cb = cb;
+      this.ensureStyles();
+      this.overlay = this.buildOverlay();
+      document.body.appendChild(this.overlay);
+    }
+    ensureStyles() {
+      if (document.getElementById(STYLE_ID7)) return;
+      const style = document.createElement("style");
+      style.id = STYLE_ID7;
+      style.textContent = STAGE_PREVIEW_CSS;
+      document.head.appendChild(style);
+    }
+    buildOverlay() {
+      const existing = document.getElementById(OVERLAY_ID4);
+      if (existing) existing.remove();
+      const root = document.createElement("div");
+      root.id = OVERLAY_ID4;
+      root.className = "hidden";
+      return root;
+    }
+    bindKeys(bind) {
+      if (bind && !this.keyBound) {
+        window.addEventListener("keydown", this.onWindowKeyDown, true);
+        this.keyBound = true;
+      } else if (!bind && this.keyBound) {
+        window.removeEventListener("keydown", this.onWindowKeyDown, true);
+        this.keyBound = false;
+      }
+    }
+    resolveStageDeployTiles(engine, stage) {
+      const source = Array.isArray(stage.deployTiles) && stage.deployTiles.length > 0 ? stage.deployTiles : stage.spawns.filter((s) => s.team === "hero").map((s) => ({ x: s.x, y: s.y, layerId: s.layerId }));
+      const out = [];
+      const seen = /* @__PURE__ */ new Set();
+      for (const dt of source) {
+        const resolved = resolveStageTile(stage, dt.x, dt.y, dt.layerId, engine.state.elevMap);
+        if (!resolved || resolved.blocked) continue;
+        const lid = resolved.layerId || void 0;
+        const k = tileKey(resolved.x, resolved.y, lid);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push(lid ? { x: resolved.x, y: resolved.y, layerId: lid } : { x: resolved.x, y: resolved.y });
+      }
+      return out;
+    }
+    findDeployTile(tile) {
+      return this.deployTiles.find((dt) => sameTileRef(dt, tile)) ?? null;
+    }
+    filterValidLastDeployment(raw) {
+      if (!this.engine || !Array.isArray(raw) || raw.length === 0) return [];
+      const heroes = this.engine.save.heroes;
+      const usedHeroes = /* @__PURE__ */ new Set();
+      const usedTiles = /* @__PURE__ */ new Set();
+      const out = [];
+      for (const entry of raw) {
+        if (!entry || !heroes[entry.heroId] || usedHeroes.has(entry.heroId)) continue;
+        const validTile = this.findDeployTile({ x: entry.x, y: entry.y, layerId: entry.layerId });
+        if (!validTile) continue;
+        const tk = tileKey(validTile.x, validTile.y, validTile.layerId);
+        if (usedTiles.has(tk)) continue;
+        usedHeroes.add(entry.heroId);
+        usedTiles.add(tk);
+        out.push({
+          heroId: entry.heroId,
+          x: validTile.x,
+          y: validTile.y,
+          ...validTile.layerId ? { layerId: validTile.layerId } : {}
+        });
+        if (out.length >= this.maxDeploy) break;
+      }
+      return out;
+    }
+    pickFirstUnplacedHeroId() {
+      if (!this.engine) return null;
+      const roster = getHeroRosterIds2(this.engine.save.heroes);
+      return roster.find((hid) => !this.deployment.some((d) => d.heroId === hid)) ?? null;
+    }
+    notifySelectionChanged() {
+      this.cb.onSelectHeroChanged?.(this.selectedHeroId);
+    }
+    notifyDeploymentChanged() {
+      this.cb.onDeploymentChanged?.(this.getDeployment());
+    }
+    syncCardSelectionClasses() {
+      this.overlay.querySelectorAll(".jsp-hero-card").forEach((card) => {
+        const hid = card.dataset.heroId ?? null;
+        const isSelected = Boolean(hid && this.selectedHeroId === hid);
+        card.classList.toggle("selected", isSelected);
+        card.classList.toggle("dragging", Boolean(hid && this.draggedHeroId === hid));
+      });
+    }
+    show(engine, stage, initialLastDeployment) {
+      this.engine = engine;
+      this.stage = stage;
+      this.maxDeploy = Math.max(1, stage.maxDeploy ?? 3);
+      this.deployTiles = this.resolveStageDeployTiles(engine, stage);
+      this.lastDeployment = (initialLastDeployment ?? engine.save.lastDeployment ?? []).map((d) => ({ ...d }));
+      const validLast = this.filterValidLastDeployment(this.lastDeployment);
+      this.deployment = validLast;
+      this.draggedHeroId = null;
+      this.selectedHeroId = this.deployment.length < this.maxDeploy ? this.pickFirstUnplacedHeroId() : null;
+      this.visible = true;
+      this.overlay.classList.remove("hidden");
+      this.bindKeys(true);
+      this.render();
+    }
+    hide() {
+      this.visible = false;
+      this.draggedHeroId = null;
+      this.overlay.classList.add("hidden");
+      this.bindKeys(false);
+    }
+    isVisible() {
+      return this.visible;
+    }
+    getDeployment() {
+      return this.deployment.map((d) => ({ ...d }));
+    }
+    getDeployTiles() {
+      return this.deployTiles.map((t) => ({ ...t }));
+    }
+    getSelectedHeroId() {
+      return this.selectedHeroId;
+    }
+    removeHero(heroId) {
+      const idx = this.deployment.findIndex((d) => d.heroId === heroId);
+      if (idx === -1) return false;
+      this.deployment.splice(idx, 1);
+      this.selectedHeroId = heroId;
+      this.cb.onPlaySfx?.("undo");
+      this.notifyDeploymentChanged();
+      this.notifySelectionChanged();
+      this.render();
+      return true;
+    }
+    applyAutoDeployment() {
+      if (!this.engine || !this.stage) return;
+      const validLast = this.filterValidLastDeployment(this.lastDeployment);
+      if (this.deployment.length === 0 && validLast.length > 0) {
+        this.deployment = validLast;
+      } else {
+        const usedHeroes = new Set(this.deployment.map((d) => d.heroId));
+        const usedTiles = new Set(
+          this.deployment.map((d) => tileKey(d.x, d.y, d.layerId))
+        );
+        const roster = getHeroRosterIds2(this.engine.save.heroes);
+        if (this.deployment.length === 0) {
+          for (const hid of roster) {
+            if (this.deployment.length >= this.maxDeploy) break;
+            const sp = this.stage.spawns.find((s) => s.team === "hero" && s.id === hid);
+            if (!sp) continue;
+            const dt = this.findDeployTile({ x: sp.x, y: sp.y, layerId: sp.layerId });
+            if (!dt) continue;
+            const tk = tileKey(dt.x, dt.y, dt.layerId);
+            if (usedTiles.has(tk)) continue;
+            usedHeroes.add(hid);
+            usedTiles.add(tk);
+            this.deployment.push({
+              heroId: hid,
+              x: dt.x,
+              y: dt.y,
+              ...dt.layerId ? { layerId: dt.layerId } : {}
+            });
+          }
+        }
+        for (const hid of roster) {
+          if (this.deployment.length >= this.maxDeploy) break;
+          if (usedHeroes.has(hid)) continue;
+          const freeTile = this.deployTiles.find(
+            (dt) => !usedTiles.has(tileKey(dt.x, dt.y, dt.layerId))
+          );
+          if (!freeTile) break;
+          usedHeroes.add(hid);
+          usedTiles.add(tileKey(freeTile.x, freeTile.y, freeTile.layerId));
+          this.deployment.push({
+            heroId: hid,
+            x: freeTile.x,
+            y: freeTile.y,
+            ...freeTile.layerId ? { layerId: freeTile.layerId } : {}
+          });
+        }
+      }
+      this.selectedHeroId = this.deployment.length < this.maxDeploy ? this.pickFirstUnplacedHeroId() : null;
+      this.cb.onPlaySfx?.("equip");
+      this.notifyDeploymentChanged();
+      this.notifySelectionChanged();
+      this.render();
+    }
+    clearDeployment() {
+      if (!this.engine || this.deployment.length === 0) return;
+      this.deployment = [];
+      this.selectedHeroId = this.pickFirstUnplacedHeroId();
+      this.cb.onPlaySfx?.("undo");
+      this.notifyDeploymentChanged();
+      this.notifySelectionChanged();
+      this.render();
+    }
+    placeOrSwapHeroOnTile(heroId, validTile) {
+      if (!this.engine || !this.engine.save.heroes[heroId]) return false;
+      const srcEntry = this.deployment.find((d) => d.heroId === heroId) ?? null;
+      const occEntry = this.deployment.find(
+        (d) => sameTileRef({ x: d.x, y: d.y, layerId: d.layerId }, validTile)
+      ) ?? null;
+      if (occEntry && srcEntry && occEntry.heroId === srcEntry.heroId) {
+        this.selectedHeroId = null;
+        this.cb.onPlaySfx?.("click");
+        this.notifySelectionChanged();
+        this.render();
+        return true;
+      }
+      if (occEntry && srcEntry) {
+        const oldX = srcEntry.x;
+        const oldY = srcEntry.y;
+        const oldLayer = srcEntry.layerId;
+        srcEntry.x = occEntry.x;
+        srcEntry.y = occEntry.y;
+        srcEntry.layerId = occEntry.layerId;
+        occEntry.x = oldX;
+        occEntry.y = oldY;
+        occEntry.layerId = oldLayer;
+        this.selectedHeroId = null;
+      } else if (occEntry && !srcEntry) {
+        occEntry.heroId = heroId;
+        this.selectedHeroId = this.deployment.length < this.maxDeploy ? this.pickFirstUnplacedHeroId() : null;
+      } else if (!occEntry && srcEntry) {
+        srcEntry.x = validTile.x;
+        srcEntry.y = validTile.y;
+        srcEntry.layerId = validTile.layerId;
+        this.selectedHeroId = null;
+      } else {
+        if (this.deployment.length >= this.maxDeploy) {
+          this.cb.onToast?.(
+            `Limite de ${this.maxDeploy} her\xF3is atingido! Clique num her\xF3i em campo para trocar ou remova com bot\xE3o direito.`
+          );
+          return false;
+        }
+        this.deployment.push({
+          heroId,
+          x: validTile.x,
+          y: validTile.y,
+          ...validTile.layerId ? { layerId: validTile.layerId } : {}
+        });
+        this.selectedHeroId = this.deployment.length < this.maxDeploy ? this.pickFirstUnplacedHeroId() : null;
+      }
+      this.cb.onPlaySfx?.("equip");
+      this.notifyDeploymentChanged();
+      this.notifySelectionChanged();
+      this.render();
+      return true;
+    }
+    handleCanvasClick(tile) {
+      if (!this.visible || !tile || !this.engine) return false;
+      const clickedPlaced = this.deployment.find(
+        (d) => sameTileRef({ x: d.x, y: d.y, layerId: d.layerId }, tile)
+      ) ?? null;
+      if (clickedPlaced && !this.selectedHeroId) {
+        this.selectedHeroId = clickedPlaced.heroId;
+        this.cb.onPlaySfx?.("click");
+        this.notifySelectionChanged();
+        this.render();
+        return true;
+      }
+      const validTile = this.findDeployTile(tile);
+      if (!validTile) {
+        if (this.selectedHeroId) {
+          this.cb.onToast?.("Posicione nos tiles azuis de respawn.");
+        }
+        return false;
+      }
+      if (!this.selectedHeroId) {
+        this.cb.onToast?.("Selecione um her\xF3i na barra inferior (ou arraste at\xE9 um tile azul).");
+        return false;
+      }
+      return this.placeOrSwapHeroOnTile(this.selectedHeroId, validTile);
+    }
+    handleCanvasRightClick(tile) {
+      if (!this.visible || !tile) return false;
+      const placed = this.deployment.find(
+        (d) => sameTileRef({ x: d.x, y: d.y, layerId: d.layerId }, tile)
+      );
+      if (!placed) return false;
+      return this.removeHero(placed.heroId);
+    }
+    handleCanvasDrop(tile, heroIdFromTransfer) {
+      const hid = heroIdFromTransfer || this.draggedHeroId || this.selectedHeroId;
+      this.draggedHeroId = null;
+      if (!this.visible || !tile || !hid) {
+        this.syncCardSelectionClasses();
+        return false;
+      }
+      const validTile = this.findDeployTile(tile);
+      if (!validTile) {
+        this.cb.onToast?.("Solte o her\xF3i em um tile azul de respawn.");
+        this.syncCardSelectionClasses();
+        return false;
+      }
+      return this.placeOrSwapHeroOnTile(hid, validTile);
+    }
+    render() {
+      if (!this.engine || !this.stage) return;
+      const engine = this.engine;
+      const stage = this.stage;
+      const save = engine.save;
+      const placedCount = this.deployment.length;
+      const isCustom = stage.number === 99;
+      const chapterText = isCustom ? "Fase Customizada \u2022 Pr\xE9via" : `Cap\xEDtulo ${stage.number} \u2022 Pr\xE9via & Respawn`;
+      const enemyCount = stage.spawns.filter((s) => s.team === "enemy").length;
+      const roster = getHeroRosterIds2(save.heroes);
+      const counterCls = placedCount === 0 ? "empty" : placedCount >= this.maxDeploy ? "full" : "";
+      const cardsHtml = roster.map((hid) => {
+        const prog = save.heroes[hid];
+        const cls = engine.getHeroClass(hid);
+        const isPlaced = this.deployment.some((d) => d.heroId === hid);
+        const isSelected = this.selectedHeroId === hid;
+        const statusText = isPlaced ? isSelected ? "Em campo \u2713 \u2022 Clique num tile" : "Em campo \u2713" : isSelected ? "Selecionado \u2014 clique num tile azul" : placedCount >= this.maxDeploy ? "Clique p/ trocar ou arraste" : "Clique ou arraste ao mapa";
+        return `
+          <div
+            class="jsp-hero-card ${isPlaced ? "placed" : ""} ${isSelected ? "selected" : ""}"
+            data-hero-id="${esc3(hid)}"
+            draggable="true"
+            role="button"
+            tabindex="0"
+            aria-pressed="${isSelected ? "true" : "false"}"
+            aria-label="${esc3(`${cls.name} N\xEDvel ${prog.level} \u2014 ${statusText}`)}"
+            style="--cls-accent:${esc3(cls.accent)}"
+          >
+            <div class="jsp-card-visual">
+              <img class="jsp-portrait" src="${esc3(PORTRAIT_URLS[cls.portrait])}" alt="${esc3(cls.name)}" draggable="false" />
+              <img class="jsp-sprite" src="${esc3(SPRITE_URLS[cls.sprite])}" alt="" aria-hidden="true" draggable="false" />
+            </div>
+            <div class="jsp-card-meta">
+              <div class="jsp-card-name-row">
+                <span class="jsp-card-name">${esc3(cls.emblem)} ${esc3(cls.name)}</span>
+                <span class="jsp-card-lvl">Nvl ${prog.level}</span>
+              </div>
+              <span class="jsp-role-badge">${esc3(cls.role)}</span>
+              <div class="jsp-status-line">
+                <span class="jsp-status-pill">${esc3(statusText)}</span>
+                ${isPlaced ? `<button type="button" class="jsp-remove-btn" data-remove-hero="${esc3(hid)}" aria-label="Remover ${esc3(cls.name)} do campo" title="Remover do campo">\xD7</button>` : ""}
+              </div>
             </div>
           </div>
         `;
       }).join("");
-      this.root.innerHTML = `
-      <div class="wm-backdrop">
-        <div class="wm-sky-glow"></div>
-        <svg class="wm-routes" viewBox="0 0 100 100" preserveAspectRatio="none">
-          ${pathSvg}
-        </svg>
-
-        <div class="wm-nodes-layer">
-          ${nodes.map((n) => {
-        const done = save.completedStages.includes(n.st.id);
-        const rank = save.bestRanks?.[n.st.id];
-        const isAct = n.idx === this.selectedIdx;
-        return `
-                <button type="button"
-                  class="wm-node ${isAct ? "active" : ""} ${done ? "done" : ""} ${n.isCustom ? "custom" : ""}"
-                  style="left:${n.x}%;top:${n.y}%"
-                  data-stage-idx="${n.idx}">
-                  <div class="wm-island-ring">
-                    <img src="${n.thumb}" alt="${n.st.name}" />
-                    ${rank ? `<span class="wm-rank-pin ${rank}">${rank}</span>` : ""}
-                    ${done && !rank ? `<span class="wm-done-pin">\u2713</span>` : ""}
-                  </div>
-                  <div class="wm-node-label">
-                    <span class="wm-node-num">${n.isCustom ? "\u2605" : `I`.repeat(n.idx + 1)}</span>
-                    <span>${n.st.name}</span>
-                  </div>
-                  ${isAct ? `<div class="wm-squad-marker" title="Esquadr\xE3o selecionado">\u2694</div>` : ""}
-                </button>
-              `;
-      }).join("")}
-        </div>
-      </div>
-
-      <div class="soc-card wm-drawer">
-        <div class="wm-drawer-left">
-          <div class="wm-preview-thumb">
-            <img src="${activeNode.thumb}" alt="${activeStage.name}" />
-            ${bestRank ? `<span class="wm-drawer-rank ${bestRank}">Rank ${bestRank}</span>` : ""}
-          </div>
-          <div class="wm-drawer-info">
-            <div class="wm-drawer-kicker">
-              ${activeNode.isCustom ? "Fase Customizada" : `Cap\xEDtulo ${activeStage.number}`} \u2022 ${activeNode.region}
-              ${isDone ? ' \u2022 <b style="color:#6ee7b7">Conclu\xEDda \u2713</b>' : ""}
+      this.overlay.innerHTML = `
+      <header class="jsp-top">
+        <div class="jsp-top-left">
+          <button id="jspBackBtn" type="button" class="jsp-back-btn">
+            <span>\u2190</span>
+            <span>Mapa</span>
+          </button>
+          <div class="jsp-stage-info">
+            <div class="jsp-stage-kicker">
+              <span>${esc3(chapterText)}</span>
+              <span>\u2022 Limite ${stage.turnLimit} turnos</span>
+              <span>\u2022 ${enemyCount} Inimigos</span>
             </div>
-            <h2 class="font-title wm-drawer-title">${activeStage.name}</h2>
-            <div class="wm-drawer-sub">${activeStage.subtitle} \u2022 ${enemyCount} inimigos \u2022 Limite ${activeStage.turnLimit}t</div>
-            ${bossSpawn ? `
-              <div class="wm-boss-row">
-                <img src="${PORTRAIT_URLS[bossSpawn.sprite]}" alt="${bossSpawn.name}" />
-                <span>Alvo Principal: <strong>${bossSpawn.name}</strong> (Nvl ${bossSpawn.lvl})</span>
-              </div>
-            ` : ""}
+            <h1 class="jsp-stage-title">${esc3(stage.name)}</h1>
           </div>
         </div>
 
-        <div class="wm-drawer-right">
-          <div class="wm-roster-row">
-            ${rosterHtml}
+        <div class="jsp-top-right">
+          <div class="jsp-counter ${counterCls}" aria-live="polite">
+            <span>Posicionados:</span>
+            <strong>${placedCount} / ${this.maxDeploy}</strong>
           </div>
-          <div class="wm-actions">
-            <button id="wmClassesBtn" type="button" class="btn-secondary wm-cls-btn ${anyEvolve ? "evo-pulse" : ""}">
-              <span>\u2726 Classes &amp; Skills</span>
-              ${anyEvolve ? `<span class="wm-evo-pill">EVOLUIR!</span>` : totalPts > 0 ? `<span class="pts-badge">${totalPts} pts</span>` : ""}
-            </button>
-            <button id="wmStartBtn" type="button" class="font-title btn-primary wm-start-btn">INICIAR BATALHA</button>
-          </div>
-          <div class="wm-evo-note">
-            Evolu\xE7\xE3o de classe: <strong>Nvl ${DEMO_EVOLUTION_LEVEL}</strong> nesta demo (recomendado em campanha completa: <strong>Nvl ${RECOMMENDED_EVOLUTION_LEVEL}</strong>)
-          </div>
+          <button id="jspClearBtn" type="button" class="jsp-tool-btn" ${placedCount === 0 ? "disabled" : ""}>
+            <span>\u2715</span>
+            <span>Limpar</span>
+          </button>
+          <button id="jspAutoBtn" type="button" class="jsp-tool-btn auto" title="Preencher posi\xE7\xF5es automaticamente">
+            <span>\u2726</span>
+            <span>Auto</span>
+          </button>
         </div>
+      </header>
+
+      <div class="jsp-dock-wrap">
+        <section class="jsp-dock" aria-label="Posicionamento de Her\xF3is">
+          <div class="jsp-dock-head">
+            <strong>Posicionar Her\xF3is (Tiles Azuis)</strong>
+            <span>Clique num her\xF3i \u2192 clique no tile azul (ou arraste at\xE9 o mapa) \u2022 Bot\xE3o direito remove</span>
+          </div>
+          <div class="jsp-dock-body">
+            <div class="jsp-heroes">
+              ${cardsHtml}
+            </div>
+            <button
+              id="jspPlayBtn"
+              type="button"
+              class="jsp-play-btn"
+              ${placedCount === 0 ? "disabled" : ""}
+            >
+              \u2694 JOGAR (${placedCount}/${this.maxDeploy})
+            </button>
+          </div>
+        </section>
       </div>
     `;
-      this.root.querySelectorAll(".wm-node").forEach((btn) => {
-        btn.onclick = () => {
-          const idx = Number(btn.dataset.stageIdx);
-          if (Number.isFinite(idx)) {
-            this.cb.onSelectStage(idx);
-          }
-        };
-        btn.ondblclick = () => {
-          const idx = Number(btn.dataset.stageIdx);
-          if (Number.isFinite(idx)) {
-            this.cb.onStartStage(idx);
-          }
-        };
+      this.overlay.querySelector("#jspBackBtn")?.addEventListener("click", () => {
+        this.cb.onPlaySfx?.("click");
+        this.cb.onBackToMap();
       });
-      const clsBtn = this.root.querySelector("#wmClassesBtn");
-      if (clsBtn) clsBtn.onclick = () => this.cb.onOpenClasses();
-      const startBtn = this.root.querySelector("#wmStartBtn");
-      if (startBtn) startBtn.onclick = () => this.cb.onStartStage(this.selectedIdx);
+      this.overlay.querySelector("#jspClearBtn")?.addEventListener("click", () => {
+        this.clearDeployment();
+      });
+      this.overlay.querySelector("#jspAutoBtn")?.addEventListener("click", () => {
+        this.applyAutoDeployment();
+      });
+      this.overlay.querySelector("#jspPlayBtn")?.addEventListener("click", () => {
+        if (this.deployment.length === 0) return;
+        this.cb.onPlaySfx?.("click");
+        this.cb.onPlayBattle(this.getDeployment());
+      });
+      this.overlay.querySelectorAll("[data-remove-hero]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const hid = btn.dataset.removeHero;
+          if (hid) this.removeHero(hid);
+        });
+      });
+      this.overlay.querySelectorAll(".jsp-hero-card").forEach((card) => {
+        const hid = card.dataset.heroId;
+        if (!hid) return;
+        const selectCard = () => {
+          this.selectedHeroId = this.selectedHeroId === hid ? null : hid;
+          this.cb.onPlaySfx?.("click");
+          this.notifySelectionChanged();
+          this.render();
+        };
+        card.addEventListener("click", () => {
+          selectCard();
+        });
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            if (e.target !== card) return;
+            e.preventDefault();
+            selectCard();
+          }
+        });
+        card.addEventListener("dragstart", (e) => {
+          this.draggedHeroId = hid;
+          this.selectedHeroId = hid;
+          if (e.dataTransfer) {
+            e.dataTransfer.setData("text/plain", hid);
+            e.dataTransfer.effectAllowed = "move";
+          }
+          this.syncCardSelectionClasses();
+          this.notifySelectionChanged();
+        });
+        card.addEventListener("dragend", () => {
+          this.draggedHeroId = null;
+          this.syncCardSelectionClasses();
+        });
+      });
     }
   };
 
   // src/ui/cutin.ts
-  var STYLE_ID = "juno-cinematic-css";
+  var STYLE_ID8 = "juno-cinematic-css";
   var TYPE_INTERVAL_MS = 26;
   var CHAPTER_DURATION_MS = 2600;
   var TURN_DURATION_MS = 1e3;
@@ -15740,9 +27204,9 @@
       this.ensureStyles();
     }
     ensureStyles() {
-      if (document.getElementById(STYLE_ID)) return;
+      if (document.getElementById(STYLE_ID8)) return;
       const style = document.createElement("style");
-      style.id = STYLE_ID;
+      style.id = STYLE_ID8;
       style.textContent = CINEMATIC_CSS;
       document.head.appendChild(style);
     }
@@ -16173,6 +27637,11 @@
   };
 
   // src/main.ts
+  function sameTile(a, b) {
+    if (a.x !== b.x || a.y !== b.y) return false;
+    if (a.layerId && b.layerId) return a.layerId === b.layerId;
+    return true;
+  }
   async function bootstrap() {
     const canvas = document.getElementById("gameCanvas");
     const sfx = new SoundEngine();
@@ -16227,12 +27696,15 @@
       mode: "move",
       showSkills: false,
       selectedSkillId: null,
+      pendingTargetTile: null,
       hoverTile: null,
       stageIndex: stageIdx,
       totalStages: stagesRef.length,
       treeOpen: false,
       selectedTreeHero: "h1"
     };
+    let currentScreen = "title";
+    let currentBattleDeployment = [];
     let aiToken = 0;
     let lastTurnTeam = null;
     let lastHoverKey = "";
@@ -16372,6 +27844,7 @@
     async function castSkillWithCutIn(casterId, skillId, target) {
       const sk = engine.getSkillDef(skillId);
       const caster = engine.state.units.find((u) => u.id === casterId);
+      ui.pendingTargetTile = null;
       if (sk?.isUltimate && caster) {
         const q = ULTIMATE_QUOTES[skillId] ?? { title: sk.name, quote: "Pela luz de Juno!", accent: sk.color };
         const prevBusy = ui.busy;
@@ -16387,6 +27860,7 @@
         applyEvents(events);
         ui.mode = "move";
         ui.selectedSkillId = null;
+        ui.pendingTargetTile = null;
         ui.showSkills = false;
         hud.update(engine, ui);
       }
@@ -16408,11 +27882,13 @@
       const events = fromStartEvents ?? [];
       if (events.length > 0) applyEvents(events);
       if (engine.state.ended) {
+        ui.pendingTargetTile = null;
         hud.update(engine, ui);
         return;
       }
       ui.mode = "move";
       ui.selectedSkillId = null;
+      ui.pendingTargetTile = null;
       ui.showSkills = false;
       const act = engine.getActive();
       if (!act) {
@@ -16466,70 +27942,274 @@
         })();
       }, delay);
     }
-    function startStage(idx, showHud = true) {
+    function syncOptionsAcrossScreens() {
+      const opts = {
+        muted: ui.muted,
+        musicMuted: ui.musicMuted,
+        fastMode: ui.fastMode
+      };
+      titleScreen.updateOptionsState(opts);
+      worldMap.setOptionsState(opts);
+      if (ui.started) hud.update(engine, ui);
+    }
+    function toggleMuteSetting() {
+      sfx.unlock();
+      sfx.muted = !sfx.muted;
+      ui.muted = sfx.muted;
+      syncOptionsAcrossScreens();
+    }
+    function toggleMusicSetting() {
+      music.unlock();
+      music.setMuted(!music.muted);
+      ui.musicMuted = music.muted;
+      if (!music.muted) {
+        if (currentScreen === "battle" && ui.started) {
+          music.play(
+            engine.state.ended ? engine.state.winner === "hero" ? "victory" : "defeat" : engine.state.stage.theme
+          );
+        } else {
+          music.play("title");
+        }
+      }
+      syncOptionsAcrossScreens();
+    }
+    function toggleSpeedSetting() {
+      sfx.unlock();
+      sfx.click();
+      ui.fastMode = !ui.fastMode;
+      renderer.setSpeedScale(ui.fastMode ? 2 : 1);
+      hud.toast(ui.fastMode ? "Velocidade 2\xD7 ativada!" : "Velocidade normal (1\xD7)", 1200);
+      syncOptionsAcrossScreens();
+    }
+    function syncPreviewDeploymentToEngine(stage, deployment, resetCam = false) {
+      if (deployment.length > 0) {
+        engine.state = createInitialState(stage, engine.save, deployment);
+      } else {
+        const emptyHeroState = createInitialState(stage, engine.save);
+        emptyHeroState.units = emptyHeroState.units.filter((u) => u.team !== "hero");
+        emptyHeroState.turnOrder = emptyHeroState.turnOrder.filter(
+          (id) => emptyHeroState.units.some((u) => u.id === id)
+        );
+        engine.state = emptyHeroState;
+      }
+      if (resetCam) {
+        const isPainted = Boolean(stage.paintedBackdrop);
+        renderer.cam.panX = renderer.getDefaultPanX(isPainted);
+        renderer.cam.panY = renderer.getDefaultPanY(isPainted);
+        renderer.cam.zoom = 1;
+      }
+      renderer.resetVisuals(engine);
+    }
+    function hideAllScreens() {
+      titleScreen.hide();
+      worldMap.hide();
+      squadScreen.hide();
+      characterSheet.hide();
+      stagePreview.hide();
+      hud.hideEndModal();
+      hideSkillTooltip();
+      ui.treeOpen = false;
+      hud.renderSkillTree(engine, ui);
+    }
+    function openTitle() {
+      aiToken++;
+      cinematic.dismissAll();
+      hud.setDialogueHidden(false);
+      ui.started = false;
+      ui.busy = false;
+      ui.autoMode = false;
+      ui.mode = "move";
+      ui.selectedSkillId = null;
+      ui.pendingTargetTile = null;
+      ui.showSkills = false;
+      ui.hoverTile = null;
+      hideAllScreens();
+      hud.showBattleHUD(false);
+      currentScreen = "title";
+      titleScreen.show({
+        hasSave: hasSavedProgress(),
+        muted: ui.muted,
+        musicMuted: ui.musicMuted,
+        fastMode: ui.fastMode
+      });
+      music.play("title");
+    }
+    function openWorldMap(playTitleMusic = true) {
+      aiToken++;
+      cinematic.dismissAll();
+      hud.setDialogueHidden(false);
+      ui.started = false;
+      ui.busy = false;
+      ui.autoMode = false;
+      ui.mode = "move";
+      ui.selectedSkillId = null;
+      ui.pendingTargetTile = null;
+      ui.showSkills = false;
+      ui.hoverTile = null;
+      hideAllScreens();
+      hud.showBattleHUD(false);
+      currentScreen = "map";
+      refreshWorldMap();
+      worldMap.setOptionsState({
+        muted: ui.muted,
+        musicMuted: ui.musicMuted,
+        fastMode: ui.fastMode
+      });
+      worldMap.show();
+      if (playTitleMusic) music.play("title");
+    }
+    function openSquad() {
+      hideAllScreens();
+      hud.showBattleHUD(false);
+      currentScreen = "squad";
+      squadScreen.show(engine);
+    }
+    function openSheet(heroId) {
+      hideAllScreens();
+      hud.showBattleHUD(false);
+      currentScreen = "sheet";
+      characterSheet.show(engine, heroId);
+    }
+    function openStagePreview(idx) {
+      aiToken++;
+      cinematic.dismissAll();
+      hud.setDialogueHidden(false);
+      stageIdx = Math.max(0, Math.min(stagesRef.length - 1, idx));
+      const stage = stagesRef[stageIdx];
+      ui.started = false;
+      ui.busy = false;
+      ui.autoMode = false;
+      ui.mode = "move";
+      ui.selectedSkillId = null;
+      ui.pendingTargetTile = null;
+      ui.showSkills = false;
+      ui.hoverTile = null;
+      ui.stageIndex = stageIdx;
+      ui.totalStages = stagesRef.length;
+      hideAllScreens();
+      hud.showBattleHUD(false);
+      currentScreen = "preview";
+      void preloadStageLayers(stage);
+      stagePreview.show(engine, stage, engine.save.lastDeployment);
+      syncPreviewDeploymentToEngine(stage, stagePreview.getDeployment(), true);
+      music.play("title");
+    }
+    function startBattle(idx, deployment, persistDeployment = true) {
       aiToken++;
       cinematic.dismissAll();
       hud.setDialogueHidden(false);
       lastTurnTeam = null;
       stageIdx = Math.max(0, Math.min(stagesRef.length - 1, idx));
       const stage = stagesRef[stageIdx];
+      if (deployment && deployment.length > 0) {
+        currentBattleDeployment = deployment.map((d) => ({ ...d }));
+        if (persistDeployment) {
+          setLastDeployment(engine.save, currentBattleDeployment);
+          persistSave(engine.save);
+        }
+      } else if (deployment && deployment.length === 0) {
+        currentBattleDeployment = [];
+      }
       ui.stageIndex = stageIdx;
       ui.totalStages = stagesRef.length;
       ui.busy = false;
       ui.autoMode = false;
       ui.mode = "move";
       ui.selectedSkillId = null;
+      ui.pendingTargetTile = null;
       ui.showSkills = false;
       ui.hoverTile = null;
-      ui.treeOpen = false;
-      hud.renderSkillTree(engine, ui);
-      hud.hideEndModal();
-      const events = engine.loadStage(stage);
+      hideAllScreens();
+      currentScreen = "battle";
+      const activeDeployment = currentBattleDeployment.length > 0 ? currentBattleDeployment : void 0;
+      const events = engine.loadStage(stage, activeDeployment);
       if (startFuryOverride !== null) {
         engine.setFury(startFuryOverride);
       }
       renderer.resetVisuals(engine);
       refreshStageChips();
       void preloadStageLayers(stage);
-      if (showHud) {
-        unlockAudioAndPlay(stage.theme);
-        ui.started = true;
-        hud.showBattleHUD(true);
-        const narrative = STAGE_NARRATIVES[stage.id];
-        const adaptedLines = narrative ? narrative.lines.map((line) => {
-          if (line.side !== "left") return line;
-          const hid = line.sprite === "knight" || line.sprite === "swordsman" || line.sprite === "templar" ? "h1" : line.sprite === "archer" || line.sprite === "archer-novice" || line.sprite === "druid" ? "h2" : "h3";
-          const cls = engine.getHeroClass(hid);
-          return { ...line, speaker: cls.name, role: cls.role, sprite: cls.portrait };
-        }) : [];
-        if (narrative && !shownIntros.has(stage.id)) {
-          shownIntros.add(stage.id);
-          ui.busy = true;
-          hud.setDialogueHidden(true);
-          hud.update(engine, ui);
-          cinematic.showChapterBanner(narrative.chapter, narrative.title, narrative.objective);
-          window.setTimeout(() => {
-            if (!ui.started || engine.state.ended) return;
-            cinematic.showDialogue(
-              adaptedLines,
-              () => {
-                hud.setDialogueHidden(false);
-                beginActiveTurn(events);
-              },
-              () => sfx.dialogueBlip()
-            );
-          }, 1250);
-        } else {
-          if (narrative) {
-            cinematic.showChapterBanner(narrative.chapter, narrative.title, narrative.objective);
-          }
-          beginActiveTurn(events);
-        }
+      unlockAudioAndPlay(stage.theme);
+      ui.started = true;
+      hud.showBattleHUD(true);
+      const narrative = STAGE_NARRATIVES[stage.id];
+      const adaptedLines = narrative ? narrative.lines.map((line) => {
+        if (line.side !== "left") return line;
+        const hid = line.sprite === "knight" || line.sprite === "swordsman" || line.sprite === "templar" ? "h1" : line.sprite === "archer" || line.sprite === "archer-novice" || line.sprite === "druid" ? "h2" : "h3";
+        const cls = engine.getHeroClass(hid);
+        return { ...line, speaker: cls.name, role: cls.role, sprite: cls.portrait };
+      }) : [];
+      if (narrative && !shownIntros.has(stage.id)) {
+        shownIntros.add(stage.id);
+        ui.busy = true;
+        hud.setDialogueHidden(true);
+        hud.update(engine, ui);
+        cinematic.showChapterBanner(narrative.chapter, narrative.title, narrative.objective);
+        window.setTimeout(() => {
+          if (!ui.started || engine.state.ended) return;
+          cinematic.showDialogue(
+            adaptedLines,
+            () => {
+              hud.setDialogueHidden(false);
+              beginActiveTurn(events);
+            },
+            () => sfx.dialogueBlip()
+          );
+        }, 1250);
       } else {
-        ui.started = false;
-        hud.showBattleHUD(false);
-        music.play("title");
+        if (narrative) {
+          cinematic.showChapterBanner(narrative.chapter, narrative.title, narrative.objective);
+        }
+        beginActiveTurn(events);
       }
+    }
+    function importStageJsonFile(file) {
+      sfx.unlock();
+      const reader = new FileReader();
+      reader.onerror = () => hud.toast("Falha ao ler arquivo JSON.", 2800);
+      reader.onload = () => {
+        const res = parseStageJson(String(reader.result ?? ""));
+        if (!res.stage) {
+          hud.toast(`JSON inv\xE1lido: ${res.error ?? "verifique o arquivo."}`, 3400);
+          return;
+        }
+        const st = res.stage;
+        if (st.layers?.length) syncElevMapFromLayers(st);
+        const report = validateStage(st);
+        if (report.errors.length > 0) {
+          hud.toast(`Fase com erro: ${report.errors[0]}`, 3800);
+          return;
+        }
+        const saved = upsertCustomStage(st);
+        stagesRef = [...stagesRef.filter((s) => s.id !== st.id), st];
+        stageIdx = stagesRef.findIndex((s) => s.id === st.id);
+        if (stageIdx < 0) stageIdx = 0;
+        refreshStageChips();
+        if (currentScreen === "title") {
+          openWorldMap();
+        } else if (currentScreen === "preview") {
+          openStagePreview(stageIdx);
+        }
+        hud.toast(
+          saved.ok ? `Fase "${st.name}" importada e salva!` : `Fase "${st.name}" carregada (localStorage cheio).`,
+          3e3
+        );
+      };
+      reader.readAsText(file);
+    }
+    function clearAllCustomStages() {
+      sfx.unlock();
+      sfx.undo();
+      clearCustomStages();
+      clearDraftStage();
+      draftStageId = null;
+      stagesRef = [...STAGES];
+      stageIdx = 0;
+      refreshStageChips();
+      if (currentScreen === "preview") {
+        openStagePreview(0);
+      }
+      hud.toast("Fases customizadas e rascunho removidos.", 2400);
     }
     function toggleHeroSkills() {
       if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
@@ -16541,8 +28221,39 @@
       if (!ui.showSkills && ui.mode === "skill") {
         ui.mode = "move";
         ui.selectedSkillId = null;
+        ui.pendingTargetTile = null;
       }
       hud.update(engine, ui);
+    }
+    function cancelUltimate() {
+      if (!ui.started || ui.busy || ui.autoMode || engine.state.ended) return;
+      sfx.unlock();
+      sfx.undo();
+      ui.mode = "move";
+      ui.selectedSkillId = null;
+      ui.pendingTargetTile = null;
+      ui.showSkills = false;
+      hud.update(engine, ui);
+    }
+    function confirmUltimate() {
+      if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
+      const act = engine.getActive();
+      if (!act || act.team !== "hero") return;
+      if (ui.mode !== "skill" || !ui.selectedSkillId || !ui.pendingTargetTile) {
+        hud.toast("Escolha o tile alvo no mapa antes de confirmar a Suprema.", 2e3);
+        return;
+      }
+      const sk = engine.getActiveSkill(ui.selectedSkillId);
+      if (!sk?.isUltimate) return;
+      if (engine.getFury() < 100) {
+        hud.toast(`F\xFAria insuficiente (${Math.round(engine.getFury())}%).`, 2e3);
+        cancelUltimate();
+        return;
+      }
+      sfx.unlock();
+      sfx.click();
+      const target = { ...ui.pendingTargetTile };
+      void castSkillWithCutIn(act.id, sk.id, target);
     }
     function selectSkill(skillId) {
       if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
@@ -16551,12 +28262,33 @@
       const sk = engine.getActiveSkill(skillId);
       if (!sk) return;
       const act = engine.getActive();
-      if (sk.selfCastOnly && act && (sk.isUltimate ? engine.getFury() >= 100 : act.pa >= sk.pa)) {
+      if (!act) return;
+      if (sk.isUltimate) {
+        if (engine.getFury() < 100) {
+          hud.toast(`F\xFAria em ${Math.round(engine.getFury())}% \u2014 use combos, barris e Ring-Outs!`, 2e3);
+          return;
+        }
+        ui.mode = "skill";
+        ui.selectedSkillId = sk.id;
+        ui.showSkills = false;
+        if (sk.selfCastOnly) {
+          ui.pendingTargetTile = { x: act.x, y: act.y, layerId: act.layerId };
+          hud.toast(`\u2600 ${sk.name}: confira os alvos no mapa e confirme (Enter)!`, 2600);
+        } else {
+          ui.pendingTargetTile = null;
+          hud.toast(`\u2600 ${sk.name}: clique num tile para pr\xE9-visualizar a AoE`, 2600);
+        }
+        hud.update(engine, ui);
+        return;
+      }
+      if (sk.selfCastOnly && act.pa >= sk.pa) {
+        ui.pendingTargetTile = null;
         void castSkillWithCutIn(act.id, skillId, { x: act.x, y: act.y, layerId: act.layerId });
         return;
       }
       ui.mode = "skill";
       ui.selectedSkillId = skillId;
+      ui.pendingTargetTile = null;
       hud.toast(`${sk.name} Lv${sk.level}: ${sk.summary}`, 2400);
       hud.update(engine, ui);
     }
@@ -16564,44 +28296,180 @@
       if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
       const act = engine.getActive();
       const ult = engine.getActiveUltimate();
-      if (!act || !ult || act.team !== "hero") return;
+      if (!act || act.team !== "hero") return;
+      if (!ult) {
+        hud.toast("Arte Suprema bloqueada \u2014 evolua este her\xF3i para Tier 2 (Nvl 6 na Demo)!", 2400);
+        return;
+      }
       if (engine.getFury() < 100) {
         hud.toast(`F\xFAria em ${Math.round(engine.getFury())}% \u2014 use combos, barris e Ring-Outs!`, 2e3);
         return;
       }
       selectSkill(ult.id);
     }
+    const titleScreen = new TitleScreenUI({
+      onContinue: () => {
+        sfx.unlock();
+        sfx.click();
+        unlockAudioAndPlay("title");
+        openWorldMap();
+      },
+      onNewGame: () => {
+        sfx.unlock();
+        sfx.click();
+        engine.replaceSave(resetSave());
+        shownIntros.clear();
+        currentBattleDeployment = [];
+        stageIdx = 0;
+        unlockAudioAndPlay("title");
+        hud.toast("Nova jornada iniciada!");
+        openWorldMap();
+      },
+      onToggleMusic: toggleMusicSetting,
+      onToggleMute: toggleMuteSetting,
+      onToggleSpeed: toggleSpeedSetting,
+      onOpenGuide: () => {
+        sfx.unlock();
+        sfx.click();
+        cinematic.toggleHelpModal();
+      },
+      onImportStageJson: importStageJsonFile,
+      onClearCustomStages: clearAllCustomStages
+    });
     const worldMap = new WorldMapUI({
       onSelectStage: (idx) => {
         sfx.unlock();
         sfx.click();
-        startStage(idx, false);
+        stageIdx = Math.max(0, Math.min(stagesRef.length - 1, idx));
+        void preloadStageLayers(stagesRef[stageIdx]);
       },
       onStartStage: (idx) => {
         sfx.unlock();
-        startStage(idx, true);
+        sfx.click();
+        openStagePreview(idx);
       },
+      onOpenSquad: () => {
+        sfx.unlock();
+        sfx.click();
+        openSquad();
+      },
+      onOpenTitle: () => {
+        sfx.unlock();
+        sfx.click();
+        openTitle();
+      },
+      onOpenGuide: () => {
+        sfx.unlock();
+        sfx.click();
+        cinematic.toggleHelpModal();
+      },
+      onToggleMusic: toggleMusicSetting,
+      onToggleMute: toggleMuteSetting,
+      onToggleSpeed: toggleSpeedSetting,
       onOpenClasses: () => {
         sfx.unlock();
         sfx.click();
-        ui.treeOpen = true;
-        hud.renderSkillTree(engine, ui);
+        openSquad();
+      }
+    });
+    const squadScreen = new SquadScreenUI({
+      onBackToMap: () => {
+        sfx.unlock();
+        sfx.click();
+        openWorldMap();
+      },
+      onSelectHero: (heroId) => {
+        sfx.unlock();
+        sfx.click();
+        openSheet(heroId);
+      },
+      onSetHeroAIRole: (heroId, role) => {
+        sfx.unlock();
+        sfx.click();
+        engine.setAIRole(heroId, role);
+        const cls = engine.getHeroClass(heroId);
+        const labels = {
+          aggressive: "Agressivo",
+          tactical: "T\xE1tico",
+          guardian: "Guardi\xE3o",
+          support: "Suporte"
+        };
+        hud.toast(`${cls.shortName}: papel ${labels[role] ?? role}`);
+      }
+    });
+    const characterSheet = new CharacterSheetUI({
+      onBackToSquad: () => {
+        sfx.unlock();
+        sfx.click();
+        openSquad();
+      },
+      onDataChanged: () => {
+        refreshWorldMap();
+        hud.updateTitlePointsBadge(engine);
+        if (ui.started) hud.update(engine, ui);
+      },
+      onToast: (msg) => hud.toast(msg),
+      onPlaySfx: (kind) => {
+        sfx.unlock();
+        if (kind === "click") sfx.click();
+        else if (kind === "equip") sfx.heal();
+        else if (kind === "levelup") sfx.levelUp();
+        else if (kind === "undo") sfx.undo();
+      }
+    });
+    const stagePreview = new StagePreviewUI({
+      onBackToMap: () => {
+        sfx.unlock();
+        sfx.click();
+        openWorldMap();
+      },
+      onPlayBattle: (deployment) => {
+        sfx.unlock();
+        sfx.click();
+        startBattle(stageIdx, deployment, true);
+      },
+      onDeploymentChanged: (deployment) => {
+        syncPreviewDeploymentToEngine(stagesRef[stageIdx], deployment, false);
+      },
+      onToast: (msg) => hud.toast(msg),
+      onPlaySfx: (kind) => {
+        sfx.unlock();
+        if (kind === "click") sfx.click();
+        else if (kind === "equip") sfx.heal();
+        else if (kind === "undo") sfx.undo();
       }
     });
     const hud = new GameHUD({
       onSelectStage: (idx) => {
         sfx.unlock();
         sfx.click();
-        startStage(idx, false);
+        openStagePreview(idx);
       },
-      onStartBattle: () => startStage(stageIdx, true),
-      onResetStage: () => startStage(stageIdx, true),
-      onNextStage: () => startStage(stageIdx + 1, true),
+      onStartBattle: () => openStagePreview(stageIdx),
+      onResetStage: () => {
+        if (engine.state.ended) {
+          openStagePreview(stageIdx);
+        } else {
+          startBattle(stageIdx, currentBattleDeployment, false);
+        }
+      },
+      onNextStage: () => {
+        if (stageIdx + 1 < stagesRef.length) {
+          openStagePreview(stageIdx + 1);
+        } else {
+          openWorldMap();
+        }
+      },
       onOpenSkillTree: () => {
         sfx.unlock();
         sfx.click();
         ui.treeOpen = true;
         hud.renderSkillTree(engine, ui);
+      },
+      onOpenSquadFromEnd: () => {
+        sfx.unlock();
+        sfx.click();
+        openSquad();
       },
       onCloseSkillTree: () => {
         sfx.click();
@@ -16635,12 +28503,13 @@
       onOpenWorldMap: () => {
         sfx.unlock();
         sfx.click();
-        startStage(stageIdx, false);
+        openWorldMap();
       },
       onResetSave: () => {
         sfx.unlock();
         sfx.undo();
         engine.replaceSave(resetSave());
+        currentBattleDeployment = [];
         hud.renderSkillTree(engine, ui);
         refreshStageChips();
         hud.toast("Save resetado \u2014 2 pts livres por her\xF3i!");
@@ -16649,7 +28518,13 @@
         sfx.unlock();
         sfx.click();
         ui.autoMode = !ui.autoMode;
-        if (ui.autoMode) ui.showRolePanel = true;
+        if (ui.autoMode) {
+          ui.showRolePanel = true;
+          ui.mode = "move";
+          ui.selectedSkillId = null;
+          ui.pendingTargetTile = null;
+          ui.showSkills = false;
+        }
         const act = engine.getActive();
         if (ui.autoMode && act && act.team === "hero" && !ui.busy && !engine.state.ended) {
           ui.busy = true;
@@ -16678,27 +28553,9 @@
         hud.toast(`${cls.shortName}: modo ${labels[role] ?? role}`);
         hud.renderAutoRolePanel(engine, ui);
       },
-      onToggleMute: () => {
-        sfx.unlock();
-        sfx.muted = !sfx.muted;
-        ui.muted = sfx.muted;
-        hud.update(engine, ui);
-      },
-      onToggleMusic: () => {
-        music.unlock();
-        music.setMuted(!music.muted);
-        ui.musicMuted = music.muted;
-        if (!music.muted && ui.started) music.play(engine.state.ended ? engine.state.winner === "hero" ? "victory" : "defeat" : engine.state.stage.theme);
-        hud.update(engine, ui);
-      },
-      onToggleSpeed: () => {
-        sfx.unlock();
-        sfx.click();
-        ui.fastMode = !ui.fastMode;
-        renderer.setSpeedScale(ui.fastMode ? 2 : 1);
-        hud.toast(ui.fastMode ? "Velocidade 2\xD7 ativada!" : "Velocidade normal (1\xD7)", 1200);
-        hud.update(engine, ui);
-      },
+      onToggleMute: toggleMuteSetting,
+      onToggleMusic: toggleMusicSetting,
+      onToggleSpeed: toggleSpeedSetting,
       onToggleHelp: () => {
         sfx.unlock();
         sfx.click();
@@ -16716,6 +28573,8 @@
       onToggleSkills: toggleHeroSkills,
       onSelectSkill: selectSkill,
       onTriggerUltimate: triggerUltimate,
+      onConfirmUltimate: confirmUltimate,
+      onCancelUltimate: cancelUltimate,
       onReturnOrPass: () => {
         if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
         const act = engine.getActive();
@@ -16725,6 +28584,7 @@
         if (ui.mode === "skill" || ui.showSkills) {
           ui.mode = "move";
           ui.selectedSkillId = null;
+          ui.pendingTargetTile = null;
           ui.showSkills = false;
           hud.update(engine, ui);
         } else if (engine.canUndoMove()) {
@@ -16735,58 +28595,26 @@
           beginActiveTurn(engine.endTurn());
         }
       },
-      onImportStageJson: (file) => {
-        sfx.unlock();
-        const reader = new FileReader();
-        reader.onerror = () => hud.toast("Falha ao ler arquivo JSON.", 2800);
-        reader.onload = () => {
-          const res = parseStageJson(String(reader.result ?? ""));
-          if (!res.stage) {
-            hud.toast(`JSON inv\xE1lido: ${res.error ?? "verifique o arquivo."}`, 3400);
-            return;
-          }
-          const st = res.stage;
-          if (st.layers?.length) syncElevMapFromLayers(st);
-          const report = validateStage(st);
-          if (report.errors.length > 0) {
-            hud.toast(`Fase com erro: ${report.errors[0]}`, 3800);
-            return;
-          }
-          const saved = upsertCustomStage(st);
-          stagesRef = [...stagesRef.filter((s) => s.id !== st.id), st];
-          const newIdx = stagesRef.findIndex((s) => s.id === st.id);
-          startStage(newIdx, false);
-          hud.toast(
-            saved.ok ? `Fase "${st.name}" importada e salva!` : `Fase "${st.name}" carregada (localStorage cheio).`,
-            3e3
-          );
-        };
-        reader.readAsText(file);
-      },
-      onClearCustomStages: () => {
-        sfx.unlock();
-        sfx.undo();
-        clearCustomStages();
-        clearDraftStage();
-        draftStageId = null;
-        stagesRef = [...STAGES];
-        startStage(0, false);
-        hud.toast("Fases customizadas e rascunho removidos.", 2400);
-      }
+      onImportStageJson: importStageJsonFile,
+      onClearCustomStages: clearAllCustomStages
     });
     if (wantDraft && draftStageId) {
       await preloadStageLayers(stagesRef[stageIdx]);
-      startStage(stageIdx, true);
+      startBattle(stageIdx, [], false);
       hud.toast(`Testando rascunho: ${stagesRef[stageIdx].name}`, 2600);
     } else {
       refreshStageChips();
-      hud.showBattleHUD(false);
       void preloadStageLayers(stagesRef[stageIdx]);
+      openTitle();
     }
     canvas.addEventListener("pointerdown", () => {
       sfx.unlock();
     });
     canvas.addEventListener("pointermove", (e) => {
+      if (currentScreen === "preview" && stagePreview.isVisible()) {
+        ui.hoverTile = renderer.pickTile(engine, e.clientX, e.clientY);
+        return;
+      }
       if (ui.started && !engine.state.ended) {
         ui.hoverTile = renderer.pickTile(engine, e.clientX, e.clientY);
         const hk = ui.hoverTile ? `${ui.hoverTile.x},${ui.hoverTile.y},${ui.hoverTile.layerId ?? ""}` : "";
@@ -16801,7 +28629,16 @@
       }
     });
     canvas.addEventListener("pointerup", (e) => {
-      if (!ui.started || engine.state.ended || ui.busy || ui.autoMode || ui.treeOpen || cinematic.isBlocking()) return;
+      if (e.button !== 0) return;
+      if (currentScreen === "preview" && stagePreview.isVisible()) {
+        sfx.unlock();
+        const tile2 = renderer.pickTile(engine, e.clientX, e.clientY);
+        stagePreview.handleCanvasClick(tile2);
+        return;
+      }
+      if (currentScreen !== "battle" || !ui.started || engine.state.ended || ui.busy || ui.autoMode || ui.treeOpen || cinematic.isBlocking()) {
+        return;
+      }
       const act = engine.getActive();
       if (!act || act.team !== "hero") return;
       const tile = renderer.pickTile(engine, e.clientX, e.clientY);
@@ -16812,20 +28649,59 @@
       }
       if (ui.mode === "move") {
         const reach = engine.getReachableForActive();
-        if (reach.some(
-          (r) => r.x === tile.x && r.y === tile.y && (!tile.layerId || !r.layerId || r.layerId === tile.layerId)
-        )) {
+        if (reach.some((r) => sameTile(r, tile))) {
           applyEvents(engine.moveActive(tile));
           hud.update(engine, ui);
         }
       } else if (ui.mode === "skill" && ui.selectedSkillId) {
+        const activeSk = engine.getActiveSkill(ui.selectedSkillId);
         const valid = engine.getSkillTilesForActive(ui.selectedSkillId);
-        if (valid.some(
-          (t) => t.x === tile.x && t.y === tile.y && (!tile.layerId || !t.layerId || t.layerId === tile.layerId)
-        )) {
+        const inRange = valid.some((t) => sameTile(t, tile));
+        if (activeSk?.isUltimate) {
+          if (!inRange) {
+            hud.toast("Escolha um tile dentro do alcance da Arte Suprema.", 1700);
+            return;
+          }
+          if (ui.pendingTargetTile && sameTile(ui.pendingTargetTile, tile)) {
+            confirmUltimate();
+          } else {
+            sfx.click();
+            ui.pendingTargetTile = tile;
+            hud.update(engine, ui);
+          }
+          return;
+        }
+        if (inRange) {
+          ui.pendingTargetTile = null;
           void castSkillWithCutIn(act.id, ui.selectedSkillId, tile);
         }
       }
+    });
+    canvas.addEventListener("contextmenu", (e) => {
+      if (currentScreen === "preview" && stagePreview.isVisible()) {
+        e.preventDefault();
+        sfx.unlock();
+        const tile = renderer.pickTile(engine, e.clientX, e.clientY);
+        stagePreview.handleCanvasRightClick(tile);
+      }
+    });
+    canvas.addEventListener("dragover", (e) => {
+      if (currentScreen !== "preview" || !stagePreview.isVisible()) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      ui.hoverTile = renderer.pickTile(engine, e.clientX, e.clientY);
+    });
+    canvas.addEventListener("dragleave", () => {
+      if (currentScreen === "preview") ui.hoverTile = null;
+    });
+    canvas.addEventListener("drop", (e) => {
+      if (currentScreen !== "preview" || !stagePreview.isVisible()) return;
+      e.preventDefault();
+      sfx.unlock();
+      const heroId = e.dataTransfer?.getData("text/plain") || void 0;
+      const tile = renderer.pickTile(engine, e.clientX, e.clientY);
+      ui.hoverTile = tile;
+      stagePreview.handleCanvasDrop(tile, heroId);
     });
     canvas.addEventListener(
       "wheel",
@@ -16836,7 +28712,34 @@
       { passive: false }
     );
     window.addEventListener("keydown", (e) => {
-      if (!ui.started || ui.treeOpen || cinematic.isBlocking()) return;
+      if (e.defaultPrevented || cinematic.isBlocking()) return;
+      if (currentScreen === "preview" && stagePreview.isVisible()) {
+        if (e.key === "h" || e.key === "H" || e.key === "?") {
+          cinematic.toggleHelpModal();
+        } else if (e.key === "r" || e.key === "R") {
+          const isPainted = Boolean(engine.state.stage.paintedBackdrop);
+          renderer.cam.panX = renderer.getDefaultPanX(isPainted);
+          renderer.cam.panY = renderer.getDefaultPanY(isPainted);
+          renderer.cam.zoom = 1;
+          hud.toast("C\xE2mera centralizada.", 1100);
+        } else if (e.key === "q" || e.key === "Q") {
+          if (engine.state.stage.paintedBackdrop) {
+            hud.toast("\xC2ngulo fixo no cen\xE1rio ilustrado.", 1500);
+          } else {
+            sfx.rotate();
+            renderer.cam.rotation = ((renderer.cam.rotation - 1) % 4 + 4) % 4;
+          }
+        } else if (e.key === "e" || e.key === "E") {
+          if (engine.state.stage.paintedBackdrop) {
+            hud.toast("\xC2ngulo fixo no cen\xE1rio ilustrado.", 1500);
+          } else {
+            sfx.rotate();
+            renderer.cam.rotation = (renderer.cam.rotation + 1) % 4;
+          }
+        }
+        return;
+      }
+      if (currentScreen !== "battle" || !ui.started || ui.treeOpen) return;
       if (e.key === "h" || e.key === "H" || e.key === "?") {
         cinematic.toggleHelpModal();
         return;
@@ -16869,7 +28772,7 @@
         }
       } else if (e.key === "a" || e.key === "A") {
         toggleHeroSkills();
-      } else if (["1", "2", "3", "4"].includes(e.key) && !ui.busy && !ui.autoMode) {
+      } else if (["1", "2", "3", "4", "5"].includes(e.key) && !ui.busy && !ui.autoMode) {
         const act = engine.getActive();
         const idx = Number(e.key) - 1;
         if (act && act.team === "hero" && act.skills[idx]) {
@@ -16879,13 +28782,24 @@
       } else if (e.key === "Escape" && (ui.mode === "skill" || ui.showSkills)) {
         ui.mode = "move";
         ui.selectedSkillId = null;
+        ui.pendingTargetTile = null;
         ui.showSkills = false;
         hud.update(engine, ui);
       } else if ((e.key === "z" || e.key === "Z") && !ui.busy && !ui.autoMode && engine.canUndoMove()) {
         applyEvents(engine.undoMove());
         hud.toast("Movimento desfeito!");
         hud.update(engine, ui);
-      } else if ((e.key === " " || e.key === "Enter") && !ui.busy && !ui.autoMode && !engine.state.ended) {
+      } else if (e.key === "Enter" && !ui.busy && !ui.autoMode && !engine.state.ended) {
+        const pendingUlt = ui.mode === "skill" && ui.selectedSkillId && ui.pendingTargetTile ? engine.getActiveSkill(ui.selectedSkillId)?.isUltimate : false;
+        e.preventDefault();
+        if (pendingUlt) {
+          confirmUltimate();
+        } else {
+          beginActiveTurn(engine.endTurn());
+        }
+      } else if (e.key === " " && !ui.busy && !ui.autoMode && !engine.state.ended) {
+        const pendingUlt = ui.mode === "skill" && ui.selectedSkillId ? engine.getActiveSkill(ui.selectedSkillId)?.isUltimate : false;
+        if (pendingUlt) return;
         e.preventDefault();
         beginActiveTurn(engine.endTurn());
       }
@@ -16895,7 +28809,20 @@
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1e3);
       last = now;
-      renderer.render(engine, ui, dt, now / 1e3);
+      const isPreview = currentScreen === "preview" && stagePreview.isVisible();
+      const renderInput = {
+        started: ui.started,
+        busy: ui.busy,
+        autoMode: ui.autoMode,
+        mode: ui.mode,
+        selectedSkillId: ui.selectedSkillId,
+        hoverTile: ui.hoverTile,
+        deployMode: isPreview,
+        deployTiles: isPreview ? stagePreview.getDeployTiles() : void 0,
+        selectedDeployHeroId: isPreview ? stagePreview.getSelectedHeroId() : null,
+        pendingTargetTile: ui.started ? ui.pendingTargetTile : null
+      };
+      renderer.render(engine, renderInput, dt, now / 1e3);
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

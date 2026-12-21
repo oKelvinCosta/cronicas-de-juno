@@ -130,12 +130,142 @@ export interface SkillLevelSpec {
   summary: string;
 }
 
+export type RoAttrKey = 'str' | 'agi' | 'vit' | 'int' | 'dex' | 'luk';
+
+export interface RoStats {
+  str: number;
+  agi: number;
+  vit: number;
+  int: number;
+  dex: number;
+  luk: number;
+}
+
+export type EquipRarity = 'common' | 'uncommon' | 'rare' | 'epic';
+
+export type EquipSlot = 'mainHand' | 'offHand' | 'armor';
+
+export type ItemKind = 'weapon1h' | 'weapon2h' | 'shield' | 'armor';
+
+export interface HeroEquipmentSlots {
+  mainHand: string | null;
+  offHand: string | null;
+  armor: string | null;
+}
+
+export interface OwnedEquipment {
+  instanceId: string;
+  defId: string;
+  rarity: EquipRarity;
+}
+
+export interface HeroStatBonuses {
+  maxHp?: number;
+  atk?: number;
+  matk?: number;
+  rangedAtk?: number;
+  def?: number;
+  mdef?: number;
+  spd?: number;
+  jump?: number;
+  maxPm?: number;
+  critPct?: number;
+  evasionPct?: number;
+  collisionBonusPct?: number;
+  vsFlyingBonusPct?: number;
+  elemDmgPct?: number;
+  healBonusPct?: number;
+  furyGainPct?: number;
+  startShield?: number;
+  regenPerTurn?: number;
+  kbBonus?: number;
+  backstabBonusPct?: number;
+  highGroundBonusPct?: number;
+  collisionDmgRedPct?: number;
+  turn1BonusPm?: number;
+}
+
+export interface EquipmentDef {
+  id: string;
+  name: string;
+  icon: string;
+  kind: ItemKind;
+  slot: EquipSlot;
+  allowedClasses: HeroClassId[];
+  desc: string;
+  price: number;
+  baseStats: HeroStatBonuses;
+  specialStats?: HeroStatBonuses;
+}
+
+export interface CardDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  icon: string;
+  rarity: EquipRarity;
+  accent: string;
+  desc: string;
+  effects: HeroStatBonuses;
+}
+
+export interface BattleLoot {
+  gold: number;
+  equipment: OwnedEquipment[];
+  cards: string[];
+}
+
+export interface DeploymentEntry {
+  heroId: string;
+  x: number;
+  y: number;
+  layerId?: string;
+}
+
+export interface DerivedHeroStats {
+  maxHp: number;
+  atk: number;
+  matk: number;
+  rangedAtk: number;
+  def: number;
+  mdef: number;
+  spd: number;
+  jump: number;
+  maxPm: number;
+  critPct: number;
+  evasionPct: number;
+  collisionBonusPct: number;
+  vsFlyingBonusPct: number;
+  elemDmgPct: number;
+  healBonusPct: number;
+  furyGainPct: number;
+  startShield: number;
+  regenPerTurn: number;
+  kbBonus: number;
+  backstabBonusPct: number;
+  highGroundBonusPct: number;
+  collisionDmgRedPct: number;
+  turn1BonusPm: number;
+}
+
+export interface RoStatsDeltaPreview {
+  current: DerivedHeroStats;
+  next: DerivedHeroStats;
+  deltas: Record<keyof DerivedHeroStats, number>;
+  pointsCost: number;
+  remainingPoints: number;
+  valid: boolean;
+}
+
+export type SkillStatType = 'atk' | 'matk' | 'rangedAtk' | 'hybrid';
+
 export interface SkillDef {
   id: string;
   name: string;
   icon: string;
   kind: SkillKind;
   element: ElementType;
+  statType?: SkillStatType;
   isPassive?: boolean;
   isUltimate?: boolean;
   requiresLine?: boolean;
@@ -153,6 +283,7 @@ export interface ResolvedSkill {
   icon: string;
   kind: SkillKind;
   element: ElementType;
+  statType?: SkillStatType;
   isPassive: boolean;
   isUltimate?: boolean;
   level: number; // 1..3
@@ -184,17 +315,27 @@ export type HeroAIRole = 'aggressive' | 'tactical' | 'guardian' | 'support';
 export interface HeroProgress {
   level: number;
   xp: number;
+  statPoints: number;
+  roStats: RoStats;
   skillPoints: number;
   skills: Record<string, number>; // skillId -> 0..3
+  equippedSkills: string[]; // up to 5 free slots (active + passive mixed)
+  equipped: HeroEquipmentSlots;
+  equippedCards: [string | null, string | null, string | null];
   aiRole?: HeroAIRole;
   classId?: HeroClassId;
 }
 
 export interface SaveData {
   version: number;
+  gold: number;
+  unlockedStages: string[];
   completedStages: string[];
   bestRanks?: Record<string, 'S' | 'A' | 'B'>;
+  ownedEquipment: OwnedEquipment[];
+  ownedCards: Record<string, number>;
   heroes: Record<string, HeroProgress>;
+  lastDeployment?: DeploymentEntry[];
 }
 
 export interface Unit {
@@ -222,13 +363,33 @@ export interface Unit {
   flying: boolean;
   isBoss?: boolean;
   aiRole?: HeroAIRole;
-  skills: string[];          // active skills currently unlocked (Lv >= 1)
-  passiveId?: string;        // passive skill id (if unlocked)
-  ultimateId?: string;       // Fury 100% ultimate skill id
+  skills: string[];          // active skills currently equipped (Lv >= 1)
+  equippedPassives: string[]; // passive skills currently equipped (Lv >= 1)
+  passiveId?: string;        // primary passive skill id (for visual/compat)
+  ultimateId?: string;       // Fury 100% ultimate skill id (Tier 2 only)
   classId?: HeroClassId;     // Hero class id (Tier 1 or evolved Tier 2)
   druidForm?: DruidForm;     // Active shapeshift form for Druid
   baseSkills?: string[];     // Saved human skills while transformed
   skillLevels: Record<string, number>; // skillId -> 0..3
+  atk?: number;
+  matk?: number;
+  rangedAtk?: number;
+  def?: number;
+  mdef?: number;
+  critPct?: number;
+  evasionPct?: number;
+  collisionBonusPct?: number;
+  vsFlyingBonusPct?: number;
+  elemDmgPct?: number;
+  healBonusPct?: number;
+  furyGainPct?: number;
+  startShield?: number;
+  regenPerTurn?: number;
+  kbBonus?: number;
+  backstabBonusPct?: number;
+  highGroundBonusPct?: number;
+  collisionDmgRedPct?: number;
+  turn1BonusPm?: number;
   alive: boolean;
   falling: boolean;
   statuses: StatusEffects;
@@ -326,6 +487,8 @@ export interface StageDef {
   waterfallEdges: Array<{ x: number; y: number; side: 'left' | 'right' }>;
   props: Record<string, PropType>;
   spawns: StageUnitSpawn[];
+  maxDeploy?: number;
+  deployTiles?: TileRef[];
 }
 
 export interface MoveUndoSnapshot {
@@ -364,6 +527,9 @@ export interface GameState {
   xpEarnedThisBattle: Record<string, number>;
   levelsGainedThisBattle: Record<string, number>;
   undoStack: MoveUndoSnapshot[];
+  pendingLoot: BattleLoot;
+  lastBattleLoot?: BattleLoot;
+  lootApplied?: boolean;
   ended: boolean;
   winner: Team | null;
 }

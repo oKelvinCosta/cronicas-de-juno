@@ -1,0 +1,1270 @@
+export interface TitleScreenCallbacks {
+  onContinue: () => void;
+  onNewGame: () => void;
+  onToggleMusic: () => void;
+  onToggleMute: () => void;
+  onToggleSpeed: () => void;
+  onOpenGuide: () => void;
+  onImportStageJson: (file: File) => void;
+  onClearCustomStages: () => void;
+}
+
+export interface TitleScreenShowOptions {
+  hasSave: boolean;
+  muted: boolean;
+  musicMuted: boolean;
+  fastMode: boolean;
+}
+
+export interface TitleScreenAudioOptions {
+  muted: boolean;
+  musicMuted: boolean;
+  fastMode: boolean;
+}
+
+type MenuActionId = 'continue' | 'newgame' | 'options' | 'credits';
+
+const STYLE_ID = 'juno-title-screen-css';
+const OVERLAY_ID = 'titleScreenOverlay';
+
+const PARTICLES: Array<{ left: string; top: string; size: number; delay: string; dur: string; dx: string }> = [
+  { left: '12%', top: '76%', size: 4, delay: '0s', dur: '7.5s', dx: '18px' },
+  { left: '22%', top: '84%', size: 3, delay: '1.2s', dur: '8.8s', dx: '-14px' },
+  { left: '31%', top: '70%', size: 5, delay: '2.6s', dur: '7.2s', dx: '22px' },
+  { left: '39%', top: '88%', size: 3, delay: '0.7s', dur: '9.4s', dx: '-10px' },
+  { left: '46%', top: '78%', size: 4, delay: '3.1s', dur: '8.1s', dx: '16px' },
+  { left: '54%', top: '82%', size: 3, delay: '1.8s', dur: '7.9s', dx: '-18px' },
+  { left: '61%', top: '73%', size: 5, delay: '0.4s', dur: '8.5s', dx: '14px' },
+  { left: '68%', top: '86%', size: 4, delay: '2.9s', dur: '9.1s', dx: '-20px' },
+  { left: '77%', top: '74%', size: 3, delay: '1.5s', dur: '7.6s', dx: '12px' },
+  { left: '85%', top: '82%', size: 4, delay: '3.7s', dur: '8.4s', dx: '-16px' },
+  { left: '18%', top: '52%', size: 3, delay: '4.1s', dur: '9.6s', dx: '14px' },
+  { left: '73%', top: '54%', size: 3, delay: '2.2s', dur: '8.9s', dx: '-12px' },
+];
+
+const TITLE_CSS = `
+/* ── Crônicas de Juno: Title Screen (Tactics Ogre Reborn inspired) ───── */
+#${OVERLAY_ID} {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px 32px;
+  overflow: hidden;
+  color: #f8f5ec;
+  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  background: #0d1422;
+}
+#${OVERLAY_ID}.hidden {
+  display: none !important;
+}
+.jts-bg {
+  position: absolute;
+  inset: 0;
+  background: url('./assets/bg/title-mural-juno.jpg') center/cover no-repeat;
+  transform: scale(1.02);
+  filter: saturate(1.04) contrast(1.03);
+  pointer-events: none;
+}
+.jts-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(8, 13, 24, 0.34) 0%, rgba(7, 11, 20, 0.72) 66%, rgba(4, 7, 14, 0.92) 100%),
+    linear-gradient(180deg, rgba(6, 10, 20, 0.56) 0%, rgba(10, 16, 30, 0.32) 38%, rgba(8, 13, 24, 0.84) 100%);
+  pointer-events: none;
+}
+.jts-particles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.jts-mote {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(circle, #fffbeb 0%, #fde047 55%, rgba(245, 158, 11, 0) 100%);
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.75);
+  opacity: 0;
+  animation: jtsFloat var(--jts-dur, 8s) var(--jts-delay, 0s) ease-in-out infinite;
+}
+@keyframes jtsFloat {
+  0% { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.75); }
+  20% { opacity: 0.75; }
+  75% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate3d(var(--jts-dx, 12px), -140px, 0) scale(1.15); }
+}
+
+/* Top-right Admin Menu */
+.jts-admin-wrap {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  z-index: 68;
+}
+.jts-admin-btn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  background: linear-gradient(145deg, rgba(24, 34, 54, 0.86), rgba(12, 18, 32, 0.92));
+  color: rgba(250, 238, 208, 0.9);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.86;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  transition: opacity 0.14s, border-color 0.14s, filter 0.14s;
+}
+.jts-admin-btn:hover,
+.jts-admin-btn.open {
+  opacity: 1;
+  border-color: #fae3a2;
+  filter: brightness(1.12);
+}
+.jts-admin-btn:focus-visible,
+.jts-admin-item:focus-visible,
+.jts-menu-btn:focus-visible,
+.jts-inline-btn:focus-visible,
+.jts-dlg-btn:focus-visible,
+.jts-dlg-close:focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 2px;
+}
+.jts-admin-drop {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  min-width: 224px;
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: linear-gradient(145deg, rgba(32, 46, 70, 0.96), rgba(15, 22, 38, 0.98));
+  border: 1.5px solid rgba(229, 201, 132, 0.78);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.jts-admin-drop.hidden {
+  display: none;
+}
+.jts-admin-meta {
+  padding: 4px 10px 3px;
+  font-size: 10px;
+  color: #9eb0c9;
+  text-transform: uppercase;
+  letter-spacing: 0.75px;
+}
+.jts-admin-item {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #f8f5ec;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.12s, border-color 0.12s;
+}
+.jts-admin-item:hover {
+  background: rgba(236, 201, 116, 0.14);
+  border-color: rgba(223, 195, 125, 0.42);
+}
+.jts-admin-item.danger { color: #fecaca; }
+.jts-admin-item.danger:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.42);
+}
+.jts-admin-sep {
+  height: 1px;
+  margin: 2px 6px;
+  background: rgba(223, 195, 125, 0.22);
+}
+
+/* Center Stage: Logo + Menu */
+.jts-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: min(640px, 100%);
+  gap: 24px;
+}
+.jts-logo-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 28px 14px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at center, rgba(11, 17, 30, 0.68) 0%, rgba(11, 17, 30, 0.24) 68%, rgba(11, 17, 30, 0) 100%);
+  animation: jtsRevealDown 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes jtsRevealDown {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.jts-eyebrow {
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(229, 201, 132, 0.58);
+  background: rgba(14, 22, 38, 0.74);
+  color: #fde68a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  margin-bottom: 10px;
+}
+.jts-title {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: clamp(34px, 5.4vw, 60px);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1.06;
+  text-transform: uppercase;
+  background: linear-gradient(115deg, #f3d078 8%, #fffbeb 38%, #e2a93b 62%, #fbe5a2 92%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(16, 18, 28, 0.92)) drop-shadow(0 10px 26px rgba(0, 0, 0, 0.88));
+  animation: jtsGoldSweep 7s linear infinite;
+}
+@keyframes jtsGoldSweep {
+  0% { background-position: -120% center; }
+  100% { background-position: 220% center; }
+}
+.jts-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: min(360px, 78vw);
+  margin: 10px 0 8px;
+}
+.jts-ornament span {
+  flex: 1;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(250, 227, 162, 0.88));
+}
+.jts-ornament span:last-child {
+  background: linear-gradient(90deg, rgba(250, 227, 162, 0.88), transparent);
+}
+.jts-ornament i {
+  width: 9px;
+  height: 9px;
+  display: block;
+  transform: rotate(45deg);
+  background: #fef08a;
+  border: 1px solid #b45309;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.9);
+}
+.jts-subtitle {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: clamp(14px, 2vw, 20px);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #e6f2ff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92), 0 0 18px rgba(186, 230, 253, 0.28);
+}
+
+/* Vertical Menu */
+.jts-menu-card {
+  width: min(350px, 92vw);
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(22, 33, 54, 0.86), rgba(11, 17, 30, 0.92));
+  border: 1.5px solid rgba(229, 201, 132, 0.72);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 245, 212, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: jtsRevealUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+@keyframes jtsRevealUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.jts-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.jts-menu-btn {
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 16px 9px 40px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #f4ebd4;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  transition: background 0.14s, border-color 0.14s, transform 0.14s, color 0.14s;
+}
+.jts-menu-btn.focused:not([aria-disabled="true"]),
+.jts-menu-btn:hover:not([aria-disabled="true"]) {
+  background: linear-gradient(90deg, rgba(196, 138, 34, 0.28) 0%, rgba(36, 52, 82, 0.78) 100%);
+  border-color: rgba(250, 227, 162, 0.72);
+  color: #fffbeb;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 0 12px rgba(250, 204, 21, 0.12);
+}
+.jts-menu-btn[aria-disabled="true"] {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+.jts-cursor {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  color: #fde047;
+  text-shadow: 0 0 12px rgba(250, 204, 21, 0.9);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.jts-menu-btn.focused .jts-cursor {
+  opacity: 1;
+  animation: jtsCursorBob 1.1s ease-in-out infinite;
+}
+@keyframes jtsCursorBob {
+  0%, 100% { transform: translate(0, -50%); }
+  50% { transform: translate(4px, -50%); }
+}
+.jts-menu-label {
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.jts-menu-hint {
+  font-size: 10.5px;
+  color: #9eb0c9;
+  font-weight: 600;
+}
+
+/* Inline New Game Confirmation */
+.jts-confirm-box {
+  margin-top: 6px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  background: rgba(14, 20, 34, 0.94);
+  border: 1px solid rgba(251, 146, 60, 0.65);
+  box-shadow: inset 0 0 18px rgba(154, 52, 18, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  text-align: left;
+}
+.jts-confirm-box.hidden {
+  display: none;
+}
+.jts-confirm-msg {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #ffedd5;
+}
+.jts-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.jts-inline-btn {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid rgba(223, 195, 125, 0.52);
+  background: rgba(24, 34, 54, 0.92);
+  color: #f8f5ec;
+}
+.jts-inline-btn:hover { filter: brightness(1.14); border-color: #fae3a2; }
+.jts-inline-btn.danger {
+  border-color: rgba(251, 146, 60, 0.78);
+  background: linear-gradient(180deg, #ea580c, #9a3412);
+  color: #fffbeb;
+}
+
+.jts-kbd-tip {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: rgba(214, 224, 240, 0.72);
+  letter-spacing: 0.04em;
+}
+.jts-footer-ver {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  font-size: 10.5px;
+  color: rgba(226, 232, 240, 0.65);
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+/* Native <dialog> Modals for Options & Credits */
+dialog.jts-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(480px, calc(100vw - 28px));
+  max-height: calc(100vh - 36px);
+  border-radius: 16px;
+  border: 1.5px solid rgba(229, 201, 132, 0.82);
+  background: linear-gradient(155deg, rgba(28, 41, 64, 0.98), rgba(13, 20, 35, 0.98));
+  color: #f8f5ec;
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 245, 212, 0.2);
+  overflow: hidden;
+}
+dialog.jts-dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog.jts-dialog::backdrop {
+  background: rgba(6, 10, 20, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.jts-dlg-body {
+  padding: 18px 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.jts-dlg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.28);
+}
+.jts-dlg-title {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 20px;
+  color: #fae3a2;
+}
+.jts-dlg-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  background: rgba(14, 21, 36, 0.9);
+  color: #f8f5ec;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.jts-dlg-close:hover { border-color: #fef08a; filter: brightness(1.18); }
+
+.jts-opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.jts-opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(11, 17, 30, 0.72);
+  border: 1px solid rgba(223, 195, 125, 0.26);
+}
+.jts-opt-info strong {
+  display: block;
+  font-size: 13px;
+  color: #fef8e8;
+}
+.jts-opt-info span {
+  display: block;
+  font-size: 11px;
+  color: #9eb0c9;
+  margin-top: 2px;
+}
+.jts-dlg-btn {
+  min-width: 116px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.65);
+  background: rgba(24, 34, 54, 0.94);
+  color: #faeed0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.12s, border-color 0.12s;
+}
+.jts-dlg-btn:hover { filter: brightness(1.14); border-color: #fef08a; }
+.jts-dlg-btn.on {
+  background: linear-gradient(135deg, rgba(164, 114, 24, 0.95), rgba(102, 66, 14, 0.96));
+  border-color: #fde047;
+  color: #fffbeb;
+}
+.jts-dlg-btn.primary {
+  background: linear-gradient(135deg, #d4a13d, #9d6d19);
+  border-color: #fef08a;
+  color: #17141d;
+  font-weight: 800;
+}
+.jts-credits-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #dce6f5;
+}
+.jts-credits-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(11, 17, 30, 0.72);
+  border: 1px solid rgba(223, 195, 125, 0.24);
+}
+.jts-credits-card h2 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #fde68a;
+}
+.jts-credits-card p {
+  margin: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.jts-dlg-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jts-mote,
+  .jts-title,
+  .jts-cursor,
+  .jts-logo-block,
+  .jts-menu-card {
+    animation: none !important;
+  }
+  .jts-mote { opacity: 0.35; }
+}
+`;
+
+export class TitleScreenUI {
+  private cb: TitleScreenCallbacks;
+  private overlay: HTMLElement;
+  private visible = false;
+  private hasSave = false;
+  private audioOpts: TitleScreenAudioOptions = {
+    muted: false,
+    musicMuted: false,
+    fastMode: false,
+  };
+  private focusedIdx = 0;
+  private confirmOpen = false;
+  private adminOpen = false;
+
+  private menuButtons = new Map<MenuActionId, HTMLButtonElement>();
+  private continueHintEl!: HTMLElement;
+  private confirmBox!: HTMLElement;
+  private cancelConfirmBtn!: HTMLButtonElement;
+  private doConfirmBtn!: HTMLButtonElement;
+
+  private adminBtn!: HTMLButtonElement;
+  private adminDrop!: HTMLElement;
+  private importInput!: HTMLInputElement;
+
+  private optionsDialog!: HTMLDialogElement;
+  private optMusicBtn!: HTMLButtonElement;
+  private optSfxBtn!: HTMLButtonElement;
+  private optSpeedBtn!: HTMLButtonElement;
+  private creditsDialog!: HTMLDialogElement;
+
+  private readonly orderedActions: MenuActionId[] = ['continue', 'newgame', 'options', 'credits'];
+  private keyBound = false;
+
+  private readonly onWindowKeyDown = (e: KeyboardEvent): void => {
+    if (!this.visible) return;
+    if (document.querySelector('.jc-help-backdrop')) return;
+
+    if (this.adminOpen && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.setAdminOpen(false);
+      this.adminBtn.focus();
+      return;
+    }
+
+    if (this.optionsDialog.open || this.creditsDialog.open) {
+      return;
+    }
+
+    if (this.confirmOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closeNewGameConfirm();
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      e.stopPropagation();
+      const enabled = this.getEnabledActions();
+      if (enabled.length === 0) return;
+      const curAction = this.orderedActions[this.focusedIdx];
+      let pos = enabled.indexOf(curAction);
+      if (pos === -1) pos = 0;
+      else if (e.key === 'Home') pos = 0;
+      else if (e.key === 'End') pos = enabled.length - 1;
+      else if (e.key === 'ArrowDown') pos = (pos + 1) % enabled.length;
+      else pos = (pos - 1 + enabled.length) % enabled.length;
+
+      const nextAction = enabled[pos];
+      this.setFocusedAction(nextAction, true);
+      return;
+    }
+
+    if (e.key === 'Enter' || e.key === ' ') {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (!this.overlay.contains(target) ||
+          target.closest('.jts-admin-wrap') ||
+          target.closest('.jts-confirm-box'))
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const action = this.orderedActions[this.focusedIdx];
+      this.activateAction(action);
+    }
+  };
+
+  private readonly onDocumentClick = (e: MouseEvent): void => {
+    if (!this.visible || !this.adminOpen) return;
+    const t = e.target as Node | null;
+    if (t && !this.adminDrop.contains(t) && !this.adminBtn.contains(t)) {
+      this.setAdminOpen(false);
+    }
+  };
+
+  constructor(cb: TitleScreenCallbacks) {
+    this.cb = cb;
+    this.ensureStyles();
+    this.overlay = this.buildOverlay();
+    document.body.appendChild(this.overlay);
+  }
+
+  private ensureStyles(): void {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = TITLE_CSS;
+    document.head.appendChild(style);
+  }
+
+  private buildOverlay(): HTMLElement {
+    const existing = document.getElementById(OVERLAY_ID);
+    if (existing) existing.remove();
+
+    const root = document.createElement('div');
+    root.id = OVERLAY_ID;
+    root.className = 'hidden';
+
+    const bg = document.createElement('div');
+    bg.className = 'jts-bg';
+    const vignette = document.createElement('div');
+    vignette.className = 'jts-vignette';
+    const particles = document.createElement('div');
+    particles.className = 'jts-particles';
+    particles.setAttribute('aria-hidden', 'true');
+
+    for (const p of PARTICLES) {
+      const mote = document.createElement('span');
+      mote.className = 'jts-mote';
+      mote.style.left = p.left;
+      mote.style.top = p.top;
+      mote.style.width = `${p.size}px`;
+      mote.style.height = `${p.size}px`;
+      mote.style.setProperty('--jts-delay', p.delay);
+      mote.style.setProperty('--jts-dur', p.dur);
+      mote.style.setProperty('--jts-dx', p.dx);
+      particles.appendChild(mote);
+    }
+
+    // Discreet Admin Menu (top-right)
+    const adminWrap = document.createElement('div');
+    adminWrap.className = 'jts-admin-wrap';
+
+    this.adminBtn = document.createElement('button');
+    this.adminBtn.type = 'button';
+    this.adminBtn.className = 'jts-admin-btn';
+    this.adminBtn.setAttribute('aria-haspopup', 'menu');
+    this.adminBtn.setAttribute('aria-expanded', 'false');
+    this.adminBtn.title = 'Ferramentas de Administração e Editor';
+    this.adminBtn.innerHTML = '<span>⚙</span><span>Admin</span>';
+    this.adminBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setAdminOpen(!this.adminOpen);
+    });
+
+    this.adminDrop = document.createElement('div');
+    this.adminDrop.className = 'jts-admin-drop hidden';
+    this.adminDrop.setAttribute('role', 'menu');
+
+    const adminMeta = document.createElement('div');
+    adminMeta.className = 'jts-admin-meta';
+    adminMeta.textContent = 'Ferramentas';
+
+    const editorLink = document.createElement('a');
+    editorLink.href = './editor.html';
+    editorLink.className = 'jts-admin-item';
+    editorLink.setAttribute('role', 'menuitem');
+    editorLink.innerHTML = '<span>🗺</span><span>Editor de Fases</span>';
+
+    const importBtn = document.createElement('button');
+    importBtn.type = 'button';
+    importBtn.className = 'jts-admin-item';
+    importBtn.setAttribute('role', 'menuitem');
+    importBtn.innerHTML = '<span>📂</span><span>Importar Fase (JSON)</span>';
+
+    this.importInput = document.createElement('input');
+    this.importInput.type = 'file';
+    this.importInput.accept = '.json,application/json';
+    this.importInput.className = 'hidden';
+    this.importInput.style.display = 'none';
+
+    importBtn.addEventListener('click', () => {
+      this.setAdminOpen(false);
+      this.importInput.value = '';
+      this.importInput.click();
+    });
+    this.importInput.addEventListener('change', () => {
+      const file = this.importInput.files?.[0];
+      if (file) this.cb.onImportStageJson(file);
+    });
+
+    const sep = document.createElement('div');
+    sep.className = 'jts-admin-sep';
+
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'jts-admin-item danger';
+    clearBtn.setAttribute('role', 'menuitem');
+    clearBtn.innerHTML = '<span>🗑</span><span>Limpar Fases Custom</span>';
+    clearBtn.addEventListener('click', () => {
+      this.setAdminOpen(false);
+      this.cb.onClearCustomStages();
+    });
+
+    this.adminDrop.append(adminMeta, editorLink, importBtn, this.importInput, sep, clearBtn);
+    adminWrap.append(this.adminBtn, this.adminDrop);
+
+    // Center Logo + Menu
+    const center = document.createElement('main');
+    center.className = 'jts-center';
+
+    const logoBlock = document.createElement('div');
+    logoBlock.className = 'jts-logo-block';
+
+    const eyebrow = document.createElement('div');
+    eyebrow.className = 'jts-eyebrow';
+    eyebrow.textContent = 'HD-2D • RPG Tático';
+
+    const h1 = document.createElement('h1');
+    h1.className = 'jts-title font-title';
+    h1.textContent = 'CRÔNICAS DE JUNO';
+
+    const ornament = document.createElement('div');
+    ornament.className = 'jts-ornament';
+    ornament.setAttribute('aria-hidden', 'true');
+    ornament.append(
+      document.createElement('span'),
+      document.createElement('i'),
+      document.createElement('span')
+    );
+
+    const sub = document.createElement('p');
+    sub.className = 'jts-subtitle font-title';
+    sub.textContent = 'Arquipélago dos Ventos';
+
+    logoBlock.append(eyebrow, h1, ornament, sub);
+
+    const menuCard = document.createElement('nav');
+    menuCard.className = 'jts-menu-card';
+    menuCard.setAttribute('aria-label', 'Menu Principal');
+
+    const menuList = document.createElement('div');
+    menuList.className = 'jts-menu-list';
+
+    const defs: Array<{ id: MenuActionId; label: string; hint?: string }> = [
+      { id: 'continue', label: 'Continuar', hint: '' },
+      { id: 'newgame', label: 'Novo Jogo' },
+      { id: 'options', label: 'Opções' },
+      { id: 'credits', label: 'Créditos' },
+    ];
+
+    for (const d of defs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'jts-menu-btn';
+      btn.dataset.action = d.id;
+
+      const cursor = document.createElement('span');
+      cursor.className = 'jts-cursor';
+      cursor.setAttribute('aria-hidden', 'true');
+      cursor.textContent = '◈';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'jts-menu-label';
+      lbl.textContent = d.label;
+
+      btn.append(cursor, lbl);
+
+      if (d.id === 'continue') {
+        this.continueHintEl = document.createElement('span');
+        this.continueHintEl.className = 'jts-menu-hint';
+        btn.appendChild(this.continueHintEl);
+      }
+
+      btn.addEventListener('mouseenter', () => {
+        if (this.isActionDisabled(d.id)) return;
+        this.setFocusedAction(d.id, false);
+      });
+      btn.addEventListener('focus', () => {
+        if (this.isActionDisabled(d.id)) return;
+        this.setFocusedAction(d.id, false);
+      });
+      btn.addEventListener('click', () => {
+        if (this.isActionDisabled(d.id)) return;
+        this.setFocusedAction(d.id, false);
+        this.activateAction(d.id);
+      });
+
+      this.menuButtons.set(d.id, btn);
+      menuList.appendChild(btn);
+    }
+
+    // Inline confirmation for New Game when save exists
+    this.confirmBox = document.createElement('div');
+    this.confirmBox.className = 'jts-confirm-box hidden';
+    this.confirmBox.setAttribute('role', 'region');
+    this.confirmBox.setAttribute('aria-label', 'Confirmar Novo Jogo');
+
+    const confirmMsg = document.createElement('p');
+    confirmMsg.className = 'jts-confirm-msg';
+    confirmMsg.textContent = 'Há um progresso salvo. Iniciar um Novo Jogo apagará a campanha atual. Deseja continuar?';
+
+    const confirmActions = document.createElement('div');
+    confirmActions.className = 'jts-confirm-actions';
+
+    this.cancelConfirmBtn = document.createElement('button');
+    this.cancelConfirmBtn.type = 'button';
+    this.cancelConfirmBtn.className = 'jts-inline-btn';
+    this.cancelConfirmBtn.textContent = 'Cancelar';
+    this.cancelConfirmBtn.addEventListener('click', () => this.closeNewGameConfirm());
+
+    this.doConfirmBtn = document.createElement('button');
+    this.doConfirmBtn.type = 'button';
+    this.doConfirmBtn.className = 'jts-inline-btn danger';
+    this.doConfirmBtn.textContent = 'Confirmar Novo Jogo';
+    this.doConfirmBtn.addEventListener('click', () => {
+      this.closeNewGameConfirm();
+      this.cb.onNewGame();
+    });
+
+    confirmActions.append(this.cancelConfirmBtn, this.doConfirmBtn);
+    this.confirmBox.append(confirmMsg, confirmActions);
+
+    const kbdTip = document.createElement('div');
+    kbdTip.className = 'jts-kbd-tip';
+    kbdTip.textContent = '↑ ↓ Navegar • Enter Confirmar';
+
+    menuCard.append(menuList, this.confirmBox, kbdTip);
+    center.append(logoBlock, menuCard);
+
+    const footerVer = document.createElement('div');
+    footerVer.className = 'jts-footer-ver';
+    footerVer.textContent = 'Crônicas de Juno • Edição HD-2D • Zero dependências externas';
+
+    this.optionsDialog = this.buildOptionsDialog();
+    this.creditsDialog = this.buildCreditsDialog();
+
+    root.append(bg, vignette, particles, adminWrap, center, footerVer, this.optionsDialog, this.creditsDialog);
+    return root;
+  }
+
+  private enableLightDismiss(dlg: HTMLDialogElement): void {
+    let pressedOutside = false;
+    const isOutside = (e: PointerEvent): boolean => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    dlg.addEventListener('pointerdown', (e) => {
+      pressedOutside = isOutside(e);
+    });
+    dlg.addEventListener('pointerup', (e) => {
+      if (pressedOutside && isOutside(e)) {
+        dlg.close();
+      }
+      pressedOutside = false;
+    });
+    dlg.addEventListener('close', () => {
+      dlg.returnValue = '';
+    });
+  }
+
+  private buildOptionsDialog(): HTMLDialogElement {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'jts-dialog';
+    dlg.setAttribute('aria-labelledby', 'jtsOptionsTitle');
+
+    const body = document.createElement('div');
+    body.className = 'jts-dlg-body';
+
+    const head = document.createElement('div');
+    head.className = 'jts-dlg-head';
+    const title = document.createElement('h1');
+    title.id = 'jtsOptionsTitle';
+    title.className = 'jts-dlg-title';
+    title.textContent = 'Opções';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'jts-dlg-close';
+    closeBtn.setAttribute('aria-label', 'Fechar opções');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => dlg.close());
+    head.append(title, closeBtn);
+
+    const list = document.createElement('div');
+    list.className = 'jts-opt-list';
+
+    // Music row
+    const musicRow = document.createElement('div');
+    musicRow.className = 'jts-opt-row';
+    const musicInfo = document.createElement('div');
+    musicInfo.className = 'jts-opt-info';
+    musicInfo.innerHTML = '<strong>♫ Música Ambiente</strong><span>Trilha atmosférica sintetizada de Juno</span>';
+    this.optMusicBtn = document.createElement('button');
+    this.optMusicBtn.type = 'button';
+    this.optMusicBtn.className = 'jts-dlg-btn';
+    this.optMusicBtn.addEventListener('click', () => this.cb.onToggleMusic());
+    musicRow.append(musicInfo, this.optMusicBtn);
+
+    // SFX row
+    const sfxRow = document.createElement('div');
+    sfxRow.className = 'jts-opt-row';
+    const sfxInfo = document.createElement('div');
+    sfxInfo.className = 'jts-opt-info';
+    sfxInfo.innerHTML = '<strong>🔊 Efeitos Sonoros (SFX)</strong><span>Golpes, elevação, passos e UI tática</span>';
+    this.optSfxBtn = document.createElement('button');
+    this.optSfxBtn.type = 'button';
+    this.optSfxBtn.className = 'jts-dlg-btn';
+    this.optSfxBtn.addEventListener('click', () => this.cb.onToggleMute());
+    sfxRow.append(sfxInfo, this.optSfxBtn);
+
+    // Speed row
+    const spdRow = document.createElement('div');
+    spdRow.className = 'jts-opt-row';
+    const spdInfo = document.createElement('div');
+    spdInfo.className = 'jts-opt-info';
+    spdInfo.innerHTML = '<strong>⚡ Velocidade de Batalha</strong><span>Ritmo das animações e turnos da IA</span>';
+    this.optSpeedBtn = document.createElement('button');
+    this.optSpeedBtn.type = 'button';
+    this.optSpeedBtn.className = 'jts-dlg-btn';
+    this.optSpeedBtn.addEventListener('click', () => this.cb.onToggleSpeed());
+    spdRow.append(spdInfo, this.optSpeedBtn);
+
+    // Guide row
+    const guideRow = document.createElement('div');
+    guideRow.className = 'jts-opt-row';
+    const guideInfo = document.createElement('div');
+    guideInfo.className = 'jts-opt-info';
+    guideInfo.innerHTML = '<strong>? Guia Tático & Atalhos</strong><span>Elevação, Ring-Out, Fúria e teclas de batalha</span>';
+    const guideBtn = document.createElement('button');
+    guideBtn.type = 'button';
+    guideBtn.className = 'jts-dlg-btn';
+    guideBtn.textContent = 'Abrir Guia';
+    guideBtn.addEventListener('click', () => {
+      dlg.close();
+      this.cb.onOpenGuide();
+    });
+    guideRow.append(guideInfo, guideBtn);
+
+    list.append(musicRow, sfxRow, spdRow, guideRow);
+
+    const foot = document.createElement('div');
+    foot.className = 'jts-dlg-foot';
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'jts-dlg-btn primary';
+    okBtn.textContent = 'Fechar';
+    okBtn.addEventListener('click', () => dlg.close());
+    foot.appendChild(okBtn);
+
+    body.append(head, list, foot);
+    dlg.appendChild(body);
+    this.enableLightDismiss(dlg);
+    return dlg;
+  }
+
+  private buildCreditsDialog(): HTMLDialogElement {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'jts-dialog';
+    dlg.setAttribute('aria-labelledby', 'jtsCreditsTitle');
+
+    const body = document.createElement('div');
+    body.className = 'jts-dlg-body';
+
+    const head = document.createElement('div');
+    head.className = 'jts-dlg-head';
+    const title = document.createElement('h1');
+    title.id = 'jtsCreditsTitle';
+    title.className = 'jts-dlg-title';
+    title.textContent = 'Créditos & Referências';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'jts-dlg-close';
+    closeBtn.setAttribute('aria-label', 'Fechar créditos');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => dlg.close());
+    head.append(title, closeBtn);
+
+    const content = document.createElement('div');
+    content.className = 'jts-credits-block';
+    content.innerHTML = `
+      <div class="jts-credits-card">
+        <h2>Crônicas de Juno — Arquipélago dos Ventos</h2>
+        <p>RPG Tático HD-2D isométrico construído em TypeScript puro, Canvas 2D artesanal e áudio Web Audio sem dependências externas.</p>
+      </div>
+      <div class="jts-credits-card">
+        <h2>Inspirações Táticas & Visuais</h2>
+        <p><strong>Sword of Convallaria:</strong> estética diorama HD-2D, empurrão/Ring-Out, barris explosivos e HUD em vidro ardósia com filetes dourados.</p>
+        <p style="margin-top:5px"><strong>Tactics Ogre: Reborn:</strong> apresentação épica de capa e fluxo clássico de campanha.</p>
+        <p style="margin-top:5px"><strong>Ragnarok Tactics (PSP):</strong> linha do tempo de iniciativa, Fúria compartilhada, atributos e evolução de classes.</p>
+        <p style="margin-top:5px"><strong>Dofus:</strong> economia granular de PA/PM, linha de visão, colisão e previews táticos precisos.</p>
+      </div>
+    `;
+
+    const foot = document.createElement('div');
+    foot.className = 'jts-dlg-foot';
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'jts-dlg-btn primary';
+    okBtn.textContent = 'Fechar';
+    okBtn.addEventListener('click', () => dlg.close());
+    foot.appendChild(okBtn);
+
+    body.append(head, content, foot);
+    dlg.appendChild(body);
+    this.enableLightDismiss(dlg);
+    return dlg;
+  }
+
+  private setAdminOpen(open: boolean): void {
+    this.adminOpen = open;
+    this.adminDrop.classList.toggle('hidden', !open);
+    this.adminBtn.classList.toggle('open', open);
+    this.adminBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  private isActionDisabled(id: MenuActionId): boolean {
+    return id === 'continue' && !this.hasSave;
+  }
+
+  private getEnabledActions(): MenuActionId[] {
+    return this.orderedActions.filter((id) => !this.isActionDisabled(id));
+  }
+
+  private setFocusedAction(id: MenuActionId, moveDomFocus: boolean): void {
+    const idx = this.orderedActions.indexOf(id);
+    if (idx < 0) return;
+    this.focusedIdx = idx;
+    this.orderedActions.forEach((act) => {
+      const btn = this.menuButtons.get(act);
+      if (!btn) return;
+      btn.classList.toggle('focused', act === id);
+    });
+    if (moveDomFocus) {
+      this.menuButtons.get(id)?.focus({ preventScroll: true });
+    }
+  }
+
+  private openNewGameConfirm(): void {
+    this.confirmOpen = true;
+    this.confirmBox.classList.remove('hidden');
+    this.cancelConfirmBtn.focus({ preventScroll: true });
+  }
+
+  private closeNewGameConfirm(): void {
+    this.confirmOpen = false;
+    this.confirmBox.classList.add('hidden');
+    this.menuButtons.get('newgame')?.focus({ preventScroll: true });
+  }
+
+  private activateAction(id: MenuActionId): void {
+    if (this.isActionDisabled(id)) return;
+    switch (id) {
+      case 'continue':
+        this.cb.onContinue();
+        break;
+      case 'newgame':
+        if (this.hasSave) {
+          this.openNewGameConfirm();
+        } else {
+          this.cb.onNewGame();
+        }
+        break;
+      case 'options':
+        this.syncOptionsButtons();
+        if (!this.optionsDialog.open) this.optionsDialog.showModal();
+        break;
+      case 'credits':
+        if (!this.creditsDialog.open) this.creditsDialog.showModal();
+        break;
+    }
+  }
+
+  private syncOptionsButtons(): void {
+    const musicOn = !this.audioOpts.musicMuted;
+    const sfxOn = !this.audioOpts.muted;
+    const fast = this.audioOpts.fastMode;
+
+    this.optMusicBtn.textContent = musicOn ? '♫ Ligada' : '🔇 Desligada';
+    this.optMusicBtn.classList.toggle('on', musicOn);
+    this.optMusicBtn.setAttribute('aria-pressed', String(musicOn));
+
+    this.optSfxBtn.textContent = sfxOn ? '🔊 Ligado' : '🔇 Mudo';
+    this.optSfxBtn.classList.toggle('on', sfxOn);
+    this.optSfxBtn.setAttribute('aria-pressed', String(sfxOn));
+
+    this.optSpeedBtn.textContent = fast ? '2× Rápido' : '1× Normal';
+    this.optSpeedBtn.classList.toggle('on', fast);
+    this.optSpeedBtn.setAttribute('aria-pressed', String(fast));
+  }
+
+  private bindListeners(bind: boolean): void {
+    if (bind && !this.keyBound) {
+      window.addEventListener('keydown', this.onWindowKeyDown, true);
+      document.addEventListener('click', this.onDocumentClick);
+      this.keyBound = true;
+    } else if (!bind && this.keyBound) {
+      window.removeEventListener('keydown', this.onWindowKeyDown, true);
+      document.removeEventListener('click', this.onDocumentClick);
+      this.keyBound = false;
+    }
+  }
+
+  show(opts: TitleScreenShowOptions): void {
+    this.hasSave = opts.hasSave;
+    this.audioOpts = {
+      muted: opts.muted,
+      musicMuted: opts.musicMuted,
+      fastMode: opts.fastMode,
+    };
+
+    const contBtn = this.menuButtons.get('continue');
+    if (contBtn) {
+      contBtn.setAttribute('aria-disabled', String(!this.hasSave));
+      if (!this.hasSave) {
+        contBtn.title = 'Nenhum progresso salvo';
+        this.continueHintEl.textContent = 'Nenhum progresso salvo';
+        this.continueHintEl.style.display = 'block';
+      } else {
+        contBtn.removeAttribute('title');
+        this.continueHintEl.textContent = 'Retomar campanha salva';
+        this.continueHintEl.style.display = 'block';
+      }
+    }
+
+    this.confirmOpen = false;
+    this.confirmBox.classList.add('hidden');
+    this.setAdminOpen(false);
+    this.syncOptionsButtons();
+
+    this.visible = true;
+    this.overlay.classList.remove('hidden');
+    this.bindListeners(true);
+
+    const initialAction: MenuActionId = this.hasSave ? 'continue' : 'newgame';
+    this.setFocusedAction(initialAction, false);
+    requestAnimationFrame(() => {
+      if (this.visible) {
+        this.menuButtons.get(initialAction)?.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  hide(): void {
+    this.visible = false;
+    this.confirmOpen = false;
+    this.confirmBox.classList.add('hidden');
+    this.setAdminOpen(false);
+    if (this.optionsDialog.open) this.optionsDialog.close();
+    if (this.creditsDialog.open) this.creditsDialog.close();
+    this.overlay.classList.add('hidden');
+    this.bindListeners(false);
+  }
+
+  updateOptionsState(opts: TitleScreenAudioOptions): void {
+    this.audioOpts = {
+      muted: opts.muted,
+      musicMuted: opts.musicMuted,
+      fastMode: opts.fastMode,
+    };
+    this.syncOptionsButtons();
+  }
+
+  isVisible(): boolean {
+    return this.visible;
+  }
+}

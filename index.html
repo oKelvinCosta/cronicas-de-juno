@@ -224,6 +224,10 @@
       flex-direction: column;
       align-items: flex-end;
       gap: 6px;
+      max-height: calc(100vh - 210px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      padding-left: 6px;
     }
     .soc-skill-pill {
       display: flex; align-items: center; gap: 9px; min-width: 265px;
@@ -233,9 +237,10 @@
       box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45);
       cursor: pointer; transition: transform 0.12s, border-color 0.12s, filter 0.12s; text-align: left;
     }
-    .soc-skill-pill:hover:not(:disabled) { transform: translateX(-4px); border-color: #fef08a; filter: brightness(1.12); }
+    .soc-skill-pill:hover:not(:disabled):not([aria-disabled="true"]) { transform: translateX(-4px); border-color: #fef08a; filter: brightness(1.12); }
     .soc-skill-pill.active { background: linear-gradient(90deg, rgba(146, 94, 22, 0.96), rgba(196, 134, 34, 0.94)); border-color: #fef08a; box-shadow: 0 0 16px rgba(251, 191, 36, 0.52); }
-    .soc-skill-pill:disabled { opacity: 0.4; cursor: not-allowed; }
+    .soc-skill-pill:disabled,
+    .soc-skill-pill[aria-disabled="true"] { opacity: 0.42; cursor: not-allowed; }
     .sk-icon { width: 30px; height: 30px; border-radius: 999px; background: rgba(12, 18, 30, 0.82); border: 1px solid rgba(235, 210, 140, 0.65); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
     .sk-meta { display: flex; flex-direction: column; flex: 1; }
     .sk-name { font-size: 12.5px; font-weight: 700; line-height: 1.15; }
@@ -322,11 +327,12 @@
     }
     .soc-diamond-btn .btn-ico { font-size: 18px; }
     .soc-diamond-btn .btn-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.3px; }
-    .soc-diamond-btn:hover:not(:disabled) { filter: brightness(1.16) drop-shadow(0 6px 16px rgba(250, 204, 21, 0.45)); transform: scale(1.05); }
-    .soc-diamond-btn:active:not(:disabled) { transform: scale(0.96); }
+    .soc-diamond-btn:hover:not(:disabled):not([aria-disabled="true"]) { filter: brightness(1.16) drop-shadow(0 6px 16px rgba(250, 204, 21, 0.45)); transform: scale(1.05); }
+    .soc-diamond-btn:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(0.96); }
     .soc-diamond-btn.active { background: linear-gradient(145deg, #fef08a, #d97706); }
     .soc-diamond-btn.active > .inner { background: linear-gradient(145deg, rgba(196, 134, 30, 0.98), rgba(124, 74, 16, 0.98)); }
-    .soc-diamond-btn:disabled { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.65); }
+    .soc-diamond-btn:disabled,
+    .soc-diamond-btn[aria-disabled="true"] { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.65); }
 
     /* FURY / ULTIMATE DIAMOND WITH CONIC RADIAL CHARGE */
     .soc-diamond-btn.ult-btn {
@@ -357,8 +363,104 @@
       background: linear-gradient(145deg, rgba(168, 92, 16, 0.96), rgba(92, 36, 12, 0.98));
     }
     .soc-diamond-btn.ult-btn.ready .ult-pct { color: #fffbeb; }
-    .soc-diamond-btn.ult-btn:disabled:not(.ready) { opacity: 0.62; filter: none; }
+    .soc-diamond-btn.ult-btn:disabled:not(.ready),
+    .soc-diamond-btn.ult-btn[aria-disabled="true"]:not(.ready) { opacity: 0.72; filter: none; }
+    .soc-diamond-btn.ult-btn.tier1-locked {
+      background: linear-gradient(145deg, rgba(71, 85, 105, 0.85), rgba(30, 41, 59, 0.95));
+      opacity: 0.62 !important;
+    }
+    .soc-diamond-btn.ult-btn.tier1-locked .ult-pct { color: #cbd5e1; font-size: 8.5px; }
     .soc-diamond-btn.ult-btn.enemy-wait { opacity: 0.44; filter: grayscale(0.5); }
+
+    /* ULTIMATE TWO-STEP CONFIRMATION BAR */
+    #ultConfirmBar {
+      position: fixed;
+      bottom: 108px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 34;
+      max-width: min(760px, calc(100vw - 24px));
+      padding: 9px 14px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(32, 24, 18, 0.94), rgba(14, 19, 34, 0.97));
+      border: 1.5px solid rgba(250, 204, 21, 0.86);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.68), 0 0 22px rgba(250, 204, 21, 0.24);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 14px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+    .ucb-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .ucb-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #fef08a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ucb-stats {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .ucb-chip {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(223, 195, 125, 0.45);
+      color: #f8f5ec;
+    }
+    .ucb-chip.enemy { border-color: rgba(248, 113, 113, 0.62); color: #fecaca; }
+    .ucb-chip.ally { border-color: rgba(52, 211, 153, 0.62); color: #a7f3d0; }
+    .ucb-chip.warn {
+      background: rgba(180, 83, 9, 0.45);
+      border-color: #fde047;
+      color: #fffbeb;
+    }
+    .ucb-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .ucb-btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1px solid rgba(223, 195, 125, 0.62);
+      background: rgba(20, 30, 50, 0.94);
+      color: #faeed0;
+      transition: filter 0.12s, transform 0.1s;
+    }
+    .ucb-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+    .ucb-btn.confirm {
+      border-color: #fef3c7;
+      background: linear-gradient(110deg, #fde047, #d97706);
+      color: #17141d;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+    }
+    .ucb-btn.cancel {
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+    }
+    .ucb-btn:focus-visible { outline: 2px solid #fef08a; outline-offset: 2px; }
     .speed-on { border-color: #6ee7b7; color: #a7f3d0; background: linear-gradient(135deg, rgba(6, 95, 70, 0.92), rgba(16, 52, 54, 0.95)); }
     .fury-mini-bar {
       position: fixed; bottom: 98px; right: 16px; z-index: 20;
@@ -697,7 +799,7 @@
       display: flex; align-items: center; justify-content: center; padding: 16px;
       background: rgba(12, 18, 30, 0.72); backdrop-filter: blur(4px);
     }
-    .end-card { max-width: 460px; width: 100%; border-radius: 18px; padding: 24px; text-align: center; }
+    .end-card { max-width: 480px; width: 100%; max-height: calc(100vh - 28px); overflow-y: auto; border-radius: 18px; padding: 22px 24px; text-align: center; }
     .stats-grid { margin-top: 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: rgba(12, 18, 32, 0.6); border: 1px solid rgba(223, 195, 125, 0.28); border-radius: 10px; padding: 10px 6px; }
     .stat-lbl { font-size: 10px; color: #94a3b8; }
     .stat-val { font-size: 18px; font-weight: 800; color: #fde68a; margin-top: 2px; }
@@ -708,6 +810,57 @@
     .xp-row-name span { color: #fde68a; font-size: 10.5px; margin-left: 4px; }
     .xp-row-gain { font-size: 11px; color: #93c5fd; font-weight: 600; }
     .lvl-pill { background: #eab308; color: #17141d; font-size: 9.5px; padding: 1px 5px; border-radius: 4px; margin-left: 5px; }
+    .loot-summary {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(12, 18, 32, 0.68);
+      border: 1px solid rgba(229, 201, 132, 0.36);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+    }
+    .loot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fde68a;
+    }
+    .loot-gold-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(180, 120, 20, 0.26);
+      border: 1px solid rgba(250, 204, 21, 0.58);
+      color: #fef08a;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .loot-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .loot-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: rgba(18, 28, 46, 0.92);
+      border: 1px solid var(--loot-col, rgba(148, 163, 184, 0.45));
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--loot-col, #f8f5ec);
+    }
+    .loot-chip-rarity {
+      font-size: 9.5px;
+      opacity: 0.9;
+    }
     .end-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 
     /* SKILL TREE MODAL (ONLY between stages!) */
@@ -785,7 +938,7 @@
       right: 14px;
       left: auto;
       transform: none;
-      z-index: 35;
+      z-index: 67;
       padding: 6px 14px;
       border-radius: 999px;
       font-size: 11.5px;
@@ -800,6 +953,7 @@
     body.dialogue-active #bottomLeftHud,
     body.dialogue-active #bottomRightHud,
     body.dialogue-active #skillMenu,
+    body.dialogue-active #ultConfirmBar,
     body.dialogue-active #combatToast {
       opacity: 0 !important;
       pointer-events: none !important;
@@ -891,6 +1045,18 @@
   <!-- RIGHT SKILL SUBMENU -->
   <div id="skillMenu" class="hidden"></div>
 
+  <!-- ULTIMATE TWO-STEP CONFIRMATION BAR -->
+  <div id="ultConfirmBar" class="hidden" role="toolbar" aria-label="Confirmação da Arte Suprema">
+    <div class="ucb-meta">
+      <div id="ultConfirmText" class="ucb-title"></div>
+      <div id="ultConfirmStats" class="ucb-stats"></div>
+    </div>
+    <div class="ucb-actions">
+      <button id="ultConfirmBtn" type="button" class="ucb-btn confirm">☀ Confirmar Suprema</button>
+      <button id="ultCancelBtn" type="button" class="ucb-btn cancel">✕ Cancelar</button>
+    </div>
+  </div>
+
   <!-- BOTTOM RIGHT: UNIT CARD + 2 CLEAN NON-OVERLAPPING DIAMOND BUTTONS -->
   <div id="bottomRightHud" class="hidden">
     <div class="soc-card unit-card">
@@ -950,8 +1116,8 @@
   <!-- COMBAT TOAST -->
   <div id="combatToast" class="soc-glass hidden"></div>
 
-  <!-- TITLE OVERLAY -->
-  <div id="titleOverlay">
+  <!-- TITLE OVERLAY (legacy, kept hidden) -->
+  <div id="titleOverlay" class="hidden">
     <div class="admin-menu-wrap">
       <button id="adminMenuBtn" type="button" class="soc-glass admin-toggle-btn" aria-haspopup="true" aria-expanded="false" title="Ferramentas de Administração e Editor">
         <span>⚙</span>
@@ -1005,9 +1171,10 @@
         <div><div class="stat-lbl">Barris</div><div id="statBarrels" class="stat-val" style="color:#f87171">0</div></div>
       </div>
       <div id="xpSummaryList" class="xp-summary"></div>
+      <div id="lootSummaryList" class="loot-summary hidden"></div>
       <div class="end-btns">
         <button id="openTreeEndBtn" type="button" class="btn-secondary" style="justify-content:center;width:100%">
-          <span>✦ Classes &amp; Skills</span>
+          <span>⚔ Equipe &amp; Inventário</span>
           <span id="endPtsBadge" class="pts-badge hidden">0 pts</span>
         </button>
         <button id="nextStageBtn" type="button" class="font-title btn-primary hidden" style="width:100%">PRÓXIMA FASE</button>

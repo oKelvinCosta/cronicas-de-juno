@@ -1,10 +1,16 @@
 import type {
+  BattleLoot,
   BattleXpSummary,
   CombatEvent,
+  DeploymentEntry,
+  DerivedHeroStats,
+  EquipSlot,
   GameState,
   HeroAIRole,
   HeroClassId,
   ResolvedSkill,
+  RoStats,
+  RoStatsDeltaPreview,
   SaveData,
   SkillDef,
   SkillPreview,
@@ -13,6 +19,7 @@ import type {
   Unit,
 } from './types.ts';
 import { getHeroClassDef, type HeroClassDef } from '../data/classes.ts';
+import { SKILLS } from '../data/skills.ts';
 import {
   advanceTurn,
   createInitialState,
@@ -37,31 +44,120 @@ import {
 } from './rules.ts';
 import { chooseBestAction } from './ai.ts';
 import {
+  MAX_EQUIPPED_SKILLS,
+  applyRoStatsAllocation,
   canHeroEvolve,
   createDefaultSave,
+  equipCard,
+  equipHeroSkill,
+  equipItem,
   evolveHeroClass,
+  getHeroSkillPool,
+  isStageUnlocked,
+  resetHeroRoStats,
+  setEquippedSkills,
   setHeroAIRole,
+  unequipCard,
+  unequipHeroSkill,
+  unequipSlot,
   upgradeHeroSkill,
 } from './progression.ts';
+import { computeHeroDerivedStats, previewRoStatsDelta } from './stats.ts';
+import { cloneLoot, createEmptyLoot } from './drops.ts';
 
 export class TacticalEngine {
   public state: GameState;
   public save: SaveData;
   private skills: Record<string, SkillDef>;
 
-  constructor(stage: StageDef, skills: Record<string, SkillDef>, save?: SaveData) {
+  constructor(
+    stage: StageDef,
+    skills: Record<string, SkillDef>,
+    save?: SaveData,
+    deployment?: DeploymentEntry[]
+  ) {
     this.skills = skills;
     this.save = save ?? createDefaultSave();
-    this.state = createInitialState(stage, this.save);
+    this.state = createInitialState(stage, this.save, deployment);
   }
 
-  loadStage(stage: StageDef): CombatEvent[] {
-    this.state = createInitialState(stage, this.save);
+  loadStage(stage: StageDef, deployment?: DeploymentEntry[]): CombatEvent[] {
+    this.state = createInitialState(stage, this.save, deployment);
     return startActiveTurn(this.state, this.save);
+  }
+
+  getLastBattleLoot(): BattleLoot {
+    if (this.state.ended && this.state.winner === 'hero' && this.state.lastBattleLoot) {
+      return cloneLoot(this.state.lastBattleLoot);
+    }
+    return createEmptyLoot();
   }
 
   replaceSave(save: SaveData): void {
     this.save = save;
+  }
+
+  getHeroDerivedStats(heroId: string): DerivedHeroStats | null {
+    const prog = this.save.heroes[heroId];
+    if (!prog) return null;
+    const spawn = this.state.stage.spawns.find((s) => s.id === heroId);
+    return computeHeroDerivedStats(heroId, prog, spawn, this.save.ownedEquipment);
+  }
+
+  previewHeroRoStats(heroId: string, draftRoStats: RoStats): RoStatsDeltaPreview | null {
+    const prog = this.save.heroes[heroId];
+    if (!prog) return null;
+    const spawn = this.state.stage.spawns.find((s) => s.id === heroId);
+    return previewRoStatsDelta(heroId, prog, draftRoStats, spawn, this.save.ownedEquipment);
+  }
+
+  applyHeroRoStats(heroId: string, draftRoStats: RoStats): { ok: boolean; reason?: string } {
+    return applyRoStatsAllocation(this.save, heroId, draftRoStats);
+  }
+
+  resetHeroRoStats(heroId: string): boolean {
+    return resetHeroRoStats(this.save, heroId);
+  }
+
+  equipHeroItem(heroId: string, instanceId: string, slot?: EquipSlot): { ok: boolean; reason?: string } {
+    return equipItem(this.save, heroId, instanceId, slot);
+  }
+
+  unequipHeroSlot(heroId: string, slot: EquipSlot): boolean {
+    return unequipSlot(this.save, heroId, slot);
+  }
+
+  equipHeroCard(
+    heroId: string,
+    slotIdx: 0 | 1 | 2,
+    cardId: string,
+    allowTransfer = false
+  ): { ok: boolean; reason?: string } {
+    return equipCard(this.save, heroId, slotIdx, cardId, { allowTransfer });
+  }
+
+  unequipHeroCard(heroId: string, slotIdx: 0 | 1 | 2): boolean {
+    return unequipCard(this.save, heroId, slotIdx);
+  }
+
+  equipHeroSkill(heroId: string, skillId: string): { ok: boolean; reason?: string } {
+    return equipHeroSkill(this.save, heroId, skillId);
+  }
+
+  unequipHeroSkill(heroId: string, skillId: string): boolean {
+    return unequipHeroSkill(this.save, heroId, skillId);
+  }
+
+  setHeroEquippedSkills(heroId: string, skillIds: string[]): { ok: boolean; reason?: string } {
+    return setEquippedSkills(this.save, heroId, skillIds);
+  }
+
+  getHeroSkillPool(heroId: string): string[] {
+    return getHeroSkillPool(this.save, heroId);
+  }
+
+  isStageUnlocked(stageId: string): boolean {
+    return isStageUnlocked(this.save, stageId);
   }
 
   upgradeSkill(heroId: string, skillId: string): boolean {
@@ -85,28 +181,55 @@ export class TacticalEngine {
       const prog = this.save.heroes[heroId];
       if (unit && prog) {
         const prevMax = unit.maxHp;
-        const hpBonus = Math.max(0, prog.level - 1) * 10;
         const spawn = this.state.stage.spawns.find((s) => s.id === heroId);
+        const derived = computeHeroDerivedStats(heroId, prog, spawn, this.save.ownedEquipment);
+        const equipped = (prog.equippedSkills ?? [])
+          .filter((sid) => Boolean(SKILLS[sid]) && !SKILLS[sid].isUltimate && (prog.skills[sid] ?? 0) >= 1)
+          .slice(0, MAX_EQUIPPED_SKILLS);
+        const activeSkills = equipped.filter((sid) => !SKILLS[sid].isPassive);
+        const equippedPassives = equipped.filter((sid) => SKILLS[sid].isPassive);
+
         unit.classId = classDef.id;
         unit.name = classDef.name;
         unit.role = classDef.role;
         unit.emblem = classDef.emblem;
         unit.emblemBg = classDef.emblemBg;
         unit.sprite = classDef.sprite;
-        unit.passiveId = classDef.passiveId;
+        unit.equippedPassives = equippedPassives;
+        unit.passiveId = equippedPassives[0];
         unit.ultimateId = classDef.ultimateId;
         unit.druidForm = classDef.id === 'druid' ? 'human' : undefined;
-        unit.baseSkills = classDef.id === 'druid' ? [...classDef.skills] : undefined;
-        unit.skillLevels = { ...prog.skills, [classDef.ultimateId]: 1 };
-        unit.skills = classDef.skills.filter((sid) => (unit.skillLevels[sid] ?? 0) >= 1);
-        if (spawn) {
-          unit.maxHp = spawn.maxHp + hpBonus + classDef.bonusHp;
-          unit.hp = Math.min(unit.maxHp, unit.hp + Math.max(0, unit.maxHp - prevMax));
-          unit.maxPm = spawn.maxPm + classDef.bonusPm;
-          unit.pm = Math.max(unit.pm, unit.maxPm);
-          unit.spd = spawn.spd + classDef.bonusSpd;
-          unit.jump = spawn.jump + classDef.bonusJump;
-        }
+        unit.baseSkills = classDef.id === 'druid' ? [...activeSkills] : undefined;
+        unit.skillLevels = {
+          ...prog.skills,
+          ...(classDef.ultimateId ? { [classDef.ultimateId]: 1 } : {}),
+        };
+        unit.skills = activeSkills;
+        unit.maxHp = derived.maxHp;
+        unit.hp = Math.min(unit.maxHp, unit.hp + Math.max(0, unit.maxHp - prevMax));
+        unit.maxPm = derived.maxPm;
+        unit.pm = Math.max(unit.pm, unit.maxPm);
+        unit.spd = derived.spd;
+        unit.jump = derived.jump;
+        unit.atk = derived.atk;
+        unit.matk = derived.matk;
+        unit.rangedAtk = derived.rangedAtk;
+        unit.def = derived.def;
+        unit.mdef = derived.mdef;
+        unit.critPct = derived.critPct;
+        unit.evasionPct = derived.evasionPct;
+        unit.collisionBonusPct = derived.collisionBonusPct;
+        unit.vsFlyingBonusPct = derived.vsFlyingBonusPct;
+        unit.elemDmgPct = derived.elemDmgPct;
+        unit.healBonusPct = derived.healBonusPct;
+        unit.furyGainPct = derived.furyGainPct;
+        unit.startShield = derived.startShield;
+        unit.regenPerTurn = derived.regenPerTurn;
+        unit.kbBonus = derived.kbBonus;
+        unit.backstabBonusPct = derived.backstabBonusPct;
+        unit.highGroundBonusPct = derived.highGroundBonusPct;
+        unit.collisionDmgRedPct = derived.collisionDmgRedPct;
+        unit.turn1BonusPm = derived.turn1BonusPm;
       }
     }
     return ok;

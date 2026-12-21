@@ -23,7 +23,7 @@ const TEXTURE_PATHS: Record<TextureKey, string> = {
   cliff: './assets/textures/cliff-side.png',
 };
 
-const SPRITE_PATHS: Record<SpriteId, string> = {
+export const SPRITE_URLS: Record<SpriteId, string> = {
   knight: './assets/sprites/knight.png',
   archer: './assets/sprites/archer.png',
   priestess: './assets/sprites/priestess.png',
@@ -40,6 +40,8 @@ const SPRITE_PATHS: Record<SpriteId, string> = {
   'harpy-storm': './assets/sprites/harpy-storm.png',
   'harpy-queen': './assets/sprites/harpy-queen.png',
 };
+
+const SPRITE_PATHS: Record<SpriteId, string> = SPRITE_URLS;
 
 const PROP_PATHS: Record<PropType, string> = {
   pillar: './assets/props/pillar.png',

@@ -1,0 +1,215 @@
+import type {
+  DerivedHeroStats,
+  HeroProgress,
+  HeroStatBonuses,
+  OwnedEquipment,
+  RoAttrKey,
+  RoStats,
+  RoStatsDeltaPreview,
+  SaveData,
+} from './types.ts';
+import { getHeroClassDef } from '../data/classes.ts';
+import { resolveEquipmentStats, resolveOwnedEquipmentRef } from '../data/equipment.ts';
+import { CARDS } from '../data/cards.ts';
+
+export const RO_ATTR_KEYS: RoAttrKey[] = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
+
+export const RO_ATTR_META: Record<RoAttrKey, { key: RoAttrKey; label: string; short: string; desc: string }> = {
+  str: { key: 'str', label: 'Força', short: 'FOR', desc: '+2 ATK Melee, +1 HP, +1% Colisão por ponto' },
+  agi: { key: 'agi', label: 'Agilidade', short: 'AGI', desc: '+1.5% Esquiva por ponto, +1 Vel a cada 3 pts' },
+  vit: { key: 'vit', label: 'Vitalidade', short: 'VIT', desc: '+3 HP, +1 DEF por ponto, +1 DEFM a cada 2 pts' },
+  int: { key: 'int', label: 'Inteligência', short: 'INT', desc: '+2 MATK, +1 DEFM, +1% Elem e +1% Cura por ponto' },
+  dex: { key: 'dex', label: 'Destreza', short: 'DES', desc: '+2 ATK Distância, +0.5 ATK/Crítico, +Vel a cada 4 pts' },
+  luk: { key: 'luk', label: 'Sorte', short: 'SOR', desc: '+1% Crítico, +1% Fúria, +0.5% Esquiva, +1 ATK/MATK/Dist a cada 3 pts' },
+};
+
+export const BASE_HERO_RO_STATS: Record<string, RoStats> = {
+  h1: { str: 9, agi: 4, vit: 8, int: 2, dex: 3, luk: 2 },
+  h2: { str: 3, agi: 8, vit: 3, int: 3, dex: 9, luk: 2 },
+  h3: { str: 2, agi: 4, vit: 6, int: 9, dex: 4, luk: 3 },
+};
+
+export const DEFAULT_HERO_SPAWN_BASE: Record<
+  string,
+  { maxHp: number; maxPa: number; maxPm: number; spd: number; jump: number }
+> = {
+  h1: { maxHp: 145, maxPa: 3, maxPm: 4, spd: 13, jump: 1 },
+  h2: { maxHp: 105, maxPa: 3, maxPm: 4, spd: 16, jump: 2 },
+  h3: { maxHp: 100, maxPa: 3, maxPm: 4, spd: 14, jump: 1 },
+};
+
+export function getBaseRoStatsForHero(heroId: string): RoStats {
+  const b = BASE_HERO_RO_STATS[heroId];
+  return b ? { ...b } : { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 };
+}
+
+export function computeRoAttrContributions(roStats: RoStats): HeroStatBonuses {
+  const str = Math.max(0, Math.floor(roStats.str || 0));
+  const agi = Math.max(0, Math.floor(roStats.agi || 0));
+  const vit = Math.max(0, Math.floor(roStats.vit || 0));
+  const int = Math.max(0, Math.floor(roStats.int || 0));
+  const dex = Math.max(0, Math.floor(roStats.dex || 0));
+  const luk = Math.max(0, Math.floor(roStats.luk || 0));
+
+  return {
+    maxHp: vit * 3 + str,
+    atk: str * 2 + Math.floor(dex / 2) + Math.floor(luk / 3),
+    matk: int * 2 + Math.floor(luk / 3),
+    rangedAtk: dex * 2 + Math.floor(luk / 3),
+    def: vit,
+    mdef: int + Math.floor(vit / 2),
+    spd: Math.floor(agi / 3) + Math.floor(dex / 4),
+    critPct: luk + Math.floor(dex / 2),
+    evasionPct: Math.floor(agi * 1.5) + Math.floor(luk / 2),
+    collisionBonusPct: str,
+    elemDmgPct: int,
+    healBonusPct: int,
+    furyGainPct: luk,
+  };
+}
+
+function addBonuses(
+  acc: DerivedHeroStats,
+  bonus: HeroStatBonuses,
+  offenseScale = 1
+): void {
+  acc.maxHp += bonus.maxHp ?? 0;
+  acc.atk += Math.round((bonus.atk ?? 0) * offenseScale);
+  acc.matk += Math.round((bonus.matk ?? 0) * offenseScale);
+  acc.rangedAtk += Math.round((bonus.rangedAtk ?? 0) * offenseScale);
+  acc.def += bonus.def ?? 0;
+  acc.mdef += bonus.mdef ?? 0;
+  acc.spd += bonus.spd ?? 0;
+  acc.jump += bonus.jump ?? 0;
+  acc.maxPm += bonus.maxPm ?? 0;
+  acc.critPct += bonus.critPct ?? 0;
+  acc.evasionPct += bonus.evasionPct ?? 0;
+  acc.collisionBonusPct += bonus.collisionBonusPct ?? 0;
+  acc.vsFlyingBonusPct += bonus.vsFlyingBonusPct ?? 0;
+  acc.elemDmgPct += bonus.elemDmgPct ?? 0;
+  acc.healBonusPct += bonus.healBonusPct ?? 0;
+  acc.furyGainPct += bonus.furyGainPct ?? 0;
+  acc.startShield += bonus.startShield ?? 0;
+  acc.regenPerTurn += bonus.regenPerTurn ?? 0;
+  acc.kbBonus += bonus.kbBonus ?? 0;
+  acc.backstabBonusPct += bonus.backstabBonusPct ?? 0;
+  acc.highGroundBonusPct += bonus.highGroundBonusPct ?? 0;
+  acc.collisionDmgRedPct += bonus.collisionDmgRedPct ?? 0;
+  acc.turn1BonusPm += bonus.turn1BonusPm ?? 0;
+}
+
+export function computeHeroDerivedStats(
+  heroId: string,
+  prog: HeroProgress,
+  spawnBase?: { maxHp?: number; maxPm?: number; spd?: number; jump?: number },
+  ownedEquipment?: OwnedEquipment[] | Record<string, OwnedEquipment> | SaveData
+): DerivedHeroStats {
+  const fallbackBase = DEFAULT_HERO_SPAWN_BASE[heroId] ?? { maxHp: 110, maxPa: 3, maxPm: 4, spd: 13, jump: 1 };
+  const classDef = getHeroClassDef(heroId, prog.classId);
+  const levelHpBonus = Math.max(0, (prog.level ?? 1) - 1) * 10;
+
+  const out: DerivedHeroStats = {
+    maxHp: (spawnBase?.maxHp ?? fallbackBase.maxHp) + levelHpBonus + (classDef?.bonusHp ?? 0),
+    atk: 0,
+    matk: 0,
+    rangedAtk: 0,
+    def: 0,
+    mdef: 0,
+    spd: (spawnBase?.spd ?? fallbackBase.spd) + (classDef?.bonusSpd ?? 0),
+    jump: (spawnBase?.jump ?? fallbackBase.jump) + (classDef?.bonusJump ?? 0),
+    maxPm: (spawnBase?.maxPm ?? fallbackBase.maxPm) + (classDef?.bonusPm ?? 0),
+    critPct: 0,
+    evasionPct: 0,
+    collisionBonusPct: 0,
+    vsFlyingBonusPct: 0,
+    elemDmgPct: 0,
+    healBonusPct: 0,
+    furyGainPct: 0,
+    startShield: 0,
+    regenPerTurn: 0,
+    kbBonus: 0,
+    backstabBonusPct: 0,
+    highGroundBonusPct: 0,
+    collisionDmgRedPct: 0,
+    turn1BonusPm: 0,
+  };
+
+  // 1. Ragnarok-style distributed attributes
+  const ro = prog.roStats ?? getBaseRoStatsForHero(heroId);
+  addBonuses(out, computeRoAttrContributions(ro));
+
+  // 2. Equipment (mainHand, offHand, armor) with 50% off-hand offense rule on Dual Wield
+  const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, ownedEquipment);
+  const offRef = resolveOwnedEquipmentRef(prog.equipped?.offHand, ownedEquipment);
+  const armorRef = resolveOwnedEquipmentRef(prog.equipped?.armor, ownedEquipment);
+  const isDualWield = mainRef?.def.kind === 'weapon1h' && offRef?.def.kind === 'weapon1h';
+
+  if (mainRef) {
+    addBonuses(out, resolveEquipmentStats(mainRef.def.id, mainRef.rarity), 1);
+  }
+  if (offRef) {
+    addBonuses(
+      out,
+      resolveEquipmentStats(offRef.def.id, offRef.rarity),
+      isDualWield ? 0.5 : 1
+    );
+  }
+  if (armorRef) {
+    addBonuses(out, resolveEquipmentStats(armorRef.def.id, armorRef.rarity), 1);
+  }
+
+  // 3. Up to 3 equipped cards (duplicates allowed and stacked)
+  const cards = (prog.equippedCards ?? []).slice(0, 3);
+  for (const cardId of cards) {
+    if (!cardId) continue;
+    const def = CARDS[cardId];
+    if (def) addBonuses(out, def.effects, 1);
+  }
+
+  out.maxHp = Math.max(1, out.maxHp);
+  out.maxPm = Math.max(1, out.maxPm);
+  out.spd = Math.max(1, out.spd);
+  out.jump = Math.max(1, out.jump);
+  out.collisionDmgRedPct = Math.min(80, Math.max(0, out.collisionDmgRedPct));
+
+  return out;
+}
+
+export function previewRoStatsDelta(
+  heroId: string,
+  prog: HeroProgress,
+  draftRoStats: RoStats,
+  spawnBase?: { maxHp?: number; maxPm?: number; spd?: number; jump?: number },
+  ownedEquipment?: OwnedEquipment[] | Record<string, OwnedEquipment> | SaveData
+): RoStatsDeltaPreview {
+  const baseRo = getBaseRoStatsForHero(heroId);
+  const curRo = prog.roStats ?? baseRo;
+  const current = computeHeroDerivedStats(heroId, prog, spawnBase, ownedEquipment);
+  const next = computeHeroDerivedStats(heroId, { ...prog, roStats: draftRoStats }, spawnBase, ownedEquipment);
+
+  const deltas = {} as Record<keyof DerivedHeroStats, number>;
+  for (const k of Object.keys(current) as Array<keyof DerivedHeroStats>) {
+    deltas[k] = next[k] - current[k];
+  }
+
+  let pointsCost = 0;
+  let valid = true;
+  for (const k of RO_ATTR_KEYS) {
+    const val = draftRoStats[k];
+    if (!Number.isFinite(val) || Math.floor(val) !== val || val < baseRo[k]) {
+      valid = false;
+    }
+    pointsCost += (val || 0) - (curRo[k] || 0);
+  }
+  const remainingPoints = (prog.statPoints ?? 0) - pointsCost;
+  if (remainingPoints < 0) valid = false;
+
+  return {
+    current,
+    next,
+    deltas,
+    pointsCost,
+    remainingPoints,
+    valid,
+  };
+}

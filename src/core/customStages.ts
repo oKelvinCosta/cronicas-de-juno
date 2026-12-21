@@ -832,6 +832,8 @@ export function parseStageJson(raw: string): { stage?: StageDef; error?: string 
       waterfallEdges: Array.isArray(data.waterfallEdges) ? data.waterfallEdges : [],
       props: data.props && typeof data.props === 'object' ? { ...data.props } : {},
       spawns: data.spawns.map((s) => ({ ...s })),
+      maxDeploy: typeof data.maxDeploy === 'number' ? Math.max(1, Math.floor(data.maxDeploy)) : undefined,
+      deployTiles: Array.isArray(data.deployTiles) ? data.deployTiles.map((t) => ({ ...t })) : undefined,
     };
     return { stage };
   } catch (err) {

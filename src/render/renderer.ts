@@ -14,6 +14,7 @@ import type {
 } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
 import {
+  calcSkillDamage,
   getBridgeAt,
   getElev,
   getFacingTag,
@@ -185,6 +186,10 @@ export interface RenderInputState {
   mode: 'move' | 'skill';
   selectedSkillId: string | null;
   hoverTile: TileRef | null;
+  deployMode?: boolean;
+  deployTiles?: TileRef[];
+  selectedDeployHeroId?: string | null;
+  pendingTargetTile?: TileRef | null;
 }
 
 export class HD2DRenderer {
@@ -1601,7 +1606,176 @@ export class HD2DRenderer {
     ctx.restore();
   }
 
-  private drawUnit(engine: TacticalEngine, u: Unit, time: number, dt: number, showOverlays = true): void {
+  private matchesTileRef(ref: TileRef | null | undefined, x: number, y: number, layerId?: string): boolean {
+    if (!ref || ref.x !== x || ref.y !== y) return false;
+    return !ref.layerId || ref.layerId === layerId;
+  }
+
+  private drawDeployTileOverlay(
+    sx: number,
+    sy: number,
+    tw: number,
+    th: number,
+    occupant: Unit | null,
+    isSelectedHero: boolean,
+    isHovered: boolean,
+    time: number
+  ): void {
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    const pulse = 0.5 + Math.sin(time * 5.2) * 0.5;
+
+    ctx.save();
+    if (isHovered) {
+      // Extra crisp golden-white outer border on hovered deploy tile
+      const hw = (tw / 2) * 0.94;
+      const hh = (th / 2) * 0.94;
+      this.traceRoundedPoly(
+        [
+          { x: sx, y: sy - hh },
+          { x: sx + hw, y: sy },
+          { x: sx, y: sy + hh },
+          { x: sx - hw, y: sy },
+        ],
+        0.16
+      );
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.95)';
+      ctx.lineWidth = 1.8 * z;
+      ctx.stroke();
+    }
+
+    if (occupant && occupant.team === 'hero') {
+      // Highlight ring beneath positioned hero
+      const glowRgb = isSelectedHero ? '253, 224, 71' : '125, 211, 252';
+      const spot = ctx.createRadialGradient(sx, sy, 2, sx, sy, tw * (isSelectedHero ? 0.58 : 0.46));
+      spot.addColorStop(0, `rgba(${glowRgb}, ${isSelectedHero ? 0.44 + pulse * 0.18 : 0.28 + pulse * 0.1})`);
+      spot.addColorStop(1, `rgba(${glowRgb}, 0)`);
+      ctx.fillStyle = spot;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 1, tw * 0.52, th * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = isSelectedHero
+        ? `rgba(255, 251, 235, ${0.85 + pulse * 0.15})`
+        : `rgba(186, 230, 253, ${0.72 + pulse * 0.22})`;
+      ctx.lineWidth = (isSelectedHero ? 2.8 : 2.0) * z;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 1, tw * (0.37 + pulse * 0.03), th * (0.33 + pulse * 0.03), 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (isSelectedHero) {
+        ctx.strokeStyle = `rgba(253, 224, 71, ${0.62 + pulse * 0.32})`;
+        ctx.lineWidth = 1.8 * z;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 1, tw * (0.47 + pulse * 0.05), th * (0.42 + pulse * 0.05), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else {
+      // Empty deploy tile: small pulsing isometric respawn diamond marker at center
+      const dScale = (isHovered ? 1.18 : 1.0) + pulse * 0.1;
+      const dw = tw * 0.17 * dScale;
+      const dh = th * 0.17 * dScale;
+      ctx.fillStyle = isHovered ? 'rgba(255, 251, 235, 0.92)' : 'rgba(56, 189, 248, 0.45)';
+      ctx.strokeStyle = isHovered ? '#ffffff' : '#fef08a';
+      ctx.lineWidth = 1.6 * z;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - dh);
+      ctx.lineTo(sx + dw, sy);
+      ctx.lineTo(sx, sy + dh);
+      ctx.lineTo(sx - dw, sy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fffdf2';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.2 * z, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawPendingTargetReticle(engine: TacticalEngine, target: TileRef, time: number): void {
+    const tile = getTileAt(engine.state, target.x, target.y, target.layerId);
+    const elev = Math.max(0, tile?.elev ?? engine.getElev(target.x, target.y, target.layerId));
+    const offZ = engine.state.stage.paintedBackdrop ? (tile?.offsetZ ?? 0) : undefined;
+    const p = this.project(engine, target.x, target.y, elev, offZ);
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    const pulse = 0.5 + Math.sin(time * 6.8) * 0.5;
+
+    ctx.save();
+    // Warm golden radial aura over locked target tile
+    const aura = ctx.createRadialGradient(p.sx, p.sy, 2, p.sx, p.sy, p.tw * 0.65);
+    aura.addColorStop(0, `rgba(253, 224, 71, ${0.30 + pulse * 0.18})`);
+    aura.addColorStop(0.65, `rgba(251, 191, 36, ${0.14 + pulse * 0.08})`);
+    aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.ellipse(p.sx, p.sy, p.tw * 0.62, p.th * 0.56, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer & inner pulsing golden isometric target rings
+    ctx.strokeStyle = `rgba(254, 240, 138, ${0.72 + pulse * 0.28})`;
+    ctx.lineWidth = 2.6 * z;
+    ctx.beginPath();
+    ctx.ellipse(p.sx, p.sy, p.tw * (0.48 + pulse * 0.05), p.th * (0.44 + pulse * 0.05), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fffbeb';
+    ctx.lineWidth = 1.6 * z;
+    ctx.setLineDash([5 * z, 4 * z]);
+    ctx.lineDashOffset = -time * 24 * z;
+    ctx.beginPath();
+    ctx.ellipse(p.sx, p.sy, p.tw * 0.36, p.th * 0.32, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4 pulsing cardinal crosshair ticks pointing inward
+    const tickIn = (3.5 + pulse * 2.5) * z;
+    const rx = p.tw * 0.50;
+    const ry = p.th * 0.46;
+    const ticks: Array<[number, number, number, number]> = [
+      [p.sx, p.sy - ry - 5 * z, p.sx, p.sy - ry + tickIn],
+      [p.sx, p.sy + ry + 5 * z, p.sx, p.sy + ry - tickIn],
+      [p.sx - rx - 6 * z, p.sy, p.sx - rx + tickIn, p.sy],
+      [p.sx + rx + 6 * z, p.sy, p.sx + rx - tickIn, p.sy],
+    ];
+    ctx.lineCap = 'round';
+    for (const [x1, y1, x2, y2] of ticks) {
+      ctx.strokeStyle = 'rgba(20, 16, 12, 0.75)';
+      ctx.lineWidth = 4.2 * z;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.2 * z;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+
+    // Floating locked-target diamond beacon above tile
+    const by = p.sy - p.tw * 0.92 + Math.sin(time * 5.6) * 3 * z;
+    const dr = 5.6 * z;
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#1f1610';
+    ctx.lineWidth = 1.4 * z;
+    ctx.beginPath();
+    ctx.moveTo(p.sx, by - dr * 1.25);
+    ctx.lineTo(p.sx + dr, by);
+    ctx.lineTo(p.sx, by + dr * 1.25);
+    ctx.lineTo(p.sx - dr, by);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawUnit(engine: TacticalEngine, u: Unit, time: number, dt: number, showOverlays = true, deploySelected = false): void {
     const ctx = this.ctx;
     const v = this.ensureVisual(engine, u);
     const unitTile = getUnitTile(engine.state, u);
@@ -1747,6 +1921,25 @@ export class HD2DRenderer {
       ctx.drawImage(flCanvas, -size / 2, -size * 0.88, size, size);
     }
     ctx.restore();
+
+    if (deploySelected && !isFallingOut && u.alive) {
+      const chevBob = Math.sin(time * 5.8) * 3.5 * this.cam.zoom;
+      const cy = drawY - 10 * this.cam.zoom + chevBob;
+      const cw = 7.5 * this.cam.zoom;
+      const ch = 8.5 * this.cam.zoom;
+      ctx.save();
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#1e1b24';
+      ctx.lineWidth = 1.6 * this.cam.zoom;
+      ctx.beginPath();
+      ctx.moveTo(sx, cy + ch);
+      ctx.lineTo(sx - cw, cy);
+      ctx.lineTo(sx + cw, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (isFallingOut || !u.alive || !showOverlays) {
       ctx.restore();
@@ -1970,7 +2163,10 @@ export class HD2DRenderer {
 
     const targetRef = pv.affectedTiles[0];
     const targetUnit = targetRef ? getUnitAt(engine.state, targetRef.x, targetRef.y, targetRef.layerId) : null;
-    if (targetUnit && targetUnit.team !== act.team && (pv.facingTag !== 'frontal' || pv.elevModPct > 0 || pv.lightBonus)) {
+    const hasPosTag = Boolean(
+      targetUnit && targetUnit.team !== act.team && (pv.facingTag !== 'frontal' || pv.elevModPct > 0 || pv.lightBonus)
+    );
+    if (hasPosTag && targetUnit) {
       const tp = this.projectRef(engine, { x: targetUnit.x, y: targetUnit.y, layerId: targetUnit.layerId });
       const parts: string[] = [];
       if (pv.facingTag === 'backstab') parts.push('COSTAS +30%');
@@ -1993,6 +2189,69 @@ export class HD2DRenderer {
       ctx.fillStyle = '#fef08a';
       ctx.fillText(label, tp.sx, tp.sy - tp.tw * 1.18 + 12.5);
       ctx.restore();
+    }
+
+    // Per-target damage / heal / shield preview pills on affected units
+    if (pv.valid) {
+      const seenUnits = new Set<string>();
+      for (const c of pv.affectedTiles) {
+        const u = getUnitAt(engine.state, c.x, c.y, c.layerId);
+        if (!u || seenUnits.has(u.id)) continue;
+        seenUnits.add(u.id);
+        const up = this.projectRef(engine, { x: u.x, y: u.y, layerId: u.layerId });
+        const hasChainOnUnit = Boolean(pv.chainHitTargets?.some((ht) => ht.unitId === u.id));
+        const hasPosOnUnit = Boolean(hasPosTag && targetUnit && targetUnit.id === u.id);
+
+        if (u.team !== act.team && (sk.kind === 'damage' || sk.kind === 'dash') && sk.dmg) {
+          const dmgVal =
+            targetUnit && u.id === targetUnit.id && pv.dmg !== undefined
+              ? pv.dmg
+              : calcSkillDamage(engine.state, act, u, sk).dmg;
+          const lbl = `⚔ -${dmgVal}`;
+          const liftFactor = hasPosOnUnit && hasChainOnUnit ? 1.66 : hasPosOnUnit || hasChainOnUnit ? 1.44 : 1.14;
+          ctx.save();
+          ctx.font = `800 ${Math.round(10.5 * this.cam.zoom)}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          const tw = ctx.measureText(lbl).width + 12;
+          const py = up.sy - up.tw * liftFactor;
+          ctx.fillStyle = 'rgba(26, 14, 18, 0.9)';
+          ctx.strokeStyle = 'rgba(252, 165, 165, 0.92)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.roundRect(up.sx - tw / 2, py, tw, 17, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fecaca';
+          ctx.fillText(lbl, up.sx, py + 12);
+          ctx.restore();
+        } else if (
+          u.team === act.team &&
+          (pv.heal || pv.shield) &&
+          (sk.kind === 'heal' || sk.kind === 'buff' || sk.kind === 'transform' || (sk.isUltimate && pv.shield))
+        ) {
+          const parts: string[] = [];
+          if (pv.heal) parts.push(`+${pv.heal} ❤`);
+          if (pv.shield) parts.push(`+${pv.shield} 🛡`);
+          if (parts.length > 0) {
+            const lbl = parts.join(' ');
+            const py = up.sy - up.tw * 1.16;
+            ctx.save();
+            ctx.font = `800 ${Math.round(10.5 * this.cam.zoom)}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            const tw = ctx.measureText(lbl).width + 12;
+            ctx.fillStyle = 'rgba(12, 26, 32, 0.9)';
+            ctx.strokeStyle = pv.heal ? 'rgba(110, 231, 183, 0.92)' : 'rgba(125, 211, 252, 0.92)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(up.sx - tw / 2, py, tw, 17, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = pv.heal ? '#a7f3d0' : '#bae6fd';
+            ctx.fillText(lbl, up.sx, py + 12);
+            ctx.restore();
+          }
+        }
+      }
     }
     void kbVec;
   }
@@ -2103,9 +2362,27 @@ export class HD2DRenderer {
     const act = engine.getActive();
     const moveSet = new Set<string>();
     const atkSet = new Set<string>();
+    const deploySet = new Set<string>();
     const activeSkill = input.selectedSkillId ? engine.getActiveSkill(input.selectedSkillId) : null;
 
-    if (input.started && !engine.state.ended && act && act.team === 'hero' && !input.busy && !input.autoMode) {
+    if (input.deployMode && input.deployTiles) {
+      for (const dtTile of input.deployTiles) {
+        const resolved = getTileAt(engine.state, dtTile.x, dtTile.y, dtTile.layerId);
+        const lid = (resolved?.layerId ?? dtTile.layerId) || undefined;
+        deploySet.add(tileKey(dtTile.x, dtTile.y, lid));
+      }
+    }
+
+    const canControlBattle =
+      !input.deployMode &&
+      input.started &&
+      !engine.state.ended &&
+      act &&
+      act.team === 'hero' &&
+      !input.busy &&
+      !input.autoMode;
+
+    if (canControlBattle) {
       if (input.mode === 'move' && act.pm > 0) {
         engine.getReachableForActive().forEach((t) => moveSet.add(tileKey(t.x, t.y, t.layerId)));
       } else if (input.mode === 'skill' && activeSkill) {
@@ -2115,6 +2392,7 @@ export class HD2DRenderer {
 
     const size = engine.state.gridSize;
     const pulse = Math.sin(time * 4.2);
+    const deployPulse = 0.5 + Math.sin(time * 4.6) * 0.5;
 
     // Persistent scorch decals & spinning runes drawn beneath units (above painted floor)
     if (paintedCfg) {
@@ -2196,12 +2474,27 @@ export class HD2DRenderer {
                 }
               }
             }
-            if (
-              input.hoverTile &&
-              input.hoverTile.x === wx &&
-              input.hoverTile.y === wy &&
-              (!input.hoverTile.layerId || input.hoverTile.layerId === lid)
-            ) {
+            const isHoverTile = this.matchesTileRef(input.hoverTile, wx, wy, lid);
+            const isDeployTile = input.deployMode && deploySet.has(tk);
+            if (isDeployTile) {
+              const occ = getUnitAt(engine.state, wx, wy, lid);
+              const isSelHero = Boolean(occ && occ.team === 'hero' && input.selectedDeployHeroId === occ.id);
+              this.drawPaintedTileQuad(
+                engine,
+                wx,
+                wy,
+                elev,
+                isHoverTile ? 'rgba(254, 243, 199, 0.50)' : 'rgba(56, 189, 248, 0.34)',
+                isHoverTile ? '#ffffff' : `rgba(254, 240, 138, ${0.80 + deployPulse * 0.20})`,
+                (isHoverTile ? 2.8 : 2.2) * this.cam.zoom,
+                0.9 + pulse * 0.02,
+                false,
+                offsetZ
+              );
+              const dp = this.project(engine, wx, wy, elev, offsetZ);
+              this.drawDeployTileOverlay(dp.sx, dp.sy, dp.tw, dp.th, occ, isSelHero, isHoverTile, time);
+            }
+            if (isHoverTile && !isDeployTile) {
               this.drawPaintedTileQuad(
                 engine,
                 wx,
@@ -2241,7 +2534,8 @@ export class HD2DRenderer {
         }
         sliceUnits.sort((a, b) => a.sy - b.sy);
         for (const entry of sliceUnits) {
-          this.drawUnit(engine, entry.u, time, dt, input.started);
+          const isDepSel = Boolean(input.deployMode && input.selectedDeployHeroId === entry.u.id);
+          this.drawUnit(engine, entry.u, time, dt, input.started, isDepSel);
         }
       }
     } else {
@@ -2269,7 +2563,7 @@ export class HD2DRenderer {
             this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(56, 152, 248, 0.34)', 'rgba(186, 230, 253, 0.96)', pulse);
           }
           if (atkSet.has(k) && activeSkill) {
-            const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff';
+            const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff' || activeSkill.kind === 'transform';
             const isLeap = activeSkill.kind === 'leap';
             this.drawTileHighlight(
               p.sx,
@@ -2281,7 +2575,23 @@ export class HD2DRenderer {
               pulse
             );
           }
-          if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy) {
+          const isHoverTile = Boolean(input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy);
+          const isDeployTile = Boolean(input.deployMode && deploySet.has(k));
+          if (isDeployTile) {
+            const occ = getUnitAt(engine.state, wx, wy);
+            const isSelHero = Boolean(occ && occ.team === 'hero' && input.selectedDeployHeroId === occ.id);
+            this.drawTileHighlight(
+              p.sx,
+              p.sy,
+              p.tw,
+              p.th,
+              isHoverTile ? 'rgba(254, 243, 199, 0.50)' : 'rgba(56, 189, 248, 0.34)',
+              isHoverTile ? '#ffffff' : `rgba(254, 240, 138, ${0.80 + deployPulse * 0.20})`,
+              pulse
+            );
+            this.drawDeployTileOverlay(p.sx, p.sy, p.tw, p.th, occ, isSelHero, isHoverTile, time);
+          }
+          if (isHoverTile && !isDeployTile) {
             this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(255, 250, 214, 0.38)', '#ffffff', 0.4);
           }
         }
@@ -2314,27 +2624,19 @@ export class HD2DRenderer {
         for (const u of engine.state.units) {
           if (!u.alive && !u.falling) continue;
           const v = this.ensureVisual(engine, u);
+          const isDepSel = Boolean(input.deployMode && input.selectedDeployHeroId === u.id);
           if (v.fallT > 0) {
-            if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt, input.started);
+            if (sum === (size - 1) * 2) this.drawUnit(engine, u, time, dt, input.started, isDepSel);
             continue;
           }
           const r = rotateGrid(Math.round(v.x), Math.round(v.y), size, this.cam.rotation);
-          if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt, input.started);
+          if (r.x + r.y === sum) this.drawUnit(engine, u, time, dt, input.started, isDepSel);
         }
       }
     }
 
     // 3. Movement path breadcrumbs on hover
-    if (
-      input.started &&
-      !engine.state.ended &&
-      act &&
-      act.team === 'hero' &&
-      !input.busy &&
-      !input.autoMode &&
-      input.mode === 'move' &&
-      input.hoverTile
-    ) {
+    if (canControlBattle && input.mode === 'move' && input.hoverTile) {
       const node = engine.getReachableForActive().find(
         (n) =>
           n.x === input.hoverTile!.x &&
@@ -2350,23 +2652,18 @@ export class HD2DRenderer {
       }
     }
 
-    // 3b. Skill preview
-    if (
-      input.started &&
-      !engine.state.ended &&
-      act &&
-      act.team === 'hero' &&
-      !input.busy &&
-      !input.autoMode &&
-      input.mode === 'skill' &&
-      activeSkill &&
-      input.hoverTile
-    ) {
-      const pv = engine.preview(activeSkill.id, input.hoverTile);
+    // 3b. Skill preview (supports locked pendingTargetTile for Ultimate confirmation!)
+    const previewCoord =
+      input.mode === 'skill' && activeSkill ? (input.pendingTargetTile ?? input.hoverTile) : null;
+    if (canControlBattle && input.mode === 'skill' && activeSkill && previewCoord) {
+      const pv = engine.preview(activeSkill.id, previewCoord);
       if (pv) this.drawKnockbackAndPreview(engine, act, activeSkill, pv, time);
+      if (input.pendingTargetTile) {
+        this.drawPendingTargetReticle(engine, input.pendingTargetTile, time);
+      }
     }
 
-    if (input.started && input.hoverTile && engine.getElev(input.hoverTile.x, input.hoverTile.y, input.hoverTile.layerId) >= 0 && !input.busy) {
+    if ((input.started || input.deployMode) && input.hoverTile && engine.getElev(input.hoverTile.x, input.hoverTile.y, input.hoverTile.layerId) >= 0 && !input.busy) {
       const p = this.projectRef(engine, input.hoverTile);
       const cy = p.sy - 12 * this.cam.zoom + Math.sin(time * 6) * 2.5;
       ctx.fillStyle = '#fffdf2';

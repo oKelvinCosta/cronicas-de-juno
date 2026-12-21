@@ -1,0 +1,668 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TacticalEngine } from '../src/core/engine.ts';
+import {
+  DEMO_EVOLUTION_LEVEL,
+  MAX_EQUIPPED_SKILLS,
+  allocateRoStat,
+  applyRoStatsAllocation,
+  awardHeroXp,
+  canClassDualWield,
+  cloneSave,
+  createDefaultSave,
+  equipCard,
+  equipHeroSkill,
+  equipItem,
+  evolveHeroClass,
+  getHeroSkillPool,
+  isStageUnlocked,
+  loadSave,
+  persistSave,
+  resetHeroRoStats,
+  SAVE_KEY,
+  setEquippedSkills,
+  unequipCard,
+  unequipHeroSkill,
+  unequipSlot,
+  upgradeHeroSkill,
+} from '../src/core/progression.ts';
+import {
+  BASE_HERO_RO_STATS,
+  computeHeroDerivedStats,
+  previewRoStatsDelta,
+} from '../src/core/stats.ts';
+import {
+  applyBattleLootToSave,
+  createEmptyLoot,
+  createEquipmentInstance,
+  rollEnemyDrop,
+  rollStageClearBonus,
+} from '../src/core/drops.ts';
+import { HERO_CLASSES } from '../src/data/classes.ts';
+import { EQUIPMENT, resolveEquipmentStats } from '../src/data/equipment.ts';
+import { CARDS, CARD_IDS } from '../src/data/cards.ts';
+import { SKILLS, resolveSkill } from '../src/data/skills.ts';
+import { STAGES } from '../src/data/stages.ts';
+import { createBlankStage } from '../src/core/customStages.ts';
+import { createInitialState, executeSkill, startActiveTurn } from '../src/core/combat.ts';
+import {
+  calcSkillDamage,
+  getEffectiveKnockback,
+  getPassiveSpec,
+  getProp,
+  getTerrain,
+  predictKnockback,
+} from '../src/core/rules.ts';
+
+function makeCleanArena(size = 10) {
+  const st = createBlankStage(size);
+  st.layers = undefined;
+  st.props = {};
+  st.blockedTiles = [];
+  st.stairs = [];
+  st.bridges = [];
+  st.waterTiles = [];
+  st.spawns = STAGES[0].spawns.map((s) => ({ ...s, layerId: undefined }));
+  st.elevMap = Array.from({ length: size }, (_, y) =>
+    Array.from({ length: size }, (_, x) =>
+      x === 0 || y === 0 || x === size - 1 || y === size - 1 ? -1 : 0
+    )
+  );
+  return st;
+}
+
+test('RO attributes start class-coherent, gain +3 statPoints per level, preview deltas and confirm/reset cleanly', () => {
+  const save = createDefaultSave();
+  const h1 = save.heroes.h1;
+  const h2 = save.heroes.h2;
+  const h3 = save.heroes.h3;
+
+  // Class-coherent starting RO stats + 5 free points
+  assert.equal(h1.statPoints, 5);
+  assert.equal(h2.statPoints, 5);
+  assert.equal(h3.statPoints, 5);
+  assert.ok(h1.roStats.str > h2.roStats.str && h1.roStats.vit > h2.roStats.vit);
+  assert.ok(h2.roStats.dex > h1.roStats.dex && h2.roStats.agi > h1.roStats.agi);
+  assert.ok(h3.roStats.int > h1.roStats.int && h3.roStats.vit > h2.roStats.vit);
+
+  // Level up grants +3 statPoints and +1 skillPoints per level
+  const lvlRes = awardHeroXp(h1, 250); // Lv1->2 (100), Lv2->3 (140) => +2 levels
+  assert.equal(lvlRes.levelsGained, 2);
+  assert.equal(h1.level, 3);
+  assert.equal(h1.statPoints, 5 + 2 * 3);
+  assert.equal(h1.skillPoints, 2 + 2);
+
+  // Preview RO delta before confirming
+  const draft = { ...h1.roStats, str: h1.roStats.str + 4, vit: h1.roStats.vit + 2 };
+  const preview = previewRoStatsDelta('h1', h1, draft, undefined, save.ownedEquipment);
+  assert.equal(preview.valid, true);
+  assert.equal(preview.pointsCost, 6);
+  assert.equal(preview.remainingPoints, 5);
+  assert.equal(preview.deltas.atk, 8);
+  assert.equal(preview.deltas.maxHp, 4 + 2 * 3);
+  assert.equal(preview.deltas.def, 2);
+  assert.equal(preview.deltas.collisionBonusPct, 4);
+
+  // Overspending is rejected cleanly
+  const tooMuch = { ...h1.roStats, str: h1.roStats.str + 99 };
+  assert.equal(previewRoStatsDelta('h1', h1, tooMuch).valid, false);
+  assert.equal(applyRoStatsAllocation(save, 'h1', tooMuch).ok, false);
+
+  // Confirm allocation & reset refunds all spent points
+  assert.equal(applyRoStatsAllocation(save, 'h1', draft).ok, true);
+  assert.equal(h1.statPoints, 5);
+  assert.equal(h1.roStats.str, BASE_HERO_RO_STATS.h1.str + 4);
+
+  assert.equal(allocateRoStat(save, 'h1', 'luk', 2), true);
+  assert.equal(h1.statPoints, 3);
+
+  assert.equal(resetHeroRoStats(save, 'h1'), true);
+  assert.deepEqual(h1.roStats, BASE_HERO_RO_STATS.h1);
+  assert.equal(h1.statPoints, 11);
+
+  // Also works cleanly with 3-arg signature computeHeroDerivedStats(heroId, prog, spawnBase)
+  const d3 = computeHeroDerivedStats('h1', h1, STAGES[0].spawns[0]);
+  assert.ok(d3.maxHp > 0 && d3.atk > 0 && d3.def > 0);
+});
+
+test('equipment hand rules: dual wield restriction, 2H auto-clear, off-hand 50% offense / 100% specials, rarity scaling & chest extras', () => {
+  // Dual wield class rule
+  for (const cid of ['swordsman', 'knight', 'hunter', 'monk'] as const) {
+    assert.equal(canClassDualWield(cid), true, `${cid} should allow dual wield`);
+  }
+  for (const cid of ['templar', 'archer_novice', 'druid', 'acolyte', 'priestess'] as const) {
+    assert.equal(canClassDualWield(cid), false, `${cid} must NOT allow dual wield`);
+  }
+
+  const save = createDefaultSave();
+  assert.equal(save.gold, 150);
+  // 7 equipped starter items + 3 chest extras = 10 total owned equipment items
+  assert.equal(save.ownedEquipment.length, 10);
+  const chestSabre = save.ownedEquipment.find((e) => e.defId === 'sabre_vento' && e.rarity === 'uncommon')!;
+  const chestShield = save.ownedEquipment.find((e) => e.defId === 'escudo_calcario')!;
+  assert.ok(chestSabre && chestShield);
+
+  // Swordsman (Dual Wield allowed) equips Uncommon Sabre in offHand
+  const baseDerived = computeHeroDerivedStats('h1', save.heroes.h1, STAGES[0].spawns[0], save.ownedEquipment);
+  const dwRes = equipItem(save, 'h1', chestSabre.instanceId, 'offHand');
+  assert.equal(dwRes.ok, true);
+  assert.equal(save.heroes.h1.equipped.offHand, chestSabre.instanceId);
+
+  const dwDerived = computeHeroDerivedStats('h1', save.heroes.h1, STAGES[0].spawns[0], save.ownedEquipment);
+  const sabreStats = resolveEquipmentStats('sabre_vento', 'uncommon'); // atk: 10 (50% = +5), spd: +1, evasionPct: +7, turn1BonusPm: +1
+  const broquelStats = resolveEquipmentStats('broquel_recruta', 'common'); // def: 4, startShield: 12
+  assert.equal(dwDerived.atk - baseDerived.atk, Math.round((sabreStats.atk ?? 0) * 0.5));
+  assert.equal(dwDerived.spd - baseDerived.spd, sabreStats.spd ?? 0);
+  assert.equal(dwDerived.evasionPct - baseDerived.evasionPct, sabreStats.evasionPct ?? 0);
+  assert.equal(dwDerived.turn1BonusPm - baseDerived.turn1BonusPm, sabreStats.turn1BonusPm ?? 0);
+  assert.equal(dwDerived.def - baseDerived.def, -(broquelStats.def ?? 0));
+
+  // Equipping 2H lance on h1 automatically clears offHand to null
+  const lance2h = createEquipmentInstance('lanca_aurora', 'rare', save.ownedEquipment);
+  save.ownedEquipment.push(lance2h);
+  assert.equal(equipItem(save, 'h1', lance2h.instanceId).ok, true);
+  assert.equal(save.heroes.h1.equipped.mainHand, lance2h.instanceId);
+  assert.equal(save.heroes.h1.equipped.offHand, null);
+
+  // Equipping shield in offHand while holding 2H lance automatically unequips the 2H weapon
+  assert.equal(equipItem(save, 'h1', chestShield.instanceId, 'offHand').ok, true);
+  assert.equal(save.heroes.h1.equipped.mainHand, null);
+  assert.equal(save.heroes.h1.equipped.offHand, chestShield.instanceId);
+
+  // Any slot can be unequipped to null
+  assert.equal(unequipSlot(save, 'h1', 'offHand'), true);
+  assert.equal(save.heroes.h1.equipped.offHand, null);
+  assert.equal(unequipSlot(save, 'h1', 'armor'), true);
+  assert.equal(save.heroes.h1.equipped.armor, null);
+
+  // Class-incompatible off-hand equip must fail cleanly without unequipping 2H mainHand
+  const sabreForArcher = createEquipmentInstance('sabre_vento', 'common', save.ownedEquipment);
+  save.ownedEquipment.push(sabreForArcher);
+  const archerMainBefore = save.heroes.h2.equipped.mainHand;
+  const badArcherOff = equipItem(save, 'h2', sabreForArcher.instanceId, 'offHand');
+  assert.equal(badArcherOff.ok, false);
+  assert.equal(save.heroes.h2.equipped.mainHand, archerMainBefore);
+
+  // Evolving swordsman with dual-wield into templar automatically clears offHand weapon1h!
+  const espada = save.ownedEquipment.find((e) => e.defId === 'espada_curta')!;
+  assert.equal(equipItem(save, 'h1', espada.instanceId, 'mainHand').ok, true);
+  assert.equal(equipItem(save, 'h1', chestSabre.instanceId, 'offHand').ok, true);
+  save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
+  assert.equal(evolveHeroClass(save, 'h1', 'templar'), true);
+  assert.equal(save.heroes.h1.equipped.offHand, null, 'Templar cannot keep dual-wield offHand weapon');
+  assert.equal(save.heroes.h1.equipped.mainHand, espada.instanceId);
+
+  // Rarity multiplier strictly scales equipment stats
+  assert.ok(EQUIPMENT.lanca_aurora);
+  const commonStats = resolveEquipmentStats('lanca_aurora', 'common');
+  const epicStats = resolveEquipmentStats('lanca_aurora', 'epic');
+  assert.ok((epicStats.atk ?? 0) > (commonStats.atk ?? 0));
+  assert.ok((epicStats.vsFlyingBonusPct ?? 0) > (commonStats.vsFlyingBonusPct ?? 0));
+
+  // Hunter and Monk allow dual wield, whereas Druid / Priestess / Acolyte do not
+  save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
+  evolveHeroClass(save, 'h2', 'hunter');
+  const extraDagger = createEquipmentInstance('adaga_falcao', 'common', save.ownedEquipment);
+  const extraSabre = createEquipmentInstance('sabre_vento', 'common', save.ownedEquipment);
+  save.ownedEquipment.push(extraDagger, extraSabre);
+  assert.equal(equipItem(save, 'h2', extraSabre.instanceId, 'mainHand').ok, true);
+  assert.equal(equipItem(save, 'h2', extraDagger.instanceId, 'offHand').ok, true);
+  assert.equal(evolveHeroClass(save, 'h2', 'druid'), true);
+  assert.equal(save.heroes.h2.equipped.offHand, null, 'Switching to Druid clears incompatible offHand dual wield');
+  assert.equal(save.heroes.h2.equipped.mainHand, null, 'Switching to Druid clears incompatible sabre_vento');
+});
+
+test('5 cards catalog, starter card inventory & repeatable 3-slot stacking', () => {
+  assert.equal(Object.keys(CARDS).length, 5);
+  for (const cid of CARD_IDS) {
+    assert.ok(CARDS[cid], `Card ${cid} must exist`);
+  }
+
+  const save = createDefaultSave();
+  assert.ok((save.ownedCards.card_stone_sentinel ?? 0) >= 1);
+
+  // Equip starter card_stone_sentinel on slot 0 -> succeeds; trying slot 1 with only 1 copy -> fails
+  assert.equal(equipCard(save, 'h1', 0, 'card_stone_sentinel').ok, true);
+  assert.equal(equipCard(save, 'h1', 1, 'card_stone_sentinel').ok, false);
+
+  // With 3 copies owned, hero can equip 3x the same card and stack all 3 effects!
+  save.ownedCards.card_harpy_claw = 3;
+  const before = computeHeroDerivedStats('h1', save.heroes.h1, STAGES[0].spawns[0], save.ownedEquipment);
+  assert.equal(equipCard(save, 'h1', 0, 'card_harpy_claw').ok, true);
+  assert.equal(equipCard(save, 'h1', 1, 'card_harpy_claw').ok, true);
+  assert.equal(equipCard(save, 'h1', 2, 'card_harpy_claw').ok, true);
+  const after = computeHeroDerivedStats('h1', save.heroes.h1, STAGES[0].spawns[0], save.ownedEquipment);
+
+  assert.equal(after.atk - before.atk, 3 * (CARDS.card_harpy_claw.effects.atk ?? 0));
+  assert.equal(after.critPct - before.critPct, 3 * (CARDS.card_harpy_claw.effects.critPct ?? 0));
+  assert.equal(
+    after.backstabBonusPct - before.backstabBonusPct,
+    3 * (CARDS.card_harpy_claw.effects.backstabBonusPct ?? 0)
+  );
+
+  // Unequip slot frees copy for another hero
+  assert.equal(unequipCard(save, 'h1', 2), true);
+  assert.equal(equipCard(save, 'h2', 0, 'card_harpy_claw').ok, true);
+
+  // Transfer single owned card from another hero when allowTransfer = true
+  save.ownedCards.card_harpy_queen = 1;
+  assert.equal(equipCard(save, 'h1', 0, 'card_harpy_queen').ok, true);
+  assert.equal(equipCard(save, 'h3', 0, 'card_harpy_queen').ok, false);
+  assert.equal(equipCard(save, 'h3', 0, 'card_harpy_queen', { allowTransfer: true }).ok, true);
+  assert.equal(save.heroes.h1.equippedCards[0], null);
+  assert.equal(save.heroes.h3.equippedCards[0], 'card_harpy_queen');
+});
+
+test('Tier 1 has lean 3+1 pool without ultimates; Tier 2 unlocks exclusive ultimates & 5 free mixed skill slots', () => {
+  // Tier 1 has no ultimateId and 3 actives + 1 passive
+  for (const t1 of ['swordsman', 'archer_novice', 'acolyte'] as const) {
+    assert.equal(HERO_CLASSES[t1].ultimateId, undefined, `${t1} must not have ultimateId`);
+    assert.equal(HERO_CLASSES[t1].skills.length, 3, `${t1} must have 3 active skills`);
+    assert.ok(HERO_CLASSES[t1].passiveId);
+  }
+
+  // Tier 2 exclusive ultimates
+  assert.equal(HERO_CLASSES.knight.ultimateId, 'egide_aurora');
+  assert.equal(HERO_CLASSES.templar.ultimateId, 'juizo_egide');
+  assert.equal(HERO_CLASSES.hunter.ultimateId, 'tempestade_plumas');
+  assert.equal(HERO_CLASSES.druid.ultimateId, 'furia_fauna');
+  assert.equal(HERO_CLASSES.priestess.ultimateId, 'halito_sol');
+  assert.equal(HERO_CLASSES.monk.ultimateId, 'cem_sois');
+
+  const save = createDefaultSave();
+  const st = makeCleanArena(10);
+  const engTier1 = new TacticalEngine(st, SKILLS, save);
+  engTier1.setFury(100);
+  assert.equal(engTier1.state.units.find((u) => u.id === 'h1')!.ultimateId, undefined);
+  assert.equal(engTier1.canCastUltimate(), false, 'Tier 1 cannot cast Ultimate even at 100% Fury');
+
+  // Unlock remaining Tier 1 skills on h1 (bastiao + baluarte_juno)
+  assert.equal(upgradeHeroSkill(save, 'h1', 'bastiao'), true);
+  assert.equal(upgradeHeroSkill(save, 'h1', 'baluarte_juno'), true);
+  assert.equal(save.heroes.h1.equippedSkills.length, 4);
+
+  // Evolve to Knight at Lv 6 -> keeps all Tier 1 skills + unlocks Knight skills & voto_cavaleiro!
+  save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
+  assert.equal(evolveHeroClass(save, 'h1', 'knight'), true);
+  const pool = getHeroSkillPool(save, 'h1');
+  assert.ok(pool.includes('estocada'));
+  assert.ok(pool.includes('impacto'));
+  assert.ok(pool.includes('bastiao'));
+  assert.ok(pool.includes('baluarte_juno'));
+  assert.ok(pool.includes('lanca_celeste'));
+  assert.ok(pool.includes('voto_cavaleiro'));
+
+  // Equip 5 slots mixing Tier 1 + Tier 2 actives AND BOTH passives (baluarte_juno + voto_cavaleiro)
+  const loadout5 = ['estocada', 'impacto', 'lanca_celeste', 'baluarte_juno', 'voto_cavaleiro'];
+  assert.equal(setEquippedSkills(save, 'h1', loadout5).ok, true);
+  assert.equal(save.heroes.h1.equippedSkills.length, MAX_EQUIPPED_SKILLS);
+
+  // Cannot equip a 6th skill
+  assert.equal(equipHeroSkill(save, 'h1', 'bastiao').ok, false);
+
+  const state = createInitialState(st, save);
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  assert.deepEqual(knight.skills, ['estocada', 'impacto', 'lanca_celeste']);
+  assert.deepEqual(knight.equippedPassives, ['baluarte_juno', 'voto_cavaleiro']);
+  assert.equal(knight.ultimateId, 'egide_aurora');
+  assert.ok(getPassiveSpec(knight, 'baluarte_juno'));
+  assert.ok(getPassiveSpec(knight, 'voto_cavaleiro'));
+  assert.equal(getPassiveSpec(knight, 'egide_divina'), null);
+
+  // Both equipped passives fire on turn start (8 + 10 = 18 shield from passives + 12 from broquel = 30!)
+  state.activeIdx = state.turnOrder.indexOf('h1');
+  const turnEvs = startActiveTurn(state, save);
+  assert.ok(turnEvs.some((e) => e.type === 'passive-trigger' && e.name === 'Baluarte de Juno'));
+  assert.ok(turnEvs.some((e) => e.type === 'passive-trigger' && e.name === 'Voto do Cavaleiro'));
+  assert.equal(knight.statuses.shield, 30);
+
+  // Unequipping a passive disables it in combat
+  assert.equal(unequipHeroSkill(save, 'h1', 'baluarte_juno'), true);
+  const state2 = createInitialState(st, save);
+  const k2 = state2.units.find((u) => u.id === 'h1')!;
+  assert.equal(getPassiveSpec(k2, 'baluarte_juno'), null);
+  assert.ok(getPassiveSpec(k2, 'voto_cavaleiro'));
+});
+
+test('equipment combat specificities apply in battle (+1 KB melee, +1 PM turn 1, regen, vsFlying, crit & evasion)', () => {
+  const save = createDefaultSave();
+  // Give h1 Maça Solar (+15% vsFlying, +1 KB melee) and Sabre dos Ventos (+1 PM turn 1, evasion)
+  const mace = createEquipmentInstance('clava_sol', 'common', save.ownedEquipment);
+  const oracleRobe = createEquipmentInstance('veste_oraculo', 'common', save.ownedEquipment);
+  save.ownedEquipment.push(mace, oracleRobe);
+  assert.equal(equipItem(save, 'h1', mace.instanceId, 'mainHand').ok, true);
+  const sabre = save.ownedEquipment.find((e) => e.defId === 'sabre_vento')!;
+  assert.equal(equipItem(save, 'h1', sabre.instanceId, 'offHand').ok, true);
+  assert.equal(equipItem(save, 'h3', oracleRobe.instanceId, 'armor').ok, true);
+
+  const st = makeCleanArena(10);
+  const state = createInitialState(st, save);
+  const h1 = state.units.find((u) => u.id === 'h1')!;
+  const h3 = state.units.find((u) => u.id === 'h3')!;
+  const e1 = state.units.find((u) => u.id === 'e1')!;
+
+  // Melee KB +1 from Maça Solar upgrades Impacto Lv1 (KB 1 -> KB 2)
+  const imp = resolveSkill(SKILLS.impacto, 1);
+  assert.equal(getEffectiveKnockback(h1, imp), 2);
+  const flecha = resolveSkill(SKILLS.flecha_alta, 1);
+  assert.equal(getEffectiveKnockback(h1, flecha), 0);
+
+  // Turn 1 bonus PM (+1) & startShield (+12 from Broquel? Wait: h1 swapped Broquel for Sabre so 0 startShield, +1 PM)
+  state.activeIdx = state.turnOrder.indexOf('h1');
+  startActiveTurn(state, save);
+  assert.equal(h1.pm, h1.maxPm + 1);
+
+  // Regeneration +8 HP/t on h3 from Veste do Oráculo Solar
+  h3.hp = h3.maxHp - 20;
+  state.activeIdx = state.turnOrder.indexOf('h3');
+  startActiveTurn(state, save);
+  assert.equal(h3.hp, h3.maxHp - 12);
+
+  // vsFlyingBonusPct from Maça Solar lights up lightBonus on physical hit vs flying enemy
+  const dmgCalc = calcSkillDamage(state, h1, e1, imp);
+  assert.equal(dmgCalc.lightBonus, true);
+
+  // Deterministic crit (rng = 0) and evasion (rng = 0)
+  h1.x = 4; h1.y = 4; h1.pa = 3;
+  e1.x = 5; e1.y = 4; e1.hp = 200;
+  const critEv = executeSkill(state, h1, resolveSkill(SKILLS.estocada, 1), { x: 5, y: 4 }, save, {
+    rng: () => 0,
+  });
+  assert.ok(critEv.some((e) => e.type === 'damage' && e.tag?.includes('CRÍTICO!')));
+
+  // Enemy attacks h1 who has evasionPct > 0 with rng = 0 -> ESQUIVA!
+  const hpBeforeEvade = h1.hp;
+  const evadeEv = executeSkill(state, e1, resolveSkill(SKILLS.garras, 1), { x: 4, y: 4 }, save, {
+    rng: () => 0,
+  });
+  assert.equal(h1.hp, hpBeforeEvade);
+  assert.ok(evadeEv.some((e) => e.type === 'damage' && e.tag === 'ESQUIVA!' && e.amount === 0));
+
+  // Collision reduction from Carta Sentinela de Calcário
+  const cardRedBefore = predictKnockback(state, { x: 3, y: 4 }, h1, 1).collisionDmg;
+  assert.equal(cardRedBefore, 14);
+});
+
+test('drops system rolls enemy loot on kill/ring-out, delivers + saves on victory, and discards on defeat', () => {
+  // Deterministic drop roll unit test
+  const save0 = createDefaultSave();
+  const queenLoot = rollEnemyDrop('harpy-queen', save0, () => 0.1);
+  assert.ok(queenLoot.gold >= 50);
+  assert.equal(queenLoot.equipment.length, 1);
+  assert.deepEqual(queenLoot.cards, ['card_harpy_queen']);
+
+  const clearS = rollStageClearBonus('cliff-of-harpies', 'S', () => 0.1);
+  assert.equal(clearS.gold, 105);
+  assert.deepEqual(clearS.cards, ['card_stone_sentinel']);
+
+  // Victory flow: kills enemy -> pendingLoot -> win -> applied to save & returned by getLastBattleLoot()
+  const saveWin = createDefaultSave();
+  const startGold = saveWin.gold;
+  const engWin = new TacticalEngine(STAGES[0], SKILLS, saveWin);
+  const h1 = engWin.state.units.find((u) => u.id === 'h1')!;
+  const e1 = engWin.state.units.find((u) => u.id === 'e1')!;
+  engWin.state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
+  h1.x = 7; h1.y = 2; h1.pa = 3;
+  e1.x = 8; e1.y = 2; e1.hp = 100; // cliff edge ring-out!
+  engWin.state.activeIdx = engWin.state.turnOrder.indexOf('h1');
+
+  const winEvs = engWin.castSkill('impacto', { x: 8, y: 2 });
+  assert.ok(winEvs.some((e) => e.type === 'end' && e.winner === 'hero'));
+  assert.equal(engWin.state.winner, 'hero');
+
+  const loot = engWin.getLastBattleLoot();
+  assert.ok(loot.gold >= 60 + 14, 'Loot includes enemy gold + stage completion bonus');
+  assert.equal(saveWin.gold, startGold + loot.gold);
+  for (const eq of loot.equipment) {
+    assert.ok(saveWin.ownedEquipment.some((o) => o.instanceId === eq.instanceId));
+  }
+
+  // Defeat flow: kill 2 enemies first (populates pendingLoot), then kill last hero -> NO loot delivered!
+  const saveLose = createDefaultSave();
+  const loseGoldStart = saveLose.gold;
+  const loseEqCountStart = saveLose.ownedEquipment.length;
+  const loseCardsBefore = { ...saveLose.ownedCards };
+
+  const engLose = new TacticalEngine(STAGES[0], SKILLS, saveLose);
+  const lh1 = engLose.state.units.find((u) => u.id === 'h1')!;
+  const le1 = engLose.state.units.find((u) => u.id === 'e1')!;
+  const le2 = engLose.state.units.find((u) => u.id === 'e2')!;
+  // Keep e3 alive so battle doesn't end on e1 death
+  engLose.state.units.filter((u) => u.team === 'hero' && u.id !== 'h1').forEach((u) => (u.alive = false));
+  lh1.x = 7; lh1.y = 2; lh1.pa = 3;
+  le1.x = 8; le1.y = 2; le1.hp = 100;
+  engLose.state.activeIdx = engLose.state.turnOrder.indexOf('h1');
+  engLose.castSkill('impacto', { x: 8, y: 2 });
+  assert.ok(engLose.state.pendingLoot.gold > 0, 'Pending loot gathered mid-battle');
+
+  // Now remaining enemy defeats last hero
+  lh1.x = 5; lh1.y = 2; lh1.hp = 5; lh1.statuses.shield = 0;
+  le2.x = 6; le2.y = 2; le2.pa = 3;
+  engLose.state.activeIdx = engLose.state.turnOrder.indexOf('e2');
+  const loseEvs = engLose.castSkill('garras', { x: 5, y: 2 });
+  assert.ok(loseEvs.some((e) => e.type === 'end' && e.winner === 'enemy'));
+
+  assert.deepEqual(engLose.getLastBattleLoot(), createEmptyLoot());
+  assert.equal(saveLose.gold, loseGoldStart, 'Defeat must NOT grant pending gold');
+  assert.equal(saveLose.ownedEquipment.length, loseEqCountStart, 'Defeat must NOT grant pending equipment');
+  assert.deepEqual(saveLose.ownedCards, loseCardsBefore, 'Defeat must NOT grant pending cards');
+
+  // Helper test: applyBattleLootToSave
+  applyBattleLootToSave(saveLose, { gold: 50, equipment: [], cards: ['card_harpy_wind'] });
+  assert.equal(saveLose.gold, loseGoldStart + 50);
+  assert.equal(saveLose.ownedCards.card_harpy_wind, (loseCardsBefore.card_harpy_wind ?? 0) + 1);
+});
+
+test('progressive stage unlocking and custom squad deployment across all 3 stages', () => {
+  const save = createDefaultSave();
+  assert.deepEqual(save.unlockedStages, ['cliff-of-harpies']);
+  assert.equal(isStageUnlocked(save, 'cliff-of-harpies'), true);
+  assert.equal(isStageUnlocked(save, 'broken-wind-bridge'), false);
+  assert.equal(isStageUnlocked(save, 'shattered-sky-altar'), false);
+
+  // All 3 stages have maxDeploy: 3 and 5-6 valid, prop-free, enemy-free deployTiles
+  for (const st of STAGES) {
+    assert.equal(st.maxDeploy, 3, `${st.id} maxDeploy must be 3`);
+    assert.ok(st.deployTiles && st.deployTiles.length >= 5 && st.deployTiles.length <= 6, `${st.id} must have 5-6 deployTiles`);
+    const dummy = createInitialState(st, save);
+    for (const dt of st.deployTiles) {
+      assert.ok(st.elevMap[dt.y][dt.x] >= 0, `${st.id} deployTile (${dt.x},${dt.y}) must be walkable`);
+      assert.equal(getProp(dummy, dt.x, dt.y, dt.layerId), null, `${st.id} deployTile must not have prop`);
+      assert.notEqual(getTerrain(dummy, dt.x, dt.y, dt.layerId), 'water');
+      assert.ok(!st.spawns.some((s) => s.team === 'enemy' && s.x === dt.x && s.y === dt.y));
+    }
+  }
+
+  // Winning Stage 1 unlocks Stage 2
+  const eng1 = new TacticalEngine(STAGES[0], SKILLS, save);
+  const h1 = eng1.state.units.find((u) => u.id === 'h1')!;
+  const e1 = eng1.state.units.find((u) => u.id === 'e1')!;
+  eng1.state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
+  h1.x = 7; h1.y = 2; h1.pa = 3;
+  e1.x = 8; e1.y = 2; e1.hp = 100;
+  eng1.state.activeIdx = eng1.state.turnOrder.indexOf('h1');
+  eng1.castSkill('impacto', { x: 8, y: 2 });
+
+  assert.equal(isStageUnlocked(save, 'broken-wind-bridge'), true);
+  assert.equal(isStageUnlocked(save, 'shattered-sky-altar'), false);
+
+  // Winning Stage 2 unlocks Stage 3
+  const eng2 = new TacticalEngine(STAGES[1], SKILLS, save);
+  const h1s2 = eng2.state.units.find((u) => u.id === 'h1')!;
+  const e1s2 = eng2.state.units.find((u) => u.id === 'e1')!;
+  eng2.state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
+  h1s2.x = 3; h1s2.y = 8; h1s2.pa = 3; // adjacent to abyss (4,8)
+  e1s2.x = 3; e1s2.y = 8; // wait: put h1s2 at (2,8) and e1s2 at (3,8) -> push into (4,8)=-1!
+  h1s2.x = 2; h1s2.y = 8;
+  e1s2.x = 3; e1s2.y = 8; e1s2.hp = 100;
+  eng2.state.activeIdx = eng2.state.turnOrder.indexOf('h1');
+  eng2.castSkill('impacto', { x: 3, y: 8 });
+  assert.equal(isStageUnlocked(save, 'shattered-sky-altar'), true);
+
+  // Custom deployment spawns chosen heroes at exact chosen positions while keeping SaveData stats/gear/cards/skills!
+  save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
+  evolveHeroClass(save, 'h3', 'monk');
+  equipCard(save, 'h3', 0, 'card_stone_sentinel');
+  allocateRoStat(save, 'h3', 'str', 3);
+
+  const customDeploy = [
+    { heroId: 'h3', x: 1, y: 3 },
+    { heroId: 'h1', x: 3, y: 5 },
+  ];
+  const engDeploy = new TacticalEngine(STAGES[0], SKILLS, save);
+  engDeploy.loadStage(STAGES[0], customDeploy);
+
+  const deployedHeroes = engDeploy.state.units.filter((u) => u.team === 'hero');
+  assert.equal(deployedHeroes.length, 2);
+  const depH3 = deployedHeroes.find((u) => u.id === 'h3')!;
+  const depH1 = deployedHeroes.find((u) => u.id === 'h1')!;
+  assert.equal(depH3.x, 1);
+  assert.equal(depH3.y, 3);
+  assert.equal(depH3.classId, 'monk');
+  assert.equal(depH3.ultimateId, 'cem_sois');
+  assert.equal(depH3.collisionDmgRedPct, CARDS.card_stone_sentinel.effects.collisionDmgRedPct);
+  assert.equal(depH1.x, 3);
+  assert.equal(depH1.y, 5);
+  assert.equal(deployedHeroes.find((u) => u.id === 'h2'), undefined);
+
+  // cloneSave produces independent deep copies of all new structures
+  const cloned = cloneSave(save);
+  cloned.heroes.h1.roStats.str += 10;
+  cloned.heroes.h1.equippedCards[0] = 'card_harpy_wind';
+  cloned.unlockedStages.push('custom-extra');
+  assert.notEqual(cloned.heroes.h1.roStats.str, save.heroes.h1.roStats.str);
+  assert.notEqual(cloned.heroes.h1.equippedCards[0], save.heroes.h1.equippedCards[0]);
+  assert.ok(!save.unlockedStages.includes('custom-extra'));
+});
+
+test('new Tier 2 skills/passives execute properly and loadSave persists + migrates legacy saves', () => {
+  const save = createDefaultSave();
+  save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
+  save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
+  save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
+  evolveHeroClass(save, 'h1', 'knight');
+  evolveHeroClass(save, 'h2', 'hunter');
+  evolveHeroClass(save, 'h3', 'priestess');
+  // Unlock the 3rd Tier 2 skill on each hero
+  save.heroes.h1.skillPoints = 3;
+  save.heroes.h2.skillPoints = 3;
+  save.heroes.h3.skillPoints = 3;
+  upgradeHeroSkill(save, 'h1', 'golpe_alado');
+  upgradeHeroSkill(save, 'h2', 'marca_cacador');
+  upgradeHeroSkill(save, 'h3', 'chama_sacra');
+  setEquippedSkills(save, 'h1', ['golpe_alado', 'voto_cavaleiro']);
+  setEquippedSkills(save, 'h2', ['marca_cacador', 'mira_vento']);
+  setEquippedSkills(save, 'h3', ['prece_aurora', 'chama_sacra', 'graca_juno']);
+
+  const st = makeCleanArena(10);
+  const state = createInitialState(st, save);
+  const k = state.units.find((u) => u.id === 'h1')!;
+  const hu = state.units.find((u) => u.id === 'h2')!;
+  const pr = state.units.find((u) => u.id === 'h3')!;
+  const e1 = state.units.find((u) => u.id === 'e1')!;
+
+  k.x = 4; k.y = 4; k.pa = 3;
+  hu.x = 1; hu.y = 4; hu.pa = 3;
+  pr.x = 5; pr.y = 4; pr.pa = 3; pr.hp = pr.maxHp - 30;
+  e1.x = 4; e1.y = 5; e1.hp = 200;
+
+  // Priestess Graça de Juno radiates heal+shield to nearby Knight and self
+  state.activeIdx = state.turnOrder.indexOf('h3');
+  const prTurn = startActiveTurn(state, save);
+  assert.ok(prTurn.some((e) => e.type === 'passive-trigger' && e.name === 'Graça de Juno'));
+  assert.equal(k.statuses.shield, 8);
+  assert.ok(pr.hp > pr.maxHp - 30);
+
+  // Priestess Chama Sacra deals light damage and applies burn
+  const chamaEv = executeSkill(state, pr, resolveSkill(SKILLS.chama_sacra, 1), { x: 4, y: 5 });
+  assert.ok(chamaEv.some((e) => e.type === 'status' && e.status === 'burn'));
+  assert.equal(e1.statuses.burn, 2);
+
+  // Hunter Flecha Marcadora Lv2 applies vulnerable and grants +1 PM
+  const pmBefore = hu.pm;
+  hu.skillLevels.marca_cacador = 2;
+  const markEv = executeSkill(state, hu, resolveSkill(SKILLS.marca_cacador, 2), { x: 4, y: 5 });
+  assert.ok(markEv.some((e) => e.type === 'status' && e.status === 'vulnerable'));
+  assert.equal(hu.pm, pmBefore + 1);
+
+  // localStorage persistence + legacy v1 migration check
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, val: string) => { store.set(key, val); },
+    removeItem: (key: string) => { store.delete(key); },
+    clear: () => { store.clear(); },
+  };
+  try {
+    persistSave(save);
+    const loaded = loadSave();
+    assert.equal(loaded.heroes.h1.classId, 'knight');
+    assert.deepEqual(loaded.heroes.h1.equippedSkills, ['golpe_alado', 'voto_cavaleiro']);
+    assert.equal(loaded.gold, save.gold);
+
+    // Legacy save lacking new fields migrates cleanly
+    const legacy = {
+      version: 1,
+      completedStages: ['cliff-of-harpies'],
+      heroes: {
+        h1: { level: 3, xp: 10, skillPoints: 2, skills: { estocada: 2, impacto: 1 } },
+      },
+    };
+    store.set(SAVE_KEY, JSON.stringify(legacy));
+    const migrated = loadSave();
+    assert.ok(migrated.unlockedStages.includes('broken-wind-bridge'));
+    assert.ok(migrated.heroes.h1.statPoints >= 5 + 6);
+    assert.ok(migrated.heroes.h1.equippedSkills.includes('estocada'));
+    assert.equal(migrated.ownedEquipment.length, 10);
+  } finally {
+    (globalThis as { localStorage?: unknown }).localStorage = prevStorage;
+  }
+});
+
+test('all Tier 2 Ultimates produce valid tile-by-tile previews before confirmation', () => {
+  const save = createDefaultSave();
+  save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
+  save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
+  save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
+  evolveHeroClass(save, 'h1', 'knight');
+  evolveHeroClass(save, 'h2', 'hunter');
+  evolveHeroClass(save, 'h3', 'priestess');
+
+  const st = makeCleanArena(10);
+  const eng = new TacticalEngine(st, SKILLS, save);
+  eng.setFury(100);
+
+  // Knight (egide_aurora - self-centered cross2)
+  const k = eng.state.units.find((u) => u.id === 'h1')!;
+  const e1 = eng.state.units.find((u) => u.id === 'e1')!;
+  k.x = 4; k.y = 4;
+  e1.x = 4; e1.y = 2; // distance 2 inside cross2!
+  eng.state.activeIdx = eng.state.turnOrder.indexOf('h1');
+  assert.equal(eng.canCastUltimate(), true);
+  const kUlt = eng.getActiveUltimate()!;
+  const kPrev = eng.preview(kUlt.id, { x: k.x, y: k.y })!;
+  assert.equal(kPrev.valid, true);
+  assert.ok(kPrev.affectedTiles.some((t) => t.x === 4 && t.y === 2));
+  assert.ok(kPrev.knockbacks.some((kb) => kb.targetId === 'e1'));
+
+  // Hunter (tempestade_plumas - targeted arcShot cross)
+  const hu = eng.state.units.find((u) => u.id === 'h2')!;
+  hu.x = 2; hu.y = 4;
+  e1.x = 8; e1.y = 4; // 1 tile from edge
+  eng.state.activeIdx = eng.state.turnOrder.indexOf('h2');
+  const hUlt = eng.getActiveUltimate()!;
+  const hTiles = eng.getSkillTilesForActive(hUlt.id);
+  assert.ok(hTiles.some((t) => t.x === 8 && t.y === 4));
+  const hPrev = eng.preview(hUlt.id, { x: 8, y: 4 })!;
+  assert.equal(hPrev.valid, true);
+  assert.ok(hPrev.affectedTiles.length >= 4);
+  assert.ok(hPrev.knockbacks.some((kb) => kb.targetId === 'e1' && kb.outcome === 'ringout'));
+
+  // Priestess (halito_sol - global heal/shield + radial push)
+  eng.state.activeIdx = eng.state.turnOrder.indexOf('h3');
+  const pUlt = eng.getActiveUltimate()!;
+  const pPrev = eng.preview(pUlt.id, { x: eng.getActive()!.x, y: eng.getActive()!.y })!;
+  assert.equal(pPrev.valid, true);
+  assert.ok(pPrev.affectedTiles.length >= 64);
+});

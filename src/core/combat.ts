@@ -1,9 +1,11 @@
 import type {
   CombatEvent,
+  DeploymentEntry,
   GameState,
   ResolvedSkill,
   SaveData,
   StageDef,
+  StageUnitSpawn,
   Team,
   TileRef,
   Unit,
@@ -11,12 +13,14 @@ import type {
 import {
   DESTRUCTIBLE_PROPS,
   calcSkillDamage,
+  calcSkillHeal,
   distM,
   getActiveUnit,
   getAffectedTiles,
   getCrossNeighbors,
+  getEffectiveKnockback,
   getElev,
-  getPassiveSpec,
+  getEquippedPassiveSpecs,
   getProp,
   getReachable,
   getSkillTiles,
@@ -29,64 +33,153 @@ import {
   predictKnockback,
   vecToDir,
 } from './rules.ts';
-import { awardHeroXp, DEFAULT_HERO_AI_ROLES, persistSave, recordStageRank } from './progression.ts';
+import {
+  DEFAULT_HERO_AI_ROLES,
+  MAX_EQUIPPED_SKILLS,
+  awardHeroXp,
+  persistSave,
+  recordStageRank,
+  unlockNextCampaignStage,
+} from './progression.ts';
 import { computeBattleRank } from './ranks.ts';
-import { HERO_BASE_CLASS, getHeroClassDef } from '../data/classes.ts';
+import { HERO_BASE_CLASS, HERO_CLASSES, getHeroClassDef } from '../data/classes.ts';
+import { SKILLS } from '../data/skills.ts';
 import { getLayerProp, resolveStageTile, syncElevMapFromLayers } from './customStages.ts';
+import { DEFAULT_HERO_SPAWN_BASE, computeHeroDerivedStats } from './stats.ts';
+import {
+  applyBattleLootToSave,
+  cloneLoot,
+  createEmptyLoot,
+  mergeLoot,
+  rollEnemyDrop,
+  rollStageClearBonus,
+} from './drops.ts';
 
-export function createInitialState(stage: StageDef, save?: SaveData): GameState {
+function buildHeroSpawnFallback(heroId: string, x: number, y: number, layerId?: string): StageUnitSpawn {
+  const baseStats = DEFAULT_HERO_SPAWN_BASE[heroId] ?? { maxHp: 110, maxPa: 3, maxPm: 4, spd: 13, jump: 1 };
+  const cls = HERO_CLASSES[HERO_BASE_CLASS[heroId] ?? 'swordsman'];
+  return {
+    id: heroId,
+    name: cls.name,
+    lvl: 1,
+    team: 'hero',
+    role: cls.role,
+    emblem: cls.emblem,
+    emblemBg: cls.emblemBg,
+    sprite: cls.sprite,
+    x,
+    y,
+    layerId,
+    facing: 'E',
+    maxHp: baseStats.maxHp,
+    maxPa: baseStats.maxPa,
+    maxPm: baseStats.maxPm,
+    spd: baseStats.spd,
+    jump: baseStats.jump,
+    flying: false,
+    skills: [...cls.skills],
+    passiveId: cls.passiveId,
+    ultimateId: cls.ultimateId,
+  };
+}
+
+export function createInitialState(
+  stage: StageDef,
+  save?: SaveData,
+  deployment?: DeploymentEntry[]
+): GameState {
   if (stage.layers && stage.layers.length > 0) {
     syncElevMapFromLayers(stage);
   }
-  const units: Unit[] = stage.spawns.map((s) => {
+
+  let spawnsToUse: StageUnitSpawn[] = stage.spawns;
+  if (Array.isArray(deployment) && deployment.length > 0) {
+    const enemySpawns = stage.spawns.filter((s) => s.team === 'enemy');
+    const heroSpawns = deployment.map((dep) => {
+      const existing = stage.spawns.find((s) => s.id === dep.heroId && s.team === 'hero');
+      if (existing) {
+        return {
+          ...existing,
+          x: dep.x,
+          y: dep.y,
+          layerId: dep.layerId,
+        };
+      }
+      return buildHeroSpawnFallback(dep.heroId, dep.x, dep.y, dep.layerId);
+    });
+    spawnsToUse = [...heroSpawns, ...enemySpawns];
+  }
+
+  const units: Unit[] = spawnsToUse.map((s) => {
     const heroProg = s.team === 'hero' ? save?.heroes[s.id] : undefined;
     const classDef = s.team === 'hero' && HERO_BASE_CLASS[s.id]
       ? getHeroClassDef(s.id, heroProg?.classId)
       : null;
     const level = heroProg?.level ?? s.lvl;
-    const hpBonus = heroProg ? Math.max(0, level - 1) * 10 : 0;
     const skillLevels: Record<string, number> = {};
+
+    let activeSkills: string[];
+    let equippedPassives: string[];
+    let passiveId: string | undefined;
+    let ultimateId: string | undefined;
 
     if (s.team === 'hero' && heroProg) {
       for (const [sid, sl] of Object.entries(heroProg.skills)) {
         skillLevels[sid] = sl;
       }
-      if (classDef) {
-        // Ensure every hero always has at least the first 2 skills of their current class unlocked
-        const unlockedInClass = classDef.skills.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
-        if (unlockedInClass.length === 0) {
-          classDef.skills.slice(0, 2).forEach((sid) => {
+
+      const rawEquipped = Array.isArray(heroProg.equippedSkills) ? heroProg.equippedSkills : [];
+      const validEquipped = rawEquipped
+        .filter((sid) => Boolean(SKILLS[sid]) && !SKILLS[sid].isUltimate && (skillLevels[sid] ?? 0) >= 1)
+        .slice(0, MAX_EQUIPPED_SKILLS);
+
+      if (validEquipped.length > 0) {
+        activeSkills = validEquipped.filter((sid) => !SKILLS[sid].isPassive);
+        equippedPassives = validEquipped.filter((sid) => SKILLS[sid].isPassive);
+      } else {
+        // Safe fallback if equippedSkills is empty
+        const pool = classDef ? classDef.skills : s.skills;
+        const unlocked = pool.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+        if (unlocked.length === 0 && pool.length > 0) {
+          pool.slice(0, 2).forEach((sid) => {
             skillLevels[sid] = 1;
           });
+          activeSkills = pool.slice(0, 2);
+        } else {
+          activeSkills = unlocked;
         }
-        if (classDef.passiveId && skillLevels[classDef.passiveId] === undefined) {
-          skillLevels[classDef.passiveId] = 0;
-        }
+        equippedPassives =
+          classDef?.passiveId && (skillLevels[classDef.passiveId] ?? 0) >= 1
+            ? [classDef.passiveId]
+            : [];
       }
+
+      passiveId = equippedPassives[0];
+      // Ultimate comes strictly from classDef.ultimateId (undefined for Tier 1!)
+      ultimateId = classDef?.ultimateId;
+      if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
     } else {
       for (const sid of s.skills) skillLevels[sid] = 1;
       if (s.passiveId) skillLevels[s.passiveId] = 1;
+      const baseSkillsPool = classDef ? classDef.skills : s.skills;
+      activeSkills = baseSkillsPool.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+      passiveId = classDef ? classDef.passiveId : s.passiveId;
+      equippedPassives = passiveId ? [passiveId] : [];
+      ultimateId = classDef ? classDef.ultimateId : s.ultimateId;
+      if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
     }
-
-    const baseSkillsPool = classDef ? classDef.skills : s.skills;
-    const activeSkills = baseSkillsPool.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
-    const passiveId = classDef ? classDef.passiveId : s.passiveId;
-
-    // Ultimate fallback by class / hero id so saved/custom stages always get their signature Fury art
-    const defaultUltMap: Record<string, string> = {
-      h1: 'egide_aurora',
-      h2: 'tempestade_plumas',
-      h3: 'halito_sol',
-    };
-    const ultimateId = classDef?.ultimateId ?? s.ultimateId ?? (s.team === 'hero' ? defaultUltMap[s.id] : undefined);
-    if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
 
     const spawnTile = resolveStageTile(stage, s.x, s.y, s.layerId);
     const resolvedLayerId = spawnTile?.layerId || undefined;
-    const maxHp = s.maxHp + hpBonus + (classDef?.bonusHp ?? 0);
-    const maxPm = s.maxPm + (classDef?.bonusPm ?? 0);
-    const spd = s.spd + (classDef?.bonusSpd ?? 0);
-    const jump = s.jump + (classDef?.bonusJump ?? 0);
+
+    const derived = s.team === 'hero' && heroProg
+      ? computeHeroDerivedStats(s.id, heroProg, s, save?.ownedEquipment)
+      : null;
+
+    const maxHp = derived ? derived.maxHp : s.maxHp + (classDef?.bonusHp ?? 0);
+    const maxPm = derived ? derived.maxPm : s.maxPm + (classDef?.bonusPm ?? 0);
+    const spd = derived ? derived.spd : s.spd + (classDef?.bonusSpd ?? 0);
+    const jump = derived ? derived.jump : s.jump + (classDef?.bonusJump ?? 0);
 
     return {
       id: s.id,
@@ -114,12 +207,32 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
       isBoss: s.isBoss,
       aiRole: s.team === 'hero' ? (heroProg?.aiRole ?? DEFAULT_HERO_AI_ROLES[s.id] ?? 'tactical') : undefined,
       skills: activeSkills,
+      equippedPassives,
       passiveId,
       ultimateId,
       classId: classDef?.id,
       druidForm: classDef?.id === 'druid' ? 'human' : undefined,
       baseSkills: classDef?.id === 'druid' ? [...activeSkills] : undefined,
       skillLevels,
+      atk: derived?.atk ?? 0,
+      matk: derived?.matk ?? 0,
+      rangedAtk: derived?.rangedAtk ?? 0,
+      def: derived?.def ?? 0,
+      mdef: derived?.mdef ?? 0,
+      critPct: derived?.critPct ?? 0,
+      evasionPct: derived?.evasionPct ?? 0,
+      collisionBonusPct: derived?.collisionBonusPct ?? 0,
+      vsFlyingBonusPct: derived?.vsFlyingBonusPct ?? 0,
+      elemDmgPct: derived?.elemDmgPct ?? 0,
+      healBonusPct: derived?.healBonusPct ?? 0,
+      furyGainPct: derived?.furyGainPct ?? 0,
+      startShield: derived?.startShield ?? 0,
+      regenPerTurn: derived?.regenPerTurn ?? 0,
+      kbBonus: derived?.kbBonus ?? 0,
+      backstabBonusPct: derived?.backstabBonusPct ?? 0,
+      highGroundBonusPct: derived?.highGroundBonusPct ?? 0,
+      collisionDmgRedPct: derived?.collisionDmgRedPct ?? 0,
+      turn1BonusPm: derived?.turn1BonusPm ?? 0,
       alive: true,
       falling: false,
       statuses: { burn: 0, vulnerable: 0, shield: 0, bonusPm: 0 },
@@ -149,15 +262,26 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
     xpEarnedThisBattle: {},
     levelsGainedThisBattle: {},
     undoStack: [],
+    pendingLoot: createEmptyLoot(),
+    lastBattleLoot: undefined,
+    lootApplied: false,
     ended: false,
     winner: null,
   };
 }
 
-function addFury(state: GameState, amount: number, events: CombatEvent[], reason?: string): void {
+function addFury(
+  state: GameState,
+  amount: number,
+  events: CombatEvent[],
+  reason?: string,
+  sourceUnit?: Unit | null
+): void {
   if (amount <= 0 || state.ended) return;
+  const pct = sourceUnit?.furyGainPct ?? 0;
+  const scaled = pct > 0 ? Math.round(amount * (1 + pct / 100)) : Math.round(amount);
   const prev = state.fury;
-  state.fury = Math.min(100, prev + Math.round(amount));
+  state.fury = Math.min(100, prev + scaled);
   const delta = state.fury - prev;
   if (delta > 0) {
     events.push({
@@ -211,6 +335,22 @@ function grantXp(
   }
 }
 
+function handleEnemyDefeat(
+  state: GameState,
+  target: Unit,
+  attacker: Unit | null | undefined,
+  events: CombatEvent[],
+  save: SaveData | undefined,
+  xpAmount: number
+): void {
+  if (target.team !== 'enemy') return;
+  const rolled = rollEnemyDrop(target.sprite, save, Math.random, state.pendingLoot.equipment);
+  mergeLoot(state.pendingLoot, rolled);
+  if (attacker && attacker.team === 'hero') {
+    grantXp(state, attacker, xpAmount, events, save);
+  }
+}
+
 function applyDamage(
   state: GameState,
   target: Unit,
@@ -243,15 +383,13 @@ function applyDamage(
   });
 
   if (dmg > 0 && target.team === 'hero') {
-    addFury(state, 7, events, 'dano');
+    addFury(state, 7, events, 'dano', target);
   }
 
   if (target.hp <= 0) {
     target.alive = false;
     events.push({ type: 'death', unitId: target.id, at: { x: target.x, y: target.y, layerId: target.layerId }, ringout: false });
-    if (attacker && attacker.team === 'hero' && target.team === 'enemy') {
-      grantXp(state, attacker, target.isBoss ? 68 : 42, events, save);
-    }
+    handleEnemyDefeat(state, target, attacker, events, save, target.isBoss ? 68 : 42);
     return true;
   }
   return false;
@@ -265,13 +403,16 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
   if (!enemiesAlive) {
     state.ended = true;
     state.winner = 'hero';
-    // Stage victory bonus XP (+90) for all heroes + unlock stage completion + best rank
+    const rankRes = computeBattleRank(state);
+    const clearBonus = rollStageClearBonus(state.stage.id, rankRes.rank);
+    mergeLoot(state.pendingLoot, clearBonus);
+    state.lastBattleLoot = cloneLoot(state.pendingLoot);
+
     if (save) {
-      if (!save.completedStages.includes(state.stage.id)) {
-        save.completedStages.push(state.stage.id);
-      }
-      const rankRes = computeBattleRank(state);
+      unlockNextCampaignStage(save, state.stage.id);
       recordStageRank(save, state.stage.id, rankRes.rank);
+      applyBattleLootToSave(save, state.pendingLoot);
+      state.lootApplied = true;
     }
     for (const h of state.units.filter((u) => u.team === 'hero')) {
       grantXp(state, h, 90, events, save);
@@ -283,6 +424,8 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
   if (!heroesAlive) {
     state.ended = true;
     state.winner = 'enemy';
+    state.lastBattleLoot = createEmptyLoot();
+    state.lootApplied = false;
     events.push({ type: 'end', winner: 'enemy' });
     return 'enemy';
   }
@@ -311,72 +454,125 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
 
   events.push({ type: 'turn-start', unitId: u.id, turnNumber: state.turnNumber });
 
-  // Knight passive: Baluarte de Juno turn-start shield
-  const knightPass = getPassiveSpec(u, 'baluarte_juno');
-  if (knightPass?.turnStartShield) {
-    u.statuses.shield += knightPass.turnStartShield;
-    events.push({ type: 'shield', unitId: u.id, amount: knightPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
-    events.push({ type: 'passive-trigger', unitId: u.id, name: 'Baluarte de Juno', label: `+${knightPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+  // Turn 1 equipment / card bonuses (startShield, turn1BonusPm)
+  if (state.turnNumber === 1) {
+    if ((u.startShield ?? 0) > 0) {
+      u.statuses.shield += u.startShield!;
+      events.push({
+        type: 'shield',
+        unitId: u.id,
+        amount: u.startShield!,
+        at: { x: u.x, y: u.y, layerId: u.layerId },
+      });
+    }
+    if ((u.turn1BonusPm ?? 0) > 0) {
+      u.pm += u.turn1BonusPm!;
+      events.push({
+        type: 'status',
+        unitId: u.id,
+        status: 'pm',
+        label: `+${u.turn1BonusPm} PM`,
+        at: { x: u.x, y: u.y, layerId: u.layerId },
+      });
+    }
   }
 
-  // Templar passive: Égide Divina turn-start shield
-  const templarPass = getPassiveSpec(u, 'egide_divina');
-  if (templarPass?.turnStartShield) {
-    u.statuses.shield += templarPass.turnStartShield;
-    events.push({ type: 'shield', unitId: u.id, amount: templarPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
-    events.push({ type: 'passive-trigger', unitId: u.id, name: 'Égide Divina', label: `+${templarPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+  // Equipment / card HP regeneration per turn
+  if ((u.regenPerTurn ?? 0) > 0 && u.hp < u.maxHp) {
+    const amt = Math.min(u.regenPerTurn!, u.maxHp - u.hp);
+    u.hp += amt;
+    events.push({
+      type: 'heal',
+      unitId: u.id,
+      amount: amt,
+      at: { x: u.x, y: u.y, layerId: u.layerId },
+    });
   }
 
-  // Monk passive: Punho Zen turn-start ki shield
-  const monkPass = getPassiveSpec(u, 'punho_zen');
-  if (monkPass?.turnStartShield) {
-    u.statuses.shield += monkPass.turnStartShield;
-    events.push({ type: 'shield', unitId: u.id, amount: monkPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
-    events.push({ type: 'passive-trigger', unitId: u.id, name: 'Punho Zen', label: `+${monkPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
-  }
-
-  // Druid passive: Instinto Selvagem self-regen + optional Lv 3 shield
-  const druidPass = getPassiveSpec(u, 'instinto_selvagem');
-  if (druidPass?.auraHeal || druidPass?.turnStartShield) {
+  // Apply ALL equipped passives (Baluarte de Juno, Égide Divina, Voto do Cavaleiro, Punho Zen, Instinto Selvagem, Aura Celestial, Graça de Juno...)
+  for (const { def, spec } of getEquippedPassiveSpecs(u)) {
     let triggered = false;
-    if (druidPass.auraHeal && u.hp < u.maxHp) {
-      const amt = Math.min(druidPass.auraHeal, u.maxHp - u.hp);
-      u.hp += amt;
-      events.push({ type: 'heal', unitId: u.id, amount: amt, at: { x: u.x, y: u.y, layerId: u.layerId } });
-      triggered = true;
-    }
-    if (druidPass.turnStartShield) {
-      u.statuses.shield += druidPass.turnStartShield;
-      events.push({ type: 'shield', unitId: u.id, amount: druidPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
-      triggered = true;
-    }
-    if (triggered) {
-      events.push({ type: 'passive-trigger', unitId: u.id, name: 'Instinto Selvagem', label: 'Regeneração', at: { x: u.x, y: u.y, layerId: u.layerId } });
-    }
-  }
+    let label = '';
 
-  // Priestess passive: Aura Celestial radiates heal/shield to allies within 2 tiles
-  const auraPass = getPassiveSpec(u, 'aura_celestial');
-  if (auraPass?.auraHeal) {
-    let radiated = false;
-    for (const ally of state.units) {
-      if (!ally.alive || ally.falling || ally.team !== u.team) continue;
-      if (distM(u.x, u.y, ally.x, ally.y) <= 2) {
-        if (ally.hp < ally.maxHp) {
-          const amt = Math.min(auraPass.auraHeal, ally.maxHp - ally.hp);
-          ally.hp += amt;
-          events.push({ type: 'heal', unitId: ally.id, amount: amt, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
-          radiated = true;
-        }
-        if (auraPass.auraShield) {
-          ally.statuses.shield += auraPass.auraShield;
-          events.push({ type: 'shield', unitId: ally.id, amount: auraPass.auraShield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
-          radiated = true;
+    if (spec.turnStartShield) {
+      u.statuses.shield += spec.turnStartShield;
+      events.push({
+        type: 'shield',
+        unitId: u.id,
+        amount: spec.turnStartShield,
+        at: { x: u.x, y: u.y, layerId: u.layerId },
+      });
+      triggered = true;
+      label = `+${spec.turnStartShield} Esc`;
+    }
+
+    if (def.selfCastOnly) {
+      if (spec.auraHeal && u.hp < u.maxHp) {
+        const amt = Math.min(spec.auraHeal, u.maxHp - u.hp);
+        u.hp += amt;
+        events.push({
+          type: 'heal',
+          unitId: u.id,
+          amount: amt,
+          at: { x: u.x, y: u.y, layerId: u.layerId },
+        });
+        triggered = true;
+        label = label || 'Regeneração';
+      }
+      if (triggered) {
+        events.push({
+          type: 'passive-trigger',
+          unitId: u.id,
+          name: def.name,
+          label: label || 'Regeneração',
+          at: { x: u.x, y: u.y, layerId: u.layerId },
+        });
+      }
+      continue;
+    }
+
+    if (spec.auraHeal || spec.auraShield) {
+      let radiated = false;
+      for (const ally of state.units) {
+        if (!ally.alive || ally.falling || ally.team !== u.team) continue;
+        if (distM(u.x, u.y, ally.x, ally.y) <= 2) {
+          if (spec.auraHeal && ally.hp < ally.maxHp) {
+            const amt = Math.min(spec.auraHeal, ally.maxHp - ally.hp);
+            ally.hp += amt;
+            events.push({
+              type: 'heal',
+              unitId: ally.id,
+              amount: amt,
+              at: { x: ally.x, y: ally.y, layerId: ally.layerId },
+            });
+            radiated = true;
+          }
+          if (spec.auraShield) {
+            ally.statuses.shield += spec.auraShield;
+            events.push({
+              type: 'shield',
+              unitId: ally.id,
+              amount: spec.auraShield,
+              at: { x: ally.x, y: ally.y, layerId: ally.layerId },
+            });
+            radiated = true;
+          }
         }
       }
+      if (radiated) {
+        triggered = true;
+        label = label || 'Bênção';
+      }
     }
-    if (radiated) {
-      events.push({ type: 'passive-trigger', unitId: u.id, name: 'Aura Celestial', label: 'Bênção', at: { x: u.x, y: u.y, layerId: u.layerId } });
+
+    if (triggered) {
+      events.push({
+        type: 'passive-trigger',
+        unitId: u.id,
+        name: def.name,
+        label,
+        at: { x: u.x, y: u.y, layerId: u.layerId },
+      });
     }
   }
 
@@ -479,7 +675,7 @@ function triggerBarrelExplosion(
   state.barrelExplosions++;
   events.push({ type: 'barrel-explode', at: { ...originRef } });
   events.push({ type: 'prop-destroy', at: { ...originRef }, prop: 'barrel-explosive' });
-  if (sourceTeam === 'hero') addFury(state, 15, events, 'barril');
+  if (sourceTeam === 'hero') addFury(state, 15, events, 'barril', caster);
   if (caster && sourceTeam === 'hero') grantXp(state, caster, 18, events, save);
 
   const blast: TileRef[] = [originRef];
@@ -541,11 +737,9 @@ export function applyKnockback(
     events.push({ type: 'ringout', unitId: target.id, at: { ...pv.to } });
     events.push({ type: 'death', unitId: target.id, at: { ...pv.to }, ringout: true });
     if (sourceTeam === 'hero' && target.team === 'enemy') {
-      addFury(state, 28, events, 'ringout');
+      addFury(state, 28, events, 'ringout', caster);
     }
-    if (caster && sourceTeam === 'hero' && target.team === 'enemy') {
-      grantXp(state, caster, target.isBoss ? 90 : 65, events, save);
-    }
+    handleEnemyDefeat(state, target, caster, events, save, target.isBoss ? 90 : 65);
     return true;
   }
 
@@ -590,7 +784,7 @@ export function applyKnockback(
       state.collisionDamageTotal += pv.collisionDmg;
     }
     if (caster && sourceTeam === 'hero') {
-      addFury(state, 12, events, 'colisao');
+      addFury(state, 12, events, 'colisao', caster);
       grantXp(state, caster, 12, events, save);
     }
     return false;
@@ -620,7 +814,7 @@ export function applyKnockback(
       }
     }
     if (caster && sourceTeam === 'hero') {
-      addFury(state, 12, events, 'colisao');
+      addFury(state, 12, events, 'colisao', caster);
       grantXp(state, caster, 12, events, save);
     }
     return false;
@@ -635,7 +829,7 @@ export function applyKnockback(
     events.push({ type: 'push', unitId: target.id, from, to: { ...pv.to }, kind: 'drop' });
     applyDamage(state, target, pv.fallDmg, '#fb923c', events, 'QUEDA', caster, save);
     if (caster && sourceTeam === 'hero') {
-      addFury(state, 12, events, 'queda');
+      addFury(state, 12, events, 'queda', caster);
       grantXp(state, caster, 12, events, save);
     }
     return false;
@@ -650,8 +844,10 @@ export function executeSkill(
   caster: Unit,
   sk: ResolvedSkill,
   targetCoord: TileRef,
-  save?: SaveData
+  save?: SaveData,
+  options?: { rng?: () => number }
 ): CombatEvent[] {
+  const rng = options?.rng ?? Math.random;
   const events: CombatEvent[] = [];
   if (state.ended || !caster.alive || caster.falling) return events;
 
@@ -721,9 +917,10 @@ export function executeSkill(
       at: { x: caster.x, y: caster.y, layerId: caster.layerId },
     });
     if (sk.heal) {
-      const amt = Math.min(sk.heal, caster.maxHp - caster.hp);
-      caster.hp = Math.min(caster.maxHp, caster.hp + sk.heal);
-      events.push({ type: 'heal', unitId: caster.id, amount: amt || sk.heal, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+      const effHeal = calcSkillHeal(caster, sk.heal);
+      const amt = Math.min(effHeal, caster.maxHp - caster.hp);
+      caster.hp = Math.min(caster.maxHp, caster.hp + effHeal);
+      events.push({ type: 'heal', unitId: caster.id, amount: amt || effHeal, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
     if (sk.cleanseBurn && caster.statuses.burn > 0) {
       caster.statuses.burn = 0;
@@ -737,7 +934,7 @@ export function executeSkill(
       caster.pm += sk.grantPm;
       events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
-    if (caster.team === 'hero') addFury(state, 5, events, 'metamorfose');
+    if (caster.team === 'hero') addFury(state, 5, events, 'metamorfose', caster);
     grantXp(state, caster, 12, events, save);
     return events;
   }
@@ -787,14 +984,15 @@ export function executeSkill(
   // HEAL / BUFF
   if (sk.kind === 'heal' || sk.kind === 'buff') {
     let acted = false;
+    const effHeal = sk.heal ? calcSkillHeal(caster, sk.heal) : 0;
     for (const c of affected) {
       const ally = getUnitAt(state, c.x, c.y, c.layerId);
       if (!ally || ally.team !== caster.team) continue;
       acted = true;
-      if (sk.heal) {
-        const amt = Math.min(sk.heal, ally.maxHp - ally.hp);
-        ally.hp = Math.min(ally.maxHp, ally.hp + sk.heal);
-        events.push({ type: 'heal', unitId: ally.id, amount: amt || sk.heal, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+      if (effHeal > 0) {
+        const amt = Math.min(effHeal, ally.maxHp - ally.hp);
+        ally.hp = Math.min(ally.maxHp, ally.hp + effHeal);
+        events.push({ type: 'heal', unitId: ally.id, amount: amt || effHeal, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
       }
       if (sk.cleanseBurn && ally.statuses.burn > 0) {
         ally.statuses.burn = 0;
@@ -810,18 +1008,19 @@ export function executeSkill(
       }
     }
     if (acted) {
-      if (!isUlt && caster.team === 'hero') addFury(state, 6, events, 'suporte');
+      if (!isUlt && caster.team === 'hero') addFury(state, 6, events, 'suporte', caster);
       grantXp(state, caster, isUlt ? 28 : 18, events, save);
     }
     // Global support Ultimate (Hálito do Sol) also repels adjacent enemies!
-    if (sk.kb && sk.aoe === 'global') {
+    const effectiveKb = getEffectiveKnockback(caster, sk);
+    if (effectiveKb > 0 && sk.aoe === 'global') {
       const originRef: TileRef = { x: caster.x, y: caster.y, layerId: caster.layerId };
       const adjEnemies = state.units.filter(
         (u) => u.alive && !u.falling && u.team !== caster.team && distM(caster.x, caster.y, u.x, u.y) <= 2
       );
       for (const foe of adjEnemies) {
         if (!foe.alive || foe.falling) continue;
-        applyKnockback(state, originRef, foe, sk.kb, events, caster.team, new Set<string>(), caster, save);
+        applyKnockback(state, originRef, foe, effectiveKb, events, caster.team, new Set<string>(), caster, save);
       }
       checkBattleEnd(state, events, save);
     }
@@ -851,37 +1050,63 @@ export function executeSkill(
     }
   }
 
-  let triggeredArchPass = false;
-  let triggeredMonkPass = false;
-  let triggeredDruidPass = false;
+  const triggeredPassives = new Map<string, { name: string; label: string }>();
+  const casterPassives = getEquippedPassiveSpecs(caster);
   let backstabsInAction = 0;
+  const effectiveKb = getEffectiveKnockback(caster, sk);
 
   for (const c of affected) {
     const target = getUnitAt(state, c.x, c.y, c.layerId);
     if (target && target.id !== caster.id && target.team !== caster.team) {
+      // Check evasion only when target actually has evasionPct > 0
+      if ((target.evasionPct ?? 0) > 0 && rng() * 100 < target.evasionPct!) {
+        events.push({
+          type: 'damage',
+          unitId: target.id,
+          amount: 0,
+          absorbed: 0,
+          at: { x: target.x, y: target.y, layerId: target.layerId },
+          color: '#94a3b8',
+          tag: 'ESQUIVA!',
+        });
+        continue;
+      }
+
       hitAny = true;
       const calc = calcSkillDamage(state, caster, target, sk, attackOrigin);
       const tags: string[] = [];
+      let finalDmg = calc.dmg;
+
+      if ((caster.critPct ?? 0) > 0 && rng() * 100 < caster.critPct!) {
+        finalDmg = Math.round(finalDmg * 1.5);
+        tags.push('CRÍTICO!');
+      }
+
       if (calc.elevModPct > 0) {
         tags.push('ALTURA↑');
         bonusFury += 5;
-        if (getPassiveSpec(caster, 'olho_altitude')?.extraElevPct) triggeredArchPass = true;
+        for (const { id, def, spec } of casterPassives) {
+          if (spec.extraElevPct) triggeredPassives.set(id, { name: def.name, label: 'Vantagem!' });
+        }
       }
       if (calc.facingTag === 'backstab') {
         tags.push('COSTAS!');
         bonusFury += 10;
         state.backstabsCount++;
         backstabsInAction++;
-        if (getPassiveSpec(caster, 'punho_zen')?.extraBackstabPct) triggeredMonkPass = true;
-        if (getPassiveSpec(caster, 'olho_altitude')?.extraBackstabPct) triggeredArchPass = true;
+        for (const { id, def, spec } of casterPassives) {
+          if (spec.extraBackstabPct) triggeredPassives.set(id, { name: def.name, label: 'Golpe Letal!' });
+        }
       }
       else if (calc.facingTag === 'flank') { tags.push('FLANCO'); bonusFury += 4; }
       if (calc.lightBonus) tags.push('LUZ★');
-      if ((caster.druidForm === 'wolf' || caster.druidForm === 'bear') && getPassiveSpec(caster, 'instinto_selvagem')?.beastBonusDmgPct) {
-        triggeredDruidPass = true;
+      if (caster.druidForm === 'wolf' || caster.druidForm === 'bear') {
+        for (const { id, def, spec } of casterPassives) {
+          if (spec.beastBonusDmgPct) triggeredPassives.set(id, { name: def.name, label: 'Fúria Bestial!' });
+        }
       }
 
-      applyDamage(state, target, calc.dmg, sk.color, events, tags.join(' '), caster, save);
+      applyDamage(state, target, finalDmg, sk.color, events, tags.join(' '), caster, save);
 
       if (target.alive && sk.appliesVulnerable) {
         target.statuses.vulnerable = Math.max(target.statuses.vulnerable, sk.appliesVulnerable);
@@ -903,14 +1128,24 @@ export function executeSkill(
           at: { x: target.x, y: target.y, layerId: target.layerId },
         });
       }
-      if (target.alive && sk.kb) {
+      if (target.alive && effectiveKb > 0) {
         knockTargets.push(target);
       }
     }
   }
 
   if (hitAny) {
-    if (!isUlt && caster.team === 'hero') addFury(state, 9 + Math.min(18, bonusFury), events, 'golpe');
+    if (sk.grantPm) {
+      caster.pm += sk.grantPm;
+      events.push({
+        type: 'status',
+        unitId: caster.id,
+        status: 'pm',
+        label: `+${sk.grantPm} PM`,
+        at: { x: caster.x, y: caster.y, layerId: caster.layerId },
+      });
+    }
+    if (!isUlt && caster.team === 'hero') addFury(state, 9 + Math.min(18, bonusFury), events, 'golpe', caster);
     grantXp(state, caster, isUlt ? 32 : 18, events, save);
   }
 
@@ -925,19 +1160,13 @@ export function executeSkill(
     }
   }
 
-  if (triggeredArchPass) {
-    events.push({ type: 'passive-trigger', unitId: caster.id, name: 'Olho da Altitude', label: 'Vantagem!', at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
-  }
-  if (triggeredMonkPass) {
-    events.push({ type: 'passive-trigger', unitId: caster.id, name: 'Punho Zen', label: 'Golpe Letal!', at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
-  }
-  if (triggeredDruidPass) {
-    events.push({ type: 'passive-trigger', unitId: caster.id, name: 'Instinto Selvagem', label: 'Fúria Bestial!', at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+  for (const { name, label } of triggeredPassives.values()) {
+    events.push({ type: 'passive-trigger', unitId: caster.id, name, label, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
   }
 
   for (const kt of knockTargets) {
     if (!kt.alive || kt.falling) continue;
-    applyKnockback(state, attackOrigin, kt, sk.kb!, events, caster.team, visitedBarrels, caster, save);
+    applyKnockback(state, attackOrigin, kt, effectiveKb, events, caster.team, visitedBarrels, caster, save);
   }
 
   // Emit reaction / combo callout banners

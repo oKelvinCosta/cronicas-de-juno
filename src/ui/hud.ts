@@ -1,14 +1,17 @@
 import type { HeroAIRole, HeroClassId, ResolvedSkill, TileRef, Unit } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
-import { isTileBlocked } from '../core/rules.ts';
+import { distM, getEffectiveKnockback, isTileBlocked, predictKnockback } from '../core/rules.ts';
 import {
   DEMO_EVOLUTION_LEVEL,
   RECOMMENDED_EVOLUTION_LEVEL,
   getClassChoicesForHero,
 } from '../data/classes.ts';
+import { CARDS } from '../data/cards.ts';
+import { EQUIPMENT, EQUIP_RARITY_COLOR, EQUIP_RARITY_LABEL } from '../data/equipment.ts';
 import { DEFAULT_HERO_AI_ROLES, MAX_SKILL_LEVEL, xpForNextLevel } from '../core/progression.ts';
 import { computeBattleRank } from '../core/ranks.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
+import { attachSkillHoverTooltip, hideSkillTooltip, type SkillTooltipData } from './skillTooltip.ts';
 
 const AI_ROLE_META: Array<{ id: HeroAIRole; icon: string; label: string }> = [
   { id: 'aggressive', icon: '⚔', label: 'Agressivo — foco total em dano e finalizações' },
@@ -23,6 +26,7 @@ export interface HudCallbacks {
   onResetStage: () => void;
   onNextStage: () => void;
   onOpenSkillTree: () => void;
+  onOpenSquadFromEnd: () => void;
   onCloseSkillTree: () => void;
   onSelectTreeHero: (heroId: string) => void;
   onUpgradeSkill: (heroId: string, skillId: string) => void;
@@ -40,6 +44,8 @@ export interface HudCallbacks {
   onToggleSkills: () => void;
   onSelectSkill: (skillId: string) => void;
   onTriggerUltimate: () => void;
+  onConfirmUltimate: () => void;
+  onCancelUltimate: () => void;
   onReturnOrPass: () => void;
   onImportStageJson: (file: File) => void;
   onClearCustomStages: () => void;
@@ -56,6 +62,7 @@ export interface HudState {
   mode: 'move' | 'skill';
   showSkills: boolean;
   selectedSkillId: string | null;
+  pendingTargetTile: TileRef | null;
   hoverTile: TileRef | null;
   stageIndex: number;
   totalStages: number;
@@ -83,11 +90,13 @@ export class GameHUD {
   private lastCardHp = -1;
   private lastTargetUnitId: string | null = null;
   private lastTargetHp = -1;
+  private skillTooltipDisposers: Array<() => void> = [];
+  private ultTooltipData: SkillTooltipData | null = null;
   private cb: HudCallbacks;
 
   constructor(callbacks: HudCallbacks) {
     this.cb = callbacks;
-    el('openTreeEndBtn').onclick = () => this.cb.onOpenSkillTree();
+    el('openTreeEndBtn').onclick = () => this.cb.onOpenSquadFromEnd();
     el('openMapEndBtn').onclick = () => this.cb.onOpenWorldMap();
     el('closeTreeBtn').onclick = () => this.cb.onCloseSkillTree();
     el('resetSaveBtn').onclick = () => {
@@ -118,7 +127,10 @@ export class GameHUD {
     el('rotRightBtn').onclick = () => this.cb.onRotate(1);
     el('actionBtn').onclick = () => this.cb.onToggleSkills();
     el('ultBtn').onclick = () => this.cb.onTriggerUltimate();
+    el('ultConfirmBtn').onclick = () => this.cb.onConfirmUltimate();
+    el('ultCancelBtn').onclick = () => this.cb.onCancelUltimate();
     el('returnBtn').onclick = () => this.cb.onReturnOrPass();
+    attachSkillHoverTooltip(el('ultBtn'), () => this.ultTooltipData, 1000);
 
     // Discreet Admin menu on Title Screen
     const adminBtn = el('adminMenuBtn');
@@ -171,7 +183,10 @@ export class GameHUD {
   }
 
   updateTitlePointsBadge(engine: TacticalEngine): void {
-    const totalPts = Object.values(engine.save.heroes).reduce((acc, h) => acc + h.skillPoints, 0);
+    const totalPts = Object.values(engine.save.heroes).reduce(
+      (acc, h) => acc + h.skillPoints + (h.statPoints ?? 0),
+      0
+    );
     const endBadge = el('endPtsBadge');
     if (totalPts > 0) {
       endBadge.textContent = `${totalPts} pts`;
@@ -186,13 +201,17 @@ export class GameHUD {
   }
 
   showBattleHUD(visible: boolean): void {
-    el('titleOverlay').classList.toggle('hidden', visible);
+    el('titleOverlay').classList.add('hidden');
     el('topLeftHud').classList.toggle('hidden', !visible);
     el('turnRibbon').classList.toggle('hidden', !visible);
     el('bottomLeftHud').classList.toggle('hidden', !visible);
     el('bottomRightHud').classList.toggle('hidden', !visible);
     if (!visible) {
+      this.clearSkillMenuTooltips();
+      this.ultTooltipData = null;
+      hideSkillTooltip();
       el('skillMenu').classList.add('hidden');
+      el('ultConfirmBar').classList.add('hidden');
       el('targetHud').classList.add('hidden');
       el('autoRolePanel').classList.add('hidden');
     }
@@ -235,10 +254,13 @@ export class GameHUD {
   }
 
   hideEndModal(): void {
+    hideSkillTooltip();
     el('endModal').classList.add('hidden');
   }
 
   showEndModal(engine: TacticalEngine, stageIdx: number, totalStages: number, isCustom = false): void {
+    hideSkillTooltip();
+    el('ultConfirmBar').classList.add('hidden');
     const win = engine.state.winner === 'hero';
     el('endIcon').textContent = win ? '🏆' : '💀';
     el('endTitle').textContent = win ? 'Vitória em Juno!' : 'Derrota no Penhasco';
@@ -291,6 +313,52 @@ export class GameHUD {
       xpBox.appendChild(row);
     }
 
+    // Victory Loot Summary (Gold, Equipment & Cards)
+    const lootBox = el('lootSummaryList');
+    lootBox.innerHTML = '';
+    if (win) {
+      const loot = engine.getLastBattleLoot();
+      const hasDrops = loot.gold > 0 || loot.equipment.length > 0 || loot.cards.length > 0;
+      if (hasDrops) {
+        const head = document.createElement('div');
+        head.className = 'loot-head';
+        head.innerHTML = `
+          <span>Espólios da Vitória</span>
+          ${loot.gold > 0 ? `<span class="loot-gold-pill">🪙 +${loot.gold} Ouro</span>` : ''}
+        `;
+        lootBox.appendChild(head);
+
+        if (loot.equipment.length > 0 || loot.cards.length > 0) {
+          const itemsWrap = document.createElement('div');
+          itemsWrap.className = 'loot-items';
+          for (const eq of loot.equipment) {
+            const def = EQUIPMENT[eq.defId];
+            const color = EQUIP_RARITY_COLOR[eq.rarity];
+            const rarityLabel = EQUIP_RARITY_LABEL[eq.rarity];
+            const chip = document.createElement('span');
+            chip.className = 'loot-chip';
+            chip.style.setProperty('--loot-col', color);
+            chip.innerHTML = `<span>${def ? `${def.icon} ${def.name}` : eq.defId}</span><span class="loot-chip-rarity">(${rarityLabel})</span>`;
+            itemsWrap.appendChild(chip);
+          }
+          for (const cid of loot.cards) {
+            const card = CARDS[cid];
+            const chip = document.createElement('span');
+            chip.className = 'loot-chip';
+            chip.style.setProperty('--loot-col', card?.accent ?? '#e9d5ff');
+            chip.innerHTML = `<span>🃏 ${card ? card.name : cid}</span>`;
+            itemsWrap.appendChild(chip);
+          }
+          lootBox.appendChild(itemsWrap);
+        }
+        lootBox.classList.remove('hidden');
+      } else {
+        lootBox.classList.add('hidden');
+      }
+    } else {
+      lootBox.classList.add('hidden');
+    }
+
     this.updateTitlePointsBadge(engine);
     const nextBtn = el<HTMLButtonElement>('nextStageBtn');
     nextBtn.classList.toggle('hidden', !(win && !isCustom && stageIdx + 1 < totalStages));
@@ -298,6 +366,7 @@ export class GameHUD {
   }
 
   renderSkillTree(engine: TacticalEngine, ui: HudState): void {
+    hideSkillTooltip();
     const modal = el('skillTreeModal');
     if (!ui.treeOpen) {
       modal.classList.add('hidden');
@@ -535,15 +604,35 @@ export class GameHUD {
     const fury = Math.max(0, Math.min(100, Math.round(engine.getFury())));
     const ultBtn = el<HTMLButtonElement>('ultBtn');
     const ultSkill = engine.getActiveUltimate();
+    const tier1Locked = act.team === 'hero' && !ultSkill;
     const ultReady = isHero && Boolean(ultSkill) && fury >= 100;
     ultBtn.style.setProperty('--fury', `${fury}%`);
     ultBtn.classList.toggle('ready', ultReady);
     ultBtn.classList.toggle('enemy-wait', !isHero && !ultReady);
-    ultBtn.disabled = !ultReady;
-    el('ultPct').textContent = ultReady ? 'PRONTA!' : `${fury}%`;
-    ultBtn.title = ultSkill
-      ? `${ultSkill.name} (${fury}/100% Fúria • U) — ${ultSkill.summary}`
-      : 'Arte Suprema (Fúria 100%)';
+    ultBtn.classList.toggle('tier1-locked', tier1Locked);
+    ultBtn.disabled = false;
+    ultBtn.setAttribute('aria-disabled', String(!ultReady));
+    el('ultPct').textContent = tier1Locked ? '🔒 Tier 2' : ultReady ? 'PRONTA!' : `${fury}%`;
+    if (act.team === 'hero' && ultSkill) {
+      const ultDef = engine.getSkillDef(ultSkill.id);
+      this.ultTooltipData = ultDef
+        ? {
+            skill: ultDef,
+            level: ultSkill.level,
+            equipped: true,
+            note:
+              fury >= 100
+                ? 'Fúria 100% — clique ou aperte U para abrir o preview da Suprema'
+                : `Fúria: ${fury}/100% (Atalho U)`,
+          }
+        : null;
+      ultBtn.removeAttribute('title');
+    } else {
+      this.ultTooltipData = null;
+      ultBtn.title = tier1Locked
+        ? 'Arte Suprema bloqueada — evolua este herói para Tier 2 (Nvl 6 na Demo)'
+        : 'Arte Suprema (Fúria 100% • U)';
+    }
 
     el<HTMLButtonElement>('returnBtn').disabled = !isHero;
     if (ui.mode === 'skill' || ui.showSkills) {
@@ -557,8 +646,10 @@ export class GameHUD {
       el('returnIcon').textContent = '⏭';
     }
 
-    // Skill menu (only active unlocked skills Lv >= 1)
+    // Skill menu (1..5 active equipped skills Lv >= 1)
     const menu = el('skillMenu');
+    const wasMenuOpen = !menu.classList.contains('hidden');
+    this.clearSkillMenuTooltips();
     menu.innerHTML = '';
     if (isHero && ui.showSkills) {
       menu.classList.remove('hidden');
@@ -566,6 +657,21 @@ export class GameHUD {
         const sk = engine.getActiveSkill(sid);
         if (!sk) return;
         const btn = this.makeSkillButton(sk, act, ui.selectedSkillId === sid, idx + 1);
+        const def = engine.getSkillDef(sk.id);
+        if (def) {
+          const note = act.pa < sk.pa ? `PA insuficiente (${act.pa}/${sk.pa} PA)` : undefined;
+          const dispose = attachSkillHoverTooltip(
+            btn,
+            () => ({
+              skill: def,
+              level: sk.level,
+              equipped: true,
+              note,
+            }),
+            1000
+          );
+          this.skillTooltipDisposers.push(dispose);
+        }
         menu.appendChild(btn);
       });
       if (act.skills.length === 0) {
@@ -576,10 +682,17 @@ export class GameHUD {
         menu.appendChild(empty);
       }
     } else {
+      if (wasMenuOpen) hideSkillTooltip();
       menu.classList.add('hidden');
     }
 
     this.updateTargetHUD(engine, ui);
+    this.updateUltConfirmBar(engine, ui);
+  }
+
+  private clearSkillMenuTooltips(): void {
+    for (const dispose of this.skillTooltipDisposers) dispose();
+    this.skillTooltipDisposers = [];
   }
 
   updateTileInfo(engine: TacticalEngine, ui: HudState): void {
@@ -621,11 +734,14 @@ export class GameHUD {
 
   private makeSkillButton(sk: ResolvedSkill, act: Unit, selected: boolean, hotkey: number): HTMLButtonElement {
     const b = document.createElement('button');
+    b.type = 'button';
     b.className = `soc-skill-pill ${selected ? 'active' : ''}`;
-    b.disabled = act.pa < sk.pa;
+    const insufficientPa = act.pa < sk.pa;
+    b.disabled = false;
+    b.setAttribute('aria-disabled', String(insufficientPa));
     const badges: string[] = [];
     if (sk.kb) badges.push(`<span class="badge kb">⇄ KB${sk.kb}</span>`);
-    if (sk.aoe === 'cross') badges.push('<span class="badge aoe">AoE</span>');
+    if (sk.aoe === 'cross' || sk.aoe === 'cross2' || sk.aoe === 'global') badges.push('<span class="badge aoe">AoE</span>');
     if (sk.element === 'light') badges.push('<span class="badge light">Luz</span>');
     b.innerHTML = `
       <span class="sk-icon">${sk.icon}</span>
@@ -635,7 +751,10 @@ export class GameHUD {
       </span>
       <span class="sk-badges">${badges.join('')}</span>
     `;
-    b.onclick = () => this.cb.onSelectSkill(sk.id);
+    b.onclick = () => {
+      if (act.pa < sk.pa) return;
+      this.cb.onSelectSkill(sk.id);
+    };
     return b;
   }
 
@@ -682,8 +801,9 @@ export class GameHUD {
 
     let prevText = '';
     const act = engine.getActive();
-    if (act && act.team === 'hero' && ui.mode === 'skill' && ui.selectedSkillId && ui.hoverTile) {
-      const pv = engine.preview(ui.selectedSkillId, ui.hoverTile);
+    const previewTile = ui.pendingTargetTile ?? ui.hoverTile;
+    if (act && act.team === 'hero' && ui.mode === 'skill' && ui.selectedSkillId && previewTile) {
+      const pv = engine.preview(ui.selectedSkillId, previewTile);
       if (pv && pv.valid) {
         const ro = pv.knockbacks.find((k) => k.targetId === target!.id && k.outcome === 'ringout');
         const boom = pv.triggersBarrel;
@@ -702,5 +822,109 @@ export class GameHUD {
     }
     el('targetPreview').textContent = prevText;
     box.classList.remove('hidden');
+  }
+
+  private updateUltConfirmBar(engine: TacticalEngine, ui: HudState): void {
+    const bar = el('ultConfirmBar');
+    const act = engine.getActive();
+    const isHero = Boolean(act && act.team === 'hero' && !ui.busy && !ui.autoMode && !engine.state.ended);
+    const selectedSkill =
+      isHero && ui.mode === 'skill' && ui.selectedSkillId ? engine.getActiveSkill(ui.selectedSkillId) : null;
+
+    if (!isHero || !act || !selectedSkill?.isUltimate) {
+      bar.classList.add('hidden');
+      return;
+    }
+
+    const titleEl = el('ultConfirmText');
+    const statsEl = el('ultConfirmStats');
+    const confirmBtn = el<HTMLButtonElement>('ultConfirmBtn');
+    const cancelBtn = el<HTMLButtonElement>('ultCancelBtn');
+
+    if (!ui.pendingTargetTile) {
+      titleEl.textContent = `${selectedSkill.icon} ${selectedSkill.name} — Selecionar Alvo`;
+      statsEl.innerHTML =
+        '<span class="ucb-chip warn">☀ Escolha o tile alvo no mapa para visualizar o alcance/dano da Suprema</span>';
+      confirmBtn.classList.add('hidden');
+      cancelBtn.textContent = '✕ Cancelar (Esc)';
+      bar.classList.remove('hidden');
+      return;
+    }
+
+    const pv = engine.preview(selectedSkill.id, ui.pendingTargetTile);
+    const affectedTiles = pv?.affectedTiles ?? [ui.pendingTargetTile];
+
+    const enemyIds = new Set<string>();
+    const allyIds = new Set<string>();
+    for (const t of affectedTiles) {
+      const u = engine.getUnitAt(t.x, t.y, t.layerId);
+      if (!u || !u.alive) continue;
+      if (u.team === 'enemy') enemyIds.add(u.id);
+      else if (u.team === 'hero') allyIds.add(u.id);
+    }
+
+    const isSupportUlt = selectedSkill.kind === 'heal' || selectedSkill.kind === 'buff';
+    if (!isSupportUlt && pv?.chainHitTargets) {
+      for (const ch of pv.chainHitTargets) {
+        const u = engine.state.units.find((unit) => unit.id === ch.unitId && unit.alive);
+        if (u && u.team === 'enemy') enemyIds.add(u.id);
+      }
+    }
+
+    let ringOutCount = pv ? pv.knockbacks.filter((k) => k.outcome === 'ringout').length : 0;
+    let hasExplosion = Boolean(
+      pv && (pv.triggersBarrel || pv.knockbacks.some((k) => k.outcome === 'barrel-boom'))
+    );
+
+    // Radial knockback Ultimates (ex.: Halito do Sol) push enemies within Manhattan <= 2 even when kind === 'heal'.
+    let radialEnemies = 0;
+    if (isSupportUlt && selectedSkill.kb) {
+      const effectiveKb = getEffectiveKnockback(act, selectedSkill);
+      const fromCoord: TileRef = { x: act.x, y: act.y, layerId: act.layerId };
+      for (const u of engine.state.units) {
+        if (!u.alive || u.team !== 'enemy') continue;
+        if (distM(act.x, act.y, u.x, u.y) <= 2) {
+          radialEnemies++;
+          const kbPrev = predictKnockback(engine.state, fromCoord, u, effectiveKb, act);
+          if (kbPrev.outcome === 'ringout') ringOutCount++;
+          if (kbPrev.outcome === 'barrel-boom') hasExplosion = true;
+        }
+      }
+    }
+
+    const enemiesHit = isSupportUlt ? radialEnemies : enemyIds.size;
+    const alliesBlessed =
+      isSupportUlt || Boolean(selectedSkill.shield || selectedSkill.heal) ? allyIds.size : 0;
+
+    titleEl.textContent = `${selectedSkill.icon} ${selectedSkill.name}`;
+    const chips: string[] = [];
+    if (enemiesHit > 0) {
+      chips.push(
+        `<span class="ucb-chip enemy">⚔ ${enemiesHit} inimigo${enemiesHit > 1 ? 's' : ''}</span>`
+      );
+    }
+    if (alliesBlessed > 0) {
+      const ico = selectedSkill.heal && selectedSkill.shield ? '💚🛡' : selectedSkill.shield ? '🛡' : '💚';
+      const verb = selectedSkill.heal ? 'curado' : 'escudado';
+      chips.push(
+        `<span class="ucb-chip ally">${ico} ${alliesBlessed} aliado${alliesBlessed > 1 ? 's' : ''} ${verb}${alliesBlessed > 1 ? 's' : ''}</span>`
+      );
+    }
+    if (ringOutCount > 0) {
+      chips.push(
+        `<span class="ucb-chip warn">💀 RING-OUT!${ringOutCount > 1 ? ` ×${ringOutCount}` : ''}</span>`
+      );
+    }
+    if (hasExplosion) {
+      chips.push('<span class="ucb-chip warn">🔥 EXPLOSÃO!</span>');
+    }
+    if (chips.length === 0) {
+      chips.push(`<span class="ucb-chip">Área: ${affectedTiles.length} tiles (0 alvos no alcance)</span>`);
+    }
+
+    statsEl.innerHTML = chips.join('');
+    confirmBtn.classList.remove('hidden');
+    cancelBtn.textContent = '✕ Cancelar';
+    bar.classList.remove('hidden');
   }
 }

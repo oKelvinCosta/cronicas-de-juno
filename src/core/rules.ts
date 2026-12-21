@@ -8,6 +8,7 @@ import type {
   ResolvedSkill,
   ResolvedTile,
   SkillDef,
+  SkillLevelSpec,
   SkillPreview,
   TerrainType,
   TileRef,
@@ -186,12 +187,53 @@ export function getPassiveSpec(
   unit: Unit,
   passiveId: string,
   skillsMap: Record<string, SkillDef> = SKILLS
-) {
+): SkillLevelSpec | null {
+  const isEquipped = Array.isArray(unit.equippedPassives)
+    ? unit.equippedPassives.includes(passiveId)
+    : unit.passiveId === passiveId;
+  if (!isEquipped) return null;
   const lvl = unit.skillLevels[passiveId] ?? 0;
   if (lvl <= 0) return null;
   const def = skillsMap[passiveId];
   if (!def) return null;
   return def.levels[Math.max(0, Math.min(2, lvl - 1))];
+}
+
+export function getEquippedPassiveSpecs(
+  unit: Unit,
+  skillsMap: Record<string, SkillDef> = SKILLS
+): Array<{ id: string; def: SkillDef; spec: SkillLevelSpec }> {
+  const ids = Array.isArray(unit.equippedPassives)
+    ? unit.equippedPassives
+    : unit.passiveId
+    ? [unit.passiveId]
+    : [];
+  const out: Array<{ id: string; def: SkillDef; spec: SkillLevelSpec }> = [];
+  const seen = new Set<string>();
+  for (const pid of ids) {
+    if (!pid || seen.has(pid)) continue;
+    seen.add(pid);
+    const lvl = unit.skillLevels[pid] ?? 0;
+    if (lvl <= 0) continue;
+    const def = skillsMap[pid];
+    if (!def) continue;
+    const spec = def.levels[Math.max(0, Math.min(2, lvl - 1))];
+    out.push({ id: pid, def, spec });
+  }
+  return out;
+}
+
+export function getEffectiveKnockback(caster: Unit, sk: ResolvedSkill): number {
+  if (!sk.kb || sk.kb <= 0) return 0;
+  const isMelee = sk.maxRange <= 1 || sk.kind === 'dash';
+  return sk.kb + (isMelee ? (caster.kbBonus ?? 0) : 0);
+}
+
+export function calcSkillHeal(caster: Unit, rawHeal: number): number {
+  if (rawHeal <= 0) return 0;
+  const matkBonus = Math.floor((caster.matk ?? 0) * 0.2);
+  const healMult = 1 + (caster.healBonusPct ?? 0) / 100;
+  return Math.max(1, Math.round((rawHeal + matkBonus) * healMult));
 }
 
 export function vecToDir(dx: number, dy: number, fallback: Direction = 'E'): Direction {
@@ -342,10 +384,11 @@ export function getEffectiveMaxRange(state: GameState, caster: Unit, sk: Resolve
   const e = getUnitElev(state, caster);
   let range = sk.maxRange;
   if (sk.arcShot && e >= 3) range += 1;
-  // Arqueiro passive: Olho da Altitude Lv 3 adds +1 range on high ground (elev >= 2)
-  const archPass = getPassiveSpec(caster, 'olho_altitude');
-  if (archPass?.extraRangeHigh && sk.arcShot && e >= 2) {
-    range += archPass.extraRangeHigh;
+  // Passives such as Olho da Altitude / Mira dos Ventos add +range on high ground (elev >= 2)
+  if (sk.arcShot && e >= 2) {
+    for (const { spec } of getEquippedPassiveSpecs(caster)) {
+      if (spec.extraRangeHigh) range += spec.extraRangeHigh;
+    }
   }
   return range;
 }
@@ -457,6 +500,28 @@ export function getCrossNeighbors(state: GameState, c: Coord): Coord[] {
   ].filter((n) => n.x >= 0 && n.y >= 0 && n.x < state.gridSize && n.y < state.gridSize);
 }
 
+function resolveSkillStatType(sk: ResolvedSkill): 'atk' | 'matk' | 'rangedAtk' | 'hybrid' {
+  if (sk.statType) return sk.statType;
+  if (sk.arcShot && sk.element === 'wind') return 'rangedAtk';
+  if (sk.element === 'physical') return 'atk';
+  return 'matk';
+}
+
+function getOffenseStatForSkill(caster: Unit, sk: ResolvedSkill): number {
+  const st = resolveSkillStatType(sk);
+  if (st === 'atk') return caster.atk ?? 0;
+  if (st === 'rangedAtk') return caster.rangedAtk ?? 0;
+  if (st === 'hybrid') return Math.round((caster.atk ?? 0) * 0.65 + (caster.matk ?? 0) * 0.35);
+  return caster.matk ?? 0;
+}
+
+function getDefenseStatForSkill(target: Unit, sk: ResolvedSkill): number {
+  const st = resolveSkillStatType(sk);
+  if (st === 'matk') return target.mdef ?? 0;
+  if (st === 'hybrid') return Math.round(((target.def ?? 0) + (target.mdef ?? 0)) / 2);
+  return target.def ?? 0;
+}
+
 export function calcSkillDamage(
   state: GameState,
   caster: Unit,
@@ -471,58 +536,69 @@ export function calcSkillDamage(
   lightBonus: boolean;
 } {
   const base = sk.dmg ?? 0;
+  const offenseStat = getOffenseStatForSkill(caster, sk);
+  const defenseStat = getDefenseStatForSkill(target, sk);
+  const statDelta = Math.round(offenseStat * 0.4) - Math.round(defenseStat * 0.35);
+  const effectiveBase = Math.max(8, base + statDelta);
+
   const ce = getElev(state, fromCoord.x, fromCoord.y, fromCoord.layerId);
   const te = getUnitElev(state, target);
   const diff = ce - te;
   let elevModPct = diff > 0 ? Math.min(30, diff * 15) : diff < 0 ? -10 : 0;
 
-  // Archer passive: Olho da Altitude
-  const archPass = getPassiveSpec(caster, 'olho_altitude');
-  if (diff > 0 && archPass?.extraElevPct) {
-    elevModPct += archPass.extraElevPct;
+  const casterPassives = getEquippedPassiveSpecs(caster);
+  if (diff > 0) {
+    for (const { spec } of casterPassives) {
+      if (spec.extraElevPct) elevModPct += spec.extraElevPct;
+    }
+    if (caster.highGroundBonusPct) elevModPct += caster.highGroundBonusPct;
   }
 
   const facing = getFacingTag(fromCoord, { x: target.x, y: target.y }, target.facing);
   let facingModPct = facing.bonusPct;
-  if (facing.tag === 'backstab' && archPass?.extraBackstabPct) {
-    facingModPct += archPass.extraBackstabPct;
+  if (facing.tag === 'backstab') {
+    for (const { spec } of casterPassives) {
+      if (spec.extraBackstabPct) facingModPct += spec.extraBackstabPct;
+    }
+    if (caster.backstabBonusPct) facingModPct += caster.backstabBonusPct;
   }
 
-  // Monk passive: Punho Zen extra backstab damage
-  const monkPass = getPassiveSpec(caster, 'punho_zen');
-  if (facing.tag === 'backstab' && monkPass?.extraBackstabPct) {
-    facingModPct += monkPass.extraBackstabPct;
-  }
-
-  // Druid passive: Instinto Selvagem bonus damage while in Wolf or Bear form
-  const druidPass = getPassiveSpec(caster, 'instinto_selvagem');
-  const beastBonusPct =
-    (caster.druidForm === 'wolf' || caster.druidForm === 'bear') && druidPass?.beastBonusDmgPct
-      ? druidPass.beastBonusDmgPct
-      : 0;
-
-  // Light bonus vs flying + Priestess Aura Celestial Lv 3 bonus!
-  let flyingBonusPct = sk.bonusVsFlying && target.flying ? Math.round(sk.bonusVsFlying * 100) : 0;
-  if (target.flying) {
-    const auraAlly = state.units.find(
-      (a) => a.alive && !a.falling && a.team === caster.team && a.skillLevels.aura_celestial >= 3 && distM(a.x, a.y, caster.x, caster.y) <= 2
-    );
-    if (auraAlly) {
-      const auraSpec = getPassiveSpec(auraAlly, 'aura_celestial');
-      if (auraSpec?.auraVsFlyingPct) flyingBonusPct += auraSpec.auraVsFlyingPct;
+  let beastBonusPct = 0;
+  if (caster.druidForm === 'wolf' || caster.druidForm === 'bear') {
+    for (const { spec } of casterPassives) {
+      if (spec.beastBonusDmgPct) beastBonusPct += spec.beastBonusDmgPct;
     }
   }
 
+  // Light/anti-flying bonus + ally aura bonuses (Aura Celestial / Graça de Juno) + gear/card bonus
+  let flyingBonusPct = sk.bonusVsFlying && target.flying ? Math.round(sk.bonusVsFlying * 100) : 0;
+  if (target.flying) {
+    if (caster.vsFlyingBonusPct) flyingBonusPct += caster.vsFlyingBonusPct;
+    let bestAuraVsFlying = 0;
+    for (const ally of state.units) {
+      if (!ally.alive || ally.falling || ally.team !== caster.team) continue;
+      if (distM(ally.x, ally.y, caster.x, caster.y) > 2) continue;
+      for (const { spec } of getEquippedPassiveSpecs(ally)) {
+        if (spec.auraVsFlyingPct && spec.auraVsFlyingPct > bestAuraVsFlying) {
+          bestAuraVsFlying = spec.auraVsFlyingPct;
+        }
+      }
+    }
+    flyingBonusPct += bestAuraVsFlying;
+  }
+
+  const elemBonusPct = sk.element !== 'physical' ? (caster.elemDmgPct ?? 0) : 0;
   const vulnPct = target.statuses.vulnerable > 0 ? 25 : 0;
-  const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct) / 100;
+  const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct + elemBonusPct) / 100;
 
-  // Knight (Baluarte de Juno) / Templar (Égide Divina) incoming damage reduction
-  const targetKnightPass = getPassiveSpec(target, 'baluarte_juno');
-  const targetTemplarPass = getPassiveSpec(target, 'egide_divina');
-  const bestDmgRed = Math.max(targetKnightPass?.dmgReductionPct ?? 0, targetTemplarPass?.dmgReductionPct ?? 0);
-  const redMult = bestDmgRed > 0 ? 1 - bestDmgRed / 100 : 1;
+  let totalDmgRed = 0;
+  for (const { spec } of getEquippedPassiveSpecs(target)) {
+    if (spec.dmgReductionPct) totalDmgRed += spec.dmgReductionPct;
+  }
+  const cappedDmgRed = Math.min(60, totalDmgRed);
+  const redMult = cappedDmgRed > 0 ? 1 - cappedDmgRed / 100 : 1;
 
-  const dmg = Math.max(6, Math.round(base * mult * redMult));
+  const dmg = Math.max(6, Math.round(effectiveBase * mult * redMult));
   return {
     dmg,
     elevModPct,
@@ -550,16 +626,15 @@ export function predictKnockback(
   let curLayerId = startLayerId;
   let curElev = startTile?.elev ?? getElev(state, target.x, target.y);
   const startElev = curElev;
-  const knightPass = caster ? getPassiveSpec(caster, 'baluarte_juno') : null;
-  const templarPass = caster ? getPassiveSpec(caster, 'egide_divina') : null;
-  const monkPass = caster ? getPassiveSpec(caster, 'punho_zen') : null;
-  const bestCollPct = Math.max(
-    knightPass?.collisionBonusPct ?? 0,
-    templarPass?.collisionBonusPct ?? 0,
-    monkPass?.collisionBonusPct ?? 0
-  );
-  const collBonusMult = bestCollPct > 0 ? 1 + bestCollPct / 100 : 1;
-  const collDmg = Math.round(14 * collBonusMult);
+  let totalCollPct = caster?.collisionBonusPct ?? 0;
+  if (caster) {
+    for (const { spec } of getEquippedPassiveSpecs(caster)) {
+      if (spec.collisionBonusPct) totalCollPct += spec.collisionBonusPct;
+    }
+  }
+  const collBonusMult = totalCollPct > 0 ? 1 + totalCollPct / 100 : 1;
+  const collRedPct = Math.min(80, Math.max(0, target.collisionDmgRedPct ?? 0));
+  const collDmg = Math.max(4, Math.round(14 * collBonusMult * (1 - collRedPct / 100)));
 
   for (let step = 1; step <= amount; step++) {
     const nx = curX + dir.x;
@@ -786,11 +861,12 @@ export function previewSkill(
   const directBarrels = affectedTiles.filter((t) => getProp(state, t.x, t.y, t.layerId) === 'barrel-explosive');
 
   const knockbacks: KnockbackPreview[] = [];
-  if (sk.kb) {
+  const effectiveKb = getEffectiveKnockback(caster, sk);
+  if (effectiveKb > 0) {
     for (const c of affectedTiles) {
       const u = getUnitAt(state, c.x, c.y, c.layerId);
       if (!u || u.id === caster.id || u.team === caster.team) continue;
-      knockbacks.push(predictKnockback(state, fromCoord, u, sk.kb, caster));
+      knockbacks.push(predictKnockback(state, fromCoord, u, effectiveKb, caster));
     }
   }
 
@@ -866,7 +942,7 @@ export function previewSkill(
     return {
       valid: sk.selfCastOnly || (primaryUnit !== null && primaryUnit.team === caster.team),
       affectedTiles,
-      heal: sk.heal,
+      heal: sk.heal ? calcSkillHeal(caster, sk.heal) : undefined,
       shield: sk.shield,
       elevModPct: 0,
       facingTag: 'frontal',

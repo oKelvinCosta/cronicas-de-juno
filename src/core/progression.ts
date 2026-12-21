@@ -1,11 +1,42 @@
-import type { HeroAIRole, HeroClassId, HeroProgress, SaveData } from './types.ts';
-import { INITIAL_HERO_SKILLS } from '../data/skills.ts';
-import { DEMO_EVOLUTION_LEVEL, HERO_BASE_CLASS, HERO_CLASSES, RECOMMENDED_EVOLUTION_LEVEL } from '../data/classes.ts';
+import type {
+  DeploymentEntry,
+  EquipSlot,
+  HeroAIRole,
+  HeroClassId,
+  HeroEquipmentSlots,
+  HeroProgress,
+  OwnedEquipment,
+  RoAttrKey,
+  RoStats,
+  SaveData,
+  StageDef,
+} from './types.ts';
+import { INITIAL_HERO_SKILLS, SKILLS } from '../data/skills.ts';
+import {
+  DEMO_EVOLUTION_LEVEL,
+  HERO_BASE_CLASS,
+  HERO_CLASSES,
+  RECOMMENDED_EVOLUTION_LEVEL,
+} from '../data/classes.ts';
+import {
+  EQUIPMENT,
+  canClassDualWield,
+  canClassUseEquipment,
+  resolveOwnedEquipmentRef,
+} from '../data/equipment.ts';
+import { CARDS } from '../data/cards.ts';
+import { STAGES } from '../data/stages.ts';
+import { RO_ATTR_KEYS, getBaseRoStatsForHero } from './stats.ts';
 
-export { DEMO_EVOLUTION_LEVEL, RECOMMENDED_EVOLUTION_LEVEL };
+export { DEMO_EVOLUTION_LEVEL, RECOMMENDED_EVOLUTION_LEVEL, canClassDualWield };
 
 export const SAVE_KEY = 'cronicas-de-juno-save-v1';
 export const MAX_SKILL_LEVEL = 3;
+export const MAX_EQUIPPED_SKILLS = 5;
+export const STARTING_STAT_POINTS = 5;
+export const STAT_POINTS_PER_LEVEL = 3;
+export const STARTING_GOLD = 150;
+export const FIRST_STAGE_ID = 'cliff-of-harpies';
 
 export const DEFAULT_HERO_AI_ROLES: Record<string, HeroAIRole> = {
   h1: 'guardian',
@@ -15,26 +46,81 @@ export const DEFAULT_HERO_AI_ROLES: Record<string, HeroAIRole> = {
 
 const VALID_AI_ROLES = new Set<HeroAIRole>(['aggressive', 'tactical', 'guardian', 'support']);
 
+const STARTER_EQUIP_BY_HERO: Record<string, HeroEquipmentSlots> = {
+  h1: {
+    mainHand: 'espada_curta__common__h1',
+    offHand: 'broquel_recruta__common__h1',
+    armor: 'brigantina_ferro__common__h1',
+  },
+  h2: {
+    mainHand: 'arco_caca__common__h2',
+    offHand: null,
+    armor: 'gibao_explorador__common__h2',
+  },
+  h3: {
+    mainHand: 'cetro_juno__common__h3',
+    offHand: null,
+    armor: 'tunica_novica__common__h3',
+  },
+};
+
+function createStarterOwnedEquipment(): OwnedEquipment[] {
+  return [
+    { instanceId: 'espada_curta__common__h1', defId: 'espada_curta', rarity: 'common' },
+    { instanceId: 'broquel_recruta__common__h1', defId: 'broquel_recruta', rarity: 'common' },
+    { instanceId: 'brigantina_ferro__common__h1', defId: 'brigantina_ferro', rarity: 'common' },
+    { instanceId: 'arco_caca__common__h2', defId: 'arco_caca', rarity: 'common' },
+    { instanceId: 'gibao_explorador__common__h2', defId: 'gibao_explorador', rarity: 'common' },
+    { instanceId: 'cetro_juno__common__h3', defId: 'cetro_juno', rarity: 'common' },
+    { instanceId: 'tunica_novica__common__h3', defId: 'tunica_novica', rarity: 'common' },
+    // 3 extra items in the chest to test equipping & dual wield right away!
+    { instanceId: 'sabre_vento__uncommon__chest1', defId: 'sabre_vento', rarity: 'uncommon' },
+    { instanceId: 'escudo_calcario__common__chest2', defId: 'escudo_calcario', rarity: 'common' },
+    { instanceId: 'manto_penhasco__uncommon__chest3', defId: 'manto_penhasco', rarity: 'uncommon' },
+  ];
+}
+
 export function xpForNextLevel(level: number): number {
   return 100 + Math.max(0, level - 1) * 40;
+}
+
+function getDefaultEquippedSkills(heroId: string): string[] {
+  const init = INITIAL_HERO_SKILLS[heroId] ?? {};
+  return Object.entries(init)
+    .filter(([, lvl]) => lvl >= 1)
+    .map(([sid]) => sid)
+    .slice(0, MAX_EQUIPPED_SKILLS);
 }
 
 export function createDefaultSave(): SaveData {
   const heroes: Record<string, HeroProgress> = {};
   for (const heroId of Object.keys(INITIAL_HERO_SKILLS)) {
+    const eq = STARTER_EQUIP_BY_HERO[heroId] ?? { mainHand: null, offHand: null, armor: null };
     heroes[heroId] = {
       level: 1,
       xp: 0,
-      skillPoints: 2, // 2 core skills at Lv 1 + 2 free points to customize right away!
+      statPoints: STARTING_STAT_POINTS,
+      roStats: getBaseRoStatsForHero(heroId),
+      skillPoints: 2,
       skills: { ...INITIAL_HERO_SKILLS[heroId] },
+      equippedSkills: getDefaultEquippedSkills(heroId),
+      equipped: { ...eq },
+      equippedCards: [null, null, null],
       aiRole: DEFAULT_HERO_AI_ROLES[heroId] ?? 'tactical',
       classId: HERO_BASE_CLASS[heroId],
     };
   }
   return {
     version: 1,
+    gold: STARTING_GOLD,
+    unlockedStages: [FIRST_STAGE_ID],
     completedStages: [],
     bestRanks: {},
+    ownedEquipment: createStarterOwnedEquipment(),
+    ownedCards: {
+      card_stone_sentinel: 1,
+      card_harpy_wind: 1,
+    },
     heroes,
   };
 }
@@ -45,18 +131,61 @@ export function cloneSave(save: SaveData): SaveData {
     heroes[id] = {
       level: hp.level,
       xp: hp.xp,
+      statPoints: hp.statPoints ?? 0,
+      roStats: { ...(hp.roStats ?? getBaseRoStatsForHero(id)) },
       skillPoints: hp.skillPoints,
       skills: { ...hp.skills },
+      equippedSkills: [...(hp.equippedSkills ?? getDefaultEquippedSkills(id))],
+      equipped: {
+        mainHand: hp.equipped?.mainHand ?? null,
+        offHand: hp.equipped?.offHand ?? null,
+        armor: hp.equipped?.armor ?? null,
+      },
+      equippedCards: [
+        hp.equippedCards?.[0] ?? null,
+        hp.equippedCards?.[1] ?? null,
+        hp.equippedCards?.[2] ?? null,
+      ],
       aiRole: hp.aiRole ?? DEFAULT_HERO_AI_ROLES[id] ?? 'tactical',
       classId: hp.classId ?? HERO_BASE_CLASS[id],
     };
   }
   return {
     version: save.version,
+    gold: save.gold ?? STARTING_GOLD,
+    unlockedStages: [...(save.unlockedStages ?? [FIRST_STAGE_ID])],
     completedStages: [...save.completedStages],
     bestRanks: { ...(save.bestRanks ?? {}) },
+    ownedEquipment: (save.ownedEquipment ?? []).map((e) => ({ ...e })),
+    ownedCards: { ...(save.ownedCards ?? {}) },
     heroes,
+    ...(Array.isArray(save.lastDeployment)
+      ? { lastDeployment: save.lastDeployment.map((d) => ({ ...d })) }
+      : {}),
   };
+}
+
+function sanitizeHeroEquippedForClass(save: SaveData, heroId: string): void {
+  const hp = save.heroes[heroId];
+  if (!hp) return;
+  const classId = hp.classId ?? HERO_BASE_CLASS[heroId];
+  if (!hp.equipped) hp.equipped = { mainHand: null, offHand: null, armor: null };
+
+  const slots: EquipSlot[] = ['mainHand', 'offHand', 'armor'];
+  for (const slot of slots) {
+    const id = hp.equipped[slot];
+    if (!id) continue;
+    const ref = resolveOwnedEquipmentRef(id, save.ownedEquipment);
+    if (!ref || !canClassUseEquipment(classId, ref.def, slot).ok) {
+      hp.equipped[slot] = null;
+    }
+  }
+
+  // Enforce 2H weapon exclusivity if both slots somehow got populated
+  const mainRef = resolveOwnedEquipmentRef(hp.equipped.mainHand, save.ownedEquipment);
+  if (mainRef?.def.kind === 'weapon2h') {
+    hp.equipped.offHand = null;
+  }
 }
 
 export function loadSave(): SaveData {
@@ -67,32 +196,165 @@ export function loadSave(): SaveData {
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     if (!parsed || parsed.version !== 1 || !parsed.heroes) return createDefaultSave();
     const base = createDefaultSave();
-    for (const heroId of Object.keys(base.heroes)) {
-      const saved = parsed.heroes[heroId];
-      if (!saved) continue;
-      base.heroes[heroId] = {
-        level: Math.max(1, Math.floor(saved.level || 1)),
-        xp: Math.max(0, Math.floor(saved.xp || 0)),
-        skillPoints: Math.max(0, Math.floor(saved.skillPoints || 0)),
-        skills: { ...base.heroes[heroId].skills },
-        aiRole: saved.aiRole && VALID_AI_ROLES.has(saved.aiRole)
-          ? saved.aiRole
-          : (DEFAULT_HERO_AI_ROLES[heroId] ?? 'tactical'),
-        classId: saved.classId && HERO_CLASSES[saved.classId]?.heroId === heroId
-          ? saved.classId
-          : HERO_BASE_CLASS[heroId],
-      };
-      // Preserve skill levels for evolved class skills as well!
-      if (saved.skills && typeof saved.skills === 'object') {
-        for (const [skId, lvl] of Object.entries(saved.skills)) {
-          if (typeof lvl === 'number') {
-            base.heroes[heroId].skills[skId] = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.floor(lvl)));
-          }
+
+    if (typeof parsed.gold === 'number' && Number.isFinite(parsed.gold)) {
+      base.gold = Math.max(0, Math.floor(parsed.gold));
+    }
+
+    if (Array.isArray(parsed.ownedEquipment)) {
+      const validOwned = parsed.ownedEquipment.filter(
+        (e): e is OwnedEquipment =>
+          Boolean(
+            e &&
+              typeof e.instanceId === 'string' &&
+              typeof e.defId === 'string' &&
+              EQUIPMENT[e.defId] &&
+              (e.rarity === 'common' || e.rarity === 'uncommon' || e.rarity === 'rare' || e.rarity === 'epic')
+          )
+      );
+      if (validOwned.length > 0) base.ownedEquipment = validOwned.map((e) => ({ ...e }));
+    }
+
+    if (parsed.ownedCards && typeof parsed.ownedCards === 'object') {
+      base.ownedCards = {};
+      for (const [cid, qty] of Object.entries(parsed.ownedCards)) {
+        if (CARDS[cid] && typeof qty === 'number' && qty > 0) {
+          base.ownedCards[cid] = Math.floor(qty);
         }
       }
     }
+
+    for (const heroId of Object.keys(base.heroes)) {
+      const saved = parsed.heroes[heroId];
+      if (!saved) continue;
+      const baseRo = getBaseRoStatsForHero(heroId);
+      const savedRo: RoStats = { ...baseRo };
+      if (saved.roStats && typeof saved.roStats === 'object') {
+        for (const k of RO_ATTR_KEYS) {
+          const v = saved.roStats[k];
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            savedRo[k] = Math.max(baseRo[k], Math.floor(v));
+          }
+        }
+      }
+
+      const nextSkills = { ...base.heroes[heroId].skills };
+      if (saved.skills && typeof saved.skills === 'object') {
+        for (const [skId, lvl] of Object.entries(saved.skills)) {
+          if (typeof lvl === 'number') {
+            nextSkills[skId] = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.floor(lvl)));
+          }
+        }
+      }
+
+      const fallbackEquippedSkills = Object.entries(nextSkills)
+        .filter(([sid, lvl]) => lvl >= 1 && SKILLS[sid] && !SKILLS[sid].isUltimate)
+        .map(([sid]) => sid)
+        .slice(0, MAX_EQUIPPED_SKILLS);
+
+      const savedEquippedSkills = Array.isArray(saved.equippedSkills)
+        ? Array.from(
+            new Set(
+              saved.equippedSkills.filter(
+                (sid) =>
+                  typeof sid === 'string' &&
+                  Boolean(SKILLS[sid]) &&
+                  !SKILLS[sid].isUltimate &&
+                  (nextSkills[sid] ?? 0) >= 1
+              )
+            )
+          ).slice(0, MAX_EQUIPPED_SKILLS)
+        : fallbackEquippedSkills;
+
+      const equipped: HeroEquipmentSlots = saved.equipped
+        ? {
+            mainHand: typeof saved.equipped.mainHand === 'string' ? saved.equipped.mainHand : null,
+            offHand: typeof saved.equipped.offHand === 'string' ? saved.equipped.offHand : null,
+            armor: typeof saved.equipped.armor === 'string' ? saved.equipped.armor : null,
+          }
+        : { ...base.heroes[heroId].equipped };
+
+      const equippedCards: [string | null, string | null, string | null] = Array.isArray(saved.equippedCards)
+        ? [
+            typeof saved.equippedCards[0] === 'string' && CARDS[saved.equippedCards[0]]
+              ? saved.equippedCards[0]
+              : null,
+            typeof saved.equippedCards[1] === 'string' && CARDS[saved.equippedCards[1]]
+              ? saved.equippedCards[1]
+              : null,
+            typeof saved.equippedCards[2] === 'string' && CARDS[saved.equippedCards[2]]
+              ? saved.equippedCards[2]
+              : null,
+          ]
+        : [null, null, null];
+
+      base.heroes[heroId] = {
+        level: Math.max(1, Math.floor(saved.level || 1)),
+        xp: Math.max(0, Math.floor(saved.xp || 0)),
+        statPoints:
+          typeof saved.statPoints === 'number' && Number.isFinite(saved.statPoints)
+            ? Math.max(0, Math.floor(saved.statPoints))
+            : STARTING_STAT_POINTS + Math.max(0, Math.floor(saved.level || 1) - 1) * STAT_POINTS_PER_LEVEL,
+        roStats: savedRo,
+        skillPoints: Math.max(0, Math.floor(saved.skillPoints || 0)),
+        skills: nextSkills,
+        equippedSkills: savedEquippedSkills,
+        equipped,
+        equippedCards,
+        aiRole:
+          saved.aiRole && VALID_AI_ROLES.has(saved.aiRole)
+            ? saved.aiRole
+            : (DEFAULT_HERO_AI_ROLES[heroId] ?? 'tactical'),
+        classId:
+          saved.classId && HERO_CLASSES[saved.classId]?.heroId === heroId
+            ? saved.classId
+            : HERO_BASE_CLASS[heroId],
+      };
+
+      sanitizeHeroEquippedForClass(base, heroId);
+    }
+
     base.completedStages = Array.isArray(parsed.completedStages) ? [...parsed.completedStages] : [];
     base.bestRanks = parsed.bestRanks && typeof parsed.bestRanks === 'object' ? { ...parsed.bestRanks } : {};
+
+    const unlocked = new Set<string>([FIRST_STAGE_ID]);
+    if (Array.isArray(parsed.unlockedStages)) {
+      for (const sid of parsed.unlockedStages) {
+        if (typeof sid === 'string' && sid.trim()) unlocked.add(sid);
+      }
+    }
+    for (const doneId of base.completedStages) {
+      unlocked.add(doneId);
+      const idx = STAGES.findIndex((s) => s.id === doneId);
+      if (idx >= 0 && idx + 1 < STAGES.length) {
+        unlocked.add(STAGES[idx + 1].id);
+      }
+    }
+    base.unlockedStages = Array.from(unlocked);
+
+    if (Array.isArray(parsed.lastDeployment)) {
+      const validDep = parsed.lastDeployment.filter(
+        (d): d is DeploymentEntry =>
+          Boolean(
+            d &&
+              typeof d.heroId === 'string' &&
+              base.heroes[d.heroId] &&
+              typeof d.x === 'number' &&
+              Number.isFinite(d.x) &&
+              typeof d.y === 'number' &&
+              Number.isFinite(d.y)
+          )
+      );
+      if (validDep.length > 0) {
+        base.lastDeployment = validDep.map((d) => ({
+          heroId: d.heroId,
+          x: Math.floor(d.x),
+          y: Math.floor(d.y),
+          ...(typeof d.layerId === 'string' && d.layerId ? { layerId: d.layerId } : {}),
+        }));
+      }
+    }
+
     return base;
   } catch {
     return createDefaultSave();
@@ -106,6 +368,25 @@ export function persistSave(save: SaveData): void {
   } catch {
     // Ignore storage errors in restricted environments
   }
+}
+
+export function hasSavedProgress(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    return Boolean(localStorage.getItem(SAVE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export function setLastDeployment(save: SaveData, deployment: DeploymentEntry[]): void {
+  save.lastDeployment = deployment.map((d) => ({
+    heroId: d.heroId,
+    x: d.x,
+    y: d.y,
+    ...(d.layerId ? { layerId: d.layerId } : {}),
+  }));
+  persistSave(save);
 }
 
 export function resetSave(): SaveData {
@@ -122,6 +403,315 @@ export function setHeroAIRole(save: SaveData, heroId: string, role: HeroAIRole):
   return true;
 }
 
+// ── RO ATTRIBUTES ALLOCATION ────────────────────────────────────────────────
+export function allocateRoStat(
+  save: SaveData,
+  heroId: string,
+  attr: RoAttrKey,
+  delta = 1
+): boolean {
+  const hp = save.heroes[heroId];
+  if (!hp || !RO_ATTR_KEYS.includes(attr)) return false;
+  if (!Number.isFinite(delta) || Math.floor(delta) !== delta || delta === 0) return false;
+  const baseRo = getBaseRoStatsForHero(heroId);
+  if (!hp.roStats) hp.roStats = { ...baseRo };
+
+  if (delta > 0) {
+    if (hp.statPoints < delta) return false;
+    hp.roStats[attr] += delta;
+    hp.statPoints -= delta;
+  } else {
+    const nextVal = hp.roStats[attr] + delta;
+    if (nextVal < baseRo[attr]) return false;
+    hp.roStats[attr] = nextVal;
+    hp.statPoints += -delta;
+  }
+  persistSave(save);
+  return true;
+}
+
+export function applyRoStatsAllocation(
+  save: SaveData,
+  heroId: string,
+  draftRoStats: RoStats
+): { ok: boolean; reason?: string } {
+  const hp = save.heroes[heroId];
+  if (!hp) return { ok: false, reason: 'Herói não encontrado.' };
+  const baseRo = getBaseRoStatsForHero(heroId);
+  const curRo = hp.roStats ?? baseRo;
+
+  let pointsCost = 0;
+  for (const k of RO_ATTR_KEYS) {
+    const val = draftRoStats[k];
+    if (!Number.isFinite(val) || Math.floor(val) !== val) {
+      return { ok: false, reason: 'Valor de atributo inválido.' };
+    }
+    if (val < baseRo[k]) {
+      return { ok: false, reason: `Atributo ${k.toUpperCase()} não pode ficar abaixo do valor base (${baseRo[k]}).` };
+    }
+    pointsCost += val - curRo[k];
+  }
+
+  if (pointsCost > hp.statPoints) {
+    return { ok: false, reason: 'Pontos de atributo insuficientes.' };
+  }
+
+  hp.roStats = { ...draftRoStats };
+  hp.statPoints -= pointsCost;
+  persistSave(save);
+  return { ok: true };
+}
+
+export function resetHeroRoStats(save: SaveData, heroId: string): boolean {
+  const hp = save.heroes[heroId];
+  if (!hp) return false;
+  const baseRo = getBaseRoStatsForHero(heroId);
+  const curRo = hp.roStats ?? baseRo;
+  let refunded = 0;
+  for (const k of RO_ATTR_KEYS) {
+    refunded += Math.max(0, (curRo[k] ?? baseRo[k]) - baseRo[k]);
+  }
+  hp.roStats = { ...baseRo };
+  hp.statPoints = (hp.statPoints ?? 0) + refunded;
+  persistSave(save);
+  return true;
+}
+
+// ── EQUIPMENT MANAGEMENT ────────────────────────────────────────────────────
+export function findEquipmentOwner(
+  save: SaveData,
+  instanceId: string
+): { heroId: string; slot: EquipSlot } | null {
+  for (const [hid, hp] of Object.entries(save.heroes)) {
+    if (!hp.equipped) continue;
+    for (const slot of ['mainHand', 'offHand', 'armor'] as EquipSlot[]) {
+      if (hp.equipped[slot] === instanceId) {
+        return { heroId: hid, slot };
+      }
+    }
+  }
+  return null;
+}
+
+export function equipItem(
+  save: SaveData,
+  heroId: string,
+  instanceId: string,
+  targetSlot?: EquipSlot
+): { ok: boolean; reason?: string } {
+  const hp = save.heroes[heroId];
+  if (!hp) return { ok: false, reason: 'Herói não encontrado.' };
+
+  const owned = save.ownedEquipment?.find((e) => e.instanceId === instanceId);
+  if (!owned) return { ok: false, reason: 'Equipamento não encontrado no inventário.' };
+
+  const def = EQUIPMENT[owned.defId];
+  if (!def) return { ok: false, reason: 'Definição de equipamento inválida.' };
+
+  const classId = hp.classId ?? HERO_BASE_CLASS[heroId];
+  const resolvedSlot: EquipSlot =
+    def.kind === 'armor'
+      ? 'armor'
+      : def.kind === 'shield'
+      ? 'offHand'
+      : def.kind === 'weapon2h'
+      ? 'mainHand'
+      : (targetSlot ?? 'mainHand');
+
+  const compat = canClassUseEquipment(classId, def, targetSlot ?? resolvedSlot);
+  if (!compat.ok) {
+    return compat;
+  }
+
+  if (!hp.equipped) hp.equipped = { mainHand: null, offHand: null, armor: null };
+
+  // Ensure a single equipment instance cannot remain in two places simultaneously
+  const prevOwner = findEquipmentOwner(save, instanceId);
+  if (prevOwner) {
+    save.heroes[prevOwner.heroId].equipped[prevOwner.slot] = null;
+  }
+
+  // Enforce 2H weapon hand rules
+  if (def.kind === 'weapon2h') {
+    hp.equipped.mainHand = instanceId;
+    hp.equipped.offHand = null;
+  } else if (resolvedSlot === 'offHand') {
+    const mainRef = resolveOwnedEquipmentRef(hp.equipped.mainHand, save.ownedEquipment);
+    if (mainRef?.def.kind === 'weapon2h') {
+      hp.equipped.mainHand = null;
+    }
+    hp.equipped.offHand = instanceId;
+  } else {
+    hp.equipped[resolvedSlot] = instanceId;
+  }
+
+  persistSave(save);
+  return { ok: true };
+}
+
+export function unequipSlot(save: SaveData, heroId: string, slot: EquipSlot): boolean {
+  const hp = save.heroes[heroId];
+  if (!hp) return false;
+  if (!hp.equipped) hp.equipped = { mainHand: null, offHand: null, armor: null };
+  hp.equipped[slot] = null;
+  persistSave(save);
+  return true;
+}
+
+// ── CARD MANAGEMENT (3 SLOTS PER HERO, REPEATABLE STACKING) ─────────────────
+export function getCardEquippedCount(
+  save: SaveData,
+  cardId: string,
+  exclude?: { heroId: string; slotIndex: number }
+): number {
+  let count = 0;
+  for (const [hid, hp] of Object.entries(save.heroes)) {
+    const cards = hp.equippedCards ?? [];
+    for (let i = 0; i < 3; i++) {
+      if (exclude && exclude.heroId === hid && exclude.slotIndex === i) continue;
+      if (cards[i] === cardId) count++;
+    }
+  }
+  return count;
+}
+
+export function equipCard(
+  save: SaveData,
+  heroId: string,
+  slotIndex: 0 | 1 | 2,
+  cardId: string,
+  options?: { allowTransfer?: boolean }
+): { ok: boolean; reason?: string } {
+  const hp = save.heroes[heroId];
+  if (!hp) return { ok: false, reason: 'Herói não encontrado.' };
+  if (slotIndex !== 0 && slotIndex !== 1 && slotIndex !== 2) {
+    return { ok: false, reason: 'Slot de carta inválido.' };
+  }
+  if (!CARDS[cardId]) return { ok: false, reason: 'Carta desconhecida.' };
+
+  if (!hp.equippedCards) hp.equippedCards = [null, null, null];
+
+  const owned = save.ownedCards?.[cardId] ?? 0;
+  if (owned <= 0) {
+    return { ok: false, reason: 'Carta não disponível no inventário.' };
+  }
+
+  const usedOther = getCardEquippedCount(save, cardId, { heroId, slotIndex });
+  if (owned >= usedOther + 1) {
+    hp.equippedCards[slotIndex] = cardId;
+    persistSave(save);
+    return { ok: true };
+  }
+
+  if (options?.allowTransfer) {
+    for (const [otherId, otherHp] of Object.entries(save.heroes)) {
+      if (otherId === heroId || !otherHp.equippedCards) continue;
+      const idx = otherHp.equippedCards.indexOf(cardId);
+      if (idx !== -1) {
+        otherHp.equippedCards[idx] = null;
+        hp.equippedCards[slotIndex] = cardId;
+        persistSave(save);
+        return { ok: true };
+      }
+    }
+  }
+
+  return { ok: false, reason: 'Todas as cópias desta carta já estão equipadas.' };
+}
+
+export function unequipCard(save: SaveData, heroId: string, slotIndex: 0 | 1 | 2): boolean {
+  const hp = save.heroes[heroId];
+  if (!hp) return false;
+  if (slotIndex !== 0 && slotIndex !== 1 && slotIndex !== 2) return false;
+  if (!hp.equippedCards) hp.equippedCards = [null, null, null];
+  hp.equippedCards[slotIndex] = null;
+  persistSave(save);
+  return true;
+}
+
+// ── SKILL TREE & 5 FREE EQUIPPED SKILL SLOTS ────────────────────────────────
+export function getHeroSkillPool(save: SaveData, heroId: string): string[] {
+  const hp = save.heroes[heroId];
+  if (!hp) return [];
+  const baseClass = HERO_CLASSES[HERO_BASE_CLASS[heroId] ?? 'swordsman'];
+  const curClass = HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]];
+  const out: string[] = [];
+  const add = (sid?: string) => {
+    if (sid && SKILLS[sid] && !SKILLS[sid].isUltimate && !out.includes(sid)) out.push(sid);
+  };
+  if (baseClass) {
+    baseClass.skills.forEach(add);
+    add(baseClass.passiveId);
+  }
+  if (curClass && curClass.id !== baseClass?.id) {
+    curClass.skills.forEach(add);
+    add(curClass.passiveId);
+  }
+  for (const [sid, lvl] of Object.entries(hp.skills ?? {})) {
+    if (lvl >= 1) add(sid);
+  }
+  return out;
+}
+
+export function equipHeroSkill(
+  save: SaveData,
+  heroId: string,
+  skillId: string
+): { ok: boolean; reason?: string } {
+  const hp = save.heroes[heroId];
+  if (!hp) return { ok: false, reason: 'Herói não encontrado.' };
+  const def = SKILLS[skillId];
+  if (!def || def.isUltimate) {
+    return { ok: false, reason: 'Habilidade inválida para loadout.' };
+  }
+  if ((hp.skills[skillId] ?? 0) < 1) {
+    return { ok: false, reason: 'Habilidade ainda não aprendida.' };
+  }
+  if (!hp.equippedSkills) hp.equippedSkills = [];
+  if (hp.equippedSkills.includes(skillId)) return { ok: true };
+  if (hp.equippedSkills.length >= MAX_EQUIPPED_SKILLS) {
+    return { ok: false, reason: `Limite máximo de ${MAX_EQUIPPED_SKILLS} habilidades equipadas atingido.` };
+  }
+  hp.equippedSkills.push(skillId);
+  persistSave(save);
+  return { ok: true };
+}
+
+export function unequipHeroSkill(save: SaveData, heroId: string, skillId: string): boolean {
+  const hp = save.heroes[heroId];
+  if (!hp || !hp.equippedSkills) return false;
+  const idx = hp.equippedSkills.indexOf(skillId);
+  if (idx === -1) return false;
+  hp.equippedSkills.splice(idx, 1);
+  persistSave(save);
+  return true;
+}
+
+export function setEquippedSkills(
+  save: SaveData,
+  heroId: string,
+  skillIds: string[]
+): { ok: boolean; reason?: string } {
+  const hp = save.heroes[heroId];
+  if (!hp) return { ok: false, reason: 'Herói não encontrado.' };
+  const unique = Array.from(new Set(skillIds));
+  if (unique.length > MAX_EQUIPPED_SKILLS) {
+    return { ok: false, reason: `Máximo de ${MAX_EQUIPPED_SKILLS} habilidades permitidas.` };
+  }
+  for (const sid of unique) {
+    const def = SKILLS[sid];
+    if (!def || def.isUltimate) {
+      return { ok: false, reason: `Habilidade inválida: ${sid}` };
+    }
+    if ((hp.skills[sid] ?? 0) < 1) {
+      return { ok: false, reason: `Habilidade não desbloqueada: ${def.name}` };
+    }
+  }
+  hp.equippedSkills = unique;
+  persistSave(save);
+  return { ok: true };
+}
+
 export function upgradeHeroSkill(save: SaveData, heroId: string, skillId: string): boolean {
   const hp = save.heroes[heroId];
   if (!hp || hp.skillPoints <= 0) return false;
@@ -129,6 +719,16 @@ export function upgradeHeroSkill(save: SaveData, heroId: string, skillId: string
   if (cur >= MAX_SKILL_LEVEL) return false;
   hp.skills[skillId] = cur + 1;
   hp.skillPoints--;
+  if (!hp.equippedSkills) hp.equippedSkills = [];
+  if (
+    cur === 0 &&
+    SKILLS[skillId] &&
+    !SKILLS[skillId].isUltimate &&
+    !hp.equippedSkills.includes(skillId) &&
+    hp.equippedSkills.length < MAX_EQUIPPED_SKILLS
+  ) {
+    hp.equippedSkills.push(skillId);
+  }
   persistSave(save);
   return true;
 }
@@ -146,19 +746,77 @@ export function evolveHeroClass(save: SaveData, heroId: string, nextClassId: Her
   const nextDef = HERO_CLASSES[nextClassId];
   if (!hp || !nextDef || nextDef.heroId !== heroId || nextDef.tier !== 2) return false;
   if (hp.level < DEMO_EVOLUTION_LEVEL) return false;
+
+  const prevClass = HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]];
+  const wasTier1 = prevClass?.tier === 1;
+  const neverUnlockedNext = !nextDef.skills.some((sid) => (hp.skills[sid] ?? 0) >= 1) &&
+    (hp.skills[nextDef.passiveId] ?? 0) === 0;
+
   hp.classId = nextClassId;
-  // Unlock starter core skills of the evolved class at Lv 1 (granting 2 free points on first promotion!)
-  const wasTier1 = (HERO_CLASSES[HERO_BASE_CLASS[heroId]]?.id === nextDef.parentClassId) &&
-    !nextDef.skills.some((sid) => (hp.skills[sid] ?? 0) >= 1 && !INITIAL_HERO_SKILLS[heroId]?.[sid]);
+
+  // Keep all Tier 1 unlocked skills intact, and unlock starter Tier 2 skills + passive!
+  const newlyUnlocked: string[] = [];
   nextDef.skills.forEach((sid, idx) => {
-    if ((hp.skills[sid] ?? 0) === 0 && idx < 2) hp.skills[sid] = 1;
+    if ((hp.skills[sid] ?? 0) === 0 && idx < 2) {
+      hp.skills[sid] = 1;
+      newlyUnlocked.push(sid);
+    }
   });
-  if ((hp.skills[nextDef.passiveId] ?? 0) === 0) hp.skills[nextDef.passiveId] = 1;
-  if (wasTier1 && nextClassId !== 'knight' && nextClassId !== 'hunter' && nextClassId !== 'priestess') {
+  if ((hp.skills[nextDef.passiveId] ?? 0) === 0) {
+    hp.skills[nextDef.passiveId] = 1;
+    // Prioritize passive on newly unlocked auto-slot if space is limited
+    newlyUnlocked.unshift(nextDef.passiveId);
+  }
+
+  if (wasTier1 && neverUnlockedNext) {
     hp.skillPoints += 1;
   }
+
+  if (!hp.equippedSkills) hp.equippedSkills = [];
+  for (const sid of newlyUnlocked) {
+    if (hp.equippedSkills.length >= MAX_EQUIPPED_SKILLS) break;
+    if (!hp.equippedSkills.includes(sid)) {
+      hp.equippedSkills.push(sid);
+    }
+  }
+
+  // Ensure equipped items respect new class / dual-wield constraints
+  sanitizeHeroEquippedForClass(save, heroId);
+
   persistSave(save);
   return true;
+}
+
+// ── STAGE PROGRESSION & RANKS ───────────────────────────────────────────────
+export function isStageUnlocked(save: SaveData, stageId: string): boolean {
+  if (stageId === FIRST_STAGE_ID) return true;
+  if (Array.isArray(save.unlockedStages) && save.unlockedStages.includes(stageId)) return true;
+  if (save.completedStages.includes(stageId)) return true;
+  return false;
+}
+
+export function unlockNextCampaignStage(
+  save: SaveData,
+  completedStageId: string,
+  campaignStages: StageDef[] = STAGES
+): string | null {
+  if (!Array.isArray(save.unlockedStages)) save.unlockedStages = [FIRST_STAGE_ID];
+  if (!save.unlockedStages.includes(FIRST_STAGE_ID)) save.unlockedStages.push(FIRST_STAGE_ID);
+  if (!save.completedStages.includes(completedStageId)) {
+    save.completedStages.push(completedStageId);
+  }
+  if (!save.unlockedStages.includes(completedStageId)) {
+    save.unlockedStages.push(completedStageId);
+  }
+  const idx = campaignStages.findIndex((s) => s.id === completedStageId);
+  if (idx >= 0 && idx + 1 < campaignStages.length) {
+    const nextId = campaignStages[idx + 1].id;
+    if (!save.unlockedStages.includes(nextId)) {
+      save.unlockedStages.push(nextId);
+    }
+    return nextId;
+  }
+  return null;
 }
 
 const RANK_ORDER: Record<'S' | 'A' | 'B', number> = { B: 1, A: 2, S: 3 };
@@ -181,6 +839,7 @@ export function awardHeroXp(
     hp.xp -= xpForNextLevel(hp.level);
     hp.level++;
     hp.skillPoints++;
+    hp.statPoints = (hp.statPoints ?? 0) + STAT_POINTS_PER_LEVEL;
     levelsGained++;
   }
   return { levelsGained, newLevel: hp.level };

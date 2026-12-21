@@ -691,7 +691,9 @@
         vines: Array.isArray(data.vines) ? data.vines : [],
         waterfallEdges: Array.isArray(data.waterfallEdges) ? data.waterfallEdges : [],
         props: data.props && typeof data.props === "object" ? { ...data.props } : {},
-        spawns: data.spawns.map((s) => ({ ...s }))
+        spawns: data.spawns.map((s) => ({ ...s })),
+        maxDeploy: typeof data.maxDeploy === "number" ? Math.max(1, Math.floor(data.maxDeploy)) : void 0,
+        deployTiles: Array.isArray(data.deployTiles) ? data.deployTiles.map((t) => ({ ...t })) : void 0
       };
       return { stage };
     } catch (err) {
@@ -996,6 +998,15 @@ ${JSON.stringify(safe, null, 2)},`;
         "5,7": "crate",
         "7,4": "barrel-explosive"
       },
+      maxDeploy: 3,
+      deployTiles: [
+        { x: 2, y: 5 },
+        { x: 2, y: 2 },
+        { x: 4, y: 2 },
+        { x: 1, y: 3 },
+        { x: 1, y: 4 },
+        { x: 3, y: 5 }
+      ],
       spawns: [
         ...makeHeroes([2, 5], [2, 2], [4, 2]),
         {
@@ -1144,6 +1155,15 @@ ${JSON.stringify(safe, null, 2)},`;
         "3,9": "crate",
         "4,9": "shrine"
       },
+      maxDeploy: 3,
+      deployTiles: [
+        { x: 5, y: 9 },
+        { x: 2, y: 10 },
+        { x: 4, y: 10 },
+        { x: 3, y: 10 },
+        { x: 6, y: 10 },
+        { x: 2, y: 9 }
+      ],
       spawns: [
         ...makeHeroes([5, 9], [2, 10], [4, 10]),
         {
@@ -1348,6 +1368,15 @@ ${JSON.stringify(safe, null, 2)},`;
         "4,9": "crate",
         "4,2": "barrel"
       },
+      maxDeploy: 3,
+      deployTiles: [
+        { x: 3, y: 9 },
+        { x: 1, y: 10 },
+        { x: 5, y: 10 },
+        { x: 2, y: 10 },
+        { x: 4, y: 10 },
+        { x: 3, y: 11 }
+      ],
       spawns: [
         ...makeHeroes([3, 9], [1, 10], [5, 10]),
         {
@@ -1503,7 +1532,7 @@ ${JSON.stringify(safe, null, 2)},`;
     water: "./assets/textures/water-top.png",
     cliff: "./assets/textures/cliff-side.png"
   };
-  var SPRITE_PATHS = {
+  var SPRITE_URLS = {
     knight: "./assets/sprites/knight.png",
     archer: "./assets/sprites/archer.png",
     priestess: "./assets/sprites/priestess.png",
@@ -1520,6 +1549,7 @@ ${JSON.stringify(safe, null, 2)},`;
     "harpy-storm": "./assets/sprites/harpy-storm.png",
     "harpy-queen": "./assets/sprites/harpy-queen.png"
   };
+  var SPRITE_PATHS = SPRITE_URLS;
   var PROP_PATHS = {
     pillar: "./assets/props/pillar.png",
     "pillar-broken": "./assets/props/pillar-broken.png",

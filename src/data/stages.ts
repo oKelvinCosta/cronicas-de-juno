@@ -131,6 +131,15 @@ export const STAGES: StageDef[] = [
       '5,7': 'crate',
       '7,4': 'barrel-explosive',
     },
+    maxDeploy: 3,
+    deployTiles: [
+      { x: 2, y: 5 },
+      { x: 2, y: 2 },
+      { x: 4, y: 2 },
+      { x: 1, y: 3 },
+      { x: 1, y: 4 },
+      { x: 3, y: 5 },
+    ],
     spawns: [
       ...makeHeroes([2, 5], [2, 2], [4, 2]),
       {
@@ -268,6 +277,15 @@ export const STAGES: StageDef[] = [
       '3,9': 'crate',
       '4,9': 'shrine',
     },
+    maxDeploy: 3,
+    deployTiles: [
+      { x: 5, y: 9 },
+      { x: 2, y: 10 },
+      { x: 4, y: 10 },
+      { x: 3, y: 10 },
+      { x: 6, y: 10 },
+      { x: 2, y: 9 },
+    ],
     spawns: [
       ...makeHeroes([5, 9], [2, 10], [4, 10]),
       {
@@ -461,6 +479,15 @@ export const STAGES: StageDef[] = [
       '4,9': 'crate',
       '4,2': 'barrel',
     },
+    maxDeploy: 3,
+    deployTiles: [
+      { x: 3, y: 9 },
+      { x: 1, y: 10 },
+      { x: 5, y: 10 },
+      { x: 2, y: 10 },
+      { x: 4, y: 10 },
+      { x: 3, y: 11 },
+    ],
     spawns: [
       ...makeHeroes([3, 9], [1, 10], [5, 10]),
       {
