@@ -1,6 +1,12 @@
 {
   "files": [
     {
+      "id": "broken-wind-bridge",
+      "name": "Fase 2: Ponte dos Ventos",
+      "fileName": "broken-wind-bridge.json",
+      "updatedAt": "2026-12-21T04:02:02.980Z"
+    },
+    {
       "id": "cliff-of-harpies",
       "name": "Penhasco das Harpias v2",
       "fileName": "cliff-of-harpies.json",
