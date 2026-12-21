@@ -2,10 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { TacticalEngine } from '../src/core/engine.ts';
-import { createDefaultSave, setHeroAIRole, upgradeHeroSkill } from '../src/core/progression.ts';
+import {
+  DEMO_EVOLUTION_LEVEL,
+  canHeroEvolve,
+  createDefaultSave,
+  evolveHeroClass,
+  recordStageRank,
+  setHeroAIRole,
+  upgradeHeroSkill,
+} from '../src/core/progression.ts';
 import { SKILLS, resolveSkill } from '../src/data/skills.ts';
 import { STAGES } from '../src/data/stages.ts';
-import { calcSkillDamage, getEffectiveMaxRange, getProp, getReachable, getTerrain, getUnitAt, getUnitElev, getUnitTile, hasLineOfSight, isTileBlocked, predictKnockback } from '../src/core/rules.ts';
+import {
+  calcSkillDamage,
+  getEffectiveMaxRange,
+  getProp,
+  getReachable,
+  getTerrain,
+  getUnitAt,
+  getUnitElev,
+  getUnitTile,
+  hasLineOfSight,
+  isTileBlocked,
+  predictKnockback,
+  previewSkill,
+} from '../src/core/rules.ts';
 import { createInitialState, executeSkill, startActiveTurn } from '../src/core/combat.ts';
 import {
   createBlankStage,
@@ -27,15 +48,17 @@ import { chooseBestAction } from '../src/core/ai.ts';
 import { computeBattleRank } from '../src/core/ranks.ts';
 import { getEffectiveZ, paintedProject, paintedScreenToLayerTile, paintedTileCorners, getPaintedRect } from '../src/render/iso.ts';
 
-test('stage 1 matches painted concept (10x10, 3 harpies) and stages 2-3 are 14x14', () => {
+test('all 3 stages use painted backdrops (10x10 stage 1, 12x12 stages 2-3) with clean spawns', () => {
   assert.equal(STAGES.length, 3);
   const s1 = STAGES[0];
   assert.equal(s1.gridSize, 10);
   assert.ok(s1.paintedBackdrop, 'Stage 1 should use painted backdrop config');
   assert.equal(s1.spawns.filter((u) => u.team === 'enemy').length, 3, 'Stage 1 must have exactly 3 harpies');
 
-  assert.equal(STAGES[1].gridSize, 14);
-  assert.equal(STAGES[2].gridSize, 14);
+  assert.equal(STAGES[1].gridSize, 12);
+  assert.ok(STAGES[1].paintedBackdrop, 'Stage 2 should use painted backdrop config');
+  assert.equal(STAGES[2].gridSize, 12);
+  assert.ok(STAGES[2].paintedBackdrop, 'Stage 3 should use painted backdrop config');
 
   for (const st of STAGES) {
     assert.equal(st.elevMap.length, st.gridSize);
@@ -908,4 +931,122 @@ test('AI penalizes barrel detonation endangering allies and favors shrine when w
   k2.hp = k2.maxHp;
   const healthyDec = chooseBestAction(s2, k2, SKILLS);
   assert.ok(healthyDec.moveTo && (healthyDec.moveTo.x > 2 || healthyDec.moveTo.y > 2), 'Healthy unit advances toward foe');
+});
+
+test('class system starts at Tier 1 and evolves cleanly at DEMO_EVOLUTION_LEVEL', () => {
+  const save = createDefaultSave();
+  assert.equal(save.heroes.h1.classId, 'swordsman');
+  assert.equal(save.heroes.h2.classId, 'archer_novice');
+  assert.equal(save.heroes.h3.classId, 'acolyte');
+
+  // Locked before evolution level
+  assert.equal(canHeroEvolve(save, 'h1'), false);
+  assert.equal(evolveHeroClass(save, 'h1', 'templar'), false);
+
+  // Unlock at Lv 6
+  save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
+  save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
+  save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
+  assert.equal(canHeroEvolve(save, 'h1'), true);
+  assert.equal(evolveHeroClass(save, 'h1', 'templar'), true);
+  assert.equal(evolveHeroClass(save, 'h2', 'druid'), true);
+  assert.equal(evolveHeroClass(save, 'h3', 'monk'), true);
+
+  const engine = new TacticalEngine(STAGES[0], SKILLS, save);
+  const h1 = engine.state.units.find((u) => u.id === 'h1')!;
+  const h2 = engine.state.units.find((u) => u.id === 'h2')!;
+  const h3 = engine.state.units.find((u) => u.id === 'h3')!;
+  assert.equal(h1.sprite, 'templar');
+  assert.equal(h1.ultimateId, 'juizo_egide');
+  assert.equal(h2.sprite, 'druid');
+  assert.equal(h2.druidForm, 'human');
+  assert.equal(h2.ultimateId, 'furia_fauna');
+  assert.equal(h3.sprite, 'monk');
+  assert.equal(h3.ultimateId, 'cem_sois');
+});
+
+test('druid shapeshifts between human, wolf, and bear forms with passive triggers', () => {
+  const save = createDefaultSave();
+  save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
+  assert.equal(evolveHeroClass(save, 'h2', 'druid'), true);
+  const st = makeFlatStage(8, true);
+  const state = createInitialState(st, save);
+  const druid = state.units.find((u) => u.id === 'h2')!;
+  druid.x = 3; druid.y = 3; druid.pa = 3;
+
+  const toWolf = executeSkill(state, druid, resolveSkill(SKILLS.forma_lobo, 1), { x: 3, y: 3 });
+  assert.ok(toWolf.some((e) => e.type === 'transform' && e.form === 'wolf' && e.sprite === 'druid-wolf'));
+  assert.equal(druid.sprite, 'druid-wolf');
+  assert.equal(druid.druidForm, 'wolf');
+  assert.ok(druid.skills.includes('mordida_voraz'));
+  assert.ok(druid.skills.includes('bote_lobo'));
+
+  const toBear = executeSkill(state, druid, resolveSkill(SKILLS.forma_urso, 1), { x: 3, y: 3 });
+  assert.ok(toBear.some((e) => e.type === 'transform' && e.form === 'bear' && e.sprite === 'druid-bear'));
+  assert.equal(druid.sprite, 'druid-bear');
+  assert.ok(druid.statuses.shield >= 35);
+  assert.ok(druid.skills.includes('patada_sismica'));
+
+  // Beast bonus damage passive fires on attack
+  const foe = state.units.find((u) => u.id === 'e1')!;
+  foe.x = 4; foe.y = 3; foe.hp = 140;
+  druid.pa = 3;
+  const hitEv = executeSkill(state, druid, resolveSkill(SKILLS.patada_sismica, 1), { x: 4, y: 3 });
+  assert.ok(hitEv.some((e) => e.type === 'passive-trigger' && e.name === 'Instinto Selvagem'));
+
+  // Return to human form heals
+  druid.hp = Math.max(10, druid.maxHp - 40);
+  const toHuman = executeSkill(state, druid, resolveSkill(SKILLS.forma_humana, 1), { x: 3, y: 3 });
+  assert.ok(toHuman.some((e) => e.type === 'transform' && e.form === 'human' && e.sprite === 'druid'));
+  assert.ok(toHuman.some((e) => e.type === 'heal'));
+  assert.ok(druid.skills.includes('forma_lobo'));
+});
+
+test('chain barrel preview and combo banners trigger on adjacent barrels', () => {
+  const st = makeFlatStage(8, true);
+  const state = createInitialState(st, createDefaultSave());
+  const archer = state.units.find((u) => u.id === 'h2')!;
+  const foe = state.units.find((u) => u.id === 'e1')!;
+  state.props['4,3'] = 'barrel-explosive';
+  state.props['5,3'] = 'barrel-explosive';
+  archer.x = 1; archer.y = 3; archer.pa = 3;
+  foe.x = 6; foe.y = 3; foe.hp = 100;
+
+  const pv = previewSkill(state, archer, resolveSkill(SKILLS.flecha_alta, 1), { x: 4, y: 3 });
+  assert.equal(pv.triggersBarrel, true);
+  assert.equal(pv.chainBarrelTiles?.length, 2, 'Preview should detect chained barrel');
+  assert.ok(pv.chainHitTargets?.some((h) => h.unitId === 'e1'), 'Preview should report enemy hit by chain blast');
+
+  const ev = executeSkill(state, archer, resolveSkill(SKILLS.flecha_alta, 1), { x: 4, y: 3 });
+  assert.equal(ev.filter((e) => e.type === 'barrel-explode').length, 2);
+  assert.ok(ev.some((e) => e.type === 'combo' && e.label === 'REAÇÃO EM CADEIA!'));
+});
+
+test('templar egide_divina and monk punho_zen passives trigger at turn start and recordStageRank keeps best rank', () => {
+  const save = createDefaultSave();
+  save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
+  save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
+  evolveHeroClass(save, 'h1', 'templar');
+  evolveHeroClass(save, 'h3', 'monk');
+  const st = makeFlatStage(8, true);
+  const state = createInitialState(st, save);
+  const h1 = state.units.find((u) => u.id === 'h1')!;
+  const h3 = state.units.find((u) => u.id === 'h3')!;
+
+  state.activeIdx = state.turnOrder.indexOf(h1.id);
+  const t1 = startActiveTurn(state, save);
+  assert.ok(t1.some((e) => e.type === 'passive-trigger' && e.name === 'Égide Divina'));
+  assert.ok(h1.statuses.shield >= 14);
+
+  state.activeIdx = state.turnOrder.indexOf(h3.id);
+  const t3 = startActiveTurn(state, save);
+  assert.ok(t3.some((e) => e.type === 'passive-trigger' && e.name === 'Punho Zen'));
+  assert.ok(h3.statuses.shield >= 10);
+
+  recordStageRank(save, 'cliff-of-harpies', 'B');
+  assert.equal(save.bestRanks?.['cliff-of-harpies'], 'B');
+  recordStageRank(save, 'cliff-of-harpies', 'S');
+  assert.equal(save.bestRanks?.['cliff-of-harpies'], 'S');
+  recordStageRank(save, 'cliff-of-harpies', 'A');
+  assert.equal(save.bestRanks?.['cliff-of-harpies'], 'S', 'Lower rank must not overwrite S');
 });

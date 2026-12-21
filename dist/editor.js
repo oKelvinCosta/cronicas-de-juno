@@ -1061,116 +1061,91 @@ ${JSON.stringify(safe, null, 2)},`;
         }
       ]
     },
-    // ── FASE 2: PONTE DOS VENTOS (14×14 • Vento Azulado / Nublado) ────────
-    // Duas grandes ilhas ligadas por 3 pontes sobre o abismo: puro festival de Ring-Out!
+    // ── FASE 2: PONTE DOS VENTOS (12×12 • Ilustração Pintada + Pontes Gêmeas) ──
     {
       id: "broken-wind-bridge",
       number: 2,
       name: "Ponte dos Ventos",
-      subtitle: "Tr\xEAs Passagens \u2022 C\xE9u Nublado",
+      subtitle: "Pontes G\xEAmeas \u2022 C\xE9u Nublado",
       theme: "breezy",
-      turnLimit: 22,
-      gridSize: 14,
+      turnLimit: 20,
+      gridSize: 12,
       skyBackgroundUrl: "./assets/bg/sky-breezy-juno.jpg",
+      paintedBackdrop: {
+        imageUrl: "./assets/bg/stage2-ponte-clean.jpg",
+        imageAspect: 16 / 9,
+        originU: 0.528,
+        originV: 0.042,
+        vxU: 0.056,
+        vxV: 0.043,
+        vyU: -0.053,
+        vyV: 0.046,
+        dzV: -0.046,
+        fitMode: "cover",
+        floorScale: 1,
+        floorOffsetX: 0,
+        floorOffsetY: 0,
+        floorOpacity: 1,
+        elevOffsets: {},
+        tileHeightOffsets: {
+          "5,5": -0.012,
+          "5,6": -0.018,
+          "5,7": -0.01,
+          "2,2": -0.022
+        },
+        waterfallSpot: { u: 0.915, v: 0.62, widthU: 0.085 }
+      },
+      blockedTiles: [],
       elevMap: [
-        [-1, -1, -1, 0, 1, 2, 2, 2, 2, 1, 0, -1, -1, -1],
-        [-1, -1, 0, 1, 2, 2, 3, 3, 2, 2, 1, 0, -1, -1],
-        [-1, 0, 1, 2, 2, 3, 3, 3, 3, 2, 2, 1, 0, -1],
-        [-1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, -1, -1],
-        [-1, 0, 1, 2, 2, 1, 1, 1, 1, 2, 1, 0, -1, -1],
-        [-1, -1, 1, -1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1],
-        [-1, -1, 1, -1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1],
-        [-1, -1, 1, -1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1],
-        [-1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, -1, -1],
-        [-1, 0, 1, 1, 2, 2, 2, 2, 2, 1, 1, 0, -1, -1],
-        [-1, -1, 0, 1, 2, 2, 3, 2, 2, 1, 0, -1, -1, -1],
-        [-1, -1, 0, 1, 1, 2, 2, 2, 1, 1, 0, -1, -1, -1],
-        [-1, -1, -1, 0, 1, 1, 1, 1, 1, 0, -1, -1, -1, -1],
-        [-1, -1, -1, -1, -1, 0, 0, 0, -1, -1, -1, -1, -1, -1]
+        // x=0   1   2   3   4   5   6   7   8   9  10  11
+        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
+        // y=0 (dais superior)
+        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
+        // y=1 (Soberana Tempestade 3,1)
+        [-1, -1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=2 (escada 2,2)
+        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
+        // y=3 (praça NE)
+        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
+        // y=4 (cabeceiras das pontes)
+        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=5 (ponte madeira x=2 / pedra x=5)
+        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=6
+        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=7
+        [-1, -1, 0, 0, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=8 (abismo em 4,8 entre pontes!)
+        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
+        // y=9 (platô SW)
+        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
+        // y=10
+        [-1, -1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]
+        // y=11
       ],
-      waterTiles: [
-        { x: 5, y: 1 },
-        { x: 6, y: 1 },
-        { x: 7, y: 1 },
-        { x: 4, y: 2 },
-        { x: 5, y: 2 }
-      ],
+      waterTiles: [],
       bridges: [
         { x: 2, y: 5, axis: "y", style: "wood" },
         { x: 2, y: 6, axis: "y", style: "wood" },
         { x: 2, y: 7, axis: "y", style: "wood" },
-        { x: 6, y: 5, axis: "y", style: "stone" },
-        { x: 7, y: 5, axis: "y", style: "stone" },
-        { x: 6, y: 6, axis: "y", style: "stone" },
-        { x: 7, y: 6, axis: "y", style: "stone" },
-        { x: 6, y: 7, axis: "y", style: "stone" },
-        { x: 7, y: 7, axis: "y", style: "stone" },
-        { x: 10, y: 5, axis: "y", style: "wood" },
-        { x: 10, y: 6, axis: "y", style: "wood" },
-        { x: 10, y: 7, axis: "y", style: "wood" }
+        { x: 5, y: 5, axis: "y", style: "stone" },
+        { x: 5, y: 6, axis: "y", style: "stone" },
+        { x: 5, y: 7, axis: "y", style: "stone" }
       ],
-      stairs: [
-        { x: 5, y: 3, dir: "N" },
-        { x: 8, y: 3, dir: "N" },
-        { x: 6, y: 11, dir: "N" },
-        { x: 4, y: 9, dir: "E" }
-      ],
-      walls: [
-        { x: 3, y: 3, side: "SW" },
-        { x: 4, y: 3, side: "SW" },
-        { x: 9, y: 3, side: "SE" },
-        { x: 4, y: 8, side: "NW" },
-        { x: 8, y: 8, side: "NE" },
-        { x: 3, y: 10, side: "SW" },
-        { x: 9, y: 10, side: "SE" }
-      ],
-      vines: [
-        { x: 1, y: 4 },
-        { x: 11, y: 4 },
-        { x: 1, y: 9 },
-        { x: 11, y: 9 },
-        { x: 3, y: 12 },
-        { x: 6, y: 13 },
-        { x: 9, y: 12 }
-      ],
-      waterfallEdges: [
-        { x: 4, y: 2, side: "left" }
-      ],
-      stoneTiles: [
-        { x: 5, y: 4 },
-        { x: 6, y: 4 },
-        { x: 7, y: 4 },
-        { x: 8, y: 4 },
-        { x: 5, y: 8 },
-        { x: 6, y: 8 },
-        { x: 7, y: 8 },
-        { x: 8, y: 8 },
-        { x: 6, y: 9 },
-        { x: 7, y: 9 },
-        { x: 6, y: 10 },
-        { x: 7, y: 10 }
-      ],
+      stairs: [],
+      walls: [],
+      vines: [],
+      waterfallEdges: [],
       props: {
-        "3,2": "pillar",
-        "9,2": "pillar",
-        "1,8": "pillar-broken",
-        "11,8": "pillar-broken",
-        "6,4": "barrel-explosive",
-        "10,4": "barrel-explosive",
         "2,4": "barrel-explosive",
-        "8,8": "barrel",
-        "4,10": "crate",
-        "8,10": "crate",
-        "6,9": "shrine",
-        "1,2": "boulder",
-        "11,2": "boulder",
-        "3,11": "grass-tuft",
-        "9,11": "grass-tuft",
-        "1,10": "grass-tuft",
-        "10,9": "grass-tuft"
+        "3,4": "barrel-explosive",
+        "5,4": "barrel-explosive",
+        "6,4": "barrel",
+        "3,9": "crate",
+        "4,9": "shrine"
       },
       spawns: [
-        ...makeHeroes([6, 8], [4, 9], [7, 9]),
+        ...makeHeroes([5, 9], [2, 10], [4, 10]),
         {
           id: "e1",
           name: "Harpia Vento",
@@ -1220,7 +1195,7 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u{1FAB6}",
           emblemBg: "#9a3412",
           sprite: "harpy-claw",
-          x: 8,
+          x: 4,
           y: 3,
           facing: "S",
           maxHp: 94,
@@ -1240,7 +1215,7 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u{1FAB6}",
           emblemBg: "#7e22ce",
           sprite: "harpy-wind",
-          x: 10,
+          x: 6,
           y: 3,
           facing: "S",
           maxHp: 88,
@@ -1260,7 +1235,7 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u26A1",
           emblemBg: "#1d4ed8",
           sprite: "harpy-storm",
-          x: 7,
+          x: 3,
           y: 2,
           facing: "S",
           maxHp: 116,
@@ -1280,7 +1255,7 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u{1F451}",
           emblemBg: "#1e3a8a",
           sprite: "harpy-storm",
-          x: 6,
+          x: 2,
           y: 2,
           facing: "S",
           maxHp: 146,
@@ -1294,121 +1269,87 @@ ${JSON.stringify(safe, null, 2)},`;
         }
       ]
     },
-    // ── FASE 3: ALTAR DO CÉU PARTIDO (14×14 • Pôr do Sol Épico) ──────────
-    // Zigurate celestial escalonado 0 → 4 com 4 escadarias, santuários duplos e cachoeiras gêmeas!
+    // ── FASE 3: ALTAR DO CÉU PARTIDO (12×12 • Ilustração Pintada Pôr do Sol) ──
     {
       id: "shattered-sky-altar",
       number: 3,
       name: "Altar do C\xE9u Partido",
       subtitle: "Zigurate Celestial \u2022 P\xF4r do Sol",
       theme: "sunset",
-      turnLimit: 24,
-      gridSize: 14,
+      turnLimit: 22,
+      gridSize: 12,
       skyBackgroundUrl: "./assets/bg/sky-sunset-juno.jpg",
+      paintedBackdrop: {
+        imageUrl: "./assets/bg/stage3-altar-clean.jpg",
+        imageAspect: 16 / 9,
+        originU: 0.595,
+        originV: 0.315,
+        vxU: 0.048,
+        vxV: 0.0305,
+        vyU: -0.0415,
+        vyV: 0.0335,
+        dzV: -0.072,
+        fitMode: "cover",
+        floorScale: 1,
+        floorOffsetX: 0,
+        floorOffsetY: 0,
+        floorOpacity: 1,
+        elevOffsets: {},
+        tileHeightOffsets: {
+          "2,4": -0.036,
+          "3,4": -0.036,
+          "4,4": -0.036,
+          "2,8": -0.036,
+          "3,8": -0.036,
+          "4,8": -0.036
+        },
+        waterfallSpot: { u: 0.855, v: 0.72, widthU: 0.068 }
+      },
+      blockedTiles: [{ x: 3, y: 1 }],
       elevMap: [
-        [-1, -1, -1, 0, 1, 1, 2, 2, 1, 1, 0, -1, -1, -1],
-        [-1, -1, 0, 1, 2, 2, 3, 3, 2, 2, 1, 0, -1, -1],
-        [-1, 0, 1, 2, 3, 3, 4, 4, 3, 3, 2, 1, 0, -1],
-        [0, 1, 2, 3, 3, 4, 4, 4, 4, 3, 3, 2, 1, 0],
-        [0, 1, 2, 2, 3, 3, 3, 3, 3, 3, 2, 2, 1, 0],
-        [-1, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, -1],
-        [-1, 0, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 0, -1],
-        [-1, -1, 0, 1, 1, 2, 2, 2, 2, 1, 1, 0, -1, -1],
-        [-1, -1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, -1, -1],
-        [-1, -1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, -1, -1],
-        [-1, -1, -1, 0, 1, 1, 1, 1, 1, 1, 0, -1, -1, -1],
-        [-1, -1, -1, 0, 1, 1, 1, 1, 1, 1, 0, -1, -1, -1],
-        [-1, -1, -1, -1, 0, 1, 1, 1, 1, 0, -1, -1, -1, -1],
-        [-1, -1, -1, -1, -1, 0, 0, 0, 0, -1, -1, -1, -1, -1]
+        // x=0   1   2   3   4   5   6   7   8   9  10  11
+        [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+        // y=0 (muralha traseira)
+        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
+        // y=1 (altar bloqueado em 3,1)
+        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
+        // y=2 (medalhão sol superior em 3,2!)
+        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
+        // y=3 (beira do terraço superior)
+        [-1, -1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1],
+        // y=4 (escadaria superior)
+        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=5 (terraço médio)
+        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=6 (medalhão central em 3,6!)
+        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=7
+        [-1, -1, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1],
+        // y=8 (escadaria inferior)
+        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
+        // y=9 (terraço SW)
+        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
+        // y=10 (medalhão inferior em 3,10!)
+        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1]
+        // y=11
       ],
-      waterTiles: [
-        { x: 0, y: 3 },
-        { x: 1, y: 3 },
-        { x: 0, y: 4 },
-        { x: 1, y: 4 },
-        { x: 12, y: 3 },
-        { x: 13, y: 3 },
-        { x: 12, y: 4 },
-        { x: 13, y: 4 }
-      ],
-      bridges: [
-        { x: 1, y: 3, axis: "x", style: "stone" },
-        { x: 12, y: 3, axis: "x", style: "stone" }
-      ],
-      stairs: [
-        { x: 6, y: 8, dir: "N" },
-        { x: 7, y: 8, dir: "N" },
-        { x: 6, y: 5, dir: "N" },
-        { x: 7, y: 5, dir: "N" },
-        { x: 3, y: 5, dir: "N" },
-        { x: 10, y: 5, dir: "N" }
-      ],
-      walls: [
-        { x: 4, y: 1, side: "NW" },
-        { x: 9, y: 1, side: "NE" },
-        { x: 3, y: 7, side: "SW" },
-        { x: 10, y: 7, side: "SE" },
-        { x: 4, y: 11, side: "SW" },
-        { x: 9, y: 11, side: "SE" }
-      ],
-      vines: [
-        { x: 0, y: 4 },
-        { x: 13, y: 4 },
-        { x: 2, y: 9 },
-        { x: 11, y: 9 },
-        { x: 4, y: 12 },
-        { x: 6, y: 13 },
-        { x: 9, y: 12 }
-      ],
-      waterfallEdges: [
-        { x: 0, y: 4, side: "left" },
-        { x: 13, y: 4, side: "right" }
-      ],
-      stoneTiles: [
-        { x: 5, y: 2 },
-        { x: 6, y: 2 },
-        { x: 7, y: 2 },
-        { x: 8, y: 2 },
-        { x: 5, y: 3 },
-        { x: 6, y: 3 },
-        { x: 7, y: 3 },
-        { x: 8, y: 3 },
-        { x: 5, y: 4 },
-        { x: 6, y: 4 },
-        { x: 7, y: 4 },
-        { x: 8, y: 4 },
-        { x: 6, y: 6 },
-        { x: 7, y: 6 },
-        { x: 6, y: 7 },
-        { x: 7, y: 7 },
-        { x: 6, y: 9 },
-        { x: 7, y: 9 },
-        { x: 5, y: 10 },
-        { x: 8, y: 10 }
-      ],
+      waterTiles: [],
+      bridges: [],
+      stairs: [],
+      walls: [],
+      vines: [],
+      waterfallEdges: [],
       props: {
-        "4,2": "pillar",
-        "9,2": "pillar",
-        "3,6": "pillar-broken",
-        "10,6": "pillar-broken",
+        "3,5": "barrel-explosive",
+        "3,6": "barrel-explosive",
+        "1,6": "barrel-explosive",
         "5,6": "barrel-explosive",
-        "8,6": "barrel-explosive",
-        "4,4": "barrel-explosive",
-        "9,4": "barrel-explosive",
-        "4,8": "shrine",
-        "9,8": "shrine",
-        "3,10": "crate",
-        "10,10": "crate",
-        "2,2": "boulder",
-        "11,2": "boulder",
-        "5,11": "grass-tuft",
-        "8,11": "grass-tuft",
-        "3,9": "grass-tuft",
-        "10,9": "grass-tuft",
-        "6,1": "grass-tuft"
+        "2,9": "shrine",
+        "4,9": "crate",
+        "4,2": "barrel"
       },
       spawns: [
-        ...makeHeroes([6, 9], [4, 10], [8, 10]),
+        ...makeHeroes([3, 9], [1, 10], [5, 10]),
         {
           id: "e1",
           name: "Guarda Vento",
@@ -1418,7 +1359,7 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u{1FAB6}",
           emblemBg: "#7e22ce",
           sprite: "harpy-wind",
-          x: 4,
+          x: 2,
           y: 6,
           facing: "S",
           maxHp: 96,
@@ -1438,7 +1379,7 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u{1FAB6}",
           emblemBg: "#9a3412",
           sprite: "harpy-claw",
-          x: 9,
+          x: 4,
           y: 6,
           facing: "S",
           maxHp: 102,
@@ -1458,8 +1399,8 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u26A1",
           emblemBg: "#1d4ed8",
           sprite: "harpy-storm",
-          x: 5,
-          y: 4,
+          x: 2,
+          y: 5,
           facing: "S",
           maxHp: 118,
           maxPa: 2,
@@ -1478,8 +1419,8 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u26A1",
           emblemBg: "#1d4ed8",
           sprite: "harpy-storm",
-          x: 8,
-          y: 4,
+          x: 4,
+          y: 5,
           facing: "S",
           maxHp: 118,
           maxPa: 2,
@@ -1498,8 +1439,8 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u{1FAB6}",
           emblemBg: "#7e22ce",
           sprite: "harpy-wind",
-          x: 2,
-          y: 4,
+          x: 1,
+          y: 3,
           facing: "S",
           maxHp: 96,
           maxPa: 2,
@@ -1518,8 +1459,8 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u{1FAB6}",
           emblemBg: "#9a3412",
           sprite: "harpy-claw",
-          x: 11,
-          y: 4,
+          x: 5,
+          y: 3,
           facing: "S",
           maxHp: 102,
           maxPa: 2,
@@ -1538,7 +1479,7 @@ ${JSON.stringify(safe, null, 2)},`;
           emblem: "\u{1F451}",
           emblemBg: "#7f1d1d",
           sprite: "harpy-queen",
-          x: 6,
+          x: 3,
           y: 2,
           facing: "S",
           maxHp: 196,
@@ -1566,6 +1507,14 @@ ${JSON.stringify(safe, null, 2)},`;
     knight: "./assets/sprites/knight.png",
     archer: "./assets/sprites/archer.png",
     priestess: "./assets/sprites/priestess.png",
+    swordsman: "./assets/sprites/swordsman.png",
+    "archer-novice": "./assets/sprites/archer-novice.png",
+    acolyte: "./assets/sprites/acolyte.png",
+    templar: "./assets/sprites/templar.png",
+    monk: "./assets/sprites/monk.png",
+    druid: "./assets/sprites/druid.png",
+    "druid-wolf": "./assets/sprites/druid-wolf.png",
+    "druid-bear": "./assets/sprites/druid-bear.png",
     "harpy-wind": "./assets/sprites/harpy-wind.png",
     "harpy-claw": "./assets/sprites/harpy-claw.png",
     "harpy-storm": "./assets/sprites/harpy-storm.png",
@@ -1585,6 +1534,14 @@ ${JSON.stringify(safe, null, 2)},`;
     knight: "./assets/portraits/knight.png",
     archer: "./assets/portraits/archer.png",
     priestess: "./assets/portraits/priestess.png",
+    swordsman: "./assets/portraits/swordsman.png",
+    "archer-novice": "./assets/portraits/archer-novice.png",
+    acolyte: "./assets/portraits/acolyte.png",
+    templar: "./assets/portraits/templar.png",
+    monk: "./assets/portraits/monk.png",
+    druid: "./assets/portraits/druid.png",
+    "druid-wolf": "./assets/portraits/druid-wolf.png",
+    "druid-bear": "./assets/portraits/druid-bear.png",
     "harpy-wind": "./assets/portraits/harpy-wind.png",
     "harpy-claw": "./assets/portraits/harpy-claw.png",
     "harpy-storm": "./assets/portraits/harpy-storm.png",
@@ -1630,7 +1587,7 @@ ${JSON.stringify(safe, null, 2)},`;
       portraits: { ...PORTRAIT_URLS },
       ready: false,
       loadedCount: 0,
-      totalCount: 2 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length
+      totalCount: 4 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length
     };
     const bump = () => {
       bank.loadedCount++;
@@ -1646,6 +1603,18 @@ ${JSON.stringify(safe, null, 2)},`;
     jobs.push(
       loadImage("./assets/bg/stage1-penhasco-clean.jpg").then((img) => {
         bank.stageBgs["./assets/bg/stage1-penhasco-clean.jpg"] = img;
+        bump();
+      })
+    );
+    jobs.push(
+      loadImage("./assets/bg/stage2-ponte-clean.jpg").then((img) => {
+        bank.stageBgs["./assets/bg/stage2-ponte-clean.jpg"] = img;
+        bump();
+      })
+    );
+    jobs.push(
+      loadImage("./assets/bg/stage3-altar-clean.jpg").then((img) => {
+        bank.stageBgs["./assets/bg/stage3-altar-clean.jpg"] = img;
         bump();
       })
     );
@@ -1841,6 +1810,16 @@ ${JSON.stringify(safe, null, 2)},`;
       ctx.quadraticCurveTo(curr.x, curr.y, ex, ey);
     }
     ctx.closePath();
+  }
+  function escHtml(raw) {
+    return String(raw ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function cleanStageForOutput(src) {
+    const copy = cloneStage(src);
+    if (copy.paintedBackdrop && !copy.paintedBackdrop.imageUrl?.trim()) {
+      delete copy.paintedBackdrop;
+    }
+    return copy;
   }
   function el(id) {
     return document.getElementById(id);
@@ -2316,7 +2295,7 @@ ${JSON.stringify(safe, null, 2)},`;
         const row = document.createElement("div");
         row.className = "elev-off-row";
         row.innerHTML = `
-        <span class="elev-badge" title="${layer.name}"><i class="swatch" style="background:${rgbCss(rgb)}"></i>Z${layer.elev}</span>
+        <span class="elev-badge" title="${escHtml(layer.name)}"><i class="swatch" style="background:${rgbCss(rgb)}"></i>Z${layer.elev}</span>
         <input type="range" min="-0.3" max="0.3" step="0.001" value="${val}" />
         <input type="number" min="-0.6" max="0.6" step="0.001" value="${Number(val.toFixed(3))}" class="num-inp" />
       `;
@@ -2361,7 +2340,7 @@ ${JSON.stringify(safe, null, 2)},`;
         <div class="layer-mid">
           <div class="layer-top">
             <span class="layer-lvl">Z${layer.elev}</span>
-            <input type="text" class="layer-name-inp" value="${layer.name.replace(/"/g, "&quot;")}" />
+            <input type="text" class="layer-name-inp" value="${escHtml(layer.name)}" />
           </div>
           <span class="layer-sub">${count} tile${count === 1 ? "" : "s"}${overlaps > 0 ? ` \u2022 ${overlaps} sobrep.` : ""}${isLocked ? " \u2022 travada" : ""}${isHidden ? " \u2022 oculta" : ""}</span>
         </div>
@@ -2597,9 +2576,9 @@ ${JSON.stringify(safe, null, 2)},`;
         const row = document.createElement("div");
         row.className = `spawn-row ${s.team}`;
         row.innerHTML = `
-        <img src="./assets/portraits/${s.sprite}.png" alt="${s.name}" />
+        <img src="./assets/portraits/${s.sprite}.png" alt="${escHtml(s.name)}" />
         <div class="sr-meta">
-          <strong>${s.name}${s.isBoss ? " \u{1F451}" : ""}</strong>
+          <strong>${escHtml(s.name)}${s.isBoss ? " \u{1F451}" : ""}</strong>
           <span>(${s.x}, ${s.y}) \u2022 Z${effZ}${layerTag} \u2022 Salto ${s.jump} \u2022 ${s.facing}</span>
         </div>
         <button type="button" class="sr-del" title="Remover">\u2715</button>
@@ -3083,12 +3062,6 @@ ${JSON.stringify(safe, null, 2)},`;
       const size = stage.gridSize;
       const layers = getLayers();
       const active = getActiveLayer();
-      const blockedSet = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
-      const waterSet = new Set(stage.waterTiles.map((w) => `${w.x},${w.y}`));
-      const bridgeSet = new Set(stage.bridges.map((b) => `${b.x},${b.y}`));
-      const stoneSet = new Set((stage.stoneTiles ?? []).map((t) => `${t.x},${t.y}`));
-      const grassSet = new Set((stage.grassTiles ?? []).map((t) => `${t.x},${t.y}`));
-      const sandSet = new Set((stage.sandTiles ?? []).map((t) => `${t.x},${t.y}`));
       const brushPreviewSet = /* @__PURE__ */ new Set();
       if (hoverTile && tool !== "pan" && tool !== "tile-select" && tool !== "tile-fill" && !tool.startsWith("prop-") && !tool.startsWith("spawn-")) {
         for (const c of getBrushCells(hoverTile.x, hoverTile.y)) brushPreviewSet.add(`${c.x},${c.y}`);
@@ -3469,7 +3442,7 @@ ${JSON.stringify(safe, null, 2)},`;
     };
     el("delStageBtn").onclick = async () => {
       if (!currentStageRef.startsWith("project:") && !currentStageRef.startsWith("custom:")) return;
-      const id = currentStageRef.split(":")[1];
+      const id = currentStageRef.slice(currentStageRef.indexOf(":") + 1);
       if (!deleteStageArmed) {
         deleteStageArmed = true;
         toast(`Clique novamente na lixeira para excluir "${stage.name}".`);
@@ -3482,7 +3455,7 @@ ${JSON.stringify(safe, null, 2)},`;
       await deleteStageFromProject(id);
       projectStages = projectStages.filter((s) => s.id !== id);
       const remaining = loadCustomStages().filter((s) => s.id !== id);
-      localStorage.setItem("cronicas-de-juno-custom-stages-v1", JSON.stringify(remaining));
+      localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(remaining));
       stage = cloneStage(STAGES[0]);
       defaultBackdropForStage(stage);
       currentStageRef = "builtin:0";
@@ -3514,21 +3487,27 @@ ${JSON.stringify(safe, null, 2)},`;
     el("redoBtn").onclick = doRedo;
     el("exportJsonBtn").onclick = () => {
       syncElevMapFromLayers(stage);
-      downloadStageJson(stage);
+      downloadStageJson(cleanStageForOutput(stage));
       toast(`JSON exportado: ${stage.id}.json`);
     };
     el("copyTsBtn").onclick = async () => {
       syncElevMapFromLayers(stage);
       try {
-        await navigator.clipboard.writeText(serializeStageToTS(stage));
+        await navigator.clipboard.writeText(serializeStageToTS(cleanStageForOutput(stage)));
         toast("TypeScript copiado!");
       } catch {
         toast("N\xE3o foi poss\xEDvel copiar \u2014 use Exportar.", true);
       }
     };
-    el("importJsonBtn").onclick = () => el("importJsonInput").click();
+    el("importJsonBtn").onclick = () => {
+      const inp = el("importJsonInput");
+      inp.value = "";
+      inp.click();
+    };
     el("importJsonInput").onchange = async (e) => {
-      const file = e.target.files?.[0];
+      const inp = e.target;
+      const file = inp.files?.[0];
+      inp.value = "";
       if (!file) return;
       const res = parseStageJson(await file.text());
       if (!res.stage) {
@@ -3546,16 +3525,19 @@ ${JSON.stringify(safe, null, 2)},`;
       autoSave();
       toast(`Fase importada: ${stage.name}`);
     };
-    el("saveAndTestBtn").onclick = () => {
+    const launchDraftTest = (withFury) => {
       syncElevMapFromLayers(stage);
-      const res = saveDraftStage(stage);
-      upsertCustomStage(stage);
+      const cleaned = cleanStageForOutput(stage);
+      const res = saveDraftStage(cleaned);
+      upsertCustomStage(cleaned);
       if (!res.ok) {
         toast(res.error ?? "Erro ao salvar rascunho.", true);
         return;
       }
-      window.location.href = "./index.html?stage=draft";
+      window.location.href = withFury ? "./index.html?stage=draft&fury=100" : "./index.html?stage=draft";
     };
+    el("saveAndTestBtn").onclick = () => launchDraftTest(false);
+    el("saveAndTestFuryBtn").onclick = () => launchDraftTest(true);
     el("bgUploadBtn").onclick = () => el("bgFileInput").click();
     el("bgFileInput").onchange = async (e) => {
       const file = e.target.files?.[0];
@@ -3585,10 +3567,18 @@ ${JSON.stringify(safe, null, 2)},`;
     };
     el("bgUrlInp").onchange = async (e) => {
       const v = e.target.value.trim();
-      if (!v || v === "(upload local)") return;
+      if (v === "(upload local)") return;
+      pushUndo();
       stage.skyBackgroundUrl = v;
       await refreshStageImages();
-      el("bgThumb").src = v;
+      const bt = el("bgThumb");
+      if (v) {
+        bt.src = v;
+        bt.style.visibility = "visible";
+      } else {
+        bt.removeAttribute("src");
+        bt.style.visibility = "hidden";
+      }
       autoSave();
     };
     el("floorUploadBtn").onclick = () => el("floorFileInput").click();
@@ -3607,12 +3597,20 @@ ${JSON.stringify(safe, null, 2)},`;
     };
     el("floorPresetBtn").onclick = async () => {
       pushUndo();
-      stage.paintedBackdrop.imageUrl = "./assets/bg/stage1-penhasco-clean.jpg";
+      const floors = [
+        { url: "./assets/bg/stage1-penhasco-clean.jpg", label: "Fase 1: Penhasco das Harpias" },
+        { url: "./assets/bg/stage2-ponte-clean.jpg", label: "Fase 2: Ponte dos Ventos" },
+        { url: "./assets/bg/stage3-altar-clean.jpg", label: "Fase 3: Altar do C\xE9u Partido" }
+      ];
+      const cur = floors.findIndex((f) => f.url === stage.paintedBackdrop.imageUrl);
+      const next = floors[(cur + 1) % floors.length];
+      stage.paintedBackdrop.imageUrl = next.url;
       stage.paintedBackdrop.imageAspect = 16 / 9;
       stage.paintedBackdrop.fitMode = "cover";
       await refreshStageImages();
       syncFormsFromStage();
       autoSave();
+      toast(next.label);
     };
     el("floorClearBtn").onclick = () => {
       pushUndo();
@@ -3624,8 +3622,13 @@ ${JSON.stringify(safe, null, 2)},`;
     el("floorUrlInp").onchange = async (e) => {
       const v = e.target.value.trim();
       if (v === "(upload local)") return;
+      pushUndo();
       stage.paintedBackdrop.imageUrl = v;
       await refreshStageImages();
+      const loaded = v ? bank.stageBgs[v] : null;
+      if (loaded && loaded.naturalWidth > 0 && loaded.naturalHeight > 0) {
+        stage.paintedBackdrop.imageAspect = loaded.naturalWidth / loaded.naturalHeight;
+      }
       const ft = el("floorThumb");
       if (v) {
         ft.src = v;
@@ -3634,6 +3637,7 @@ ${JSON.stringify(safe, null, 2)},`;
         ft.removeAttribute("src");
         ft.style.visibility = "hidden";
       }
+      updateScaleReadout();
       autoSave();
     };
     el("floorFit").onchange = (e) => {
@@ -3644,6 +3648,8 @@ ${JSON.stringify(safe, null, 2)},`;
     const bindPairedFloor = (rangeId, numId, key, mult, digits) => {
       const r = el(rangeId);
       const n = el(numId);
+      const minV = Number(r.min);
+      const maxV = Number(r.max);
       r.oninput = () => {
         const v = Number(r.value);
         stage.paintedBackdrop[key] = v;
@@ -3654,9 +3660,9 @@ ${JSON.stringify(safe, null, 2)},`;
       n.oninput = () => {
         const raw = Number(n.value);
         if (!Number.isFinite(raw)) return;
-        const v = raw / mult;
-        stage.paintedBackdrop[key] = v;
-        r.value = String(v);
+        const clamped = Math.max(minV, Math.min(maxV, raw / mult));
+        stage.paintedBackdrop[key] = clamped;
+        r.value = String(clamped);
         updateScaleReadout();
         autoSave();
       };

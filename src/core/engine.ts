@@ -3,6 +3,7 @@ import type {
   CombatEvent,
   GameState,
   HeroAIRole,
+  HeroClassId,
   ResolvedSkill,
   SaveData,
   SkillDef,
@@ -11,6 +12,7 @@ import type {
   TileRef,
   Unit,
 } from './types.ts';
+import { getHeroClassDef, type HeroClassDef } from '../data/classes.ts';
 import {
   advanceTurn,
   createInitialState,
@@ -34,7 +36,13 @@ import {
   previewSkill,
 } from './rules.ts';
 import { chooseBestAction } from './ai.ts';
-import { createDefaultSave, setHeroAIRole, upgradeHeroSkill } from './progression.ts';
+import {
+  canHeroEvolve,
+  createDefaultSave,
+  evolveHeroClass,
+  setHeroAIRole,
+  upgradeHeroSkill,
+} from './progression.ts';
 
 export class TacticalEngine {
   public state: GameState;
@@ -58,6 +66,54 @@ export class TacticalEngine {
 
   upgradeSkill(heroId: string, skillId: string): boolean {
     return upgradeHeroSkill(this.save, heroId, skillId);
+  }
+
+  canEvolve(heroId: string): boolean {
+    return canHeroEvolve(this.save, heroId);
+  }
+
+  getHeroClass(heroId: string): HeroClassDef {
+    return getHeroClassDef(heroId, this.save.heroes[heroId]?.classId);
+  }
+
+  evolveClass(heroId: string, nextClassId: HeroClassId): boolean {
+    const ok = evolveHeroClass(this.save, heroId, nextClassId);
+    if (ok) {
+      // Sync live hero unit in state if currently in battle
+      const unit = this.state.units.find((u) => u.id === heroId);
+      const classDef = getHeroClassDef(heroId, nextClassId);
+      const prog = this.save.heroes[heroId];
+      if (unit && prog) {
+        const prevMax = unit.maxHp;
+        const hpBonus = Math.max(0, prog.level - 1) * 10;
+        const spawn = this.state.stage.spawns.find((s) => s.id === heroId);
+        unit.classId = classDef.id;
+        unit.name = classDef.name;
+        unit.role = classDef.role;
+        unit.emblem = classDef.emblem;
+        unit.emblemBg = classDef.emblemBg;
+        unit.sprite = classDef.sprite;
+        unit.passiveId = classDef.passiveId;
+        unit.ultimateId = classDef.ultimateId;
+        unit.druidForm = classDef.id === 'druid' ? 'human' : undefined;
+        unit.baseSkills = classDef.id === 'druid' ? [...classDef.skills] : undefined;
+        unit.skillLevels = { ...prog.skills, [classDef.ultimateId]: 1 };
+        unit.skills = classDef.skills.filter((sid) => (unit.skillLevels[sid] ?? 0) >= 1);
+        if (spawn) {
+          unit.maxHp = spawn.maxHp + hpBonus + classDef.bonusHp;
+          unit.hp = Math.min(unit.maxHp, unit.hp + Math.max(0, unit.maxHp - prevMax));
+          unit.maxPm = spawn.maxPm + classDef.bonusPm;
+          unit.pm = Math.max(unit.pm, unit.maxPm);
+          unit.spd = spawn.spd + classDef.bonusSpd;
+          unit.jump = spawn.jump + classDef.bonusJump;
+        }
+      }
+    }
+    return ok;
+  }
+
+  setFury(amount: number): void {
+    this.state.fury = Math.max(0, Math.min(100, Math.round(amount)));
   }
 
   setAIRole(heroId: string, role: HeroAIRole): boolean {

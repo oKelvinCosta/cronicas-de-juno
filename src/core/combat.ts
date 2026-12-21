@@ -29,7 +29,9 @@ import {
   predictKnockback,
   vecToDir,
 } from './rules.ts';
-import { awardHeroXp, DEFAULT_HERO_AI_ROLES, persistSave } from './progression.ts';
+import { awardHeroXp, DEFAULT_HERO_AI_ROLES, persistSave, recordStageRank } from './progression.ts';
+import { computeBattleRank } from './ranks.ts';
+import { HERO_BASE_CLASS, getHeroClassDef } from '../data/classes.ts';
 import { getLayerProp, resolveStageTile, syncElevMapFromLayers } from './customStages.ts';
 
 export function createInitialState(stage: StageDef, save?: SaveData): GameState {
@@ -38,6 +40,9 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
   }
   const units: Unit[] = stage.spawns.map((s) => {
     const heroProg = s.team === 'hero' ? save?.heroes[s.id] : undefined;
+    const classDef = s.team === 'hero' && HERO_BASE_CLASS[s.id]
+      ? getHeroClassDef(s.id, heroProg?.classId)
+      : null;
     const level = heroProg?.level ?? s.lvl;
     const hpBonus = heroProg ? Math.max(0, level - 1) * 10 : 0;
     const skillLevels: Record<string, number> = {};
@@ -46,54 +51,74 @@ export function createInitialState(stage: StageDef, save?: SaveData): GameState 
       for (const [sid, sl] of Object.entries(heroProg.skills)) {
         skillLevels[sid] = sl;
       }
+      if (classDef) {
+        // Ensure every hero always has at least the first 2 skills of their current class unlocked
+        const unlockedInClass = classDef.skills.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+        if (unlockedInClass.length === 0) {
+          classDef.skills.slice(0, 2).forEach((sid) => {
+            skillLevels[sid] = 1;
+          });
+        }
+        if (classDef.passiveId && skillLevels[classDef.passiveId] === undefined) {
+          skillLevels[classDef.passiveId] = 0;
+        }
+      }
     } else {
       for (const sid of s.skills) skillLevels[sid] = 1;
       if (s.passiveId) skillLevels[s.passiveId] = 1;
     }
 
-    // Active skills available during combat are only those unlocked (Lv >= 1)
-    const activeSkills = s.skills.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+    const baseSkillsPool = classDef ? classDef.skills : s.skills;
+    const activeSkills = baseSkillsPool.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+    const passiveId = classDef ? classDef.passiveId : s.passiveId;
 
-    // Ultimate fallback by hero id so saved/custom stages always get their signature Fury art
+    // Ultimate fallback by class / hero id so saved/custom stages always get their signature Fury art
     const defaultUltMap: Record<string, string> = {
       h1: 'egide_aurora',
       h2: 'tempestade_plumas',
       h3: 'halito_sol',
     };
-    const ultimateId = s.ultimateId ?? (s.team === 'hero' ? defaultUltMap[s.id] : undefined);
+    const ultimateId = classDef?.ultimateId ?? s.ultimateId ?? (s.team === 'hero' ? defaultUltMap[s.id] : undefined);
     if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
 
     const spawnTile = resolveStageTile(stage, s.x, s.y, s.layerId);
     const resolvedLayerId = spawnTile?.layerId || undefined;
+    const maxHp = s.maxHp + hpBonus + (classDef?.bonusHp ?? 0);
+    const maxPm = s.maxPm + (classDef?.bonusPm ?? 0);
+    const spd = s.spd + (classDef?.bonusSpd ?? 0);
+    const jump = s.jump + (classDef?.bonusJump ?? 0);
 
     return {
       id: s.id,
-      name: s.name,
+      name: classDef ? classDef.name : s.name,
       lvl: level,
       xp: heroProg?.xp ?? 0,
       team: s.team,
-      role: s.role,
-      emblem: s.emblem,
-      emblemBg: s.emblemBg,
-      sprite: s.sprite,
+      role: classDef ? classDef.role : s.role,
+      emblem: classDef ? classDef.emblem : s.emblem,
+      emblemBg: classDef ? classDef.emblemBg : s.emblemBg,
+      sprite: classDef ? classDef.sprite : s.sprite,
       x: s.x,
       y: s.y,
       layerId: resolvedLayerId,
       facing: s.facing,
-      hp: s.maxHp + hpBonus,
-      maxHp: s.maxHp + hpBonus,
+      hp: maxHp,
+      maxHp,
       pa: s.maxPa,
       maxPa: s.maxPa,
-      pm: s.maxPm,
-      maxPm: s.maxPm,
-      spd: s.spd,
-      jump: s.jump,
+      pm: maxPm,
+      maxPm,
+      spd,
+      jump,
       flying: s.flying,
       isBoss: s.isBoss,
       aiRole: s.team === 'hero' ? (heroProg?.aiRole ?? DEFAULT_HERO_AI_ROLES[s.id] ?? 'tactical') : undefined,
       skills: activeSkills,
-      passiveId: s.passiveId,
+      passiveId,
       ultimateId,
+      classId: classDef?.id,
+      druidForm: classDef?.id === 'druid' ? 'human' : undefined,
+      baseSkills: classDef?.id === 'druid' ? [...activeSkills] : undefined,
       skillLevels,
       alive: true,
       falling: false,
@@ -240,9 +265,13 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
   if (!enemiesAlive) {
     state.ended = true;
     state.winner = 'hero';
-    // Stage victory bonus XP (+90) for all heroes + unlock stage completion
-    if (save && !save.completedStages.includes(state.stage.id)) {
-      save.completedStages.push(state.stage.id);
+    // Stage victory bonus XP (+90) for all heroes + unlock stage completion + best rank
+    if (save) {
+      if (!save.completedStages.includes(state.stage.id)) {
+        save.completedStages.push(state.stage.id);
+      }
+      const rankRes = computeBattleRank(state);
+      recordStageRank(save, state.stage.id, rankRes.rank);
     }
     for (const h of state.units.filter((u) => u.team === 'hero')) {
       grantXp(state, h, 90, events, save);
@@ -287,11 +316,49 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
   if (knightPass?.turnStartShield) {
     u.statuses.shield += knightPass.turnStartShield;
     events.push({ type: 'shield', unitId: u.id, amount: knightPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
+    events.push({ type: 'passive-trigger', unitId: u.id, name: 'Baluarte de Juno', label: `+${knightPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+  }
+
+  // Templar passive: Égide Divina turn-start shield
+  const templarPass = getPassiveSpec(u, 'egide_divina');
+  if (templarPass?.turnStartShield) {
+    u.statuses.shield += templarPass.turnStartShield;
+    events.push({ type: 'shield', unitId: u.id, amount: templarPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
+    events.push({ type: 'passive-trigger', unitId: u.id, name: 'Égide Divina', label: `+${templarPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+  }
+
+  // Monk passive: Punho Zen turn-start ki shield
+  const monkPass = getPassiveSpec(u, 'punho_zen');
+  if (monkPass?.turnStartShield) {
+    u.statuses.shield += monkPass.turnStartShield;
+    events.push({ type: 'shield', unitId: u.id, amount: monkPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
+    events.push({ type: 'passive-trigger', unitId: u.id, name: 'Punho Zen', label: `+${monkPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+  }
+
+  // Druid passive: Instinto Selvagem self-regen + optional Lv 3 shield
+  const druidPass = getPassiveSpec(u, 'instinto_selvagem');
+  if (druidPass?.auraHeal || druidPass?.turnStartShield) {
+    let triggered = false;
+    if (druidPass.auraHeal && u.hp < u.maxHp) {
+      const amt = Math.min(druidPass.auraHeal, u.maxHp - u.hp);
+      u.hp += amt;
+      events.push({ type: 'heal', unitId: u.id, amount: amt, at: { x: u.x, y: u.y, layerId: u.layerId } });
+      triggered = true;
+    }
+    if (druidPass.turnStartShield) {
+      u.statuses.shield += druidPass.turnStartShield;
+      events.push({ type: 'shield', unitId: u.id, amount: druidPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
+      triggered = true;
+    }
+    if (triggered) {
+      events.push({ type: 'passive-trigger', unitId: u.id, name: 'Instinto Selvagem', label: 'Regeneração', at: { x: u.x, y: u.y, layerId: u.layerId } });
+    }
   }
 
   // Priestess passive: Aura Celestial radiates heal/shield to allies within 2 tiles
   const auraPass = getPassiveSpec(u, 'aura_celestial');
   if (auraPass?.auraHeal) {
+    let radiated = false;
     for (const ally of state.units) {
       if (!ally.alive || ally.falling || ally.team !== u.team) continue;
       if (distM(u.x, u.y, ally.x, ally.y) <= 2) {
@@ -299,12 +366,17 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
           const amt = Math.min(auraPass.auraHeal, ally.maxHp - ally.hp);
           ally.hp += amt;
           events.push({ type: 'heal', unitId: ally.id, amount: amt, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+          radiated = true;
         }
         if (auraPass.auraShield) {
           ally.statuses.shield += auraPass.auraShield;
           events.push({ type: 'shield', unitId: ally.id, amount: auraPass.auraShield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+          radiated = true;
         }
       }
+    }
+    if (radiated) {
+      events.push({ type: 'passive-trigger', unitId: u.id, name: 'Aura Celestial', label: 'Bênção', at: { x: u.x, y: u.y, layerId: u.layerId } });
     }
   }
 
@@ -615,6 +687,61 @@ export function executeSkill(
     color: sk.color,
   });
 
+  // TRANSFORM (Druid shapeshift: Human <-> Wolf <-> Bear)
+  if (sk.kind === 'transform' && sk.transformsTo) {
+    const nextForm = sk.transformsTo;
+    if (!caster.baseSkills) caster.baseSkills = [...caster.skills];
+    const formLevel = Math.max(1, sk.level || 1);
+    caster.druidForm = nextForm;
+    if (nextForm === 'wolf') {
+      caster.sprite = 'druid-wolf';
+      caster.skills = ['mordida_voraz', 'bote_lobo', 'forma_urso', 'forma_humana'];
+      caster.skillLevels.mordida_voraz = Math.max(caster.skillLevels.mordida_voraz ?? 0, formLevel);
+      caster.skillLevels.bote_lobo = Math.max(caster.skillLevels.bote_lobo ?? 0, formLevel);
+      caster.skillLevels.forma_humana = Math.max(caster.skillLevels.forma_humana ?? 0, formLevel);
+      if ((caster.skillLevels.forma_urso ?? 0) === 0) caster.skillLevels.forma_urso = 1;
+    } else if (nextForm === 'bear') {
+      caster.sprite = 'druid-bear';
+      caster.skills = ['patada_sismica', 'rugido_protetor', 'forma_lobo', 'forma_humana'];
+      caster.skillLevels.patada_sismica = Math.max(caster.skillLevels.patada_sismica ?? 0, formLevel);
+      caster.skillLevels.rugido_protetor = Math.max(caster.skillLevels.rugido_protetor ?? 0, formLevel);
+      caster.skillLevels.forma_humana = Math.max(caster.skillLevels.forma_humana ?? 0, formLevel);
+      if ((caster.skillLevels.forma_lobo ?? 0) === 0) caster.skillLevels.forma_lobo = 1;
+    } else {
+      caster.sprite = 'druid';
+      caster.skills = caster.baseSkills.length > 0
+        ? [...caster.baseSkills]
+        : ['forma_lobo', 'forma_urso', 'espinhos_juno', 'vigor_selvagem'];
+    }
+    events.push({
+      type: 'transform',
+      unitId: caster.id,
+      form: nextForm,
+      sprite: caster.sprite,
+      at: { x: caster.x, y: caster.y, layerId: caster.layerId },
+    });
+    if (sk.heal) {
+      const amt = Math.min(sk.heal, caster.maxHp - caster.hp);
+      caster.hp = Math.min(caster.maxHp, caster.hp + sk.heal);
+      events.push({ type: 'heal', unitId: caster.id, amount: amt || sk.heal, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+    }
+    if (sk.cleanseBurn && caster.statuses.burn > 0) {
+      caster.statuses.burn = 0;
+      events.push({ type: 'status', unitId: caster.id, status: 'cleanse', label: 'PURIFICADO', at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+    }
+    if (sk.shield) {
+      caster.statuses.shield += sk.shield;
+      events.push({ type: 'shield', unitId: caster.id, amount: sk.shield, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+    }
+    if (sk.grantPm) {
+      caster.pm += sk.grantPm;
+      events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+    }
+    if (caster.team === 'hero') addFury(state, 5, events, 'metamorfose');
+    grantXp(state, caster, 12, events, save);
+    return events;
+  }
+
   // LEAP (with optional Lv 3 shield & PM bonus)
   if (sk.kind === 'leap') {
     const path: TileRef[] = [{ x: caster.x, y: caster.y, layerId: caster.layerId }, { ...resolvedTarget }];
@@ -707,16 +834,27 @@ export function executeSkill(
   let hitAny = false;
   let bonusFury = 0;
 
-  // Dual-effect Ultimate (Égide da Aurora) shields allies inside its AoE!
-  if (sk.shield && isUlt) {
+  // Dual-effect Ultimate (Égide da Aurora / Juízo da Égide / Fúria da Fauna) buffs allies inside its AoE!
+  if ((sk.shield || sk.grantPm) && isUlt) {
     for (const c of affected) {
       const ally = getUnitAt(state, c.x, c.y, c.layerId);
       if (ally && ally.team === caster.team) {
-        ally.statuses.shield += sk.shield;
-        events.push({ type: 'shield', unitId: ally.id, amount: sk.shield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+        if (sk.shield) {
+          ally.statuses.shield += sk.shield;
+          events.push({ type: 'shield', unitId: ally.id, amount: sk.shield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+        }
+        if (sk.grantPm && ally.id === caster.id) {
+          ally.pm += sk.grantPm;
+          events.push({ type: 'status', unitId: ally.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+        }
       }
     }
   }
+
+  let triggeredArchPass = false;
+  let triggeredMonkPass = false;
+  let triggeredDruidPass = false;
+  let backstabsInAction = 0;
 
   for (const c of affected) {
     const target = getUnitAt(state, c.x, c.y, c.layerId);
@@ -724,10 +862,24 @@ export function executeSkill(
       hitAny = true;
       const calc = calcSkillDamage(state, caster, target, sk, attackOrigin);
       const tags: string[] = [];
-      if (calc.elevModPct > 0) { tags.push('ALTURA↑'); bonusFury += 5; }
-      if (calc.facingTag === 'backstab') { tags.push('COSTAS!'); bonusFury += 10; state.backstabsCount++; }
+      if (calc.elevModPct > 0) {
+        tags.push('ALTURA↑');
+        bonusFury += 5;
+        if (getPassiveSpec(caster, 'olho_altitude')?.extraElevPct) triggeredArchPass = true;
+      }
+      if (calc.facingTag === 'backstab') {
+        tags.push('COSTAS!');
+        bonusFury += 10;
+        state.backstabsCount++;
+        backstabsInAction++;
+        if (getPassiveSpec(caster, 'punho_zen')?.extraBackstabPct) triggeredMonkPass = true;
+        if (getPassiveSpec(caster, 'olho_altitude')?.extraBackstabPct) triggeredArchPass = true;
+      }
       else if (calc.facingTag === 'flank') { tags.push('FLANCO'); bonusFury += 4; }
       if (calc.lightBonus) tags.push('LUZ★');
+      if ((caster.druidForm === 'wolf' || caster.druidForm === 'bear') && getPassiveSpec(caster, 'instinto_selvagem')?.beastBonusDmgPct) {
+        triggeredDruidPass = true;
+      }
 
       applyDamage(state, target, calc.dmg, sk.color, events, tags.join(' '), caster, save);
 
@@ -773,9 +925,34 @@ export function executeSkill(
     }
   }
 
+  if (triggeredArchPass) {
+    events.push({ type: 'passive-trigger', unitId: caster.id, name: 'Olho da Altitude', label: 'Vantagem!', at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+  }
+  if (triggeredMonkPass) {
+    events.push({ type: 'passive-trigger', unitId: caster.id, name: 'Punho Zen', label: 'Golpe Letal!', at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+  }
+  if (triggeredDruidPass) {
+    events.push({ type: 'passive-trigger', unitId: caster.id, name: 'Instinto Selvagem', label: 'Fúria Bestial!', at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+  }
+
   for (const kt of knockTargets) {
     if (!kt.alive || kt.falling) continue;
     applyKnockback(state, attackOrigin, kt, sk.kb!, events, caster.team, visitedBarrels, caster, save);
+  }
+
+  // Emit reaction / combo callout banners
+  const ringoutsInAction = events.filter((e) => e.type === 'ringout').length;
+  const barrelsInAction = events.filter((e) => e.type === 'barrel-explode').length;
+  const collisionsInAction = events.filter((e) => e.type === 'collision').length;
+  const comboAt: TileRef = { x: resolvedTarget.x, y: resolvedTarget.y, layerId: resolvedTarget.layerId };
+  if (ringoutsInAction >= 2) {
+    events.push({ type: 'combo', label: 'RING-OUT DUPLO!', sub: `${ringoutsInAction} inimigos arremessados`, color: '#fb7185', at: comboAt });
+  } else if (barrelsInAction >= 2) {
+    events.push({ type: 'combo', label: 'REAÇÃO EM CADEIA!', sub: `${barrelsInAction} barris detonados`, color: '#fb923c', at: comboAt });
+  } else if (collisionsInAction >= 2) {
+    events.push({ type: 'combo', label: 'COMBO DE COLISÃO!', sub: `${collisionsInAction} impactos seguidos`, color: '#fde047', at: comboAt });
+  } else if (backstabsInAction >= 1 && (ringoutsInAction >= 1 || collisionsInAction >= 1 || barrelsInAction >= 1)) {
+    events.push({ type: 'combo', label: 'EMBOSCADA PERFEITA!', sub: 'Costas + Reação Tática', color: '#a78bfa', at: comboAt });
   }
 
   checkBattleEnd(state, events, save);

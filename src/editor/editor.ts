@@ -10,6 +10,7 @@ import type {
   StageUnitSpawn,
 } from '../core/types.ts';
 import {
+  CUSTOM_STAGES_KEY,
   cloneStage,
   createBlankStage,
   createLayer,
@@ -145,6 +146,23 @@ function traceRoundedQuad(ctx: CanvasRenderingContext2D, q: [Coord, Coord, Coord
     ctx.quadraticCurveTo(curr.x, curr.y, ex, ey);
   }
   ctx.closePath();
+}
+
+function escHtml(raw: string): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function cleanStageForOutput(src: StageDef): StageDef {
+  const copy = cloneStage(src);
+  if (copy.paintedBackdrop && !copy.paintedBackdrop.imageUrl?.trim()) {
+    delete copy.paintedBackdrop;
+  }
+  return copy;
 }
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -680,7 +698,7 @@ async function runEditor(): Promise<void> {
       const row = document.createElement('div');
       row.className = 'elev-off-row';
       row.innerHTML = `
-        <span class="elev-badge" title="${layer.name}"><i class="swatch" style="background:${rgbCss(rgb)}"></i>Z${layer.elev}</span>
+        <span class="elev-badge" title="${escHtml(layer.name)}"><i class="swatch" style="background:${rgbCss(rgb)}"></i>Z${layer.elev}</span>
         <input type="range" min="-0.3" max="0.3" step="0.001" value="${val}" />
         <input type="number" min="-0.6" max="0.6" step="0.001" value="${Number(val.toFixed(3))}" class="num-inp" />
       `;
@@ -733,7 +751,7 @@ async function runEditor(): Promise<void> {
         <div class="layer-mid">
           <div class="layer-top">
             <span class="layer-lvl">Z${layer.elev}</span>
-            <input type="text" class="layer-name-inp" value="${layer.name.replace(/"/g, '&quot;')}" />
+            <input type="text" class="layer-name-inp" value="${escHtml(layer.name)}" />
           </div>
           <span class="layer-sub">${count} tile${count === 1 ? '' : 's'}${overlaps > 0 ? ` • ${overlaps} sobrep.` : ''}${isLocked ? ' • travada' : ''}${isHidden ? ' • oculta' : ''}</span>
         </div>
@@ -992,9 +1010,9 @@ async function runEditor(): Promise<void> {
       const row = document.createElement('div');
       row.className = `spawn-row ${s.team}`;
       row.innerHTML = `
-        <img src="./assets/portraits/${s.sprite}.png" alt="${s.name}" />
+        <img src="./assets/portraits/${s.sprite}.png" alt="${escHtml(s.name)}" />
         <div class="sr-meta">
-          <strong>${s.name}${s.isBoss ? ' 👑' : ''}</strong>
+          <strong>${escHtml(s.name)}${s.isBoss ? ' 👑' : ''}</strong>
           <span>(${s.x}, ${s.y}) • Z${effZ}${layerTag} • Salto ${s.jump} • ${s.facing}</span>
         </div>
         <button type="button" class="sr-del" title="Remover">✕</button>
@@ -1418,12 +1436,6 @@ async function runEditor(): Promise<void> {
     const size = stage.gridSize;
     const layers = getLayers();
     const active = getActiveLayer();
-    const blockedSet = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
-    const waterSet = new Set(stage.waterTiles.map((w) => `${w.x},${w.y}`));
-    const bridgeSet = new Set(stage.bridges.map((b) => `${b.x},${b.y}`));
-    const stoneSet = new Set((stage.stoneTiles ?? []).map((t) => `${t.x},${t.y}`));
-    const grassSet = new Set((stage.grassTiles ?? []).map((t) => `${t.x},${t.y}`));
-    const sandSet = new Set((stage.sandTiles ?? []).map((t) => `${t.x},${t.y}`));
 
     const brushPreviewSet = new Set<string>();
     if (hoverTile && tool !== 'pan' && tool !== 'tile-select' && tool !== 'tile-fill' && !tool.startsWith('prop-') && !tool.startsWith('spawn-')) {
@@ -1809,7 +1821,7 @@ async function runEditor(): Promise<void> {
 
   el('delStageBtn').onclick = async () => {
     if (!currentStageRef.startsWith('project:') && !currentStageRef.startsWith('custom:')) return;
-    const id = currentStageRef.split(':')[1];
+    const id = currentStageRef.slice(currentStageRef.indexOf(':') + 1);
     if (!deleteStageArmed) {
       deleteStageArmed = true;
       toast(`Clique novamente na lixeira para excluir "${stage.name}".`);
@@ -1820,7 +1832,7 @@ async function runEditor(): Promise<void> {
     await deleteStageFromProject(id);
     projectStages = projectStages.filter((s) => s.id !== id);
     const remaining = loadCustomStages().filter((s) => s.id !== id);
-    localStorage.setItem('cronicas-de-juno-custom-stages-v1', JSON.stringify(remaining));
+    localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(remaining));
     stage = cloneStage(STAGES[0]);
     defaultBackdropForStage(stage);
     currentStageRef = 'builtin:0';
@@ -1854,23 +1866,29 @@ async function runEditor(): Promise<void> {
 
   el('exportJsonBtn').onclick = () => {
     syncElevMapFromLayers(stage);
-    downloadStageJson(stage);
+    downloadStageJson(cleanStageForOutput(stage));
     toast(`JSON exportado: ${stage.id}.json`);
   };
 
   el('copyTsBtn').onclick = async () => {
     syncElevMapFromLayers(stage);
     try {
-      await navigator.clipboard.writeText(serializeStageToTS(stage));
+      await navigator.clipboard.writeText(serializeStageToTS(cleanStageForOutput(stage)));
       toast('TypeScript copiado!');
     } catch {
       toast('Não foi possível copiar — use Exportar.', true);
     }
   };
 
-  el('importJsonBtn').onclick = () => el<HTMLInputElement>('importJsonInput').click();
+  el('importJsonBtn').onclick = () => {
+    const inp = el<HTMLInputElement>('importJsonInput');
+    inp.value = '';
+    inp.click();
+  };
   el<HTMLInputElement>('importJsonInput').onchange = async (e) => {
-    const file = (e.target as HTMLInputElement).files?.[0];
+    const inp = e.target as HTMLInputElement;
+    const file = inp.files?.[0];
+    inp.value = '';
     if (!file) return;
     const res = parseStageJson(await file.text());
     if (!res.stage) { toast(res.error ?? 'JSON inválido.', true); return; }
@@ -1886,13 +1904,16 @@ async function runEditor(): Promise<void> {
     toast(`Fase importada: ${stage.name}`);
   };
 
-  el('saveAndTestBtn').onclick = () => {
+  const launchDraftTest = (withFury: boolean) => {
     syncElevMapFromLayers(stage);
-    const res = saveDraftStage(stage);
-    upsertCustomStage(stage);
+    const cleaned = cleanStageForOutput(stage);
+    const res = saveDraftStage(cleaned);
+    upsertCustomStage(cleaned);
     if (!res.ok) { toast(res.error ?? 'Erro ao salvar rascunho.', true); return; }
-    window.location.href = './index.html?stage=draft';
+    window.location.href = withFury ? './index.html?stage=draft&fury=100' : './index.html?stage=draft';
   };
+  el('saveAndTestBtn').onclick = () => launchDraftTest(false);
+  el('saveAndTestFuryBtn').onclick = () => launchDraftTest(true);
 
   // Image Layer 1 & 2 controls
   el('bgUploadBtn').onclick = () => el<HTMLInputElement>('bgFileInput').click();
@@ -1924,10 +1945,18 @@ async function runEditor(): Promise<void> {
   };
   el<HTMLInputElement>('bgUrlInp').onchange = async (e) => {
     const v = (e.target as HTMLInputElement).value.trim();
-    if (!v || v === '(upload local)') return;
+    if (v === '(upload local)') return;
+    pushUndo();
     stage.skyBackgroundUrl = v;
     await refreshStageImages();
-    el<HTMLImageElement>('bgThumb').src = v;
+    const bt = el<HTMLImageElement>('bgThumb');
+    if (v) {
+      bt.src = v;
+      bt.style.visibility = 'visible';
+    } else {
+      bt.removeAttribute('src');
+      bt.style.visibility = 'hidden';
+    }
     autoSave();
   };
 
@@ -1947,12 +1976,20 @@ async function runEditor(): Promise<void> {
   };
   el('floorPresetBtn').onclick = async () => {
     pushUndo();
-    stage.paintedBackdrop!.imageUrl = './assets/bg/stage1-penhasco-clean.jpg';
+    const floors = [
+      { url: './assets/bg/stage1-penhasco-clean.jpg', label: 'Fase 1: Penhasco das Harpias' },
+      { url: './assets/bg/stage2-ponte-clean.jpg', label: 'Fase 2: Ponte dos Ventos' },
+      { url: './assets/bg/stage3-altar-clean.jpg', label: 'Fase 3: Altar do Céu Partido' },
+    ];
+    const cur = floors.findIndex((f) => f.url === stage.paintedBackdrop!.imageUrl);
+    const next = floors[(cur + 1) % floors.length];
+    stage.paintedBackdrop!.imageUrl = next.url;
     stage.paintedBackdrop!.imageAspect = 16 / 9;
     stage.paintedBackdrop!.fitMode = 'cover';
     await refreshStageImages();
     syncFormsFromStage();
     autoSave();
+    toast(next.label);
   };
   el('floorClearBtn').onclick = () => {
     pushUndo();
@@ -1964,8 +2001,13 @@ async function runEditor(): Promise<void> {
   el<HTMLInputElement>('floorUrlInp').onchange = async (e) => {
     const v = (e.target as HTMLInputElement).value.trim();
     if (v === '(upload local)') return;
+    pushUndo();
     stage.paintedBackdrop!.imageUrl = v;
     await refreshStageImages();
+    const loaded = v ? bank.stageBgs[v] : null;
+    if (loaded && loaded.naturalWidth > 0 && loaded.naturalHeight > 0) {
+      stage.paintedBackdrop!.imageAspect = loaded.naturalWidth / loaded.naturalHeight;
+    }
     const ft = el<HTMLImageElement>('floorThumb');
     if (v) {
       ft.src = v;
@@ -1974,6 +2016,7 @@ async function runEditor(): Promise<void> {
       ft.removeAttribute('src');
       ft.style.visibility = 'hidden';
     }
+    updateScaleReadout();
     autoSave();
   };
 
@@ -1986,6 +2029,8 @@ async function runEditor(): Promise<void> {
   const bindPairedFloor = (rangeId: string, numId: string, key: 'floorScale' | 'floorOffsetX' | 'floorOffsetY' | 'floorOpacity', mult: number, digits: number) => {
     const r = el<HTMLInputElement>(rangeId);
     const n = el<HTMLInputElement>(numId);
+    const minV = Number(r.min);
+    const maxV = Number(r.max);
     r.oninput = () => {
       const v = Number(r.value);
       stage.paintedBackdrop![key] = v;
@@ -1996,9 +2041,9 @@ async function runEditor(): Promise<void> {
     n.oninput = () => {
       const raw = Number(n.value);
       if (!Number.isFinite(raw)) return;
-      const v = raw / mult;
-      stage.paintedBackdrop![key] = v;
-      r.value = String(v);
+      const clamped = Math.max(minV, Math.min(maxV, raw / mult));
+      stage.paintedBackdrop![key] = clamped;
+      r.value = String(clamped);
       updateScaleReadout();
       autoSave();
     };

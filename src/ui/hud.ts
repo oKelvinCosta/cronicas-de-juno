@@ -1,7 +1,11 @@
-import type { HeroAIRole, ResolvedSkill, TileRef, Unit } from '../core/types.ts';
+import type { HeroAIRole, HeroClassId, ResolvedSkill, TileRef, Unit } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
 import { isTileBlocked } from '../core/rules.ts';
-import { HERO_SKILL_TREES } from '../data/skills.ts';
+import {
+  DEMO_EVOLUTION_LEVEL,
+  RECOMMENDED_EVOLUTION_LEVEL,
+  getClassChoicesForHero,
+} from '../data/classes.ts';
 import { DEFAULT_HERO_AI_ROLES, MAX_SKILL_LEVEL, xpForNextLevel } from '../core/progression.ts';
 import { computeBattleRank } from '../core/ranks.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
@@ -22,6 +26,8 @@ export interface HudCallbacks {
   onCloseSkillTree: () => void;
   onSelectTreeHero: (heroId: string) => void;
   onUpgradeSkill: (heroId: string, skillId: string) => void;
+  onEvolveClass: (heroId: string, nextClassId: HeroClassId) => void;
+  onOpenWorldMap: () => void;
   onResetSave: () => void;
   onToggleAuto: () => void;
   onToggleRolePanel: () => void;
@@ -57,12 +63,6 @@ export interface HudState {
   selectedTreeHero: string;
 }
 
-const HERO_META: Record<string, { name: string; role: string; sprite: keyof typeof PORTRAIT_URLS }> = {
-  h1: { name: 'Cavaleiro Sagrado', role: 'Guardião • Luz', sprite: 'knight' },
-  h2: { name: 'Arqueiro Real', role: 'Atirador • Vento', sprite: 'archer' },
-  h3: { name: 'Sacerdotisa', role: 'Celeste • Luz', sprite: 'priestess' },
-};
-
 const TERRAIN_LABEL: Record<string, string> = {
   stone: 'Calcário',
   grass: 'Grama Dourada',
@@ -87,9 +87,8 @@ export class GameHUD {
 
   constructor(callbacks: HudCallbacks) {
     this.cb = callbacks;
-    el('startBtn').onclick = () => this.cb.onStartBattle();
-    el('openTreeTitleBtn').onclick = () => this.cb.onOpenSkillTree();
     el('openTreeEndBtn').onclick = () => this.cb.onOpenSkillTree();
+    el('openMapEndBtn').onclick = () => this.cb.onOpenWorldMap();
     el('closeTreeBtn').onclick = () => this.cb.onCloseSkillTree();
     el('resetSaveBtn').onclick = () => {
       if (!this.resetArmed) {
@@ -98,7 +97,7 @@ export class GameHUD {
         window.setTimeout(() => {
           this.resetArmed = false;
           el('resetSaveBtn').textContent = 'Resetar Save';
-        }, 3200);
+        }, 6500);
         return;
       }
       this.resetArmed = false;
@@ -162,35 +161,17 @@ export class GameHUD {
   }
 
   renderStageChips(
-    names: string[],
-    completedIds: string[],
-    stageIds: string[],
-    activeIdx: number,
-    customFlags?: boolean[]
+    _names: string[],
+    _completedIds: string[],
+    _stageIds: string[],
+    _activeIdx: number,
+    _customFlags?: boolean[]
   ): void {
-    const box = el('stageChips');
-    box.innerHTML = '';
-    names.forEach((n, i) => {
-      const b = document.createElement('button');
-      const done = completedIds.includes(stageIds[i]);
-      const isCustom = Boolean(customFlags?.[i]);
-      b.className = `stage-chip ${i === activeIdx ? 'active' : ''} ${done ? 'done' : ''} ${isCustom ? 'custom' : ''}`;
-      const prefix = done ? '✓ ' : isCustom ? '★ ' : '';
-      b.textContent = isCustom ? `${prefix}${n}` : `${prefix}${i + 1}. ${n}`;
-      b.onclick = () => this.cb.onSelectStage(i);
-      box.appendChild(b);
-    });
+    // Stage selection is now handled by the interactive World Map UI
   }
 
   updateTitlePointsBadge(engine: TacticalEngine): void {
     const totalPts = Object.values(engine.save.heroes).reduce((acc, h) => acc + h.skillPoints, 0);
-    const badge = el('titlePtsBadge');
-    if (totalPts > 0) {
-      badge.textContent = `${totalPts} pts`;
-      badge.classList.remove('hidden');
-    } else {
-      badge.classList.add('hidden');
-    }
     const endBadge = el('endPtsBadge');
     if (totalPts > 0) {
       endBadge.textContent = `${totalPts} pts`;
@@ -227,16 +208,15 @@ export class GameHUD {
     const box = el('autoRoleRows');
     box.innerHTML = '';
     for (const hid of ['h1', 'h2', 'h3']) {
-      const meta = HERO_META[hid];
+      const cls = engine.getHeroClass(hid);
       const curRole: HeroAIRole =
         engine.save.heroes[hid]?.aiRole ?? DEFAULT_HERO_AI_ROLES[hid] ?? 'tactical';
       const row = document.createElement('div');
       row.className = 'ar-row';
-      const shortName = meta.name.split(' ')[0];
       row.innerHTML = `
         <div class="ar-hero">
-          <img src="${PORTRAIT_URLS[meta.sprite]}" alt="${meta.name}" />
-          <span>${shortName}</span>
+          <img src="${PORTRAIT_URLS[cls.portrait]}" alt="${cls.name}" />
+          <span>${cls.shortName}</span>
         </div>
         <div class="ar-roles"></div>
       `;
@@ -328,14 +308,15 @@ export class GameHUD {
     const tabs = el('treeHeroTabs');
     tabs.innerHTML = '';
     for (const hid of ['h1', 'h2', 'h3']) {
-      const meta = HERO_META[hid];
+      const cls = engine.getHeroClass(hid);
       const prog = engine.save.heroes[hid];
+      const canEv = engine.canEvolve(hid);
       const tab = document.createElement('button');
       tab.className = `tree-tab ${ui.selectedTreeHero === hid ? 'active' : ''}`;
       tab.innerHTML = `
-        <img src="${PORTRAIT_URLS[meta.sprite]}" alt="${meta.name}" />
+        <img src="${PORTRAIT_URLS[cls.portrait]}" alt="${cls.name}" />
         <div class="tree-tab-info">
-          <span class="tree-tab-name">${meta.name}</span>
+          <span class="tree-tab-name">${cls.name}${canEv ? ' <b style="color:#34d399">★</b>' : ''}</span>
           <span class="tree-tab-sub">Nvl ${prog.level}${prog.skillPoints > 0 ? ` • <b>${prog.skillPoints} pt</b>` : ''}</span>
         </div>
       `;
@@ -344,20 +325,65 @@ export class GameHUD {
     }
 
     const hid = ui.selectedTreeHero;
-    const meta = HERO_META[hid];
+    const cls = engine.getHeroClass(hid);
     const prog = engine.save.heroes[hid];
     const needXp = xpForNextLevel(prog.level);
 
-    el<HTMLImageElement>('treeHeroPortrait').src = PORTRAIT_URLS[meta.sprite];
-    el('treeHeroName').textContent = meta.name;
-    el('treeHeroRole').textContent = `${meta.role} • Nível ${prog.level}`;
+    el<HTMLImageElement>('treeHeroPortrait').src = PORTRAIT_URLS[cls.portrait];
+    el('treeHeroName').textContent = `${cls.emblem} ${cls.name}`;
+    el('treeHeroRole').textContent = `${cls.role} • Tier ${cls.tier} • Nível ${prog.level}`;
     el('treeHeroXpText').textContent = `${prog.xp}/${needXp} XP`;
     el('treeHeroXpBar').style.width = `${Math.min(100, (prog.xp / needXp) * 100)}%`;
     el('treePointsCount').textContent = String(prog.skillPoints);
 
+    // Class Evolution Panel (Tier 1 -> 2 branching paths / Tier 2 switch)
+    const evoBox = el('treeEvoPanel');
+    const choices = getClassChoicesForHero(hid);
+    const unlockedLvl = prog.level >= DEMO_EVOLUTION_LEVEL;
+    evoBox.innerHTML = `
+      <div class="evo-head">
+        <span>⚡ Evolução de Classe ${cls.tier === 1 ? '(Escolha um Ramo)' : '(Ramo Ativo • Pode alternar)'}</span>
+        <span class="evo-hint">Demo: Nvl ${DEMO_EVOLUTION_LEVEL} • Recomendado campanha: Nvl ${RECOMMENDED_EVOLUTION_LEVEL}</span>
+      </div>
+      <div class="evo-cards">
+        ${choices
+          .map((ch) => {
+            const isCurrent = cls.id === ch.id;
+            const bonusParts: string[] = [];
+            if (ch.bonusHp) bonusParts.push(`+${ch.bonusHp} HP`);
+            if (ch.bonusPm) bonusParts.push(`+${ch.bonusPm} PM`);
+            if (ch.bonusSpd) bonusParts.push(`+${ch.bonusSpd} Vel`);
+            if (ch.bonusJump) bonusParts.push(`+${ch.bonusJump} Salto`);
+            const formBadge = ch.id === 'druid' ? '<span class="evo-special">🐺 Lobo / 🐻 Urso</span>' : '';
+            return `
+              <div class="evo-card ${isCurrent ? 'current' : ''} ${unlockedLvl && !isCurrent ? 'ready' : ''}" style="--cls-accent:${ch.accent}">
+                <img src="${PORTRAIT_URLS[ch.portrait]}" alt="${ch.name}" />
+                <div class="evo-card-body">
+                  <div class="evo-card-name">${ch.emblem} ${ch.name} ${formBadge}</div>
+                  <div class="evo-card-role">${ch.role}</div>
+                  <div class="evo-card-tag">${ch.tagline}</div>
+                  <div class="evo-card-bonus">${bonusParts.join(' • ')}</div>
+                </div>
+                <button type="button" class="evo-btn" data-evo-id="${ch.id}" ${!unlockedLvl || isCurrent ? 'disabled' : ''}>
+                  ${isCurrent ? 'ATIVA' : unlockedLvl ? (cls.tier === 1 ? 'EVOLUIR!' : 'TROCAR') : `Nvl ${DEMO_EVOLUTION_LEVEL}`}
+                </button>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+    evoBox.querySelectorAll<HTMLButtonElement>('.evo-btn').forEach((btn) => {
+      const targetId = btn.dataset.evoId as HeroClassId;
+      btn.onclick = () => {
+        if (targetId) this.cb.onEvolveClass(hid, targetId);
+      };
+    });
+
     const grid = el('treeSkillsGrid');
     grid.innerHTML = '';
-    for (const sid of HERO_SKILL_TREES[hid]) {
+    const skillIds = [...cls.skills, cls.passiveId];
+    for (const sid of skillIds) {
       const def = engine.getSkillDef(sid);
       if (!def) continue;
       const lvl = prog.skills[sid] ?? 0;
@@ -450,7 +476,10 @@ export class GameHUD {
     portrait.alt = act.name;
     el('cardEmblem').style.background = act.emblemBg;
     el('cardEmblemIcon').textContent = act.emblem;
-    el('cardName').textContent = act.name;
+    const formTag = act.classId === 'druid'
+      ? (act.druidForm === 'wolf' ? ' • 🐺 Lobo' : act.druidForm === 'bear' ? ' • 🐻 Urso' : ' • 🌿')
+      : '';
+    el('cardName').textContent = `${act.name}${formTag}`;
     el('cardLvl').textContent = `Nvl ${act.lvl}`;
     el('cardHpText').textContent = `${act.hp}/${act.maxHp}`;
     el('cardShieldText').textContent = act.statuses.shield > 0 ? `+${act.statuses.shield}` : '';
@@ -658,8 +687,9 @@ export class GameHUD {
       if (pv && pv.valid) {
         const ro = pv.knockbacks.find((k) => k.targetId === target!.id && k.outcome === 'ringout');
         const boom = pv.triggersBarrel;
+        const chainCount = pv.chainBarrelTiles?.length ?? 0;
         if (ro) prevText = '💀 QUEDA NO ABISMO!';
-        else if (boom) prevText = `🔥 EXPLOSÃO + ~${pv.dmg ?? 0}`;
+        else if (boom) prevText = chainCount > 1 ? `🔥 CADEIA x${chainCount} + ~${pv.dmg ?? 0}` : `🔥 EXPLOSÃO + ~${pv.dmg ?? 0}`;
         else if (pv.dmg) {
           const tags: string[] = [];
           if (pv.facingTag === 'backstab') tags.push('COSTAS!');

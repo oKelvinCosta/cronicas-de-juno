@@ -27,6 +27,14 @@ const SPRITE_PATHS: Record<SpriteId, string> = {
   knight: './assets/sprites/knight.png',
   archer: './assets/sprites/archer.png',
   priestess: './assets/sprites/priestess.png',
+  swordsman: './assets/sprites/swordsman.png',
+  'archer-novice': './assets/sprites/archer-novice.png',
+  acolyte: './assets/sprites/acolyte.png',
+  templar: './assets/sprites/templar.png',
+  monk: './assets/sprites/monk.png',
+  druid: './assets/sprites/druid.png',
+  'druid-wolf': './assets/sprites/druid-wolf.png',
+  'druid-bear': './assets/sprites/druid-bear.png',
   'harpy-wind': './assets/sprites/harpy-wind.png',
   'harpy-claw': './assets/sprites/harpy-claw.png',
   'harpy-storm': './assets/sprites/harpy-storm.png',
@@ -48,6 +56,14 @@ export const PORTRAIT_URLS: Record<SpriteId, string> = {
   knight: './assets/portraits/knight.png',
   archer: './assets/portraits/archer.png',
   priestess: './assets/portraits/priestess.png',
+  swordsman: './assets/portraits/swordsman.png',
+  'archer-novice': './assets/portraits/archer-novice.png',
+  acolyte: './assets/portraits/acolyte.png',
+  templar: './assets/portraits/templar.png',
+  monk: './assets/portraits/monk.png',
+  druid: './assets/portraits/druid.png',
+  'druid-wolf': './assets/portraits/druid-wolf.png',
+  'druid-bear': './assets/portraits/druid-bear.png',
   'harpy-wind': './assets/portraits/harpy-wind.png',
   'harpy-claw': './assets/portraits/harpy-claw.png',
   'harpy-storm': './assets/portraits/harpy-storm.png',
@@ -97,7 +113,7 @@ export async function loadAssetBank(onProgress?: (loaded: number, total: number)
     portraits: { ...PORTRAIT_URLS },
     ready: false,
     loadedCount: 0,
-    totalCount: 2 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length,
+    totalCount: 4 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length,
   };
 
   const bump = () => {
@@ -117,6 +133,18 @@ export async function loadAssetBank(onProgress?: (loaded: number, total: number)
   jobs.push(
     loadImage('./assets/bg/stage1-penhasco-clean.jpg').then((img) => {
       bank.stageBgs['./assets/bg/stage1-penhasco-clean.jpg'] = img;
+      bump();
+    })
+  );
+  jobs.push(
+    loadImage('./assets/bg/stage2-ponte-clean.jpg').then((img) => {
+      bank.stageBgs['./assets/bg/stage2-ponte-clean.jpg'] = img;
+      bump();
+    })
+  );
+  jobs.push(
+    loadImage('./assets/bg/stage3-altar-clean.jpg').then((img) => {
+      bank.stageBgs['./assets/bg/stage3-altar-clean.jpg'] = img;
       bump();
     })
   );

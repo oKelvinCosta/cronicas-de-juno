@@ -4,12 +4,231 @@
   var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-  // src/data/skills.ts
-  var HERO_SKILL_TREES = {
-    h1: ["estocada", "impacto", "investida_solar", "bastiao", "baluarte_juno"],
-    h2: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico", "olho_altitude"],
-    h3: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste", "aura_celestial"]
+  // src/data/classes.ts
+  var RECOMMENDED_EVOLUTION_LEVEL = 10;
+  var DEMO_EVOLUTION_LEVEL = 6;
+  var HERO_BASE_CLASS = {
+    h1: "swordsman",
+    h2: "archer_novice",
+    h3: "acolyte"
   };
+  var HERO_CLASSES = {
+    // ── H1: LINHA MARCIAL (ESPADACHIM → CAVALEIRO / TEMPLÁRIO) ──────────────
+    swordsman: {
+      id: "swordsman",
+      heroId: "h1",
+      tier: 1,
+      name: "Espadachim",
+      shortName: "Espadachim",
+      role: "Recruta \u2022 A\xE7o",
+      emblem: "\u2694",
+      emblemBg: "#1e40af",
+      sprite: "swordsman",
+      portrait: "swordsman",
+      tagline: "Vers\xE1til e corajoso. Espada curta, broquel e golpes de empurr\xE3o.",
+      bonusHp: 0,
+      bonusPm: 0,
+      bonusSpd: 0,
+      bonusJump: 0,
+      skills: ["estocada", "impacto", "investida_solar", "bastiao"],
+      passiveId: "baluarte_juno",
+      ultimateId: "egide_aurora",
+      evolvesTo: ["knight", "templar"],
+      accent: "#60a5fa"
+    },
+    knight: {
+      id: "knight",
+      heroId: "h1",
+      tier: 2,
+      name: "Cavaleiro Sagrado",
+      shortName: "Cavaleiro",
+      role: "Guardi\xE3o \u2022 Lan\xE7a & Luz",
+      emblem: "\u{1F6E1}",
+      emblemBg: "#0369a1",
+      sprite: "knight",
+      portrait: "knight",
+      tagline: "Vanguarda m\xF3vel de armadura alada. Alcance, investidas e Ring-Outs precisos.",
+      bonusHp: 28,
+      bonusPm: 1,
+      bonusSpd: 1,
+      bonusJump: 0,
+      skills: ["lanca_celeste", "impacto", "investida_solar", "bastiao"],
+      passiveId: "baluarte_juno",
+      ultimateId: "egide_aurora",
+      parentClassId: "swordsman",
+      accent: "#38bdf8"
+    },
+    templar: {
+      id: "templar",
+      heroId: "h1",
+      tier: 2,
+      name: "Templ\xE1rio",
+      shortName: "Templ\xE1rio",
+      role: "Paladino \u2022 \xC9gide Solar",
+      emblem: "\u26E8",
+      emblemBg: "#991b1b",
+      sprite: "templar",
+      portrait: "templar",
+      tagline: "Basti\xE3o dourado com escudo-torre. Protege o esquadr\xE3o e consagra o terreno.",
+      bonusHp: 46,
+      bonusPm: 0,
+      bonusSpd: 0,
+      bonusJump: 0,
+      skills: ["escudo_juizo", "consagracao", "protecao_real", "bastiao"],
+      passiveId: "egide_divina",
+      ultimateId: "juizo_egide",
+      parentClassId: "swordsman",
+      accent: "#f59e0b"
+    },
+    // ── H2: LINHA DA FLORESTA (ARQUEIRO → CAÇADOR / DRUIDA) ────────────────
+    archer_novice: {
+      id: "archer_novice",
+      heroId: "h2",
+      tier: 1,
+      name: "Arqueiro",
+      shortName: "Arqueiro",
+      role: "Recruta \u2022 Arco",
+      emblem: "\u{1F3F9}",
+      emblemBg: "#166534",
+      sprite: "archer-novice",
+      portrait: "archer-novice",
+      tagline: "Atirador \xE1gil com arco de ca\xE7a simples e bom controle de dist\xE2ncia.",
+      bonusHp: 0,
+      bonusPm: 0,
+      bonusSpd: 0,
+      bonusJump: 0,
+      skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
+      passiveId: "olho_altitude",
+      ultimateId: "tempestade_plumas",
+      evolvesTo: ["hunter", "druid"],
+      accent: "#4ade80"
+    },
+    hunter: {
+      id: "hunter",
+      heroId: "h2",
+      tier: 2,
+      name: "Ca\xE7ador Real",
+      shortName: "Ca\xE7ador",
+      role: "Atirador \u2022 Vento",
+      emblem: "\u{1F3F9}",
+      emblemBg: "#15803d",
+      sprite: "archer",
+      portrait: "archer",
+      tagline: "Mestre da altitude e de disparos perfurantes com grande mobilidade vertical.",
+      bonusHp: 18,
+      bonusPm: 0,
+      bonusSpd: 2,
+      bonusJump: 1,
+      skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
+      passiveId: "olho_altitude",
+      ultimateId: "tempestade_plumas",
+      parentClassId: "archer_novice",
+      accent: "#86efac"
+    },
+    druid: {
+      id: "druid",
+      heroId: "h2",
+      tier: 2,
+      name: "Druida",
+      shortName: "Druida",
+      role: "Xam\xE3 \u2022 Metamorfose",
+      emblem: "\u{1F43A}",
+      emblemBg: "#065f46",
+      sprite: "druid",
+      portrait: "druid",
+      tagline: "Alterna livremente entre Forma Humana, Lobo Espiritual e Urso Guardi\xE3o!",
+      bonusHp: 32,
+      bonusPm: 0,
+      bonusSpd: 1,
+      bonusJump: 1,
+      skills: ["forma_lobo", "forma_urso", "espinhos_juno", "vigor_selvagem"],
+      passiveId: "instinto_selvagem",
+      ultimateId: "furia_fauna",
+      parentClassId: "archer_novice",
+      accent: "#34d399"
+    },
+    // ── H3: LINHA DEVOTA (NOVIÇA → SACERDOTISA / MONGE) ────────────────────
+    acolyte: {
+      id: "acolyte",
+      heroId: "h3",
+      tier: 1,
+      name: "Novi\xE7a",
+      shortName: "Novi\xE7a",
+      role: "Recruta \u2022 F\xE9",
+      emblem: "\u271A",
+      emblemBg: "#0284c7",
+      sprite: "acolyte",
+      portrait: "acolyte",
+      tagline: "Devota de luz simples que sustenta a equipe com curas e ondas sagradas.",
+      bonusHp: 0,
+      bonusPm: 0,
+      bonusSpd: 0,
+      bonusJump: 0,
+      skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
+      passiveId: "aura_celestial",
+      ultimateId: "halito_sol",
+      evolvesTo: ["priestess", "monk"],
+      accent: "#7dd3fc"
+    },
+    priestess: {
+      id: "priestess",
+      heroId: "h3",
+      tier: 2,
+      name: "Sacerdotisa",
+      shortName: "Sacerdotisa",
+      role: "Celeste \u2022 Luz",
+      emblem: "\u2726",
+      emblemBg: "#a16207",
+      sprite: "priestess",
+      portrait: "priestess",
+      tagline: "Or\xE1culo de Juno. Cura global, purifica\xE7\xE3o e feixes sagrados contra Harpias.",
+      bonusHp: 20,
+      bonusPm: 0,
+      bonusSpd: 1,
+      bonusJump: 0,
+      skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
+      passiveId: "aura_celestial",
+      ultimateId: "halito_sol",
+      parentClassId: "acolyte",
+      accent: "#fde047"
+    },
+    monk: {
+      id: "monk",
+      heroId: "h3",
+      tier: 2,
+      name: "Monge Sagrado",
+      shortName: "Monge",
+      role: "Punho Sagrado \u2022 Combo",
+      emblem: "\u270A",
+      emblemBg: "#b45309",
+      sprite: "monk",
+      portrait: "monk",
+      tagline: "Artista marcial veloz que atravessa o mapa e arremessa inimigos com palmas de luz.",
+      bonusHp: 38,
+      bonusPm: 1,
+      bonusSpd: 3,
+      bonusJump: 1,
+      skills: ["punho_vendaval", "palma_espiritual", "passo_relampago", "meditacao_solar"],
+      passiveId: "punho_zen",
+      ultimateId: "cem_sois",
+      parentClassId: "acolyte",
+      accent: "#fb923c"
+    }
+  };
+  function getHeroClassDef(heroId, classId) {
+    if (classId && HERO_CLASSES[classId] && HERO_CLASSES[classId].heroId === heroId) {
+      return HERO_CLASSES[classId];
+    }
+    const baseId = HERO_BASE_CLASS[heroId] ?? "swordsman";
+    return HERO_CLASSES[baseId];
+  }
+  function getClassChoicesForHero(heroId) {
+    const base = HERO_CLASSES[HERO_BASE_CLASS[heroId] ?? "swordsman"];
+    const [c1, c2] = base.evolvesTo;
+    return [HERO_CLASSES[c1], HERO_CLASSES[c2]];
+  }
+
+  // src/data/skills.ts
   var INITIAL_HERO_SKILLS = {
     h1: { estocada: 1, impacto: 1, investida_solar: 0, bastiao: 0, baluarte_juno: 0 },
     h2: { flecha_alta: 1, tiro_repulsor: 1, chuva_flechas: 0, salto_acrobatico: 0, olho_altitude: 0 },
@@ -345,6 +564,348 @@
         { pa: 0, minRange: 0, maxRange: 0, heal: 64, shield: 30, kb: 1, aoe: "global", cleanseBurn: true, summary: "+64 HP + 30 Esc Global + Purifica + KB" },
         { pa: 0, minRange: 0, maxRange: 0, heal: 80, shield: 40, kb: 2, aoe: "global", cleanseBurn: true, summary: "+80 HP + 40 Esc Global + KB 2" }
       ]
+    },
+    // ── NOVAS ARTES: CAVALEIRO / TEMPLÁRIO / DRUIDA / MONGE ────────────────
+    lanca_celeste: {
+      id: "lanca_celeste",
+      name: "Lan\xE7a Celeste",
+      icon: "\u{1F531}",
+      kind: "damage",
+      element: "light",
+      requiresLine: true,
+      color: "#7dd3fc",
+      desc: "Estocada de longo alcance em linha reta que perfura e empurra o alvo.",
+      levels: [
+        { pa: 2, minRange: 1, maxRange: 2, dmg: 32, kb: 1, bonusVsFlying: 0.2, summary: "32 Luz \u2022 Alc 1\u20132 \u2022 KB 1" },
+        { pa: 2, minRange: 1, maxRange: 2, dmg: 40, kb: 1, bonusVsFlying: 0.25, summary: "40 Luz \u2022 Alc 1\u20132 \u2022 KB 1" },
+        { pa: 2, minRange: 1, maxRange: 3, dmg: 48, kb: 2, bonusVsFlying: 0.3, summary: "48 Luz \u2022 Alc 1\u20133 \u2022 KB 2!" }
+      ]
+    },
+    escudo_juizo: {
+      id: "escudo_juizo",
+      name: "Escudo do Ju\xEDzo",
+      icon: "\u26E8",
+      kind: "damage",
+      element: "light",
+      color: "#fbbf24",
+      desc: "Golpe esmagador de escudo-torre que empurra e aplica Vulner\xE1vel.",
+      levels: [
+        { pa: 2, minRange: 1, maxRange: 1, dmg: 28, kb: 1, appliesVulnerable: 2, shield: 14, summary: "28 Luz \u2022 KB 1 + Vuln + 14 Esc" },
+        { pa: 2, minRange: 1, maxRange: 1, dmg: 36, kb: 1, appliesVulnerable: 2, shield: 20, summary: "36 Luz \u2022 KB 1 + Vuln + 20 Esc" },
+        { pa: 2, minRange: 1, maxRange: 1, dmg: 44, kb: 2, appliesVulnerable: 2, shield: 28, summary: "44 Luz \u2022 KB 2! + 28 Esc" }
+      ]
+    },
+    consagracao: {
+      id: "consagracao",
+      name: "Consagra\xE7\xE3o Solar",
+      icon: "\u271D",
+      kind: "damage",
+      element: "light",
+      color: "#fef08a",
+      desc: "Ondas sagradas em cruz que punem inimigos voadores.",
+      levels: [
+        { pa: 2, minRange: 1, maxRange: 2, dmg: 24, aoe: "cross", bonusVsFlying: 0.3, summary: "24 AoE Luz (+30% Voador)" },
+        { pa: 2, minRange: 1, maxRange: 3, dmg: 32, aoe: "cross", bonusVsFlying: 0.3, appliesVulnerable: 1, summary: "32 AoE Luz + Vuln (1t)" },
+        { pa: 2, minRange: 1, maxRange: 3, dmg: 40, aoe: "cross", bonusVsFlying: 0.35, appliesVulnerable: 2, summary: "40 AoE Luz + Vuln (2t)" }
+      ]
+    },
+    protecao_real: {
+      id: "protecao_real",
+      name: "Prote\xE7\xE3o Real",
+      icon: "\u269C",
+      kind: "buff",
+      element: "light",
+      selfCastOnly: true,
+      color: "#fde68a",
+      desc: "Ergue uma muralha sagrada em cruz, dando Escudo e purificando queimaduras.",
+      levels: [
+        { pa: 1, minRange: 0, maxRange: 0, shield: 30, aoe: "cross", cleanseBurn: true, summary: "+30 Esc em cruz + Purifica" },
+        { pa: 1, minRange: 0, maxRange: 0, shield: 42, aoe: "cross", cleanseBurn: true, summary: "+42 Esc em cruz + Purifica" },
+        { pa: 1, minRange: 0, maxRange: 0, shield: 52, aoe: "cross", cleanseBurn: true, grantPm: 1, summary: "+52 Esc em cruz + 1 PM" }
+      ]
+    },
+    egide_divina: {
+      id: "egide_divina",
+      name: "\xC9gide Divina",
+      icon: "\u25C8",
+      kind: "passive",
+      element: "light",
+      isPassive: true,
+      color: "#fbbf24",
+      desc: "Passiva do Templ\xE1rio: barreira sagrada cont\xEDnua e redu\xE7\xE3o de dano elevada.",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, dmgReductionPct: 18, turnStartShield: 14, summary: "-18% dano \u2022 +14 Esc/turno" },
+        { pa: 0, minRange: 0, maxRange: 0, dmgReductionPct: 24, turnStartShield: 20, summary: "-24% dano \u2022 +20 Esc/turno" },
+        { pa: 0, minRange: 0, maxRange: 0, dmgReductionPct: 30, turnStartShield: 26, collisionBonusPct: 40, summary: "-30% \u2022 +26 Esc \u2022 +40% Colis\xE3o" }
+      ]
+    },
+    juizo_egide: {
+      id: "juizo_egide",
+      name: "Ju\xEDzo da \xC9gide",
+      icon: "\u26E8",
+      kind: "damage",
+      element: "light",
+      isUltimate: true,
+      selfCastOnly: true,
+      color: "#f59e0b",
+      desc: "Arte Suprema do Templ\xE1rio: explos\xE3o sagrada em grande cruz + escudo aos aliados!",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, dmg: 42, kb: 1, aoe: "cross2", shield: 45, bonusVsFlying: 0.35, summary: "42 Luz AoE++ \u2022 KB 1 \u2022 +45 Esc aliados" },
+        { pa: 0, minRange: 0, maxRange: 0, dmg: 52, kb: 2, aoe: "cross2", shield: 55, bonusVsFlying: 0.4, summary: "52 Luz AoE++ \u2022 KB 2 \u2022 +55 Esc aliados" },
+        { pa: 0, minRange: 0, maxRange: 0, dmg: 64, kb: 2, aoe: "cross2", shield: 65, bonusVsFlying: 0.45, summary: "64 Luz AoE++ \u2022 KB 2 \u2022 +65 Esc aliados" }
+      ]
+    },
+    forma_lobo: {
+      id: "forma_lobo",
+      name: "Forma de Lobo",
+      icon: "\u{1F43A}",
+      kind: "transform",
+      element: "wind",
+      selfCastOnly: true,
+      color: "#34d399",
+      desc: "Transforma-se em Lobo Espiritual (+2 PM, salto \xE1gil e golpes vorazes)!",
+      levels: [
+        { pa: 1, minRange: 0, maxRange: 0, transformsTo: "wolf", grantPm: 2, summary: "Vira Lobo \u2022 +2 PM + Mordida/Bote" },
+        { pa: 1, minRange: 0, maxRange: 0, transformsTo: "wolf", grantPm: 2, shield: 12, summary: "Vira Lobo \u2022 +2 PM + 12 Esc" },
+        { pa: 0, minRange: 0, maxRange: 0, transformsTo: "wolf", grantPm: 3, shield: 18, summary: "0 PA! Vira Lobo \u2022 +3 PM + 18 Esc" }
+      ]
+    },
+    forma_urso: {
+      id: "forma_urso",
+      name: "Forma de Urso",
+      icon: "\u{1F43B}",
+      kind: "transform",
+      element: "physical",
+      selfCastOnly: true,
+      color: "#d97706",
+      desc: "Transforma-se em Urso Guardi\xE3o (+35 Escudo e Patada KB 2 devastadora)!",
+      levels: [
+        { pa: 1, minRange: 0, maxRange: 0, transformsTo: "bear", shield: 35, summary: "Vira Urso \u2022 +35 Esc + Patada KB 2" },
+        { pa: 1, minRange: 0, maxRange: 0, transformsTo: "bear", shield: 48, summary: "Vira Urso \u2022 +48 Esc + Patada KB 2" },
+        { pa: 0, minRange: 0, maxRange: 0, transformsTo: "bear", shield: 60, summary: "0 PA! Vira Urso \u2022 +60 Esc + Patada" }
+      ]
+    },
+    forma_humana: {
+      id: "forma_humana",
+      name: "Forma Humana",
+      icon: "\u{1F33F}",
+      kind: "transform",
+      element: "light",
+      selfCastOnly: true,
+      color: "#a7f3d0",
+      desc: "Retorna \xE0 forma original restaurando HP e liberando magias da natureza.",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, transformsTo: "human", heal: 18, summary: "0 PA \u2022 Volta + Cura +18 HP" },
+        { pa: 0, minRange: 0, maxRange: 0, transformsTo: "human", heal: 28, summary: "0 PA \u2022 Volta + Cura +28 HP" },
+        { pa: 0, minRange: 0, maxRange: 0, transformsTo: "human", heal: 38, cleanseBurn: true, summary: "0 PA \u2022 Volta +38 HP + Purifica" }
+      ]
+    },
+    mordida_voraz: {
+      id: "mordida_voraz",
+      name: "Mordida Voraz",
+      icon: "\u{1F9B7}",
+      kind: "damage",
+      element: "physical",
+      color: "#6ee7b7",
+      desc: "Forma de Lobo: ataque r\xE1pido e feroz que rasga a defesa do alvo.",
+      levels: [
+        { pa: 1, minRange: 1, maxRange: 1, dmg: 30, appliesVulnerable: 1, summary: "30 dano \u2022 1 PA + Vuln (1t)" },
+        { pa: 1, minRange: 1, maxRange: 1, dmg: 38, appliesVulnerable: 2, summary: "38 dano \u2022 1 PA + Vuln (2t)" },
+        { pa: 1, minRange: 1, maxRange: 1, dmg: 46, kb: 1, appliesVulnerable: 2, summary: "46 dano \u2022 KB 1 + Vuln" }
+      ]
+    },
+    bote_lobo: {
+      id: "bote_lobo",
+      name: "Bote do Lobo",
+      icon: "\u{1F43E}",
+      kind: "dash",
+      element: "wind",
+      requiresLine: true,
+      color: "#34d399",
+      desc: "Forma de Lobo: avan\xE7a em linha reta como um raio e arremessa a presa!",
+      levels: [
+        { pa: 2, minRange: 2, maxRange: 4, dmg: 34, kb: 1, summary: "34 dano \u2022 Dash 2\u20134 \u2022 KB 1" },
+        { pa: 2, minRange: 2, maxRange: 4, dmg: 42, kb: 2, summary: "42 dano \u2022 Dash 2\u20134 \u2022 KB 2!" },
+        { pa: 2, minRange: 2, maxRange: 5, dmg: 50, kb: 2, appliesVulnerable: 2, summary: "50 dano \u2022 Dash 2\u20135 \u2022 KB 2!" }
+      ]
+    },
+    patada_sismica: {
+      id: "patada_sismica",
+      name: "Patada S\xEDsmica",
+      icon: "\u{1F43E}",
+      kind: "damage",
+      element: "physical",
+      color: "#f59e0b",
+      desc: "Forma de Urso: golpe brutal com impacto duplo \u2014 ideal para Ring-Outs!",
+      levels: [
+        { pa: 2, minRange: 1, maxRange: 1, dmg: 34, kb: 2, appliesVulnerable: 2, summary: "34 dano \u2022 KB 2! + Vuln (2t)" },
+        { pa: 2, minRange: 1, maxRange: 1, dmg: 44, kb: 2, appliesVulnerable: 2, summary: "44 dano \u2022 KB 2! + Vuln (2t)" },
+        { pa: 2, minRange: 1, maxRange: 2, dmg: 52, kb: 2, aoe: "cross", summary: "52 AoE cruz \u2022 KB 2!" }
+      ]
+    },
+    rugido_protetor: {
+      id: "rugido_protetor",
+      name: "Rugido Protetor",
+      icon: "\u{1F50A}",
+      kind: "buff",
+      element: "physical",
+      selfCastOnly: true,
+      color: "#fbbf24",
+      desc: "Forma de Urso: ruge em cruz protegendo aliados e fortalecendo a pele.",
+      levels: [
+        { pa: 1, minRange: 0, maxRange: 0, shield: 32, aoe: "cross", summary: "+32 Esc em cruz (aliados)" },
+        { pa: 1, minRange: 0, maxRange: 0, shield: 44, aoe: "cross", grantPm: 1, summary: "+44 Esc + 1 PM em cruz" },
+        { pa: 1, minRange: 0, maxRange: 0, shield: 56, aoe: "cross2", grantPm: 1, summary: "+56 Esc AoE++ + 1 PM" }
+      ]
+    },
+    espinhos_juno: {
+      id: "espinhos_juno",
+      name: "Espinhos da Aurora",
+      icon: "\u{1F335}",
+      kind: "damage",
+      element: "wind",
+      arcShot: true,
+      color: "#86efac",
+      desc: "Forma Humana: ra\xEDzes e espinhos em cruz que prendem e fragilizam inimigos.",
+      levels: [
+        { pa: 2, minRange: 2, maxRange: 4, dmg: 24, aoe: "cross", appliesVulnerable: 2, summary: "24 AoE cruz + Vuln (2t)" },
+        { pa: 2, minRange: 2, maxRange: 5, dmg: 32, aoe: "cross", appliesVulnerable: 2, summary: "32 AoE cruz + Vuln (2t)" },
+        { pa: 2, minRange: 2, maxRange: 5, dmg: 40, aoe: "cross", appliesVulnerable: 2, kb: 1, summary: "40 AoE + Vuln + KB 1!" }
+      ]
+    },
+    vigor_selvagem: {
+      id: "vigor_selvagem",
+      name: "Vigor Selvagem",
+      icon: "\u{1F340}",
+      kind: "heal",
+      element: "light",
+      color: "#4ade80",
+      desc: "Cura natural que purifica queimadura e revigora o aliado.",
+      levels: [
+        { pa: 1, minRange: 0, maxRange: 3, heal: 34, cleanseBurn: true, summary: "+34 HP + Purifica \u2022 Alc 0\u20133" },
+        { pa: 1, minRange: 0, maxRange: 4, heal: 46, cleanseBurn: true, shield: 12, summary: "+46 HP + Purifica + 12 Esc" },
+        { pa: 1, minRange: 0, maxRange: 4, heal: 58, cleanseBurn: true, grantPm: 1, summary: "+58 HP + Purifica + 1 PM" }
+      ]
+    },
+    instinto_selvagem: {
+      id: "instinto_selvagem",
+      name: "Instinto Selvagem",
+      icon: "\u25C8",
+      kind: "passive",
+      element: "wind",
+      isPassive: true,
+      color: "#34d399",
+      desc: "Passiva do Druida: regenera HP todo turno e amplia o poder das formas animais.",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, auraHeal: 8, beastBonusDmgPct: 15, summary: "+8 HP/t \u2022 +15% dano Bestial" },
+        { pa: 0, minRange: 0, maxRange: 0, auraHeal: 12, beastBonusDmgPct: 25, summary: "+12 HP/t \u2022 +25% dano Bestial" },
+        { pa: 0, minRange: 0, maxRange: 0, auraHeal: 16, beastBonusDmgPct: 35, turnStartShield: 10, summary: "+16 HP/+10 Esc \u2022 +35% Bestial" }
+      ]
+    },
+    furia_fauna: {
+      id: "furia_fauna",
+      name: "F\xFAria da Fauna",
+      icon: "\u{1F43A}",
+      kind: "damage",
+      element: "wind",
+      isUltimate: true,
+      selfCastOnly: true,
+      color: "#34d399",
+      desc: "Arte Suprema do Druida: esp\xEDritos ancestrais em grande cruz com KB 2 e escudo!",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, dmg: 46, kb: 2, aoe: "cross2", shield: 35, grantPm: 2, summary: "46 AoE++ \u2022 KB 2! \u2022 +35 Esc + 2 PM" },
+        { pa: 0, minRange: 0, maxRange: 0, dmg: 56, kb: 2, aoe: "cross2", shield: 45, grantPm: 2, summary: "56 AoE++ \u2022 KB 2! \u2022 +45 Esc + 2 PM" },
+        { pa: 0, minRange: 0, maxRange: 0, dmg: 68, kb: 2, aoe: "cross2", shield: 55, grantPm: 3, summary: "68 AoE++ \u2022 KB 2! \u2022 +55 Esc + 3 PM" }
+      ]
+    },
+    punho_vendaval: {
+      id: "punho_vendaval",
+      name: "Punho do Vendaval",
+      icon: "\u270A",
+      kind: "damage",
+      element: "physical",
+      color: "#fb923c",
+      desc: "Golpe marcial veloz (1 PA) que empurra o inimigo.",
+      levels: [
+        { pa: 1, minRange: 1, maxRange: 1, dmg: 26, kb: 1, summary: "26 dano \u2022 1 PA \u2022 KB 1" },
+        { pa: 1, minRange: 1, maxRange: 1, dmg: 34, kb: 1, summary: "34 dano \u2022 1 PA \u2022 KB 1" },
+        { pa: 1, minRange: 1, maxRange: 1, dmg: 42, kb: 2, summary: "42 dano \u2022 1 PA \u2022 KB 2!" }
+      ]
+    },
+    palma_espiritual: {
+      id: "palma_espiritual",
+      name: "Palma Espiritual",
+      icon: "\u{1F4A5}",
+      kind: "damage",
+      element: "light",
+      requiresLine: true,
+      color: "#fde047",
+      desc: "Onda de ki sagrado em linha reta com b\xF4nus contra Voadores e empurr\xE3o duplo!",
+      levels: [
+        { pa: 2, minRange: 1, maxRange: 2, dmg: 32, kb: 2, bonusVsFlying: 0.25, appliesVulnerable: 2, summary: "32 Luz \u2022 KB 2! + Vuln" },
+        { pa: 2, minRange: 1, maxRange: 3, dmg: 40, kb: 2, bonusVsFlying: 0.3, appliesVulnerable: 2, summary: "40 Luz \u2022 Alc 1\u20133 \u2022 KB 2!" },
+        { pa: 2, minRange: 1, maxRange: 3, dmg: 50, kb: 2, bonusVsFlying: 0.35, appliesVulnerable: 2, summary: "50 Luz (+35%) \u2022 KB 2!" }
+      ]
+    },
+    passo_relampago: {
+      id: "passo_relampago",
+      name: "Passo Rel\xE2mpago",
+      icon: "\u21B7",
+      kind: "leap",
+      element: "light",
+      color: "#fef08a",
+      desc: "Salta instantaneamente at\xE9 3 tiles para flanquear pelas costas!",
+      levels: [
+        { pa: 1, minRange: 1, maxRange: 3, summary: "Salta at\xE9 3 tiles (1 PA)" },
+        { pa: 1, minRange: 1, maxRange: 3, grantPm: 1, summary: "Salta 3 + 1 PM" },
+        { pa: 1, minRange: 1, maxRange: 4, shield: 18, grantPm: 1, summary: "Salta 4 + 18 Esc + 1 PM" }
+      ]
+    },
+    meditacao_solar: {
+      id: "meditacao_solar",
+      name: "Medita\xE7\xE3o Solar",
+      icon: "\u{1F9D8}",
+      kind: "buff",
+      element: "light",
+      selfCastOnly: true,
+      color: "#fde68a",
+      desc: "Concentra o ki recuperando HP, Escudo e movimento extra.",
+      levels: [
+        { pa: 1, minRange: 0, maxRange: 0, heal: 22, shield: 20, grantPm: 1, summary: "+22 HP + 20 Esc + 1 PM" },
+        { pa: 1, minRange: 0, maxRange: 0, heal: 32, shield: 28, grantPm: 1, cleanseBurn: true, summary: "+32 HP + 28 Esc + Purifica" },
+        { pa: 1, minRange: 0, maxRange: 0, heal: 42, shield: 36, grantPm: 2, cleanseBurn: true, summary: "+42 HP + 36 Esc + 2 PM" }
+      ]
+    },
+    punho_zen: {
+      id: "punho_zen",
+      name: "Punho Zen",
+      icon: "\u25C8",
+      kind: "passive",
+      element: "light",
+      isPassive: true,
+      color: "#fb923c",
+      desc: "Passiva do Monge: potencializa golpes de flanco/costas e regenera ki.",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 20, turnStartShield: 10, summary: "+20% Costas \u2022 +10 Esc/turno" },
+        { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 30, turnStartShield: 16, summary: "+30% Costas \u2022 +16 Esc/turno" },
+        { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 40, turnStartShield: 22, collisionBonusPct: 45, summary: "+40% Costas \u2022 +45% Colis\xE3o" }
+      ]
+    },
+    cem_sois: {
+      id: "cem_sois",
+      name: "F\xFAria dos Cem S\xF3is",
+      icon: "\u2600",
+      kind: "damage",
+      element: "light",
+      isUltimate: true,
+      selfCastOnly: true,
+      color: "#fb923c",
+      desc: "Arte Suprema do Monge: rajada sagrada em grande cruz com KB 2 explosivo!",
+      levels: [
+        { pa: 0, minRange: 0, maxRange: 0, dmg: 54, kb: 2, aoe: "cross2", bonusVsFlying: 0.3, summary: "54 Luz AoE++ \u2022 KB 2!" },
+        { pa: 0, minRange: 0, maxRange: 0, dmg: 64, kb: 2, aoe: "cross2", bonusVsFlying: 0.35, summary: "64 Luz AoE++ \u2022 KB 2!" },
+        { pa: 0, minRange: 0, maxRange: 0, dmg: 76, kb: 2, aoe: "cross2", bonusVsFlying: 0.4, summary: "76 Luz AoE++ \u2022 KB 2!" }
+      ]
     }
   };
   function resolveSkill(def, level = 1) {
@@ -376,6 +937,7 @@
       arcShot: def.arcShot,
       selfCastOnly: def.selfCastOnly,
       bonusVsFlying: spec.bonusVsFlying,
+      transformsTo: spec.transformsTo,
       color: def.color,
       desc: def.desc,
       summary: spec.summary
@@ -1197,6 +1759,12 @@
     if (facing.tag === "backstab" && archPass?.extraBackstabPct) {
       facingModPct += archPass.extraBackstabPct;
     }
+    const monkPass = getPassiveSpec(caster, "punho_zen");
+    if (facing.tag === "backstab" && monkPass?.extraBackstabPct) {
+      facingModPct += monkPass.extraBackstabPct;
+    }
+    const druidPass = getPassiveSpec(caster, "instinto_selvagem");
+    const beastBonusPct = (caster.druidForm === "wolf" || caster.druidForm === "bear") && druidPass?.beastBonusDmgPct ? druidPass.beastBonusDmgPct : 0;
     let flyingBonusPct = sk.bonusVsFlying && target.flying ? Math.round(sk.bonusVsFlying * 100) : 0;
     if (target.flying) {
       const auraAlly = state.units.find(
@@ -1208,9 +1776,11 @@
       }
     }
     const vulnPct = target.statuses.vulnerable > 0 ? 25 : 0;
-    const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct) / 100;
-    const targetPass = getPassiveSpec(target, "baluarte_juno");
-    const redMult = targetPass?.dmgReductionPct ? 1 - targetPass.dmgReductionPct / 100 : 1;
+    const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct) / 100;
+    const targetKnightPass = getPassiveSpec(target, "baluarte_juno");
+    const targetTemplarPass = getPassiveSpec(target, "egide_divina");
+    const bestDmgRed = Math.max(targetKnightPass?.dmgReductionPct ?? 0, targetTemplarPass?.dmgReductionPct ?? 0);
+    const redMult = bestDmgRed > 0 ? 1 - bestDmgRed / 100 : 1;
     const dmg = Math.max(6, Math.round(base * mult * redMult));
     return {
       dmg,
@@ -1230,7 +1800,14 @@
     let curElev = startTile?.elev ?? getElev(state, target.x, target.y);
     const startElev = curElev;
     const knightPass = caster ? getPassiveSpec(caster, "baluarte_juno") : null;
-    const collBonusMult = knightPass?.collisionBonusPct ? 1 + knightPass.collisionBonusPct / 100 : 1;
+    const templarPass = caster ? getPassiveSpec(caster, "egide_divina") : null;
+    const monkPass = caster ? getPassiveSpec(caster, "punho_zen") : null;
+    const bestCollPct = Math.max(
+      knightPass?.collisionBonusPct ?? 0,
+      templarPass?.collisionBonusPct ?? 0,
+      monkPass?.collisionBonusPct ?? 0
+    );
+    const collBonusMult = bestCollPct > 0 ? 1 + bestCollPct / 100 : 1;
     const collDmg = Math.round(14 * collBonusMult);
     for (let step = 1; step <= amount; step++) {
       const nx = curX + dir.x;
@@ -1315,6 +1892,62 @@
       fallDmg: 0
     };
   }
+  function computeChainBarrelPreview(state, initialBarrels) {
+    const visitedBarrels = /* @__PURE__ */ new Set();
+    const chainBarrelTiles = [];
+    const blastSeen = /* @__PURE__ */ new Set();
+    const chainBlastTiles = [];
+    const dmgByUnit = /* @__PURE__ */ new Map();
+    const queue = [...initialBarrels];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      const tile = getTileAt(state, cur.x, cur.y, cur.layerId);
+      const ref = {
+        x: cur.x,
+        y: cur.y,
+        layerId: (tile?.layerId ?? cur.layerId) || void 0
+      };
+      const bKey = tileKey(ref.x, ref.y, ref.layerId);
+      if (visitedBarrels.has(bKey)) continue;
+      if (getProp(state, ref.x, ref.y, ref.layerId) !== "barrel-explosive") continue;
+      visitedBarrels.add(bKey);
+      chainBarrelTiles.push(ref);
+      const blast = [ref];
+      for (const n of getCrossNeighbors(state, ref)) {
+        const nt = pickStepTile(state, n.x, n.y, tile?.elev ?? 0, ref.layerId);
+        if (nt) blast.push({ x: nt.x, y: nt.y, layerId: nt.layerId || void 0 });
+      }
+      for (const bt of blast) {
+        const btKey = tileKey(bt.x, bt.y, bt.layerId);
+        if (!blastSeen.has(btKey)) {
+          blastSeen.add(btKey);
+          chainBlastTiles.push(bt);
+        }
+        const bProp = getProp(state, bt.x, bt.y, bt.layerId);
+        if (bProp === "barrel-explosive" && !visitedBarrels.has(btKey)) {
+          queue.push(bt);
+        }
+        const hitUnit = getUnitAt(state, bt.x, bt.y, bt.layerId);
+        if (hitUnit) {
+          const prev = dmgByUnit.get(hitUnit.id);
+          if (prev) {
+            prev.dmg += 28;
+          } else {
+            dmgByUnit.set(hitUnit.id, {
+              unitId: hitUnit.id,
+              dmg: 28,
+              at: { x: hitUnit.x, y: hitUnit.y, layerId: hitUnit.layerId }
+            });
+          }
+        }
+      }
+    }
+    return {
+      chainBarrelTiles,
+      chainBlastTiles,
+      chainHitTargets: Array.from(dmgByUnit.values())
+    };
+  }
   function previewSkill(state, caster, sk, targetCoord) {
     const validTiles = getSkillTiles(state, caster, sk);
     const inRange = validTiles.some(
@@ -1369,7 +2002,7 @@
       return { x: lx, y: ly, layerId: lt?.layerId || void 0 };
     })() : { x: caster.x, y: caster.y, layerId: casterLayerId };
     const primaryUnit = getUnitAt(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
-    const triggersBarrel = affectedTiles.some((t) => getProp(state, t.x, t.y, t.layerId) === "barrel-explosive");
+    const directBarrels = affectedTiles.filter((t) => getProp(state, t.x, t.y, t.layerId) === "barrel-explosive");
     const knockbacks = [];
     if (sk.kb) {
       for (const c of affectedTiles) {
@@ -1378,6 +2011,15 @@
         knockbacks.push(predictKnockback(state, fromCoord, u, sk.kb, caster));
       }
     }
+    const kbBarrels = knockbacks.filter((k) => k.outcome === "barrel-boom").map((k) => k.to);
+    const allStartBarrels = [...directBarrels, ...kbBarrels];
+    const chainPreview = allStartBarrels.length > 0 ? computeChainBarrelPreview(state, allStartBarrels) : null;
+    const triggersBarrel = directBarrels.length > 0 || kbBarrels.length > 0;
+    const chainExtras = chainPreview ? {
+      chainBarrelTiles: chainPreview.chainBarrelTiles,
+      chainBlastTiles: chainPreview.chainBlastTiles,
+      chainHitTargets: chainPreview.chainHitTargets
+    } : {};
     if (sk.kind === "damage" || sk.kind === "dash") {
       if (sk.isUltimate && sk.selfCastOnly) {
         return {
@@ -1390,7 +2032,8 @@
           facingModPct: 0,
           lightBonus: Boolean(sk.bonusVsFlying),
           knockbacks,
-          triggersBarrel
+          triggersBarrel,
+          ...chainExtras
         };
       }
       if (primaryUnit && primaryUnit.team !== caster.team) {
@@ -1404,7 +2047,8 @@
           facingModPct: calc.facingModPct,
           lightBonus: calc.lightBonus,
           knockbacks,
-          triggersBarrel
+          triggersBarrel,
+          ...chainExtras
         };
       }
       return {
@@ -1422,13 +2066,28 @@
         facingModPct: 0,
         lightBonus: false,
         knockbacks,
-        triggersBarrel
+        triggersBarrel,
+        ...chainExtras
       };
     }
     if (sk.kind === "heal" || sk.kind === "buff") {
       return {
         valid: sk.selfCastOnly || primaryUnit !== null && primaryUnit.team === caster.team,
         affectedTiles,
+        heal: sk.heal,
+        shield: sk.shield,
+        elevModPct: 0,
+        facingTag: "frontal",
+        facingModPct: 0,
+        lightBonus: false,
+        knockbacks: [],
+        triggersBarrel: false
+      };
+    }
+    if (sk.kind === "transform") {
+      return {
+        valid: true,
+        affectedTiles: [affectedTiles[0] ?? targetCoord],
         heal: sk.heal,
         shield: sk.shield,
         elevModPct: 0,
@@ -1472,12 +2131,14 @@
         skillPoints: 2,
         // 2 core skills at Lv 1 + 2 free points to customize right away!
         skills: { ...INITIAL_HERO_SKILLS[heroId] },
-        aiRole: DEFAULT_HERO_AI_ROLES[heroId] ?? "tactical"
+        aiRole: DEFAULT_HERO_AI_ROLES[heroId] ?? "tactical",
+        classId: HERO_BASE_CLASS[heroId]
       };
     }
     return {
       version: 1,
       completedStages: [],
+      bestRanks: {},
       heroes
     };
   }
@@ -1497,16 +2158,19 @@
           xp: Math.max(0, Math.floor(saved.xp || 0)),
           skillPoints: Math.max(0, Math.floor(saved.skillPoints || 0)),
           skills: { ...base.heroes[heroId].skills },
-          aiRole: saved.aiRole && VALID_AI_ROLES.has(saved.aiRole) ? saved.aiRole : DEFAULT_HERO_AI_ROLES[heroId] ?? "tactical"
+          aiRole: saved.aiRole && VALID_AI_ROLES.has(saved.aiRole) ? saved.aiRole : DEFAULT_HERO_AI_ROLES[heroId] ?? "tactical",
+          classId: saved.classId && HERO_CLASSES[saved.classId]?.heroId === heroId ? saved.classId : HERO_BASE_CLASS[heroId]
         };
-        for (const skId of Object.keys(base.heroes[heroId].skills)) {
-          const lvl = saved.skills?.[skId];
-          if (typeof lvl === "number") {
-            base.heroes[heroId].skills[skId] = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.floor(lvl)));
+        if (saved.skills && typeof saved.skills === "object") {
+          for (const [skId, lvl] of Object.entries(saved.skills)) {
+            if (typeof lvl === "number") {
+              base.heroes[heroId].skills[skId] = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.floor(lvl)));
+            }
           }
         }
       }
       base.completedStages = Array.isArray(parsed.completedStages) ? [...parsed.completedStages] : [];
+      base.bestRanks = parsed.bestRanks && typeof parsed.bestRanks === "object" ? { ...parsed.bestRanks } : {};
       return base;
     } catch {
       return createDefaultSave();
@@ -1534,12 +2198,45 @@
   function upgradeHeroSkill(save, heroId, skillId) {
     const hp = save.heroes[heroId];
     if (!hp || hp.skillPoints <= 0) return false;
-    const cur = hp.skills[skillId];
-    if (cur === void 0 || cur >= MAX_SKILL_LEVEL) return false;
+    const cur = hp.skills[skillId] ?? 0;
+    if (cur >= MAX_SKILL_LEVEL) return false;
     hp.skills[skillId] = cur + 1;
     hp.skillPoints--;
     persistSave(save);
     return true;
+  }
+  function canHeroEvolve(save, heroId) {
+    const hp = save.heroes[heroId];
+    if (!hp) return false;
+    const curClass = HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]];
+    if (!curClass || curClass.tier >= 2) return false;
+    return hp.level >= DEMO_EVOLUTION_LEVEL;
+  }
+  function evolveHeroClass(save, heroId, nextClassId) {
+    const hp = save.heroes[heroId];
+    const nextDef = HERO_CLASSES[nextClassId];
+    if (!hp || !nextDef || nextDef.heroId !== heroId || nextDef.tier !== 2) return false;
+    if (hp.level < DEMO_EVOLUTION_LEVEL) return false;
+    hp.classId = nextClassId;
+    const wasTier1 = HERO_CLASSES[HERO_BASE_CLASS[heroId]]?.id === nextDef.parentClassId && !nextDef.skills.some((sid) => (hp.skills[sid] ?? 0) >= 1 && !INITIAL_HERO_SKILLS[heroId]?.[sid]);
+    nextDef.skills.forEach((sid, idx) => {
+      if ((hp.skills[sid] ?? 0) === 0 && idx < 2) hp.skills[sid] = 1;
+    });
+    if ((hp.skills[nextDef.passiveId] ?? 0) === 0) hp.skills[nextDef.passiveId] = 1;
+    if (wasTier1 && nextClassId !== "knight" && nextClassId !== "hunter" && nextClassId !== "priestess") {
+      hp.skillPoints += 1;
+    }
+    persistSave(save);
+    return true;
+  }
+  var RANK_ORDER = { B: 1, A: 2, S: 3 };
+  function recordStageRank(save, stageId, rank) {
+    if (!save.bestRanks) save.bestRanks = {};
+    const prev = save.bestRanks[stageId];
+    if (!prev || RANK_ORDER[rank] > RANK_ORDER[prev]) {
+      save.bestRanks[stageId] = rank;
+      persistSave(save);
+    }
   }
   function awardHeroXp(hp, amount) {
     let levelsGained = 0;
@@ -1553,6 +2250,111 @@
     return { levelsGained, newLevel: hp.level };
   }
 
+  // src/core/ranks.ts
+  function computeBattleRank(state) {
+    const heroes = state.units.filter((u) => u.team === "hero");
+    const totalHeroes = Math.max(1, heroes.length);
+    const survivingHeroes = heroes.filter((u) => u.alive && !u.falling).length;
+    const fallenHeroes = totalHeroes - survivingHeroes;
+    const turnLimit = Math.max(1, state.stage.turnLimit);
+    const turnsSaved = turnLimit - state.turnNumber;
+    let rawScore = 100;
+    if (turnsSaved >= 0) {
+      rawScore += Math.min(36, turnsSaved * 6);
+    } else {
+      rawScore += Math.max(-70, turnsSaved * 14);
+    }
+    if (fallenHeroes === 0) {
+      rawScore += 25;
+    } else {
+      rawScore -= fallenHeroes * 18;
+    }
+    rawScore += state.fallKills * 22;
+    rawScore += state.barrelExplosions * 14;
+    rawScore += state.backstabsCount * 10;
+    rawScore += state.ultimatesUsed * 16;
+    rawScore += Math.min(28, Math.floor(state.collisionDamageTotal / 14) * 7);
+    if (state.winner === "enemy") {
+      const score2 = Math.max(0, Math.round(rawScore - 60));
+      const defeatBadges = pickHighlights(state, survivingHeroes, totalHeroes, fallenHeroes, turnLimit, true);
+      return {
+        rank: "B",
+        score: score2,
+        label: "Reagrupar e Avan\xE7ar",
+        highlights: defeatBadges
+      };
+    }
+    const score = Math.max(0, Math.round(rawScore));
+    let rank;
+    let label;
+    if (score >= 165) {
+      rank = "S";
+      label = score >= 200 ? "Lenda de Juno" : "Mestre de Juno";
+    } else if (score >= 110) {
+      rank = "A";
+      label = "Estrategista Celeste";
+    } else {
+      rank = "B";
+      label = score >= 70 ? "Vit\xF3ria Honrosa" : "Triunfo Resiliente";
+    }
+    const highlights = pickHighlights(state, survivingHeroes, totalHeroes, fallenHeroes, turnLimit, false);
+    return { rank, score, label, highlights };
+  }
+  function pickHighlights(state, survivingHeroes, totalHeroes, fallenHeroes, turnLimit, isDefeat) {
+    const candidates = [];
+    if (state.fallKills > 0) {
+      candidates.push({
+        text: state.fallKills > 1 ? `Ring-Out x${state.fallKills}` : "Ring-Out",
+        priority: 100 + state.fallKills * 5
+      });
+    }
+    if (!isDefeat && fallenHeroes === 0 && survivingHeroes > 0) {
+      candidates.push({ text: "Sem Baixas", priority: 95 });
+    }
+    if (state.ultimatesUsed > 0) {
+      candidates.push({
+        text: state.ultimatesUsed > 1 ? `F\xFAria de Juno x${state.ultimatesUsed}` : "F\xFAria de Juno",
+        priority: 90 + state.ultimatesUsed * 3
+      });
+    }
+    if (state.barrelExplosions > 0) {
+      candidates.push({
+        text: state.barrelExplosions > 1 ? `Mestre dos Barris x${state.barrelExplosions}` : "Mestre dos Barris",
+        priority: 85 + state.barrelExplosions * 2
+      });
+    }
+    if (state.backstabsCount > 0) {
+      candidates.push({
+        text: state.backstabsCount > 1 ? `Emboscada x${state.backstabsCount}` : "Ataque pelas Costas",
+        priority: 80 + state.backstabsCount * 2
+      });
+    }
+    if (state.collisionDamageTotal >= 14) {
+      candidates.push({
+        text: `Impacto Bruto (${state.collisionDamageTotal})`,
+        priority: 75
+      });
+    }
+    if (!isDefeat && state.turnNumber <= Math.ceil(turnLimit * 0.6)) {
+      candidates.push({ text: "Ritmo Rel\xE2mpago", priority: 72 });
+    } else if (!isDefeat && state.turnNumber <= turnLimit) {
+      candidates.push({ text: "No Limite Certo", priority: 45 });
+    }
+    candidates.sort((a, b) => b.priority - a.priority);
+    const picked = candidates.slice(0, 3).map((c) => c.text);
+    if (picked.length < 2) {
+      if (!picked.includes(`Turnos: ${state.turnNumber}/${turnLimit}`)) {
+        picked.push(`Turnos: ${state.turnNumber}/${turnLimit}`);
+      }
+    }
+    if (picked.length < 2) {
+      picked.push(
+        isDefeat ? "Esp\xEDrito Indom\xE1vel" : `${survivingHeroes}/${totalHeroes} Her\xF3is de P\xE9`
+      );
+    }
+    return picked;
+  }
+
   // src/core/combat.ts
   function createInitialState(stage, save) {
     if (stage.layers && stage.layers.length > 0) {
@@ -1560,6 +2362,7 @@
     }
     const units = stage.spawns.map((s) => {
       const heroProg = s.team === "hero" ? save?.heroes[s.id] : void 0;
+      const classDef = s.team === "hero" && HERO_BASE_CLASS[s.id] ? getHeroClassDef(s.id, heroProg?.classId) : null;
       const level = heroProg?.level ?? s.lvl;
       const hpBonus = heroProg ? Math.max(0, level - 1) * 10 : 0;
       const skillLevels = {};
@@ -1567,48 +2370,68 @@
         for (const [sid, sl] of Object.entries(heroProg.skills)) {
           skillLevels[sid] = sl;
         }
+        if (classDef) {
+          const unlockedInClass = classDef.skills.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+          if (unlockedInClass.length === 0) {
+            classDef.skills.slice(0, 2).forEach((sid) => {
+              skillLevels[sid] = 1;
+            });
+          }
+          if (classDef.passiveId && skillLevels[classDef.passiveId] === void 0) {
+            skillLevels[classDef.passiveId] = 0;
+          }
+        }
       } else {
         for (const sid of s.skills) skillLevels[sid] = 1;
         if (s.passiveId) skillLevels[s.passiveId] = 1;
       }
-      const activeSkills = s.skills.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+      const baseSkillsPool = classDef ? classDef.skills : s.skills;
+      const activeSkills = baseSkillsPool.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
+      const passiveId = classDef ? classDef.passiveId : s.passiveId;
       const defaultUltMap = {
         h1: "egide_aurora",
         h2: "tempestade_plumas",
         h3: "halito_sol"
       };
-      const ultimateId = s.ultimateId ?? (s.team === "hero" ? defaultUltMap[s.id] : void 0);
+      const ultimateId = classDef?.ultimateId ?? s.ultimateId ?? (s.team === "hero" ? defaultUltMap[s.id] : void 0);
       if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
       const spawnTile = resolveStageTile(stage, s.x, s.y, s.layerId);
       const resolvedLayerId = spawnTile?.layerId || void 0;
+      const maxHp = s.maxHp + hpBonus + (classDef?.bonusHp ?? 0);
+      const maxPm = s.maxPm + (classDef?.bonusPm ?? 0);
+      const spd = s.spd + (classDef?.bonusSpd ?? 0);
+      const jump = s.jump + (classDef?.bonusJump ?? 0);
       return {
         id: s.id,
-        name: s.name,
+        name: classDef ? classDef.name : s.name,
         lvl: level,
         xp: heroProg?.xp ?? 0,
         team: s.team,
-        role: s.role,
-        emblem: s.emblem,
-        emblemBg: s.emblemBg,
-        sprite: s.sprite,
+        role: classDef ? classDef.role : s.role,
+        emblem: classDef ? classDef.emblem : s.emblem,
+        emblemBg: classDef ? classDef.emblemBg : s.emblemBg,
+        sprite: classDef ? classDef.sprite : s.sprite,
         x: s.x,
         y: s.y,
         layerId: resolvedLayerId,
         facing: s.facing,
-        hp: s.maxHp + hpBonus,
-        maxHp: s.maxHp + hpBonus,
+        hp: maxHp,
+        maxHp,
         pa: s.maxPa,
         maxPa: s.maxPa,
-        pm: s.maxPm,
-        maxPm: s.maxPm,
-        spd: s.spd,
-        jump: s.jump,
+        pm: maxPm,
+        maxPm,
+        spd,
+        jump,
         flying: s.flying,
         isBoss: s.isBoss,
         aiRole: s.team === "hero" ? heroProg?.aiRole ?? DEFAULT_HERO_AI_ROLES[s.id] ?? "tactical" : void 0,
         skills: activeSkills,
-        passiveId: s.passiveId,
+        passiveId,
         ultimateId,
+        classId: classDef?.id,
+        druidForm: classDef?.id === "druid" ? "human" : void 0,
+        baseSkills: classDef?.id === "druid" ? [...activeSkills] : void 0,
         skillLevels,
         alive: true,
         falling: false,
@@ -1726,8 +2549,12 @@
     if (!enemiesAlive) {
       state.ended = true;
       state.winner = "hero";
-      if (save && !save.completedStages.includes(state.stage.id)) {
-        save.completedStages.push(state.stage.id);
+      if (save) {
+        if (!save.completedStages.includes(state.stage.id)) {
+          save.completedStages.push(state.stage.id);
+        }
+        const rankRes = computeBattleRank(state);
+        recordStageRank(save, state.stage.id, rankRes.rank);
       }
       for (const h of state.units.filter((u) => u.team === "hero")) {
         grantXp(state, h, 90, events, save);
@@ -1765,9 +2592,41 @@
     if (knightPass?.turnStartShield) {
       u.statuses.shield += knightPass.turnStartShield;
       events.push({ type: "shield", unitId: u.id, amount: knightPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
+      events.push({ type: "passive-trigger", unitId: u.id, name: "Baluarte de Juno", label: `+${knightPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+    }
+    const templarPass = getPassiveSpec(u, "egide_divina");
+    if (templarPass?.turnStartShield) {
+      u.statuses.shield += templarPass.turnStartShield;
+      events.push({ type: "shield", unitId: u.id, amount: templarPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
+      events.push({ type: "passive-trigger", unitId: u.id, name: "\xC9gide Divina", label: `+${templarPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+    }
+    const monkPass = getPassiveSpec(u, "punho_zen");
+    if (monkPass?.turnStartShield) {
+      u.statuses.shield += monkPass.turnStartShield;
+      events.push({ type: "shield", unitId: u.id, amount: monkPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
+      events.push({ type: "passive-trigger", unitId: u.id, name: "Punho Zen", label: `+${monkPass.turnStartShield} Esc`, at: { x: u.x, y: u.y, layerId: u.layerId } });
+    }
+    const druidPass = getPassiveSpec(u, "instinto_selvagem");
+    if (druidPass?.auraHeal || druidPass?.turnStartShield) {
+      let triggered = false;
+      if (druidPass.auraHeal && u.hp < u.maxHp) {
+        const amt = Math.min(druidPass.auraHeal, u.maxHp - u.hp);
+        u.hp += amt;
+        events.push({ type: "heal", unitId: u.id, amount: amt, at: { x: u.x, y: u.y, layerId: u.layerId } });
+        triggered = true;
+      }
+      if (druidPass.turnStartShield) {
+        u.statuses.shield += druidPass.turnStartShield;
+        events.push({ type: "shield", unitId: u.id, amount: druidPass.turnStartShield, at: { x: u.x, y: u.y, layerId: u.layerId } });
+        triggered = true;
+      }
+      if (triggered) {
+        events.push({ type: "passive-trigger", unitId: u.id, name: "Instinto Selvagem", label: "Regenera\xE7\xE3o", at: { x: u.x, y: u.y, layerId: u.layerId } });
+      }
     }
     const auraPass = getPassiveSpec(u, "aura_celestial");
     if (auraPass?.auraHeal) {
+      let radiated = false;
       for (const ally of state.units) {
         if (!ally.alive || ally.falling || ally.team !== u.team) continue;
         if (distM(u.x, u.y, ally.x, ally.y) <= 2) {
@@ -1775,12 +2634,17 @@
             const amt = Math.min(auraPass.auraHeal, ally.maxHp - ally.hp);
             ally.hp += amt;
             events.push({ type: "heal", unitId: ally.id, amount: amt, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+            radiated = true;
           }
           if (auraPass.auraShield) {
             ally.statuses.shield += auraPass.auraShield;
             events.push({ type: "shield", unitId: ally.id, amount: auraPass.auraShield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+            radiated = true;
           }
         }
+      }
+      if (radiated) {
+        events.push({ type: "passive-trigger", unitId: u.id, name: "Aura Celestial", label: "B\xEAn\xE7\xE3o", at: { x: u.x, y: u.y, layerId: u.layerId } });
       }
     }
     if (u.statuses.burn > 0) {
@@ -2032,6 +2896,57 @@
       targetCoord: { ...resolvedTarget },
       color: sk.color
     });
+    if (sk.kind === "transform" && sk.transformsTo) {
+      const nextForm = sk.transformsTo;
+      if (!caster.baseSkills) caster.baseSkills = [...caster.skills];
+      const formLevel = Math.max(1, sk.level || 1);
+      caster.druidForm = nextForm;
+      if (nextForm === "wolf") {
+        caster.sprite = "druid-wolf";
+        caster.skills = ["mordida_voraz", "bote_lobo", "forma_urso", "forma_humana"];
+        caster.skillLevels.mordida_voraz = Math.max(caster.skillLevels.mordida_voraz ?? 0, formLevel);
+        caster.skillLevels.bote_lobo = Math.max(caster.skillLevels.bote_lobo ?? 0, formLevel);
+        caster.skillLevels.forma_humana = Math.max(caster.skillLevels.forma_humana ?? 0, formLevel);
+        if ((caster.skillLevels.forma_urso ?? 0) === 0) caster.skillLevels.forma_urso = 1;
+      } else if (nextForm === "bear") {
+        caster.sprite = "druid-bear";
+        caster.skills = ["patada_sismica", "rugido_protetor", "forma_lobo", "forma_humana"];
+        caster.skillLevels.patada_sismica = Math.max(caster.skillLevels.patada_sismica ?? 0, formLevel);
+        caster.skillLevels.rugido_protetor = Math.max(caster.skillLevels.rugido_protetor ?? 0, formLevel);
+        caster.skillLevels.forma_humana = Math.max(caster.skillLevels.forma_humana ?? 0, formLevel);
+        if ((caster.skillLevels.forma_lobo ?? 0) === 0) caster.skillLevels.forma_lobo = 1;
+      } else {
+        caster.sprite = "druid";
+        caster.skills = caster.baseSkills.length > 0 ? [...caster.baseSkills] : ["forma_lobo", "forma_urso", "espinhos_juno", "vigor_selvagem"];
+      }
+      events.push({
+        type: "transform",
+        unitId: caster.id,
+        form: nextForm,
+        sprite: caster.sprite,
+        at: { x: caster.x, y: caster.y, layerId: caster.layerId }
+      });
+      if (sk.heal) {
+        const amt = Math.min(sk.heal, caster.maxHp - caster.hp);
+        caster.hp = Math.min(caster.maxHp, caster.hp + sk.heal);
+        events.push({ type: "heal", unitId: caster.id, amount: amt || sk.heal, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+      }
+      if (sk.cleanseBurn && caster.statuses.burn > 0) {
+        caster.statuses.burn = 0;
+        events.push({ type: "status", unitId: caster.id, status: "cleanse", label: "PURIFICADO", at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+      }
+      if (sk.shield) {
+        caster.statuses.shield += sk.shield;
+        events.push({ type: "shield", unitId: caster.id, amount: sk.shield, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+      }
+      if (sk.grantPm) {
+        caster.pm += sk.grantPm;
+        events.push({ type: "status", unitId: caster.id, status: "pm", label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+      }
+      if (caster.team === "hero") addFury(state, 5, events, "metamorfose");
+      grantXp(state, caster, 12, events, save);
+      return events;
+    }
     if (sk.kind === "leap") {
       const path = [{ x: caster.x, y: caster.y, layerId: caster.layerId }, { ...resolvedTarget }];
       caster.x = resolvedTarget.x;
@@ -2114,15 +3029,25 @@
     const knockTargets = [];
     let hitAny = false;
     let bonusFury = 0;
-    if (sk.shield && isUlt) {
+    if ((sk.shield || sk.grantPm) && isUlt) {
       for (const c of affected) {
         const ally = getUnitAt(state, c.x, c.y, c.layerId);
         if (ally && ally.team === caster.team) {
-          ally.statuses.shield += sk.shield;
-          events.push({ type: "shield", unitId: ally.id, amount: sk.shield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+          if (sk.shield) {
+            ally.statuses.shield += sk.shield;
+            events.push({ type: "shield", unitId: ally.id, amount: sk.shield, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+          }
+          if (sk.grantPm && ally.id === caster.id) {
+            ally.pm += sk.grantPm;
+            events.push({ type: "status", unitId: ally.id, status: "pm", label: `+${sk.grantPm} PM`, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
+          }
         }
       }
     }
+    let triggeredArchPass = false;
+    let triggeredMonkPass = false;
+    let triggeredDruidPass = false;
+    let backstabsInAction = 0;
     for (const c of affected) {
       const target = getUnitAt(state, c.x, c.y, c.layerId);
       if (target && target.id !== caster.id && target.team !== caster.team) {
@@ -2132,16 +3057,23 @@
         if (calc.elevModPct > 0) {
           tags.push("ALTURA\u2191");
           bonusFury += 5;
+          if (getPassiveSpec(caster, "olho_altitude")?.extraElevPct) triggeredArchPass = true;
         }
         if (calc.facingTag === "backstab") {
           tags.push("COSTAS!");
           bonusFury += 10;
           state.backstabsCount++;
+          backstabsInAction++;
+          if (getPassiveSpec(caster, "punho_zen")?.extraBackstabPct) triggeredMonkPass = true;
+          if (getPassiveSpec(caster, "olho_altitude")?.extraBackstabPct) triggeredArchPass = true;
         } else if (calc.facingTag === "flank") {
           tags.push("FLANCO");
           bonusFury += 4;
         }
         if (calc.lightBonus) tags.push("LUZ\u2605");
+        if ((caster.druidForm === "wolf" || caster.druidForm === "bear") && getPassiveSpec(caster, "instinto_selvagem")?.beastBonusDmgPct) {
+          triggeredDruidPass = true;
+        }
         applyDamage(state, target, calc.dmg, sk.color, events, tags.join(" "), caster, save);
         if (target.alive && sk.appliesVulnerable) {
           target.statuses.vulnerable = Math.max(target.statuses.vulnerable, sk.appliesVulnerable);
@@ -2182,9 +3114,31 @@
         events.push({ type: "prop-destroy", at: { ...c }, prop: propMatch.prop });
       }
     }
+    if (triggeredArchPass) {
+      events.push({ type: "passive-trigger", unitId: caster.id, name: "Olho da Altitude", label: "Vantagem!", at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+    }
+    if (triggeredMonkPass) {
+      events.push({ type: "passive-trigger", unitId: caster.id, name: "Punho Zen", label: "Golpe Letal!", at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+    }
+    if (triggeredDruidPass) {
+      events.push({ type: "passive-trigger", unitId: caster.id, name: "Instinto Selvagem", label: "F\xFAria Bestial!", at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+    }
     for (const kt of knockTargets) {
       if (!kt.alive || kt.falling) continue;
       applyKnockback(state, attackOrigin, kt, sk.kb, events, caster.team, visitedBarrels, caster, save);
+    }
+    const ringoutsInAction = events.filter((e) => e.type === "ringout").length;
+    const barrelsInAction = events.filter((e) => e.type === "barrel-explode").length;
+    const collisionsInAction = events.filter((e) => e.type === "collision").length;
+    const comboAt = { x: resolvedTarget.x, y: resolvedTarget.y, layerId: resolvedTarget.layerId };
+    if (ringoutsInAction >= 2) {
+      events.push({ type: "combo", label: "RING-OUT DUPLO!", sub: `${ringoutsInAction} inimigos arremessados`, color: "#fb7185", at: comboAt });
+    } else if (barrelsInAction >= 2) {
+      events.push({ type: "combo", label: "REA\xC7\xC3O EM CADEIA!", sub: `${barrelsInAction} barris detonados`, color: "#fb923c", at: comboAt });
+    } else if (collisionsInAction >= 2) {
+      events.push({ type: "combo", label: "COMBO DE COLIS\xC3O!", sub: `${collisionsInAction} impactos seguidos`, color: "#fde047", at: comboAt });
+    } else if (backstabsInAction >= 1 && (ringoutsInAction >= 1 || collisionsInAction >= 1 || barrelsInAction >= 1)) {
+      events.push({ type: "combo", label: "EMBOSCADA PERFEITA!", sub: "Costas + Rea\xE7\xE3o T\xE1tica", color: "#a78bfa", at: comboAt });
     }
     checkBattleEnd(state, events, save);
     return events;
@@ -2573,6 +3527,49 @@
     upgradeSkill(heroId, skillId) {
       return upgradeHeroSkill(this.save, heroId, skillId);
     }
+    canEvolve(heroId) {
+      return canHeroEvolve(this.save, heroId);
+    }
+    getHeroClass(heroId) {
+      return getHeroClassDef(heroId, this.save.heroes[heroId]?.classId);
+    }
+    evolveClass(heroId, nextClassId) {
+      const ok = evolveHeroClass(this.save, heroId, nextClassId);
+      if (ok) {
+        const unit = this.state.units.find((u) => u.id === heroId);
+        const classDef = getHeroClassDef(heroId, nextClassId);
+        const prog = this.save.heroes[heroId];
+        if (unit && prog) {
+          const prevMax = unit.maxHp;
+          const hpBonus = Math.max(0, prog.level - 1) * 10;
+          const spawn = this.state.stage.spawns.find((s) => s.id === heroId);
+          unit.classId = classDef.id;
+          unit.name = classDef.name;
+          unit.role = classDef.role;
+          unit.emblem = classDef.emblem;
+          unit.emblemBg = classDef.emblemBg;
+          unit.sprite = classDef.sprite;
+          unit.passiveId = classDef.passiveId;
+          unit.ultimateId = classDef.ultimateId;
+          unit.druidForm = classDef.id === "druid" ? "human" : void 0;
+          unit.baseSkills = classDef.id === "druid" ? [...classDef.skills] : void 0;
+          unit.skillLevels = { ...prog.skills, [classDef.ultimateId]: 1 };
+          unit.skills = classDef.skills.filter((sid) => (unit.skillLevels[sid] ?? 0) >= 1);
+          if (spawn) {
+            unit.maxHp = spawn.maxHp + hpBonus + classDef.bonusHp;
+            unit.hp = Math.min(unit.maxHp, unit.hp + Math.max(0, unit.maxHp - prevMax));
+            unit.maxPm = spawn.maxPm + classDef.bonusPm;
+            unit.pm = Math.max(unit.pm, unit.maxPm);
+            unit.spd = spawn.spd + classDef.bonusSpd;
+            unit.jump = spawn.jump + classDef.bonusJump;
+          }
+        }
+      }
+      return ok;
+    }
+    setFury(amount) {
+      this.state.fury = Math.max(0, Math.min(100, Math.round(amount)));
+    }
     setAIRole(heroId, role) {
       const ok = setHeroAIRole(this.save, heroId, role);
       if (ok) {
@@ -2926,116 +3923,91 @@
         }
       ]
     },
-    // ── FASE 2: PONTE DOS VENTOS (14×14 • Vento Azulado / Nublado) ────────
-    // Duas grandes ilhas ligadas por 3 pontes sobre o abismo: puro festival de Ring-Out!
+    // ── FASE 2: PONTE DOS VENTOS (12×12 • Ilustração Pintada + Pontes Gêmeas) ──
     {
       id: "broken-wind-bridge",
       number: 2,
       name: "Ponte dos Ventos",
-      subtitle: "Tr\xEAs Passagens \u2022 C\xE9u Nublado",
+      subtitle: "Pontes G\xEAmeas \u2022 C\xE9u Nublado",
       theme: "breezy",
-      turnLimit: 22,
-      gridSize: 14,
+      turnLimit: 20,
+      gridSize: 12,
       skyBackgroundUrl: "./assets/bg/sky-breezy-juno.jpg",
+      paintedBackdrop: {
+        imageUrl: "./assets/bg/stage2-ponte-clean.jpg",
+        imageAspect: 16 / 9,
+        originU: 0.528,
+        originV: 0.042,
+        vxU: 0.056,
+        vxV: 0.043,
+        vyU: -0.053,
+        vyV: 0.046,
+        dzV: -0.046,
+        fitMode: "cover",
+        floorScale: 1,
+        floorOffsetX: 0,
+        floorOffsetY: 0,
+        floorOpacity: 1,
+        elevOffsets: {},
+        tileHeightOffsets: {
+          "5,5": -0.012,
+          "5,6": -0.018,
+          "5,7": -0.01,
+          "2,2": -0.022
+        },
+        waterfallSpot: { u: 0.915, v: 0.62, widthU: 0.085 }
+      },
+      blockedTiles: [],
       elevMap: [
-        [-1, -1, -1, 0, 1, 2, 2, 2, 2, 1, 0, -1, -1, -1],
-        [-1, -1, 0, 1, 2, 2, 3, 3, 2, 2, 1, 0, -1, -1],
-        [-1, 0, 1, 2, 2, 3, 3, 3, 3, 2, 2, 1, 0, -1],
-        [-1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, -1, -1],
-        [-1, 0, 1, 2, 2, 1, 1, 1, 1, 2, 1, 0, -1, -1],
-        [-1, -1, 1, -1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1],
-        [-1, -1, 1, -1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1],
-        [-1, -1, 1, -1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1],
-        [-1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, -1, -1],
-        [-1, 0, 1, 1, 2, 2, 2, 2, 2, 1, 1, 0, -1, -1],
-        [-1, -1, 0, 1, 2, 2, 3, 2, 2, 1, 0, -1, -1, -1],
-        [-1, -1, 0, 1, 1, 2, 2, 2, 1, 1, 0, -1, -1, -1],
-        [-1, -1, -1, 0, 1, 1, 1, 1, 1, 0, -1, -1, -1, -1],
-        [-1, -1, -1, -1, -1, 0, 0, 0, -1, -1, -1, -1, -1, -1]
+        // x=0   1   2   3   4   5   6   7   8   9  10  11
+        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
+        // y=0 (dais superior)
+        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
+        // y=1 (Soberana Tempestade 3,1)
+        [-1, -1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=2 (escada 2,2)
+        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
+        // y=3 (praça NE)
+        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
+        // y=4 (cabeceiras das pontes)
+        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=5 (ponte madeira x=2 / pedra x=5)
+        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=6
+        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=7
+        [-1, -1, 0, 0, -1, 0, -1, -1, -1, -1, -1, -1],
+        // y=8 (abismo em 4,8 entre pontes!)
+        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
+        // y=9 (platô SW)
+        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
+        // y=10
+        [-1, -1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]
+        // y=11
       ],
-      waterTiles: [
-        { x: 5, y: 1 },
-        { x: 6, y: 1 },
-        { x: 7, y: 1 },
-        { x: 4, y: 2 },
-        { x: 5, y: 2 }
-      ],
+      waterTiles: [],
       bridges: [
         { x: 2, y: 5, axis: "y", style: "wood" },
         { x: 2, y: 6, axis: "y", style: "wood" },
         { x: 2, y: 7, axis: "y", style: "wood" },
-        { x: 6, y: 5, axis: "y", style: "stone" },
-        { x: 7, y: 5, axis: "y", style: "stone" },
-        { x: 6, y: 6, axis: "y", style: "stone" },
-        { x: 7, y: 6, axis: "y", style: "stone" },
-        { x: 6, y: 7, axis: "y", style: "stone" },
-        { x: 7, y: 7, axis: "y", style: "stone" },
-        { x: 10, y: 5, axis: "y", style: "wood" },
-        { x: 10, y: 6, axis: "y", style: "wood" },
-        { x: 10, y: 7, axis: "y", style: "wood" }
+        { x: 5, y: 5, axis: "y", style: "stone" },
+        { x: 5, y: 6, axis: "y", style: "stone" },
+        { x: 5, y: 7, axis: "y", style: "stone" }
       ],
-      stairs: [
-        { x: 5, y: 3, dir: "N" },
-        { x: 8, y: 3, dir: "N" },
-        { x: 6, y: 11, dir: "N" },
-        { x: 4, y: 9, dir: "E" }
-      ],
-      walls: [
-        { x: 3, y: 3, side: "SW" },
-        { x: 4, y: 3, side: "SW" },
-        { x: 9, y: 3, side: "SE" },
-        { x: 4, y: 8, side: "NW" },
-        { x: 8, y: 8, side: "NE" },
-        { x: 3, y: 10, side: "SW" },
-        { x: 9, y: 10, side: "SE" }
-      ],
-      vines: [
-        { x: 1, y: 4 },
-        { x: 11, y: 4 },
-        { x: 1, y: 9 },
-        { x: 11, y: 9 },
-        { x: 3, y: 12 },
-        { x: 6, y: 13 },
-        { x: 9, y: 12 }
-      ],
-      waterfallEdges: [
-        { x: 4, y: 2, side: "left" }
-      ],
-      stoneTiles: [
-        { x: 5, y: 4 },
-        { x: 6, y: 4 },
-        { x: 7, y: 4 },
-        { x: 8, y: 4 },
-        { x: 5, y: 8 },
-        { x: 6, y: 8 },
-        { x: 7, y: 8 },
-        { x: 8, y: 8 },
-        { x: 6, y: 9 },
-        { x: 7, y: 9 },
-        { x: 6, y: 10 },
-        { x: 7, y: 10 }
-      ],
+      stairs: [],
+      walls: [],
+      vines: [],
+      waterfallEdges: [],
       props: {
-        "3,2": "pillar",
-        "9,2": "pillar",
-        "1,8": "pillar-broken",
-        "11,8": "pillar-broken",
-        "6,4": "barrel-explosive",
-        "10,4": "barrel-explosive",
         "2,4": "barrel-explosive",
-        "8,8": "barrel",
-        "4,10": "crate",
-        "8,10": "crate",
-        "6,9": "shrine",
-        "1,2": "boulder",
-        "11,2": "boulder",
-        "3,11": "grass-tuft",
-        "9,11": "grass-tuft",
-        "1,10": "grass-tuft",
-        "10,9": "grass-tuft"
+        "3,4": "barrel-explosive",
+        "5,4": "barrel-explosive",
+        "6,4": "barrel",
+        "3,9": "crate",
+        "4,9": "shrine"
       },
       spawns: [
-        ...makeHeroes([6, 8], [4, 9], [7, 9]),
+        ...makeHeroes([5, 9], [2, 10], [4, 10]),
         {
           id: "e1",
           name: "Harpia Vento",
@@ -3085,7 +4057,7 @@
           emblem: "\u{1FAB6}",
           emblemBg: "#9a3412",
           sprite: "harpy-claw",
-          x: 8,
+          x: 4,
           y: 3,
           facing: "S",
           maxHp: 94,
@@ -3105,7 +4077,7 @@
           emblem: "\u{1FAB6}",
           emblemBg: "#7e22ce",
           sprite: "harpy-wind",
-          x: 10,
+          x: 6,
           y: 3,
           facing: "S",
           maxHp: 88,
@@ -3125,7 +4097,7 @@
           emblem: "\u26A1",
           emblemBg: "#1d4ed8",
           sprite: "harpy-storm",
-          x: 7,
+          x: 3,
           y: 2,
           facing: "S",
           maxHp: 116,
@@ -3145,7 +4117,7 @@
           emblem: "\u{1F451}",
           emblemBg: "#1e3a8a",
           sprite: "harpy-storm",
-          x: 6,
+          x: 2,
           y: 2,
           facing: "S",
           maxHp: 146,
@@ -3159,121 +4131,87 @@
         }
       ]
     },
-    // ── FASE 3: ALTAR DO CÉU PARTIDO (14×14 • Pôr do Sol Épico) ──────────
-    // Zigurate celestial escalonado 0 → 4 com 4 escadarias, santuários duplos e cachoeiras gêmeas!
+    // ── FASE 3: ALTAR DO CÉU PARTIDO (12×12 • Ilustração Pintada Pôr do Sol) ──
     {
       id: "shattered-sky-altar",
       number: 3,
       name: "Altar do C\xE9u Partido",
       subtitle: "Zigurate Celestial \u2022 P\xF4r do Sol",
       theme: "sunset",
-      turnLimit: 24,
-      gridSize: 14,
+      turnLimit: 22,
+      gridSize: 12,
       skyBackgroundUrl: "./assets/bg/sky-sunset-juno.jpg",
+      paintedBackdrop: {
+        imageUrl: "./assets/bg/stage3-altar-clean.jpg",
+        imageAspect: 16 / 9,
+        originU: 0.595,
+        originV: 0.315,
+        vxU: 0.048,
+        vxV: 0.0305,
+        vyU: -0.0415,
+        vyV: 0.0335,
+        dzV: -0.072,
+        fitMode: "cover",
+        floorScale: 1,
+        floorOffsetX: 0,
+        floorOffsetY: 0,
+        floorOpacity: 1,
+        elevOffsets: {},
+        tileHeightOffsets: {
+          "2,4": -0.036,
+          "3,4": -0.036,
+          "4,4": -0.036,
+          "2,8": -0.036,
+          "3,8": -0.036,
+          "4,8": -0.036
+        },
+        waterfallSpot: { u: 0.855, v: 0.72, widthU: 0.068 }
+      },
+      blockedTiles: [{ x: 3, y: 1 }],
       elevMap: [
-        [-1, -1, -1, 0, 1, 1, 2, 2, 1, 1, 0, -1, -1, -1],
-        [-1, -1, 0, 1, 2, 2, 3, 3, 2, 2, 1, 0, -1, -1],
-        [-1, 0, 1, 2, 3, 3, 4, 4, 3, 3, 2, 1, 0, -1],
-        [0, 1, 2, 3, 3, 4, 4, 4, 4, 3, 3, 2, 1, 0],
-        [0, 1, 2, 2, 3, 3, 3, 3, 3, 3, 2, 2, 1, 0],
-        [-1, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, -1],
-        [-1, 0, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 0, -1],
-        [-1, -1, 0, 1, 1, 2, 2, 2, 2, 1, 1, 0, -1, -1],
-        [-1, -1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, -1, -1],
-        [-1, -1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, -1, -1],
-        [-1, -1, -1, 0, 1, 1, 1, 1, 1, 1, 0, -1, -1, -1],
-        [-1, -1, -1, 0, 1, 1, 1, 1, 1, 1, 0, -1, -1, -1],
-        [-1, -1, -1, -1, 0, 1, 1, 1, 1, 0, -1, -1, -1, -1],
-        [-1, -1, -1, -1, -1, 0, 0, 0, 0, -1, -1, -1, -1, -1]
+        // x=0   1   2   3   4   5   6   7   8   9  10  11
+        [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+        // y=0 (muralha traseira)
+        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
+        // y=1 (altar bloqueado em 3,1)
+        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
+        // y=2 (medalhão sol superior em 3,2!)
+        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
+        // y=3 (beira do terraço superior)
+        [-1, -1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1],
+        // y=4 (escadaria superior)
+        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=5 (terraço médio)
+        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=6 (medalhão central em 3,6!)
+        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
+        // y=7
+        [-1, -1, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1],
+        // y=8 (escadaria inferior)
+        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
+        // y=9 (terraço SW)
+        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
+        // y=10 (medalhão inferior em 3,10!)
+        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1]
+        // y=11
       ],
-      waterTiles: [
-        { x: 0, y: 3 },
-        { x: 1, y: 3 },
-        { x: 0, y: 4 },
-        { x: 1, y: 4 },
-        { x: 12, y: 3 },
-        { x: 13, y: 3 },
-        { x: 12, y: 4 },
-        { x: 13, y: 4 }
-      ],
-      bridges: [
-        { x: 1, y: 3, axis: "x", style: "stone" },
-        { x: 12, y: 3, axis: "x", style: "stone" }
-      ],
-      stairs: [
-        { x: 6, y: 8, dir: "N" },
-        { x: 7, y: 8, dir: "N" },
-        { x: 6, y: 5, dir: "N" },
-        { x: 7, y: 5, dir: "N" },
-        { x: 3, y: 5, dir: "N" },
-        { x: 10, y: 5, dir: "N" }
-      ],
-      walls: [
-        { x: 4, y: 1, side: "NW" },
-        { x: 9, y: 1, side: "NE" },
-        { x: 3, y: 7, side: "SW" },
-        { x: 10, y: 7, side: "SE" },
-        { x: 4, y: 11, side: "SW" },
-        { x: 9, y: 11, side: "SE" }
-      ],
-      vines: [
-        { x: 0, y: 4 },
-        { x: 13, y: 4 },
-        { x: 2, y: 9 },
-        { x: 11, y: 9 },
-        { x: 4, y: 12 },
-        { x: 6, y: 13 },
-        { x: 9, y: 12 }
-      ],
-      waterfallEdges: [
-        { x: 0, y: 4, side: "left" },
-        { x: 13, y: 4, side: "right" }
-      ],
-      stoneTiles: [
-        { x: 5, y: 2 },
-        { x: 6, y: 2 },
-        { x: 7, y: 2 },
-        { x: 8, y: 2 },
-        { x: 5, y: 3 },
-        { x: 6, y: 3 },
-        { x: 7, y: 3 },
-        { x: 8, y: 3 },
-        { x: 5, y: 4 },
-        { x: 6, y: 4 },
-        { x: 7, y: 4 },
-        { x: 8, y: 4 },
-        { x: 6, y: 6 },
-        { x: 7, y: 6 },
-        { x: 6, y: 7 },
-        { x: 7, y: 7 },
-        { x: 6, y: 9 },
-        { x: 7, y: 9 },
-        { x: 5, y: 10 },
-        { x: 8, y: 10 }
-      ],
+      waterTiles: [],
+      bridges: [],
+      stairs: [],
+      walls: [],
+      vines: [],
+      waterfallEdges: [],
       props: {
-        "4,2": "pillar",
-        "9,2": "pillar",
-        "3,6": "pillar-broken",
-        "10,6": "pillar-broken",
+        "3,5": "barrel-explosive",
+        "3,6": "barrel-explosive",
+        "1,6": "barrel-explosive",
         "5,6": "barrel-explosive",
-        "8,6": "barrel-explosive",
-        "4,4": "barrel-explosive",
-        "9,4": "barrel-explosive",
-        "4,8": "shrine",
-        "9,8": "shrine",
-        "3,10": "crate",
-        "10,10": "crate",
-        "2,2": "boulder",
-        "11,2": "boulder",
-        "5,11": "grass-tuft",
-        "8,11": "grass-tuft",
-        "3,9": "grass-tuft",
-        "10,9": "grass-tuft",
-        "6,1": "grass-tuft"
+        "2,9": "shrine",
+        "4,9": "crate",
+        "4,2": "barrel"
       },
       spawns: [
-        ...makeHeroes([6, 9], [4, 10], [8, 10]),
+        ...makeHeroes([3, 9], [1, 10], [5, 10]),
         {
           id: "e1",
           name: "Guarda Vento",
@@ -3283,7 +4221,7 @@
           emblem: "\u{1FAB6}",
           emblemBg: "#7e22ce",
           sprite: "harpy-wind",
-          x: 4,
+          x: 2,
           y: 6,
           facing: "S",
           maxHp: 96,
@@ -3303,7 +4241,7 @@
           emblem: "\u{1FAB6}",
           emblemBg: "#9a3412",
           sprite: "harpy-claw",
-          x: 9,
+          x: 4,
           y: 6,
           facing: "S",
           maxHp: 102,
@@ -3323,8 +4261,8 @@
           emblem: "\u26A1",
           emblemBg: "#1d4ed8",
           sprite: "harpy-storm",
-          x: 5,
-          y: 4,
+          x: 2,
+          y: 5,
           facing: "S",
           maxHp: 118,
           maxPa: 2,
@@ -3343,8 +4281,8 @@
           emblem: "\u26A1",
           emblemBg: "#1d4ed8",
           sprite: "harpy-storm",
-          x: 8,
-          y: 4,
+          x: 4,
+          y: 5,
           facing: "S",
           maxHp: 118,
           maxPa: 2,
@@ -3363,8 +4301,8 @@
           emblem: "\u{1FAB6}",
           emblemBg: "#7e22ce",
           sprite: "harpy-wind",
-          x: 2,
-          y: 4,
+          x: 1,
+          y: 3,
           facing: "S",
           maxHp: 96,
           maxPa: 2,
@@ -3383,8 +4321,8 @@
           emblem: "\u{1FAB6}",
           emblemBg: "#9a3412",
           sprite: "harpy-claw",
-          x: 11,
-          y: 4,
+          x: 5,
+          y: 3,
           facing: "S",
           maxHp: 102,
           maxPa: 2,
@@ -3403,7 +4341,7 @@
           emblem: "\u{1F451}",
           emblemBg: "#7f1d1d",
           sprite: "harpy-queen",
-          x: 6,
+          x: 3,
           y: 2,
           facing: "S",
           maxHp: 196,
@@ -3427,23 +4365,23 @@
       objective: "Derrote a Harpia Rainha e sua revoada",
       lines: [
         {
-          speaker: "Cavaleiro Sagrado",
-          role: "Guardi\xE3o \u2022 Luz",
-          sprite: "knight",
+          speaker: "Espadachim",
+          role: "Recruta \u2022 A\xE7o",
+          sprite: "swordsman",
           side: "left",
-          text: "O vento do abismo corta fundo... Mantenham o escudo alto e empurrem as harpias para a borda!"
+          text: "O vento do abismo corta fundo... Mantenham o broquel firme e empurrem as harpias para a borda!"
         },
         {
-          speaker: "Arqueiro Real",
-          role: "Atirador \u2022 Vento",
-          sprite: "archer",
+          speaker: "Arqueiro",
+          role: "Recruta \u2022 Arco",
+          sprite: "archer-novice",
           side: "left",
           text: "J\xE1 tomei o plat\xF4 elevado. De l\xE1 de cima, nenhuma asa escapa da minha mira."
         },
         {
-          speaker: "Sacerdotisa",
-          role: "Celeste \u2022 Luz",
-          sprite: "priestess",
+          speaker: "Novi\xE7a",
+          role: "Recruta \u2022 F\xE9",
+          sprite: "acolyte",
           side: "left",
           text: "A luz de Juno brilha sobre o penhasco. Aqueles barris no flanco podem decidir o combate."
         },
@@ -3542,6 +4480,21 @@
       title: "H\xE1lito do Sol",
       quote: "Que a alvorada cure as feridas e varra as sombras!",
       accent: "#fef08a"
+    },
+    juizo_egide: {
+      title: "Ju\xEDzo da \xC9gide",
+      quote: "Muralha sagrada de Juno \u2014 que a luz proteja cada aliado!",
+      accent: "#f59e0b"
+    },
+    furia_fauna: {
+      title: "F\xFAria da Fauna",
+      quote: "Esp\xEDritos da mata, atendam ao chamado da floresta!",
+      accent: "#34d399"
+    },
+    cem_sois: {
+      title: "F\xFAria dos Cem S\xF3is",
+      quote: "Um cent\xE9simo golpe pela alvorada \u2014 sintam a palma celeste!",
+      accent: "#fb923c"
     }
   };
 
@@ -5100,6 +6053,14 @@
     knight: "./assets/sprites/knight.png",
     archer: "./assets/sprites/archer.png",
     priestess: "./assets/sprites/priestess.png",
+    swordsman: "./assets/sprites/swordsman.png",
+    "archer-novice": "./assets/sprites/archer-novice.png",
+    acolyte: "./assets/sprites/acolyte.png",
+    templar: "./assets/sprites/templar.png",
+    monk: "./assets/sprites/monk.png",
+    druid: "./assets/sprites/druid.png",
+    "druid-wolf": "./assets/sprites/druid-wolf.png",
+    "druid-bear": "./assets/sprites/druid-bear.png",
     "harpy-wind": "./assets/sprites/harpy-wind.png",
     "harpy-claw": "./assets/sprites/harpy-claw.png",
     "harpy-storm": "./assets/sprites/harpy-storm.png",
@@ -5119,6 +6080,14 @@
     knight: "./assets/portraits/knight.png",
     archer: "./assets/portraits/archer.png",
     priestess: "./assets/portraits/priestess.png",
+    swordsman: "./assets/portraits/swordsman.png",
+    "archer-novice": "./assets/portraits/archer-novice.png",
+    acolyte: "./assets/portraits/acolyte.png",
+    templar: "./assets/portraits/templar.png",
+    monk: "./assets/portraits/monk.png",
+    druid: "./assets/portraits/druid.png",
+    "druid-wolf": "./assets/portraits/druid-wolf.png",
+    "druid-bear": "./assets/portraits/druid-bear.png",
     "harpy-wind": "./assets/portraits/harpy-wind.png",
     "harpy-claw": "./assets/portraits/harpy-claw.png",
     "harpy-storm": "./assets/portraits/harpy-storm.png",
@@ -5164,7 +6133,7 @@
       portraits: { ...PORTRAIT_URLS },
       ready: false,
       loadedCount: 0,
-      totalCount: 2 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length
+      totalCount: 4 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length
     };
     const bump = () => {
       bank.loadedCount++;
@@ -5180,6 +6149,18 @@
     jobs.push(
       loadImage("./assets/bg/stage1-penhasco-clean.jpg").then((img) => {
         bank.stageBgs["./assets/bg/stage1-penhasco-clean.jpg"] = img;
+        bump();
+      })
+    );
+    jobs.push(
+      loadImage("./assets/bg/stage2-ponte-clean.jpg").then((img) => {
+        bank.stageBgs["./assets/bg/stage2-ponte-clean.jpg"] = img;
+        bump();
+      })
+    );
+    jobs.push(
+      loadImage("./assets/bg/stage3-altar-clean.jpg").then((img) => {
+        bank.stageBgs["./assets/bg/stage3-altar-clean.jpg"] = img;
         bump();
       })
     );
@@ -10981,21 +11962,26 @@
     }
     triggerCameraPulse(sx, sy, zoomBump) {
       this.camFxZoom = Math.max(this.camFxZoom, zoomBump);
+      const maxShiftX = Math.min(48, this.camFxZoom * this.width * 0.4);
+      const maxShiftY = Math.min(34, this.camFxZoom * this.height * 0.36);
       const dx = sx - this.width / 2;
       const dy = sy - this.height / 2;
-      this.camFxX = Math.max(-64, Math.min(64, -dx * 0.16));
-      this.camFxY = Math.max(-44, Math.min(44, -dy * 0.14));
+      this.camFxX = Math.max(-maxShiftX, Math.min(maxShiftX, -dx * 0.14));
+      this.camFxY = Math.max(-maxShiftY, Math.min(maxShiftY, -dy * 0.12));
     }
     playUltimateVFX(engine, casterId, skillId) {
       const caster = engine.state.units.find((u) => u.id === casterId);
       const p = caster ? this.projectRef(engine, { x: caster.x, y: caster.y, layerId: caster.layerId }) : { sx: this.width / 2, sy: this.height / 2, tw: 64, th: 32, eh: 18 };
-      const kind = skillId === "tempestade_plumas" ? "feathers" : skillId === "halito_sol" ? "sunbreath" : "aurora";
+      const kind = skillId === "tempestade_plumas" || skillId === "furia_fauna" ? "feathers" : skillId === "halito_sol" ? "sunbreath" : "aurora";
       this.vfx.playUltimateEffect(kind, p.sx, p.sy, this.width, this.height, this.cam.zoom);
       this.triggerCameraPulse(p.sx, p.sy, 0.055);
       this.shake(11, 0.42);
       this.hitstopT = Math.max(this.hitstopT, 0.07);
       if (caster) {
-        this.animator.triggerCast(caster.id, kind === "feathers" ? "#6ee7b7" : "#fde047");
+        this.animator.triggerCast(
+          caster.id,
+          skillId === "furia_fauna" || skillId === "tempestade_plumas" ? "#6ee7b7" : skillId === "cem_sois" ? "#fb923c" : "#fde047"
+        );
       }
     }
     resize() {
@@ -11122,15 +12108,15 @@
             const u = engine.state.units.find((x) => x.id === ev.unitId);
             if (!u) break;
             this.ensureVisual(engine, u);
-            const isLeap = this.lastCasterId === u.id && (this.lastCasterSkillId === "salto_acrobatico" || this.lastCasterSkillId === "investida_solar");
+            const isLeap = this.lastCasterId === u.id && (this.lastCasterSkillId === "salto_acrobatico" || this.lastCasterSkillId === "investida_solar" || this.lastCasterSkillId === "passo_relampago" || this.lastCasterSkillId === "bote_lobo");
             this.animator.queueMove(u.id, ev.path, isLeap);
             const first = ev.path[0];
             const last = ev.path[ev.path.length - 1];
             const pf = this.projectRef(engine, first);
             const pl = this.projectRef(engine, last);
-            if (this.lastCasterId === u.id && this.lastCasterSkillId === "investida_solar") {
+            if (this.lastCasterId === u.id && (this.lastCasterSkillId === "investida_solar" || this.lastCasterSkillId === "bote_lobo")) {
               this.vfx.playSolarDash(pf.sx, pf.sy - pf.tw * 0.28, pl.sx, pl.sy - pl.tw * 0.28, z);
-            } else if (this.lastCasterId === u.id && this.lastCasterSkillId === "salto_acrobatico") {
+            } else if (this.lastCasterId === u.id && (this.lastCasterSkillId === "salto_acrobatico" || this.lastCasterSkillId === "passo_relampago")) {
               this.vfx.playWindVortex(pf.sx, pf.sy, z, 0.58);
             } else {
               this.spawnSparks(pl.sx, pl.sy, "#f6e7be", 5, 45);
@@ -11267,6 +12253,66 @@
               case "halito_sol":
                 this.vfx.playHealSpiral(cp.sx, cp.sy, z * 1.2);
                 this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.6, "#fde68a", 1.6);
+                break;
+              case "lanca_celeste":
+                this.vfx.playSolarBeam(cp.sx, cp.sy - cp.tw * 0.38, tp.sx, tp.sy - tp.tw * 0.32, z);
+                break;
+              case "escudo_juizo":
+                this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.26, nx, ny, z * 1.15);
+                this.vfx.playBastion(cp.sx, cp.sy, z * 0.72);
+                this.triggerCameraPulse(tp.sx, tp.sy, 0.028);
+                break;
+              case "consagracao":
+                this.vfx.playLightPillar(tp.sx, tp.sy, "#fef08a", z * 1.05, true);
+                this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 0.9, "#fbbf24", 1.1);
+                break;
+              case "protecao_real":
+              case "rugido_protetor":
+                this.vfx.playBastion(cp.sx, cp.sy, z * 1.18);
+                this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.05, ev.color, 1);
+                break;
+              case "juizo_egide":
+                this.vfx.playLightPillar(cp.sx, cp.sy, "#f59e0b", z * 1.25, true);
+                this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.55, "#fbbf24", 1.5);
+                break;
+              case "mordida_voraz":
+                this.vfx.playClawSlash(tp.sx, tp.sy - tp.tw * 0.34, z * 1.05);
+                break;
+              case "bote_lobo":
+                this.vfx.playSolarDash(cp.sx, cp.sy - cp.tw * 0.26, tp.sx, tp.sy - tp.tw * 0.26, z);
+                this.vfx.playClawSlash(tp.sx, tp.sy - tp.tw * 0.32, z * 1.15);
+                break;
+              case "patada_sismica":
+                this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.2, nx, ny, z * 1.28);
+                this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 0.85, "#f59e0b", 0.9);
+                this.triggerCameraPulse(tp.sx, tp.sy, 0.036);
+                break;
+              case "espinhos_juno":
+                this.vfx.playWindVortex(tp.sx, tp.sy, z * 1.15, 1.1);
+                this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 0.88, "#4ade80", 1);
+                break;
+              case "vigor_selvagem":
+              case "meditacao_solar":
+                this.vfx.playHealSpiral(tp.sx, tp.sy, z * 0.95);
+                this.vfx.playBastion(tp.sx, tp.sy, z * 0.72);
+                break;
+              case "furia_fauna":
+                this.vfx.playWindVortex(cp.sx, cp.sy, z * 1.3, 1.65);
+                this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.5, "#34d399", 1.45);
+                break;
+              case "punho_vendaval":
+                this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.3, nx, ny, z * 0.95);
+                break;
+              case "palma_espiritual":
+                this.vfx.playSolarBeam(cp.sx, cp.sy - cp.tw * 0.34, tp.sx, tp.sy - tp.tw * 0.34, z * 1.1);
+                this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.25, nx, ny, z * 1.08);
+                break;
+              case "passo_relampago":
+                this.vfx.playWindVortex(cp.sx, cp.sy, z, 0.7);
+                break;
+              case "cem_sois":
+                this.vfx.playLightPillar(cp.sx, cp.sy, "#fb923c", z * 1.3, true);
+                this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.6, "#fde047", 1.6);
                 break;
               default:
                 this.vfx.playSlash(tp.sx, tp.sy - tp.tw * 0.36, ev.color, z, isHeavy);
@@ -11412,6 +12458,33 @@
               this.animator.setVictory(heroIds);
               this.vfx.triggerFlash("#fef3c7", 0.34, 0.55);
             }
+            break;
+          }
+          case "transform": {
+            const p = this.projectRef(engine, ev.at);
+            const col = ev.form === "wolf" ? "#34d399" : ev.form === "bear" ? "#f59e0b" : "#a7f3d0";
+            const lbl = ev.form === "wolf" ? "FORMA DE LOBO!" : ev.form === "bear" ? "FORMA DE URSO!" : "FORMA HUMANA";
+            this.animator.triggerCast(ev.unitId, col);
+            this.vfx.playWindVortex(p.sx, p.sy, z * 1.25, 1.3);
+            this.vfx.addGroundRune(p.sx, p.sy, p.tw * 1.05, col, 1.15);
+            this.vfx.triggerFlash(col, 0.22, 0.28);
+            this.triggerCameraPulse(p.sx, p.sy, 0.04);
+            this.shake(6, 0.22);
+            this.pushFloat(p.sx, p.sy - p.tw * 1.08, lbl, col, 18, 1.4, "Metamorfose");
+            break;
+          }
+          case "passive-trigger": {
+            const p = this.projectRef(engine, ev.at);
+            this.pushFloat(p.sx, p.sy - p.tw * 1.14, `\u2726 ${ev.label}`, "#fef3c7", 12, 1.05, ev.name);
+            break;
+          }
+          case "combo": {
+            const p = this.projectRef(engine, ev.at);
+            this.pushFloat(p.sx, p.sy - p.tw * 1.28, ev.label, ev.color, 25, 1.75, ev.sub);
+            this.triggerCameraPulse(p.sx, p.sy, 0.058);
+            this.shake(12, 0.38);
+            this.hitstopT = Math.max(this.hitstopT, 0.11);
+            this.vfx.triggerFlash(ev.color, 0.2, 0.26);
             break;
           }
         }
@@ -12316,7 +13389,7 @@
         const e = tile.elev;
         const offZ = engine.state.stage.paintedBackdrop ? tile.offsetZ : void 0;
         const p = this.project(engine, c.x, c.y, e, offZ);
-        const isHeal = sk.kind === "heal" || sk.kind === "buff";
+        const isHeal = sk.kind === "heal" || sk.kind === "buff" || sk.kind === "transform";
         if (engine.state.stage.paintedBackdrop) {
           this.drawPaintedTileQuad(
             engine,
@@ -12351,6 +13424,73 @@
           ctx.fillStyle = "#fde047";
           ctx.fillText("BOOM!", p.sx, p.sy - 24 * this.cam.zoom);
           ctx.restore();
+        }
+      }
+      if (pv.chainBlastTiles && pv.chainBlastTiles.length > 0) {
+        const affectedKeys = new Set(pv.affectedTiles.map((t) => tileKey(t.x, t.y, t.layerId)));
+        const barrelKeys = new Set((pv.chainBarrelTiles ?? []).map((t) => tileKey(t.x, t.y, t.layerId)));
+        for (const ct of pv.chainBlastTiles) {
+          const ck = tileKey(ct.x, ct.y, ct.layerId);
+          if (affectedKeys.has(ck) && !barrelKeys.has(ck)) continue;
+          const tile = getTileAt(engine.state, ct.x, ct.y, ct.layerId);
+          if (!tile) continue;
+          const offZ = engine.state.stage.paintedBackdrop ? tile.offsetZ : void 0;
+          const cp = this.project(engine, ct.x, ct.y, tile.elev, offZ);
+          if (engine.state.stage.paintedBackdrop) {
+            this.drawPaintedTileQuad(
+              engine,
+              ct.x,
+              ct.y,
+              tile.elev,
+              "rgba(251, 146, 60, 0.24)",
+              "rgba(254, 240, 138, 0.92)",
+              1.8 * this.cam.zoom,
+              0.84 + Math.sin(time * 10) * 0.04,
+              false,
+              offZ
+            );
+          } else {
+            this.drawTileHighlight(
+              cp.sx,
+              cp.sy,
+              cp.tw,
+              cp.th,
+              "rgba(251, 146, 60, 0.24)",
+              "rgba(254, 240, 138, 0.92)",
+              Math.sin(time * 10)
+            );
+          }
+          if (barrelKeys.has(ck) && !affectedKeys.has(ck)) {
+            ctx.save();
+            ctx.font = `800 ${Math.round(10 * this.cam.zoom)}px sans-serif`;
+            ctx.textAlign = "center";
+            ctx.strokeStyle = "#1c120d";
+            ctx.lineWidth = 3;
+            ctx.strokeText("CADEIA!", cp.sx, cp.sy - 26 * this.cam.zoom);
+            ctx.fillStyle = "#fb923c";
+            ctx.fillText("CADEIA!", cp.sx, cp.sy - 26 * this.cam.zoom);
+            ctx.restore();
+          }
+        }
+        if (pv.chainHitTargets && pv.chainHitTargets.length > 0) {
+          for (const ht of pv.chainHitTargets) {
+            const hp = this.projectRef(engine, ht.at);
+            ctx.save();
+            ctx.font = `800 ${Math.round(11 * this.cam.zoom)}px Inter, sans-serif`;
+            ctx.textAlign = "center";
+            const lbl = `\u{1F525} ~${ht.dmg}`;
+            const tw = ctx.measureText(lbl).width + 10;
+            ctx.fillStyle = "rgba(28, 14, 10, 0.88)";
+            ctx.strokeStyle = "rgba(251, 146, 60, 0.92)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(hp.sx - tw / 2, hp.sy - hp.tw * 1.44, tw, 16, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#fed7aa";
+            ctx.fillText(lbl, hp.sx, hp.sy - hp.tw * 1.44 + 11.5);
+            ctx.restore();
+          }
         }
       }
       for (const kb of pv.knockbacks) {
@@ -12535,7 +13675,7 @@
                 );
               }
               if (atkSet.has(tk) && activeSkill) {
-                const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff";
+                const isHeal = activeSkill.kind === "heal" || activeSkill.kind === "buff" || activeSkill.kind === "transform";
                 const isLeap = activeSkill.kind === "leap";
                 this.drawPaintedTileQuad(
                   engine,
@@ -12549,6 +13689,26 @@
                   false,
                   offsetZ
                 );
+                if (act && (activeSkill.kind === "damage" || activeSkill.kind === "dash")) {
+                  const foe = getUnitAt(engine.state, wx, wy, lid);
+                  if (foe && foe.team !== act.team) {
+                    const fac = getFacingTag({ x: act.x, y: act.y }, { x: foe.x, y: foe.y }, foe.facing);
+                    const high = getUnitElev(engine.state, act) > getUnitElev(engine.state, foe);
+                    if (fac.tag === "backstab" || high) {
+                      const bp = this.project(engine, wx, wy, elev, offsetZ);
+                      const badge = fac.tag === "backstab" ? "\u2605 COSTAS" : "\u2191 ALT+";
+                      ctx.save();
+                      ctx.font = `800 ${Math.round(9.5 * this.cam.zoom)}px Inter, sans-serif`;
+                      ctx.textAlign = "center";
+                      ctx.strokeStyle = "rgba(16, 20, 32, 0.92)";
+                      ctx.lineWidth = 3;
+                      ctx.strokeText(badge, bp.sx, bp.sy + bp.th * 0.34);
+                      ctx.fillStyle = fac.tag === "backstab" ? "#fde047" : "#86efac";
+                      ctx.fillText(badge, bp.sx, bp.sy + bp.th * 0.34);
+                      ctx.restore();
+                    }
+                  }
+                }
               }
               if (input.hoverTile && input.hoverTile.x === wx && input.hoverTile.y === wy && (!input.hoverTile.layerId || input.hoverTile.layerId === lid)) {
                 this.drawPaintedTileQuad(
@@ -12722,111 +13882,6 @@
     }
   };
 
-  // src/core/ranks.ts
-  function computeBattleRank(state) {
-    const heroes = state.units.filter((u) => u.team === "hero");
-    const totalHeroes = Math.max(1, heroes.length);
-    const survivingHeroes = heroes.filter((u) => u.alive && !u.falling).length;
-    const fallenHeroes = totalHeroes - survivingHeroes;
-    const turnLimit = Math.max(1, state.stage.turnLimit);
-    const turnsSaved = turnLimit - state.turnNumber;
-    let rawScore = 100;
-    if (turnsSaved >= 0) {
-      rawScore += Math.min(36, turnsSaved * 6);
-    } else {
-      rawScore += Math.max(-70, turnsSaved * 14);
-    }
-    if (fallenHeroes === 0) {
-      rawScore += 25;
-    } else {
-      rawScore -= fallenHeroes * 18;
-    }
-    rawScore += state.fallKills * 22;
-    rawScore += state.barrelExplosions * 14;
-    rawScore += state.backstabsCount * 10;
-    rawScore += state.ultimatesUsed * 16;
-    rawScore += Math.min(28, Math.floor(state.collisionDamageTotal / 14) * 7);
-    if (state.winner === "enemy") {
-      const score2 = Math.max(0, Math.round(rawScore - 60));
-      const defeatBadges = pickHighlights(state, survivingHeroes, totalHeroes, fallenHeroes, turnLimit, true);
-      return {
-        rank: "B",
-        score: score2,
-        label: "Reagrupar e Avan\xE7ar",
-        highlights: defeatBadges
-      };
-    }
-    const score = Math.max(0, Math.round(rawScore));
-    let rank;
-    let label;
-    if (score >= 165) {
-      rank = "S";
-      label = score >= 200 ? "Lenda de Juno" : "Mestre de Juno";
-    } else if (score >= 110) {
-      rank = "A";
-      label = "Estrategista Celeste";
-    } else {
-      rank = "B";
-      label = score >= 70 ? "Vit\xF3ria Honrosa" : "Triunfo Resiliente";
-    }
-    const highlights = pickHighlights(state, survivingHeroes, totalHeroes, fallenHeroes, turnLimit, false);
-    return { rank, score, label, highlights };
-  }
-  function pickHighlights(state, survivingHeroes, totalHeroes, fallenHeroes, turnLimit, isDefeat) {
-    const candidates = [];
-    if (state.fallKills > 0) {
-      candidates.push({
-        text: state.fallKills > 1 ? `Ring-Out x${state.fallKills}` : "Ring-Out",
-        priority: 100 + state.fallKills * 5
-      });
-    }
-    if (!isDefeat && fallenHeroes === 0 && survivingHeroes > 0) {
-      candidates.push({ text: "Sem Baixas", priority: 95 });
-    }
-    if (state.ultimatesUsed > 0) {
-      candidates.push({
-        text: state.ultimatesUsed > 1 ? `F\xFAria de Juno x${state.ultimatesUsed}` : "F\xFAria de Juno",
-        priority: 90 + state.ultimatesUsed * 3
-      });
-    }
-    if (state.barrelExplosions > 0) {
-      candidates.push({
-        text: state.barrelExplosions > 1 ? `Mestre dos Barris x${state.barrelExplosions}` : "Mestre dos Barris",
-        priority: 85 + state.barrelExplosions * 2
-      });
-    }
-    if (state.backstabsCount > 0) {
-      candidates.push({
-        text: state.backstabsCount > 1 ? `Emboscada x${state.backstabsCount}` : "Ataque pelas Costas",
-        priority: 80 + state.backstabsCount * 2
-      });
-    }
-    if (state.collisionDamageTotal >= 14) {
-      candidates.push({
-        text: `Impacto Bruto (${state.collisionDamageTotal})`,
-        priority: 75
-      });
-    }
-    if (!isDefeat && state.turnNumber <= Math.ceil(turnLimit * 0.6)) {
-      candidates.push({ text: "Ritmo Rel\xE2mpago", priority: 72 });
-    } else if (!isDefeat && state.turnNumber <= turnLimit) {
-      candidates.push({ text: "No Limite Certo", priority: 45 });
-    }
-    candidates.sort((a, b) => b.priority - a.priority);
-    const picked = candidates.slice(0, 3).map((c) => c.text);
-    if (picked.length < 2) {
-      if (!picked.includes(`Turnos: ${state.turnNumber}/${turnLimit}`)) {
-        picked.push(`Turnos: ${state.turnNumber}/${turnLimit}`);
-      }
-    }
-    if (picked.length < 2) {
-      picked.push(
-        isDefeat ? "Esp\xEDrito Indom\xE1vel" : `${survivingHeroes}/${totalHeroes} Her\xF3is de P\xE9`
-      );
-    }
-    return picked;
-  }
-
   // src/ui/hud.ts
   var AI_ROLE_META = [
     { id: "aggressive", icon: "\u2694", label: "Agressivo \u2014 foco total em dano e finaliza\xE7\xF5es" },
@@ -12834,11 +13889,6 @@
     { id: "guardian", icon: "\u{1F6E1}", label: "Guardi\xE3o \u2014 protege aliados e usa escudos" },
     { id: "support", icon: "\u271A", label: "Suporte \u2014 prioriza cura, buffs e dist\xE2ncia segura" }
   ];
-  var HERO_META = {
-    h1: { name: "Cavaleiro Sagrado", role: "Guardi\xE3o \u2022 Luz", sprite: "knight" },
-    h2: { name: "Arqueiro Real", role: "Atirador \u2022 Vento", sprite: "archer" },
-    h3: { name: "Sacerdotisa", role: "Celeste \u2022 Luz", sprite: "priestess" }
-  };
   var TERRAIN_LABEL = {
     stone: "Calc\xE1rio",
     grass: "Grama Dourada",
@@ -12860,9 +13910,8 @@
       __publicField(this, "lastTargetHp", -1);
       __publicField(this, "cb");
       this.cb = callbacks;
-      el("startBtn").onclick = () => this.cb.onStartBattle();
-      el("openTreeTitleBtn").onclick = () => this.cb.onOpenSkillTree();
       el("openTreeEndBtn").onclick = () => this.cb.onOpenSkillTree();
+      el("openMapEndBtn").onclick = () => this.cb.onOpenWorldMap();
       el("closeTreeBtn").onclick = () => this.cb.onCloseSkillTree();
       el("resetSaveBtn").onclick = () => {
         if (!this.resetArmed) {
@@ -12871,7 +13920,7 @@
           window.setTimeout(() => {
             this.resetArmed = false;
             el("resetSaveBtn").textContent = "Resetar Save";
-          }, 3200);
+          }, 6500);
           return;
         }
         this.resetArmed = false;
@@ -12931,29 +13980,10 @@
         if (e.key === "Escape" && !adminDrop.classList.contains("hidden")) closeAdmin();
       });
     }
-    renderStageChips(names, completedIds, stageIds, activeIdx, customFlags) {
-      const box = el("stageChips");
-      box.innerHTML = "";
-      names.forEach((n, i) => {
-        const b = document.createElement("button");
-        const done = completedIds.includes(stageIds[i]);
-        const isCustom = Boolean(customFlags?.[i]);
-        b.className = `stage-chip ${i === activeIdx ? "active" : ""} ${done ? "done" : ""} ${isCustom ? "custom" : ""}`;
-        const prefix = done ? "\u2713 " : isCustom ? "\u2605 " : "";
-        b.textContent = isCustom ? `${prefix}${n}` : `${prefix}${i + 1}. ${n}`;
-        b.onclick = () => this.cb.onSelectStage(i);
-        box.appendChild(b);
-      });
+    renderStageChips(_names, _completedIds, _stageIds, _activeIdx, _customFlags) {
     }
     updateTitlePointsBadge(engine) {
       const totalPts = Object.values(engine.save.heroes).reduce((acc, h) => acc + h.skillPoints, 0);
-      const badge = el("titlePtsBadge");
-      if (totalPts > 0) {
-        badge.textContent = `${totalPts} pts`;
-        badge.classList.remove("hidden");
-      } else {
-        badge.classList.add("hidden");
-      }
       const endBadge = el("endPtsBadge");
       if (totalPts > 0) {
         endBadge.textContent = `${totalPts} pts`;
@@ -12987,15 +14017,14 @@
       const box = el("autoRoleRows");
       box.innerHTML = "";
       for (const hid of ["h1", "h2", "h3"]) {
-        const meta = HERO_META[hid];
+        const cls = engine.getHeroClass(hid);
         const curRole = engine.save.heroes[hid]?.aiRole ?? DEFAULT_HERO_AI_ROLES[hid] ?? "tactical";
         const row = document.createElement("div");
         row.className = "ar-row";
-        const shortName = meta.name.split(" ")[0];
         row.innerHTML = `
         <div class="ar-hero">
-          <img src="${PORTRAIT_URLS[meta.sprite]}" alt="${meta.name}" />
-          <span>${shortName}</span>
+          <img src="${PORTRAIT_URLS[cls.portrait]}" alt="${cls.name}" />
+          <span>${cls.shortName}</span>
         </div>
         <div class="ar-roles"></div>
       `;
@@ -13072,14 +14101,15 @@
       const tabs = el("treeHeroTabs");
       tabs.innerHTML = "";
       for (const hid2 of ["h1", "h2", "h3"]) {
-        const meta2 = HERO_META[hid2];
+        const cls2 = engine.getHeroClass(hid2);
         const prog2 = engine.save.heroes[hid2];
+        const canEv = engine.canEvolve(hid2);
         const tab = document.createElement("button");
         tab.className = `tree-tab ${ui.selectedTreeHero === hid2 ? "active" : ""}`;
         tab.innerHTML = `
-        <img src="${PORTRAIT_URLS[meta2.sprite]}" alt="${meta2.name}" />
+        <img src="${PORTRAIT_URLS[cls2.portrait]}" alt="${cls2.name}" />
         <div class="tree-tab-info">
-          <span class="tree-tab-name">${meta2.name}</span>
+          <span class="tree-tab-name">${cls2.name}${canEv ? ' <b style="color:#34d399">\u2605</b>' : ""}</span>
           <span class="tree-tab-sub">Nvl ${prog2.level}${prog2.skillPoints > 0 ? ` \u2022 <b>${prog2.skillPoints} pt</b>` : ""}</span>
         </div>
       `;
@@ -13087,18 +14117,59 @@
         tabs.appendChild(tab);
       }
       const hid = ui.selectedTreeHero;
-      const meta = HERO_META[hid];
+      const cls = engine.getHeroClass(hid);
       const prog = engine.save.heroes[hid];
       const needXp = xpForNextLevel(prog.level);
-      el("treeHeroPortrait").src = PORTRAIT_URLS[meta.sprite];
-      el("treeHeroName").textContent = meta.name;
-      el("treeHeroRole").textContent = `${meta.role} \u2022 N\xEDvel ${prog.level}`;
+      el("treeHeroPortrait").src = PORTRAIT_URLS[cls.portrait];
+      el("treeHeroName").textContent = `${cls.emblem} ${cls.name}`;
+      el("treeHeroRole").textContent = `${cls.role} \u2022 Tier ${cls.tier} \u2022 N\xEDvel ${prog.level}`;
       el("treeHeroXpText").textContent = `${prog.xp}/${needXp} XP`;
       el("treeHeroXpBar").style.width = `${Math.min(100, prog.xp / needXp * 100)}%`;
       el("treePointsCount").textContent = String(prog.skillPoints);
+      const evoBox = el("treeEvoPanel");
+      const choices = getClassChoicesForHero(hid);
+      const unlockedLvl = prog.level >= DEMO_EVOLUTION_LEVEL;
+      evoBox.innerHTML = `
+      <div class="evo-head">
+        <span>\u26A1 Evolu\xE7\xE3o de Classe ${cls.tier === 1 ? "(Escolha um Ramo)" : "(Ramo Ativo \u2022 Pode alternar)"}</span>
+        <span class="evo-hint">Demo: Nvl ${DEMO_EVOLUTION_LEVEL} \u2022 Recomendado campanha: Nvl ${RECOMMENDED_EVOLUTION_LEVEL}</span>
+      </div>
+      <div class="evo-cards">
+        ${choices.map((ch) => {
+        const isCurrent = cls.id === ch.id;
+        const bonusParts = [];
+        if (ch.bonusHp) bonusParts.push(`+${ch.bonusHp} HP`);
+        if (ch.bonusPm) bonusParts.push(`+${ch.bonusPm} PM`);
+        if (ch.bonusSpd) bonusParts.push(`+${ch.bonusSpd} Vel`);
+        if (ch.bonusJump) bonusParts.push(`+${ch.bonusJump} Salto`);
+        const formBadge = ch.id === "druid" ? '<span class="evo-special">\u{1F43A} Lobo / \u{1F43B} Urso</span>' : "";
+        return `
+              <div class="evo-card ${isCurrent ? "current" : ""} ${unlockedLvl && !isCurrent ? "ready" : ""}" style="--cls-accent:${ch.accent}">
+                <img src="${PORTRAIT_URLS[ch.portrait]}" alt="${ch.name}" />
+                <div class="evo-card-body">
+                  <div class="evo-card-name">${ch.emblem} ${ch.name} ${formBadge}</div>
+                  <div class="evo-card-role">${ch.role}</div>
+                  <div class="evo-card-tag">${ch.tagline}</div>
+                  <div class="evo-card-bonus">${bonusParts.join(" \u2022 ")}</div>
+                </div>
+                <button type="button" class="evo-btn" data-evo-id="${ch.id}" ${!unlockedLvl || isCurrent ? "disabled" : ""}>
+                  ${isCurrent ? "ATIVA" : unlockedLvl ? cls.tier === 1 ? "EVOLUIR!" : "TROCAR" : `Nvl ${DEMO_EVOLUTION_LEVEL}`}
+                </button>
+              </div>
+            `;
+      }).join("")}
+      </div>
+    `;
+      evoBox.querySelectorAll(".evo-btn").forEach((btn) => {
+        const targetId = btn.dataset.evoId;
+        btn.onclick = () => {
+          if (targetId) this.cb.onEvolveClass(hid, targetId);
+        };
+      });
       const grid = el("treeSkillsGrid");
       grid.innerHTML = "";
-      for (const sid of HERO_SKILL_TREES[hid]) {
+      const skillIds = [...cls.skills, cls.passiveId];
+      for (const sid of skillIds) {
         const def = engine.getSkillDef(sid);
         if (!def) continue;
         const lvl = prog.skills[sid] ?? 0;
@@ -13176,7 +14247,8 @@
       portrait.alt = act.name;
       el("cardEmblem").style.background = act.emblemBg;
       el("cardEmblemIcon").textContent = act.emblem;
-      el("cardName").textContent = act.name;
+      const formTag = act.classId === "druid" ? act.druidForm === "wolf" ? " \u2022 \u{1F43A} Lobo" : act.druidForm === "bear" ? " \u2022 \u{1F43B} Urso" : " \u2022 \u{1F33F}" : "";
+      el("cardName").textContent = `${act.name}${formTag}`;
       el("cardLvl").textContent = `Nvl ${act.lvl}`;
       el("cardHpText").textContent = `${act.hp}/${act.maxHp}`;
       el("cardShieldText").textContent = act.statuses.shield > 0 ? `+${act.statuses.shield}` : "";
@@ -13357,8 +14429,9 @@
         if (pv && pv.valid) {
           const ro = pv.knockbacks.find((k) => k.targetId === target.id && k.outcome === "ringout");
           const boom = pv.triggersBarrel;
+          const chainCount = pv.chainBarrelTiles?.length ?? 0;
           if (ro) prevText = "\u{1F480} QUEDA NO ABISMO!";
-          else if (boom) prevText = `\u{1F525} EXPLOS\xC3O + ~${pv.dmg ?? 0}`;
+          else if (boom) prevText = chainCount > 1 ? `\u{1F525} CADEIA x${chainCount} + ~${pv.dmg ?? 0}` : `\u{1F525} EXPLOS\xC3O + ~${pv.dmg ?? 0}`;
           else if (pv.dmg) {
             const tags = [];
             if (pv.facingTag === "backstab") tags.push("COSTAS!");
@@ -13371,6 +14444,177 @@
       }
       el("targetPreview").textContent = prevText;
       box.classList.remove("hidden");
+    }
+  };
+
+  // src/ui/worldMap.ts
+  var NODE_POS = [
+    { x: 20, y: 50, thumb: "./assets/bg/stage1-penhasco-clean.jpg", region: "Borda Sul \u2022 Manh\xE3" },
+    { x: 50, y: 31, thumb: "./assets/bg/stage2-ponte-clean.jpg", region: "Desfiladeiro \u2022 Vento" },
+    { x: 80, y: 46, thumb: "./assets/bg/stage3-altar-clean.jpg", region: "Cume Solar \u2022 Ocaso" }
+  ];
+  var WorldMapUI = class {
+    constructor(callbacks) {
+      __publicField(this, "root");
+      __publicField(this, "cb");
+      __publicField(this, "selectedIdx", 0);
+      this.cb = callbacks;
+      this.root = document.getElementById("worldMapLayer");
+    }
+    render(stages, activeIdx, engine, customFlags) {
+      this.selectedIdx = Math.max(0, Math.min(stages.length - 1, activeIdx));
+      const save = engine.save;
+      const activeStage = stages[this.selectedIdx];
+      if (!activeStage) return;
+      const totalPts = Object.values(save.heroes).reduce((acc, h) => acc + h.skillPoints, 0);
+      const anyEvolve = ["h1", "h2", "h3"].some((hid) => engine.canEvolve(hid));
+      const nodes = stages.map((st, idx) => {
+        if (idx < NODE_POS.length && !customFlags[idx]) {
+          return {
+            idx,
+            st,
+            x: NODE_POS[idx].x,
+            y: NODE_POS[idx].y,
+            thumb: st.paintedBackdrop?.imageUrl || NODE_POS[idx].thumb,
+            region: NODE_POS[idx].region,
+            isCustom: false
+          };
+        }
+        const cIdx = Math.max(0, idx - NODE_POS.length);
+        return {
+          idx,
+          st,
+          x: Math.min(84, 50 + (cIdx === 0 ? 0 : (cIdx % 2 === 1 ? -1 : 1) * Math.ceil(cIdx / 2) * 16)),
+          y: 64,
+          thumb: st.paintedBackdrop?.imageUrl || "./assets/bg/sky-breezy-juno.jpg",
+          region: "Fase Customizada",
+          isCustom: true
+        };
+      });
+      const routePts = nodes.filter((n) => !n.isCustom);
+      let pathSvg = "";
+      for (let i = 0; i < routePts.length - 1; i++) {
+        const a = routePts[i];
+        const b = routePts[i + 1];
+        const mx = (a.x + b.x) / 2;
+        const my = Math.min(a.y, b.y) - 10;
+        const done = save.completedStages.includes(a.st.id);
+        pathSvg += `
+        <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}"
+              class="wm-route-bg" />
+        <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}"
+              class="wm-route-dash ${done ? "done" : ""}" />
+      `;
+      }
+      const activeNode = nodes[this.selectedIdx];
+      const bossSpawn = activeStage.spawns.find((s) => s.isBoss) ?? activeStage.spawns.find((s) => s.team === "enemy");
+      const enemyCount = activeStage.spawns.filter((s) => s.team === "enemy").length;
+      const isDone = save.completedStages.includes(activeStage.id);
+      const bestRank = save.bestRanks?.[activeStage.id];
+      const rosterHtml = ["h1", "h2", "h3"].map((hid) => {
+        const cls = engine.getHeroClass(hid);
+        const prog = save.heroes[hid];
+        const canEv = engine.canEvolve(hid);
+        return `
+          <div class="wm-hero-chip ${canEv ? "evo-ready" : ""}" title="${cls.name} \u2022 Nvl ${prog?.level ?? 1}">
+            <img src="${PORTRAIT_URLS[cls.portrait]}" alt="${cls.name}" />
+            <div class="wm-hero-meta">
+              <strong style="color:${cls.accent}">${cls.shortName}</strong>
+              <span>Nvl ${prog?.level ?? 1}${canEv ? " \u2022 \u2605!" : ""}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+      this.root.innerHTML = `
+      <div class="wm-backdrop">
+        <div class="wm-sky-glow"></div>
+        <svg class="wm-routes" viewBox="0 0 100 100" preserveAspectRatio="none">
+          ${pathSvg}
+        </svg>
+
+        <div class="wm-nodes-layer">
+          ${nodes.map((n) => {
+        const done = save.completedStages.includes(n.st.id);
+        const rank = save.bestRanks?.[n.st.id];
+        const isAct = n.idx === this.selectedIdx;
+        return `
+                <button type="button"
+                  class="wm-node ${isAct ? "active" : ""} ${done ? "done" : ""} ${n.isCustom ? "custom" : ""}"
+                  style="left:${n.x}%;top:${n.y}%"
+                  data-stage-idx="${n.idx}">
+                  <div class="wm-island-ring">
+                    <img src="${n.thumb}" alt="${n.st.name}" />
+                    ${rank ? `<span class="wm-rank-pin ${rank}">${rank}</span>` : ""}
+                    ${done && !rank ? `<span class="wm-done-pin">\u2713</span>` : ""}
+                  </div>
+                  <div class="wm-node-label">
+                    <span class="wm-node-num">${n.isCustom ? "\u2605" : `I`.repeat(n.idx + 1)}</span>
+                    <span>${n.st.name}</span>
+                  </div>
+                  ${isAct ? `<div class="wm-squad-marker" title="Esquadr\xE3o selecionado">\u2694</div>` : ""}
+                </button>
+              `;
+      }).join("")}
+        </div>
+      </div>
+
+      <div class="soc-card wm-drawer">
+        <div class="wm-drawer-left">
+          <div class="wm-preview-thumb">
+            <img src="${activeNode.thumb}" alt="${activeStage.name}" />
+            ${bestRank ? `<span class="wm-drawer-rank ${bestRank}">Rank ${bestRank}</span>` : ""}
+          </div>
+          <div class="wm-drawer-info">
+            <div class="wm-drawer-kicker">
+              ${activeNode.isCustom ? "Fase Customizada" : `Cap\xEDtulo ${activeStage.number}`} \u2022 ${activeNode.region}
+              ${isDone ? ' \u2022 <b style="color:#6ee7b7">Conclu\xEDda \u2713</b>' : ""}
+            </div>
+            <h2 class="font-title wm-drawer-title">${activeStage.name}</h2>
+            <div class="wm-drawer-sub">${activeStage.subtitle} \u2022 ${enemyCount} inimigos \u2022 Limite ${activeStage.turnLimit}t</div>
+            ${bossSpawn ? `
+              <div class="wm-boss-row">
+                <img src="${PORTRAIT_URLS[bossSpawn.sprite]}" alt="${bossSpawn.name}" />
+                <span>Alvo Principal: <strong>${bossSpawn.name}</strong> (Nvl ${bossSpawn.lvl})</span>
+              </div>
+            ` : ""}
+          </div>
+        </div>
+
+        <div class="wm-drawer-right">
+          <div class="wm-roster-row">
+            ${rosterHtml}
+          </div>
+          <div class="wm-actions">
+            <button id="wmClassesBtn" type="button" class="btn-secondary wm-cls-btn ${anyEvolve ? "evo-pulse" : ""}">
+              <span>\u2726 Classes &amp; Skills</span>
+              ${anyEvolve ? `<span class="wm-evo-pill">EVOLUIR!</span>` : totalPts > 0 ? `<span class="pts-badge">${totalPts} pts</span>` : ""}
+            </button>
+            <button id="wmStartBtn" type="button" class="font-title btn-primary wm-start-btn">INICIAR BATALHA</button>
+          </div>
+          <div class="wm-evo-note">
+            Evolu\xE7\xE3o de classe: <strong>Nvl ${DEMO_EVOLUTION_LEVEL}</strong> nesta demo (recomendado em campanha completa: <strong>Nvl ${RECOMMENDED_EVOLUTION_LEVEL}</strong>)
+          </div>
+        </div>
+      </div>
+    `;
+      this.root.querySelectorAll(".wm-node").forEach((btn) => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.stageIdx);
+          if (Number.isFinite(idx)) {
+            this.cb.onSelectStage(idx);
+          }
+        };
+        btn.ondblclick = () => {
+          const idx = Number(btn.dataset.stageIdx);
+          if (Number.isFinite(idx)) {
+            this.cb.onStartStage(idx);
+          }
+        };
+      });
+      const clsBtn = this.root.querySelector("#wmClassesBtn");
+      if (clsBtn) clsBtn.onclick = () => this.cb.onOpenClasses();
+      const startBtn = this.root.querySelector("#wmStartBtn");
+      if (startBtn) startBtn.onclick = () => this.cb.onStartStage(this.selectedIdx);
     }
   };
 
@@ -14955,6 +16199,8 @@
     let draftStageId = null;
     const params = new URLSearchParams(window.location.search);
     const wantDraft = params.get("stage") === "draft";
+    const rawFury = Number(params.get("fury"));
+    const startFuryOverride = Number.isFinite(rawFury) && params.get("fury") !== null ? rawFury : null;
     if (wantDraft) {
       const draft = loadDraftStage();
       if (draft) {
@@ -15071,6 +16317,19 @@
           case "xp":
             if (ev.leveledUp) sfx.levelUp();
             break;
+          case "transform":
+            sfx.heal();
+            hud.toast(
+              ev.form === "wolf" ? "\u{1F43A} Forma de Lobo ativada!" : ev.form === "bear" ? "\u{1F43B} Forma de Urso ativada!" : "\u{1F33F} Forma Humana restaurada!",
+              1800
+            );
+            break;
+          case "combo":
+            sfx.critical();
+            hud.toast(`\u26A1 ${ev.label}${ev.sub ? " \u2014 " + ev.sub : ""}`, 2400);
+            break;
+          case "passive-trigger":
+            break;
           case "death": {
             const dead = engine.state.units.find((u) => u.id === ev.unitId);
             if (dead?.isBoss) {
@@ -15132,16 +16391,18 @@
         hud.update(engine, ui);
       }
     }
-    function refreshStageChips() {
+    function refreshWorldMap() {
       ui.totalStages = stagesRef.length;
-      hud.renderStageChips(
-        stagesRef.map((s) => s.id === draftStageId ? `Rascunho: ${s.name}` : s.name),
-        engine.save.completedStages,
-        stagesRef.map((s) => s.id),
+      worldMap.render(
+        stagesRef,
         stageIdx,
+        engine,
         stagesRef.map((_, i) => isCustomIndex(i))
       );
       hud.updateTitlePointsBadge(engine);
+    }
+    function refreshStageChips() {
+      refreshWorldMap();
     }
     function beginActiveTurn(fromStartEvents) {
       const events = fromStartEvents ?? [];
@@ -15224,6 +16485,9 @@
       hud.renderSkillTree(engine, ui);
       hud.hideEndModal();
       const events = engine.loadStage(stage);
+      if (startFuryOverride !== null) {
+        engine.setFury(startFuryOverride);
+      }
       renderer.resetVisuals(engine);
       refreshStageChips();
       void preloadStageLayers(stage);
@@ -15232,6 +16496,12 @@
         ui.started = true;
         hud.showBattleHUD(true);
         const narrative = STAGE_NARRATIVES[stage.id];
+        const adaptedLines = narrative ? narrative.lines.map((line) => {
+          if (line.side !== "left") return line;
+          const hid = line.sprite === "knight" || line.sprite === "swordsman" || line.sprite === "templar" ? "h1" : line.sprite === "archer" || line.sprite === "archer-novice" || line.sprite === "druid" ? "h2" : "h3";
+          const cls = engine.getHeroClass(hid);
+          return { ...line, speaker: cls.name, role: cls.role, sprite: cls.portrait };
+        }) : [];
         if (narrative && !shownIntros.has(stage.id)) {
           shownIntros.add(stage.id);
           ui.busy = true;
@@ -15241,7 +16511,7 @@
           window.setTimeout(() => {
             if (!ui.started || engine.state.ended) return;
             cinematic.showDialogue(
-              narrative.lines,
+              adaptedLines,
               () => {
                 hud.setDialogueHidden(false);
                 beginActiveTurn(events);
@@ -15256,6 +16526,8 @@
           beginActiveTurn(events);
         }
       } else {
+        ui.started = false;
+        hud.showBattleHUD(false);
         music.play("title");
       }
     }
@@ -15299,6 +16571,23 @@
       }
       selectSkill(ult.id);
     }
+    const worldMap = new WorldMapUI({
+      onSelectStage: (idx) => {
+        sfx.unlock();
+        sfx.click();
+        startStage(idx, false);
+      },
+      onStartStage: (idx) => {
+        sfx.unlock();
+        startStage(idx, true);
+      },
+      onOpenClasses: () => {
+        sfx.unlock();
+        sfx.click();
+        ui.treeOpen = true;
+        hud.renderSkillTree(engine, ui);
+      }
+    });
     const hud = new GameHUD({
       onSelectStage: (idx) => {
         sfx.unlock();
@@ -15332,6 +16621,21 @@
           hud.renderSkillTree(engine, ui);
           refreshStageChips();
         }
+      },
+      onEvolveClass: (heroId, nextClassId) => {
+        sfx.unlock();
+        if (engine.evolveClass(heroId, nextClassId)) {
+          const cls = engine.getHeroClass(heroId);
+          sfx.levelUp();
+          hud.toast(`\u2726 Evoluiu para ${cls.name}!`, 2600);
+          hud.renderSkillTree(engine, ui);
+          refreshStageChips();
+        }
+      },
+      onOpenWorldMap: () => {
+        sfx.unlock();
+        sfx.click();
+        startStage(stageIdx, false);
       },
       onResetSave: () => {
         sfx.unlock();
@@ -15370,8 +16674,8 @@
           guardian: "Guardi\xE3o",
           support: "Suporte"
         };
-        const heroNames = { h1: "Cavaleiro", h2: "Arqueiro", h3: "Sacerdotisa" };
-        hud.toast(`${heroNames[heroId] ?? "Her\xF3i"}: modo ${labels[role] ?? role}`);
+        const cls = engine.getHeroClass(heroId);
+        hud.toast(`${cls.shortName}: modo ${labels[role] ?? role}`);
         hud.renderAutoRolePanel(engine, ui);
       },
       onToggleMute: () => {
@@ -15479,29 +16783,10 @@
       hud.showBattleHUD(false);
       void preloadStageLayers(stagesRef[stageIdx]);
     }
-    let dragging = false;
-    let dragMoved = false;
-    let lastX = 0;
-    let lastY = 0;
-    canvas.addEventListener("pointerdown", (e) => {
+    canvas.addEventListener("pointerdown", () => {
       sfx.unlock();
-      dragging = true;
-      dragMoved = false;
-      lastX = e.clientX;
-      lastY = e.clientY;
     });
     canvas.addEventListener("pointermove", (e) => {
-      if (dragging) {
-        const dx = e.clientX - lastX;
-        const dy = e.clientY - lastY;
-        if (Math.hypot(dx, dy) > 4) dragMoved = true;
-        if (dragMoved) {
-          renderer.cam.panX = Math.max(-540, Math.min(540, renderer.cam.panX + dx));
-          renderer.cam.panY = Math.max(-360, Math.min(360, renderer.cam.panY + dy));
-        }
-        lastX = e.clientX;
-        lastY = e.clientY;
-      }
       if (ui.started && !engine.state.ended) {
         ui.hoverTile = renderer.pickTile(engine, e.clientX, e.clientY);
         const hk = ui.hoverTile ? `${ui.hoverTile.x},${ui.hoverTile.y},${ui.hoverTile.layerId ?? ""}` : "";
@@ -15516,10 +16801,7 @@
       }
     });
     canvas.addEventListener("pointerup", (e) => {
-      const wasDrag = dragMoved;
-      dragging = false;
-      dragMoved = false;
-      if (wasDrag || !ui.started || engine.state.ended || ui.busy || ui.autoMode || ui.treeOpen || cinematic.isBlocking()) return;
+      if (!ui.started || engine.state.ended || ui.busy || ui.autoMode || ui.treeOpen || cinematic.isBlocking()) return;
       const act = engine.getActive();
       if (!act || act.team !== "hero") return;
       const tile = renderer.pickTile(engine, e.clientX, e.clientY);

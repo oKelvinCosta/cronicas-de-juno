@@ -16,10 +16,12 @@ import type { TacticalEngine } from '../core/engine.ts';
 import {
   getBridgeAt,
   getElev,
+  getFacingTag,
   getProp,
   getTerrain,
   getTileAt,
   getUnitAt,
+  getUnitElev,
   getUnitTile,
   kbVec,
 } from '../core/rules.ts';
@@ -225,10 +227,12 @@ export class HD2DRenderer {
 
   triggerCameraPulse(sx: number, sy: number, zoomBump: number): void {
     this.camFxZoom = Math.max(this.camFxZoom, zoomBump);
+    const maxShiftX = Math.min(48, this.camFxZoom * this.width * 0.40);
+    const maxShiftY = Math.min(34, this.camFxZoom * this.height * 0.36);
     const dx = sx - this.width / 2;
     const dy = sy - this.height / 2;
-    this.camFxX = Math.max(-64, Math.min(64, -dx * 0.16));
-    this.camFxY = Math.max(-44, Math.min(44, -dy * 0.14));
+    this.camFxX = Math.max(-maxShiftX, Math.min(maxShiftX, -dx * 0.14));
+    this.camFxY = Math.max(-maxShiftY, Math.min(maxShiftY, -dy * 0.12));
   }
 
   playUltimateVFX(engine: TacticalEngine, casterId: string, skillId: string): void {
@@ -237,7 +241,7 @@ export class HD2DRenderer {
       ? this.projectRef(engine, { x: caster.x, y: caster.y, layerId: caster.layerId })
       : { sx: this.width / 2, sy: this.height / 2, tw: 64, th: 32, eh: 18 };
     const kind =
-      skillId === 'tempestade_plumas'
+      skillId === 'tempestade_plumas' || skillId === 'furia_fauna'
         ? 'feathers'
         : skillId === 'halito_sol'
         ? 'sunbreath'
@@ -247,7 +251,10 @@ export class HD2DRenderer {
     this.shake(11, 0.42);
     this.hitstopT = Math.max(this.hitstopT, 0.07);
     if (caster) {
-      this.animator.triggerCast(caster.id, kind === 'feathers' ? '#6ee7b7' : '#fde047');
+      this.animator.triggerCast(
+        caster.id,
+        skillId === 'furia_fauna' || skillId === 'tempestade_plumas' ? '#6ee7b7' : skillId === 'cem_sois' ? '#fb923c' : '#fde047'
+      );
     }
   }
 
@@ -398,15 +405,20 @@ export class HD2DRenderer {
           const u = engine.state.units.find((x) => x.id === ev.unitId);
           if (!u) break;
           this.ensureVisual(engine, u);
-          const isLeap = this.lastCasterId === u.id && (this.lastCasterSkillId === 'salto_acrobatico' || this.lastCasterSkillId === 'investida_solar');
+          const isLeap =
+            this.lastCasterId === u.id &&
+            (this.lastCasterSkillId === 'salto_acrobatico' ||
+              this.lastCasterSkillId === 'investida_solar' ||
+              this.lastCasterSkillId === 'passo_relampago' ||
+              this.lastCasterSkillId === 'bote_lobo');
           this.animator.queueMove(u.id, ev.path, isLeap);
           const first = ev.path[0];
           const last = ev.path[ev.path.length - 1];
           const pf = this.projectRef(engine, first);
           const pl = this.projectRef(engine, last);
-          if (this.lastCasterId === u.id && this.lastCasterSkillId === 'investida_solar') {
+          if (this.lastCasterId === u.id && (this.lastCasterSkillId === 'investida_solar' || this.lastCasterSkillId === 'bote_lobo')) {
             this.vfx.playSolarDash(pf.sx, pf.sy - pf.tw * 0.28, pl.sx, pl.sy - pl.tw * 0.28, z);
-          } else if (this.lastCasterId === u.id && this.lastCasterSkillId === 'salto_acrobatico') {
+          } else if (this.lastCasterId === u.id && (this.lastCasterSkillId === 'salto_acrobatico' || this.lastCasterSkillId === 'passo_relampago')) {
             this.vfx.playWindVortex(pf.sx, pf.sy, z, 0.58);
           } else {
             this.spawnSparks(pl.sx, pl.sy, '#f6e7be', 5, 45);
@@ -545,6 +557,66 @@ export class HD2DRenderer {
             case 'halito_sol':
               this.vfx.playHealSpiral(cp.sx, cp.sy, z * 1.2);
               this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.6, '#fde68a', 1.6);
+              break;
+            case 'lanca_celeste':
+              this.vfx.playSolarBeam(cp.sx, cp.sy - cp.tw * 0.38, tp.sx, tp.sy - tp.tw * 0.32, z);
+              break;
+            case 'escudo_juizo':
+              this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.26, nx, ny, z * 1.15);
+              this.vfx.playBastion(cp.sx, cp.sy, z * 0.72);
+              this.triggerCameraPulse(tp.sx, tp.sy, 0.028);
+              break;
+            case 'consagracao':
+              this.vfx.playLightPillar(tp.sx, tp.sy, '#fef08a', z * 1.05, true);
+              this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 0.9, '#fbbf24', 1.1);
+              break;
+            case 'protecao_real':
+            case 'rugido_protetor':
+              this.vfx.playBastion(cp.sx, cp.sy, z * 1.18);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.05, ev.color, 1.0);
+              break;
+            case 'juizo_egide':
+              this.vfx.playLightPillar(cp.sx, cp.sy, '#f59e0b', z * 1.25, true);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.55, '#fbbf24', 1.5);
+              break;
+            case 'mordida_voraz':
+              this.vfx.playClawSlash(tp.sx, tp.sy - tp.tw * 0.34, z * 1.05);
+              break;
+            case 'bote_lobo':
+              this.vfx.playSolarDash(cp.sx, cp.sy - cp.tw * 0.26, tp.sx, tp.sy - tp.tw * 0.26, z);
+              this.vfx.playClawSlash(tp.sx, tp.sy - tp.tw * 0.32, z * 1.15);
+              break;
+            case 'patada_sismica':
+              this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.2, nx, ny, z * 1.28);
+              this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 0.85, '#f59e0b', 0.9);
+              this.triggerCameraPulse(tp.sx, tp.sy, 0.036);
+              break;
+            case 'espinhos_juno':
+              this.vfx.playWindVortex(tp.sx, tp.sy, z * 1.15, 1.1);
+              this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 0.88, '#4ade80', 1.0);
+              break;
+            case 'vigor_selvagem':
+            case 'meditacao_solar':
+              this.vfx.playHealSpiral(tp.sx, tp.sy, z * 0.95);
+              this.vfx.playBastion(tp.sx, tp.sy, z * 0.72);
+              break;
+            case 'furia_fauna':
+              this.vfx.playWindVortex(cp.sx, cp.sy, z * 1.3, 1.65);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.5, '#34d399', 1.45);
+              break;
+            case 'punho_vendaval':
+              this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.3, nx, ny, z * 0.95);
+              break;
+            case 'palma_espiritual':
+              this.vfx.playSolarBeam(cp.sx, cp.sy - cp.tw * 0.34, tp.sx, tp.sy - tp.tw * 0.34, z * 1.1);
+              this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.25, nx, ny, z * 1.08);
+              break;
+            case 'passo_relampago':
+              this.vfx.playWindVortex(cp.sx, cp.sy, z, 0.7);
+              break;
+            case 'cem_sois':
+              this.vfx.playLightPillar(cp.sx, cp.sy, '#fb923c', z * 1.3, true);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.6, '#fde047', 1.6);
               break;
             default:
               this.vfx.playSlash(tp.sx, tp.sy - tp.tw * 0.36, ev.color, z, isHeavy);
@@ -690,6 +762,33 @@ export class HD2DRenderer {
             this.animator.setVictory(heroIds);
             this.vfx.triggerFlash('#fef3c7', 0.34, 0.55);
           }
+          break;
+        }
+        case 'transform': {
+          const p = this.projectRef(engine, ev.at);
+          const col = ev.form === 'wolf' ? '#34d399' : ev.form === 'bear' ? '#f59e0b' : '#a7f3d0';
+          const lbl = ev.form === 'wolf' ? 'FORMA DE LOBO!' : ev.form === 'bear' ? 'FORMA DE URSO!' : 'FORMA HUMANA';
+          this.animator.triggerCast(ev.unitId, col);
+          this.vfx.playWindVortex(p.sx, p.sy, z * 1.25, 1.3);
+          this.vfx.addGroundRune(p.sx, p.sy, p.tw * 1.05, col, 1.15);
+          this.vfx.triggerFlash(col, 0.22, 0.28);
+          this.triggerCameraPulse(p.sx, p.sy, 0.04);
+          this.shake(6, 0.22);
+          this.pushFloat(p.sx, p.sy - p.tw * 1.08, lbl, col, 18, 1.4, 'Metamorfose');
+          break;
+        }
+        case 'passive-trigger': {
+          const p = this.projectRef(engine, ev.at);
+          this.pushFloat(p.sx, p.sy - p.tw * 1.14, `✦ ${ev.label}`, '#fef3c7', 12, 1.05, ev.name);
+          break;
+        }
+        case 'combo': {
+          const p = this.projectRef(engine, ev.at);
+          this.pushFloat(p.sx, p.sy - p.tw * 1.28, ev.label, ev.color, 25, 1.75, ev.sub);
+          this.triggerCameraPulse(p.sx, p.sy, 0.058);
+          this.shake(12, 0.38);
+          this.hitstopT = Math.max(this.hitstopT, 0.11);
+          this.vfx.triggerFlash(ev.color, 0.20, 0.26);
           break;
         }
       }
@@ -1732,7 +1831,7 @@ export class HD2DRenderer {
       const e = tile.elev;
       const offZ = engine.state.stage.paintedBackdrop ? tile.offsetZ : undefined;
       const p = this.project(engine, c.x, c.y, e, offZ);
-      const isHeal = sk.kind === 'heal' || sk.kind === 'buff';
+      const isHeal = sk.kind === 'heal' || sk.kind === 'buff' || sk.kind === 'transform';
       if (engine.state.stage.paintedBackdrop) {
         this.drawPaintedTileQuad(
           engine,
@@ -1767,6 +1866,75 @@ export class HD2DRenderer {
         ctx.fillStyle = '#fde047';
         ctx.fillText('BOOM!', p.sx, p.sy - 24 * this.cam.zoom);
         ctx.restore();
+      }
+    }
+
+    // Chain explosive barrel danger blast preview!
+    if (pv.chainBlastTiles && pv.chainBlastTiles.length > 0) {
+      const affectedKeys = new Set(pv.affectedTiles.map((t) => tileKey(t.x, t.y, t.layerId)));
+      const barrelKeys = new Set((pv.chainBarrelTiles ?? []).map((t) => tileKey(t.x, t.y, t.layerId)));
+      for (const ct of pv.chainBlastTiles) {
+        const ck = tileKey(ct.x, ct.y, ct.layerId);
+        if (affectedKeys.has(ck) && !barrelKeys.has(ck)) continue;
+        const tile = getTileAt(engine.state, ct.x, ct.y, ct.layerId);
+        if (!tile) continue;
+        const offZ = engine.state.stage.paintedBackdrop ? tile.offsetZ : undefined;
+        const cp = this.project(engine, ct.x, ct.y, tile.elev, offZ);
+        if (engine.state.stage.paintedBackdrop) {
+          this.drawPaintedTileQuad(
+            engine,
+            ct.x,
+            ct.y,
+            tile.elev,
+            'rgba(251, 146, 60, 0.24)',
+            'rgba(254, 240, 138, 0.92)',
+            1.8 * this.cam.zoom,
+            0.84 + Math.sin(time * 10) * 0.04,
+            false,
+            offZ
+          );
+        } else {
+          this.drawTileHighlight(
+            cp.sx,
+            cp.sy,
+            cp.tw,
+            cp.th,
+            'rgba(251, 146, 60, 0.24)',
+            'rgba(254, 240, 138, 0.92)',
+            Math.sin(time * 10)
+          );
+        }
+        if (barrelKeys.has(ck) && !affectedKeys.has(ck)) {
+          ctx.save();
+          ctx.font = `800 ${Math.round(10 * this.cam.zoom)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#1c120d';
+          ctx.lineWidth = 3;
+          ctx.strokeText('CADEIA!', cp.sx, cp.sy - 26 * this.cam.zoom);
+          ctx.fillStyle = '#fb923c';
+          ctx.fillText('CADEIA!', cp.sx, cp.sy - 26 * this.cam.zoom);
+          ctx.restore();
+        }
+      }
+      if (pv.chainHitTargets && pv.chainHitTargets.length > 0) {
+        for (const ht of pv.chainHitTargets) {
+          const hp = this.projectRef(engine, ht.at);
+          ctx.save();
+          ctx.font = `800 ${Math.round(11 * this.cam.zoom)}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          const lbl = `🔥 ~${ht.dmg}`;
+          const tw = ctx.measureText(lbl).width + 10;
+          ctx.fillStyle = 'rgba(28, 14, 10, 0.88)';
+          ctx.strokeStyle = 'rgba(251, 146, 60, 0.92)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(hp.sx - tw / 2, hp.sy - hp.tw * 1.44, tw, 16, 5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fed7aa';
+          ctx.fillText(lbl, hp.sx, hp.sy - hp.tw * 1.44 + 11.5);
+          ctx.restore();
+        }
       }
     }
 
@@ -1992,7 +2160,7 @@ export class HD2DRenderer {
               );
             }
             if (atkSet.has(tk) && activeSkill) {
-              const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff';
+              const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff' || activeSkill.kind === 'transform';
               const isLeap = activeSkill.kind === 'leap';
               this.drawPaintedTileQuad(
                 engine,
@@ -2006,6 +2174,27 @@ export class HD2DRenderer {
                 false,
                 offsetZ
               );
+              // Positioning bonus floor badges (Costas★ / Altura↑)
+              if (act && (activeSkill.kind === 'damage' || activeSkill.kind === 'dash')) {
+                const foe = getUnitAt(engine.state, wx, wy, lid);
+                if (foe && foe.team !== act.team) {
+                  const fac = getFacingTag({ x: act.x, y: act.y }, { x: foe.x, y: foe.y }, foe.facing);
+                  const high = getUnitElev(engine.state, act) > getUnitElev(engine.state, foe);
+                  if (fac.tag === 'backstab' || high) {
+                    const bp = this.project(engine, wx, wy, elev, offsetZ);
+                    const badge = fac.tag === 'backstab' ? '★ COSTAS' : '↑ ALT+';
+                    ctx.save();
+                    ctx.font = `800 ${Math.round(9.5 * this.cam.zoom)}px Inter, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.strokeStyle = 'rgba(16, 20, 32, 0.92)';
+                    ctx.lineWidth = 3;
+                    ctx.strokeText(badge, bp.sx, bp.sy + bp.th * 0.34);
+                    ctx.fillStyle = fac.tag === 'backstab' ? '#fde047' : '#86efac';
+                    ctx.fillText(badge, bp.sx, bp.sy + bp.th * 0.34);
+                    ctx.restore();
+                  }
+                }
+              }
             }
             if (
               input.hoverTile &&

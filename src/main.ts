@@ -20,6 +20,7 @@ import { MusicEngine, type MusicTrack } from './audio/music.ts';
 import { ensureStageImage, loadAssetBank } from './render/assets.ts';
 import { HD2DRenderer } from './render/renderer.ts';
 import { GameHUD, type HudState } from './ui/hud.ts';
+import { WorldMapUI } from './ui/worldMap.ts';
 import { CinematicUI } from './ui/cutin.ts';
 
 async function bootstrap(): Promise<void> {
@@ -53,6 +54,8 @@ async function bootstrap(): Promise<void> {
 
   const params = new URLSearchParams(window.location.search);
   const wantDraft = params.get('stage') === 'draft';
+  const rawFury = Number(params.get('fury'));
+  const startFuryOverride = Number.isFinite(rawFury) && params.get('fury') !== null ? rawFury : null;
   if (wantDraft) {
     const draft = loadDraftStage();
     if (draft) {
@@ -164,6 +167,19 @@ async function bootstrap(): Promise<void> {
         case 'xp':
           if (ev.leveledUp) sfx.levelUp();
           break;
+        case 'transform':
+          sfx.heal();
+          hud.toast(
+            ev.form === 'wolf' ? '🐺 Forma de Lobo ativada!' : ev.form === 'bear' ? '🐻 Forma de Urso ativada!' : '🌿 Forma Humana restaurada!',
+            1800
+          );
+          break;
+        case 'combo':
+          sfx.critical();
+          hud.toast(`⚡ ${ev.label}${ev.sub ? ' — ' + ev.sub : ''}`, 2400);
+          break;
+        case 'passive-trigger':
+          break;
         case 'death': {
           const dead = engine.state.units.find((u) => u.id === ev.unitId);
           if (dead?.isBoss) {
@@ -232,16 +248,19 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  function refreshStageChips(): void {
+  function refreshWorldMap(): void {
     ui.totalStages = stagesRef.length;
-    hud.renderStageChips(
-      stagesRef.map((s) => (s.id === draftStageId ? `Rascunho: ${s.name}` : s.name)),
-      engine.save.completedStages,
-      stagesRef.map((s) => s.id),
+    worldMap.render(
+      stagesRef,
       stageIdx,
+      engine,
       stagesRef.map((_, i) => isCustomIndex(i))
     );
     hud.updateTitlePointsBadge(engine);
+  }
+
+  function refreshStageChips(): void {
+    refreshWorldMap();
   }
 
   function beginActiveTurn(fromStartEvents?: CombatEvent[]): void {
@@ -330,6 +349,9 @@ async function bootstrap(): Promise<void> {
     hud.renderSkillTree(engine, ui);
     hud.hideEndModal();
     const events = engine.loadStage(stage);
+    if (startFuryOverride !== null) {
+      engine.setFury(startFuryOverride);
+    }
     renderer.resetVisuals(engine);
     refreshStageChips();
     void preloadStageLayers(stage);
@@ -338,6 +360,19 @@ async function bootstrap(): Promise<void> {
       ui.started = true;
       hud.showBattleHUD(true);
       const narrative = STAGE_NARRATIVES[stage.id];
+      const adaptedLines = narrative
+        ? narrative.lines.map((line) => {
+            if (line.side !== 'left') return line;
+            const hid =
+              line.sprite === 'knight' || line.sprite === 'swordsman' || line.sprite === 'templar'
+                ? 'h1'
+                : line.sprite === 'archer' || line.sprite === 'archer-novice' || line.sprite === 'druid'
+                ? 'h2'
+                : 'h3';
+            const cls = engine.getHeroClass(hid);
+            return { ...line, speaker: cls.name, role: cls.role, sprite: cls.portrait };
+          })
+        : [];
       if (narrative && !shownIntros.has(stage.id)) {
         shownIntros.add(stage.id);
         ui.busy = true;
@@ -347,7 +382,7 @@ async function bootstrap(): Promise<void> {
         window.setTimeout(() => {
           if (!ui.started || engine.state.ended) return;
           cinematic.showDialogue(
-            narrative.lines,
+            adaptedLines,
             () => {
               hud.setDialogueHidden(false);
               beginActiveTurn(events);
@@ -362,6 +397,8 @@ async function bootstrap(): Promise<void> {
         beginActiveTurn(events);
       }
     } else {
+      ui.started = false;
+      hud.showBattleHUD(false);
       music.play('title');
     }
   }
@@ -410,6 +447,24 @@ async function bootstrap(): Promise<void> {
     selectSkill(ult.id);
   }
 
+  const worldMap = new WorldMapUI({
+    onSelectStage: (idx) => {
+      sfx.unlock();
+      sfx.click();
+      startStage(idx, false);
+    },
+    onStartStage: (idx) => {
+      sfx.unlock();
+      startStage(idx, true);
+    },
+    onOpenClasses: () => {
+      sfx.unlock();
+      sfx.click();
+      ui.treeOpen = true;
+      hud.renderSkillTree(engine, ui);
+    },
+  });
+
   const hud = new GameHUD({
     onSelectStage: (idx) => {
       sfx.unlock();
@@ -444,6 +499,21 @@ async function bootstrap(): Promise<void> {
         hud.renderSkillTree(engine, ui);
         refreshStageChips();
       }
+    },
+    onEvolveClass: (heroId, nextClassId) => {
+      sfx.unlock();
+      if (engine.evolveClass(heroId, nextClassId)) {
+        const cls = engine.getHeroClass(heroId);
+        sfx.levelUp();
+        hud.toast(`✦ Evoluiu para ${cls.name}!`, 2600);
+        hud.renderSkillTree(engine, ui);
+        refreshStageChips();
+      }
+    },
+    onOpenWorldMap: () => {
+      sfx.unlock();
+      sfx.click();
+      startStage(stageIdx, false);
     },
     onResetSave: () => {
       sfx.unlock();
@@ -482,8 +552,8 @@ async function bootstrap(): Promise<void> {
         guardian: 'Guardião',
         support: 'Suporte',
       };
-      const heroNames: Record<string, string> = { h1: 'Cavaleiro', h2: 'Arqueiro', h3: 'Sacerdotisa' };
-      hud.toast(`${heroNames[heroId] ?? 'Herói'}: modo ${labels[role] ?? role}`);
+      const cls = engine.getHeroClass(heroId);
+      hud.toast(`${cls.shortName}: modo ${labels[role] ?? role}`);
       hud.renderAutoRolePanel(engine, ui);
     },
     onToggleMute: () => {
@@ -596,32 +666,12 @@ async function bootstrap(): Promise<void> {
     void preloadStageLayers(stagesRef[stageIdx]);
   }
 
-  // Input handling
-  let dragging = false;
-  let dragMoved = false;
-  let lastX = 0;
-  let lastY = 0;
-
-  canvas.addEventListener('pointerdown', (e) => {
+  // Input handling (click-drag map panning intentionally removed for crisp tactical selection)
+  canvas.addEventListener('pointerdown', () => {
     sfx.unlock();
-    dragging = true;
-    dragMoved = false;
-    lastX = e.clientX;
-    lastY = e.clientY;
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (dragging) {
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      if (Math.hypot(dx, dy) > 4) dragMoved = true;
-      if (dragMoved) {
-        renderer.cam.panX = Math.max(-540, Math.min(540, renderer.cam.panX + dx));
-        renderer.cam.panY = Math.max(-360, Math.min(360, renderer.cam.panY + dy));
-      }
-      lastX = e.clientX;
-      lastY = e.clientY;
-    }
     if (ui.started && !engine.state.ended) {
       ui.hoverTile = renderer.pickTile(engine, e.clientX, e.clientY);
       const hk = ui.hoverTile ? `${ui.hoverTile.x},${ui.hoverTile.y},${ui.hoverTile.layerId ?? ''}` : '';
@@ -637,10 +687,7 @@ async function bootstrap(): Promise<void> {
   });
 
   canvas.addEventListener('pointerup', (e) => {
-    const wasDrag = dragMoved;
-    dragging = false;
-    dragMoved = false;
-    if (wasDrag || !ui.started || engine.state.ended || ui.busy || ui.autoMode || ui.treeOpen || cinematic.isBlocking()) return;
+    if (!ui.started || engine.state.ended || ui.busy || ui.autoMode || ui.treeOpen || cinematic.isBlocking()) return;
     const act = engine.getActive();
     if (!act || act.team !== 'hero') return;
     const tile = renderer.pickTile(engine, e.clientX, e.clientY);

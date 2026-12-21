@@ -20,16 +20,37 @@ export type SpriteId =
   | 'knight'
   | 'archer'
   | 'priestess'
+  | 'swordsman'
+  | 'archer-novice'
+  | 'acolyte'
+  | 'templar'
+  | 'monk'
+  | 'druid'
+  | 'druid-wolf'
+  | 'druid-bear'
   | 'harpy-wind'
   | 'harpy-claw'
   | 'harpy-storm'
   | 'harpy-queen';
 
+export type HeroClassId =
+  | 'swordsman'
+  | 'knight'
+  | 'templar'
+  | 'archer_novice'
+  | 'hunter'
+  | 'druid'
+  | 'acolyte'
+  | 'priestess'
+  | 'monk';
+
+export type DruidForm = 'human' | 'wolf' | 'bear';
+
 export type ElementType = 'physical' | 'light' | 'wind' | 'fire' | 'storm';
 
 export type AoePattern = 'single' | 'cross' | 'cross2' | 'global';
 
-export type SkillKind = 'damage' | 'heal' | 'buff' | 'dash' | 'leap' | 'passive';
+export type SkillKind = 'damage' | 'heal' | 'buff' | 'dash' | 'leap' | 'passive' | 'transform';
 
 export interface Coord {
   x: number;
@@ -104,6 +125,8 @@ export interface SkillLevelSpec {
   auraHeal?: number;        // priestess passive aura heal
   auraShield?: number;
   auraVsFlyingPct?: number;
+  transformsTo?: DruidForm; // druid shapeshift target form
+  beastBonusDmgPct?: number;
   summary: string;
 }
 
@@ -150,6 +173,7 @@ export interface ResolvedSkill {
   arcShot?: boolean;
   selfCastOnly?: boolean;
   bonusVsFlying?: number;
+  transformsTo?: DruidForm;
   color: string;
   desc: string;
   summary: string;
@@ -163,11 +187,13 @@ export interface HeroProgress {
   skillPoints: number;
   skills: Record<string, number>; // skillId -> 0..3
   aiRole?: HeroAIRole;
+  classId?: HeroClassId;
 }
 
 export interface SaveData {
   version: number;
   completedStages: string[];
+  bestRanks?: Record<string, 'S' | 'A' | 'B'>;
   heroes: Record<string, HeroProgress>;
 }
 
@@ -199,6 +225,9 @@ export interface Unit {
   skills: string[];          // active skills currently unlocked (Lv >= 1)
   passiveId?: string;        // passive skill id (if unlocked)
   ultimateId?: string;       // Fury 100% ultimate skill id
+  classId?: HeroClassId;     // Hero class id (Tier 1 or evolved Tier 2)
+  druidForm?: DruidForm;     // Active shapeshift form for Druid
+  baseSkills?: string[];     // Saved human skills while transformed
   skillLevels: Record<string, number>; // skillId -> 0..3
   alive: boolean;
   falling: boolean;
@@ -364,6 +393,9 @@ export interface SkillPreview {
   lightBonus: boolean;
   knockbacks: KnockbackPreview[];
   triggersBarrel: boolean;
+  chainBarrelTiles?: TileRef[];
+  chainBlastTiles?: TileRef[];
+  chainHitTargets?: Array<{ unitId: string; dmg: number; at: TileRef }>;
 }
 
 export type CombatEvent =
@@ -383,5 +415,8 @@ export type CombatEvent =
   | { type: 'xp'; unitId: string; amount: number; newLevel: number; leveledUp: boolean; at: TileRef }
   | { type: 'fury'; amount: number; total: number; ready: boolean; reason?: string }
   | { type: 'ultimate'; casterId: string; skillId: string; name: string; color: string }
+  | { type: 'transform'; unitId: string; form: DruidForm; sprite: SpriteId; at: TileRef }
+  | { type: 'passive-trigger'; unitId: string; name: string; label: string; at: TileRef }
+  | { type: 'combo'; label: string; sub?: string; color: string; at: TileRef }
   | { type: 'turn-start'; unitId: string; turnNumber: number }
   | { type: 'end'; winner: Team };

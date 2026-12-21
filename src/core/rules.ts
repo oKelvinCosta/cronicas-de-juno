@@ -488,6 +488,19 @@ export function calcSkillDamage(
     facingModPct += archPass.extraBackstabPct;
   }
 
+  // Monk passive: Punho Zen extra backstab damage
+  const monkPass = getPassiveSpec(caster, 'punho_zen');
+  if (facing.tag === 'backstab' && monkPass?.extraBackstabPct) {
+    facingModPct += monkPass.extraBackstabPct;
+  }
+
+  // Druid passive: Instinto Selvagem bonus damage while in Wolf or Bear form
+  const druidPass = getPassiveSpec(caster, 'instinto_selvagem');
+  const beastBonusPct =
+    (caster.druidForm === 'wolf' || caster.druidForm === 'bear') && druidPass?.beastBonusDmgPct
+      ? druidPass.beastBonusDmgPct
+      : 0;
+
   // Light bonus vs flying + Priestess Aura Celestial Lv 3 bonus!
   let flyingBonusPct = sk.bonusVsFlying && target.flying ? Math.round(sk.bonusVsFlying * 100) : 0;
   if (target.flying) {
@@ -501,11 +514,13 @@ export function calcSkillDamage(
   }
 
   const vulnPct = target.statuses.vulnerable > 0 ? 25 : 0;
-  const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct) / 100;
+  const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct) / 100;
 
-  // Knight passive: Baluarte de Juno incoming damage reduction
-  const targetPass = getPassiveSpec(target, 'baluarte_juno');
-  const redMult = targetPass?.dmgReductionPct ? 1 - targetPass.dmgReductionPct / 100 : 1;
+  // Knight (Baluarte de Juno) / Templar (Égide Divina) incoming damage reduction
+  const targetKnightPass = getPassiveSpec(target, 'baluarte_juno');
+  const targetTemplarPass = getPassiveSpec(target, 'egide_divina');
+  const bestDmgRed = Math.max(targetKnightPass?.dmgReductionPct ?? 0, targetTemplarPass?.dmgReductionPct ?? 0);
+  const redMult = bestDmgRed > 0 ? 1 - bestDmgRed / 100 : 1;
 
   const dmg = Math.max(6, Math.round(base * mult * redMult));
   return {
@@ -536,7 +551,14 @@ export function predictKnockback(
   let curElev = startTile?.elev ?? getElev(state, target.x, target.y);
   const startElev = curElev;
   const knightPass = caster ? getPassiveSpec(caster, 'baluarte_juno') : null;
-  const collBonusMult = knightPass?.collisionBonusPct ? 1 + knightPass.collisionBonusPct / 100 : 1;
+  const templarPass = caster ? getPassiveSpec(caster, 'egide_divina') : null;
+  const monkPass = caster ? getPassiveSpec(caster, 'punho_zen') : null;
+  const bestCollPct = Math.max(
+    knightPass?.collisionBonusPct ?? 0,
+    templarPass?.collisionBonusPct ?? 0,
+    monkPass?.collisionBonusPct ?? 0
+  );
+  const collBonusMult = bestCollPct > 0 ? 1 + bestCollPct / 100 : 1;
   const collDmg = Math.round(14 * collBonusMult);
 
   for (let step = 1; step <= amount; step++) {
@@ -627,6 +649,74 @@ export function predictKnockback(
   };
 }
 
+function computeChainBarrelPreview(
+  state: GameState,
+  initialBarrels: TileRef[]
+): {
+  chainBarrelTiles: TileRef[];
+  chainBlastTiles: TileRef[];
+  chainHitTargets: Array<{ unitId: string; dmg: number; at: TileRef }>;
+} {
+  const visitedBarrels = new Set<string>();
+  const chainBarrelTiles: TileRef[] = [];
+  const blastSeen = new Set<string>();
+  const chainBlastTiles: TileRef[] = [];
+  const dmgByUnit = new Map<string, { unitId: string; dmg: number; at: TileRef }>();
+  const queue: TileRef[] = [...initialBarrels];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    const tile = getTileAt(state, cur.x, cur.y, cur.layerId);
+    const ref: TileRef = {
+      x: cur.x,
+      y: cur.y,
+      layerId: (tile?.layerId ?? cur.layerId) || undefined,
+    };
+    const bKey = tileKey(ref.x, ref.y, ref.layerId);
+    if (visitedBarrels.has(bKey)) continue;
+    if (getProp(state, ref.x, ref.y, ref.layerId) !== 'barrel-explosive') continue;
+    visitedBarrels.add(bKey);
+    chainBarrelTiles.push(ref);
+
+    const blast: TileRef[] = [ref];
+    for (const n of getCrossNeighbors(state, ref)) {
+      const nt = pickStepTile(state, n.x, n.y, tile?.elev ?? 0, ref.layerId);
+      if (nt) blast.push({ x: nt.x, y: nt.y, layerId: nt.layerId || undefined });
+    }
+
+    for (const bt of blast) {
+      const btKey = tileKey(bt.x, bt.y, bt.layerId);
+      if (!blastSeen.has(btKey)) {
+        blastSeen.add(btKey);
+        chainBlastTiles.push(bt);
+      }
+      const bProp = getProp(state, bt.x, bt.y, bt.layerId);
+      if (bProp === 'barrel-explosive' && !visitedBarrels.has(btKey)) {
+        queue.push(bt);
+      }
+      const hitUnit = getUnitAt(state, bt.x, bt.y, bt.layerId);
+      if (hitUnit) {
+        const prev = dmgByUnit.get(hitUnit.id);
+        if (prev) {
+          prev.dmg += 28;
+        } else {
+          dmgByUnit.set(hitUnit.id, {
+            unitId: hitUnit.id,
+            dmg: 28,
+            at: { x: hitUnit.x, y: hitUnit.y, layerId: hitUnit.layerId },
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    chainBarrelTiles,
+    chainBlastTiles,
+    chainHitTargets: Array.from(dmgByUnit.values()),
+  };
+}
+
 export function previewSkill(
   state: GameState,
   caster: Unit,
@@ -693,7 +783,7 @@ export function previewSkill(
       : { x: caster.x, y: caster.y, layerId: casterLayerId };
 
   const primaryUnit = getUnitAt(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
-  const triggersBarrel = affectedTiles.some((t) => getProp(state, t.x, t.y, t.layerId) === 'barrel-explosive');
+  const directBarrels = affectedTiles.filter((t) => getProp(state, t.x, t.y, t.layerId) === 'barrel-explosive');
 
   const knockbacks: KnockbackPreview[] = [];
   if (sk.kb) {
@@ -703,6 +793,20 @@ export function previewSkill(
       knockbacks.push(predictKnockback(state, fromCoord, u, sk.kb, caster));
     }
   }
+
+  const kbBarrels = knockbacks
+    .filter((k) => k.outcome === 'barrel-boom')
+    .map((k) => k.to);
+  const allStartBarrels = [...directBarrels, ...kbBarrels];
+  const chainPreview = allStartBarrels.length > 0 ? computeChainBarrelPreview(state, allStartBarrels) : null;
+  const triggersBarrel = directBarrels.length > 0 || kbBarrels.length > 0;
+  const chainExtras = chainPreview
+    ? {
+        chainBarrelTiles: chainPreview.chainBarrelTiles,
+        chainBlastTiles: chainPreview.chainBlastTiles,
+        chainHitTargets: chainPreview.chainHitTargets,
+      }
+    : {};
 
   if (sk.kind === 'damage' || sk.kind === 'dash') {
     if (sk.isUltimate && sk.selfCastOnly) {
@@ -717,6 +821,7 @@ export function previewSkill(
         lightBonus: Boolean(sk.bonusVsFlying),
         knockbacks,
         triggersBarrel,
+        ...chainExtras,
       };
     }
     if (primaryUnit && primaryUnit.team !== caster.team) {
@@ -731,6 +836,7 @@ export function previewSkill(
         lightBonus: calc.lightBonus,
         knockbacks,
         triggersBarrel,
+        ...chainExtras,
       };
     }
     return {
@@ -752,6 +858,7 @@ export function previewSkill(
       lightBonus: false,
       knockbacks,
       triggersBarrel,
+      ...chainExtras,
     };
   }
 
@@ -759,6 +866,21 @@ export function previewSkill(
     return {
       valid: sk.selfCastOnly || (primaryUnit !== null && primaryUnit.team === caster.team),
       affectedTiles,
+      heal: sk.heal,
+      shield: sk.shield,
+      elevModPct: 0,
+      facingTag: 'frontal',
+      facingModPct: 0,
+      lightBonus: false,
+      knockbacks: [],
+      triggersBarrel: false,
+    };
+  }
+
+  if (sk.kind === 'transform') {
+    return {
+      valid: true,
+      affectedTiles: [affectedTiles[0] ?? targetCoord],
       heal: sk.heal,
       shield: sk.shield,
       elevModPct: 0,
