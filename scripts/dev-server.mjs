@@ -47,6 +47,65 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
+const CAMPAIGN_PATH = path.join(STAGES_DIR, 'campaign.json');
+
+function sendCampaignJson(res, status, data) {
+  const body = JSON.stringify(data, null, 2);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function handleCampaignApi(req, res, pathname) {
+  if (req.method === 'GET' && pathname === '/api/campaign') {
+    try {
+      if (!fs.existsSync(CAMPAIGN_PATH)) {
+        sendCampaignJson(res, 200, { ok: true, graph: null });
+        return true;
+      }
+      const raw = fs.readFileSync(CAMPAIGN_PATH, 'utf8');
+      const graph = JSON.parse(raw);
+      sendCampaignJson(res, 200, { ok: true, graph });
+    } catch (err) {
+      sendCampaignJson(res, 500, { ok: false, error: String(err) });
+    }
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/campaign/save') {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total <= 2 * 1024 * 1024) chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        if (total > 2 * 1024 * 1024) {
+          sendCampaignJson(res, 413, { ok: false, error: 'Payload too large' });
+          return;
+        }
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const graph = parsed && parsed.graph ? parsed.graph : parsed;
+        if (!graph || !Array.isArray(graph.nodes)) {
+          sendCampaignJson(res, 400, { ok: false, error: 'Invalid campaign graph payload' });
+          return;
+        }
+        fs.mkdirSync(STAGES_DIR, { recursive: true });
+        fs.writeFileSync(CAMPAIGN_PATH, JSON.stringify(graph, null, 2) + '\n', 'utf8');
+        sendCampaignJson(res, 200, { ok: true, path: 'assets/stages/campaign.json', count: graph.nodes.length });
+      } catch (err) {
+        sendCampaignJson(res, 400, { ok: false, error: String(err) });
+      }
+    });
+    return true;
+  }
+
+  return false;
+}
+
 function readStageFiles() {
   fs.mkdirSync(STAGES_DIR, { recursive: true });
   const entries = fs.readdirSync(STAGES_DIR, { withFileTypes: true });
@@ -55,7 +114,7 @@ function readStageFiles() {
   for (const ent of entries) {
     if (!ent.isFile()) continue;
     if (!ent.name.toLowerCase().endsWith('.json')) continue;
-    if (ent.name === 'index.json') continue;
+    if (ent.name === 'index.json' || ent.name === 'campaign.json') continue;
     const full = path.join(STAGES_DIR, ent.name);
     try {
       const stat = fs.statSync(full);
@@ -105,6 +164,7 @@ const server = http.createServer(async (req, res) => {
     const urlObj = new URL(req.url || '/', `http://${HOST}:${PORT}`);
     const pathname = decodeURIComponent(urlObj.pathname);
 
+    if (handleCampaignApi(req, res, pathname)) return;
     if (req.method === 'GET' && pathname === '/api/health') {
       sendJson(res, 200, { ok: true, diskSave: true, stagesDir: 'assets/stages' });
       return;

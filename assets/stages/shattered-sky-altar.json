@@ -1,0 +1,1477 @@
+{
+  "id": "shattered-sky-altar",
+  "number": 3,
+  "name": "Fase 3: Altar do Céu Partido",
+  "subtitle": "Zigurate Celestial • Pôr do Sol",
+  "theme": "sunset",
+  "turnLimit": 22,
+  "gridSize": 16,
+  "skyBackgroundUrl": "./assets/bg/sky-sunset-juno.jpg",
+  "paintedBackdrop": {
+    "imageUrl": "./assets/bg/stage3-altar-clean.jpg",
+    "imageAspect": 1.7777777777777777,
+    "originU": 0.5170984350543771,
+    "originV": 0.15012474550530128,
+    "vxU": 0.04214162612414318,
+    "vxV": 0.035924018035578285,
+    "vyU": -0.04006909253477846,
+    "vyV": 0.035309921320284016,
+    "dzV": -0.072,
+    "fitMode": "cover",
+    "floorScale": 1,
+    "floorOffsetX": 0,
+    "floorOffsetY": 0,
+    "floorOpacity": 1,
+    "elevOffsets": {},
+    "tileHeightOffsets": {
+      "5,9": -0.038,
+      "6,9": -0.038,
+      "5,4": -0.03,
+      "6,4": -0.03
+    },
+    "waterfallSpot": {
+      "u": 0.855,
+      "v": 0.72,
+      "widthU": 0.068
+    }
+  },
+  "blockedTiles": [
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 8,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 1
+    },
+    {
+      "x": 5,
+      "y": 1
+    },
+    {
+      "x": 6,
+      "y": 1
+    },
+    {
+      "x": 8,
+      "y": 1
+    },
+    {
+      "x": 3,
+      "y": 2
+    },
+    {
+      "x": 8,
+      "y": 2
+    },
+    {
+      "x": 9,
+      "y": 2
+    },
+    {
+      "x": 3,
+      "y": 3
+    },
+    {
+      "x": 8,
+      "y": 3
+    },
+    {
+      "x": 9,
+      "y": 3
+    },
+    {
+      "x": 3,
+      "y": 4
+    },
+    {
+      "x": 7,
+      "y": 4
+    },
+    {
+      "x": 8,
+      "y": 4
+    },
+    {
+      "x": 9,
+      "y": 4
+    },
+    {
+      "x": 1,
+      "y": 5
+    },
+    {
+      "x": 2,
+      "y": 5
+    },
+    {
+      "x": 3,
+      "y": 5
+    },
+    {
+      "x": 4,
+      "y": 5
+    },
+    {
+      "x": 9,
+      "y": 5
+    },
+    {
+      "x": 10,
+      "y": 5
+    },
+    {
+      "x": 1,
+      "y": 7
+    },
+    {
+      "x": 2,
+      "y": 7
+    },
+    {
+      "x": 9,
+      "y": 7
+    },
+    {
+      "x": 10,
+      "y": 7
+    },
+    {
+      "x": 2,
+      "y": 8
+    },
+    {
+      "x": 9,
+      "y": 8
+    },
+    {
+      "x": 2,
+      "y": 9
+    },
+    {
+      "x": 3,
+      "y": 9
+    },
+    {
+      "x": 4,
+      "y": 9
+    },
+    {
+      "x": 7,
+      "y": 9
+    },
+    {
+      "x": 8,
+      "y": 9
+    },
+    {
+      "x": 9,
+      "y": 9
+    },
+    {
+      "x": 2,
+      "y": 10
+    },
+    {
+      "x": 9,
+      "y": 10
+    },
+    {
+      "x": 2,
+      "y": 11
+    },
+    {
+      "x": 9,
+      "y": 11
+    },
+    {
+      "x": 2,
+      "y": 12
+    },
+    {
+      "x": 9,
+      "y": 12
+    },
+    {
+      "x": 3,
+      "y": 13
+    },
+    {
+      "x": 4,
+      "y": 13
+    },
+    {
+      "x": 7,
+      "y": 13
+    },
+    {
+      "x": 8,
+      "y": 13
+    },
+    {
+      "x": 9,
+      "y": 13
+    },
+    {
+      "x": 4,
+      "y": 14
+    },
+    {
+      "x": 5,
+      "y": 14
+    },
+    {
+      "x": 6,
+      "y": 14
+    },
+    {
+      "x": 7,
+      "y": 14
+    },
+    {
+      "x": 8,
+      "y": 14
+    }
+  ],
+  "floorNames": {},
+  "layers": [
+    {
+      "id": "layer-0",
+      "name": "Layer 0",
+      "elev": 0,
+      "visible": true,
+      "locked": false,
+      "tiles": {
+        "3,9": {
+          "x": 3,
+          "y": 9
+        },
+        "4,9": {
+          "x": 4,
+          "y": 9
+        },
+        "5,9": {
+          "x": 5,
+          "y": 9,
+          "elev": 0,
+          "offsetZ": -0.038
+        },
+        "3,10": {
+          "x": 3,
+          "y": 10
+        },
+        "4,10": {
+          "x": 4,
+          "y": 10
+        },
+        "5,10": {
+          "x": 5,
+          "y": 10
+        },
+        "3,11": {
+          "x": 3,
+          "y": 11
+        },
+        "4,11": {
+          "x": 4,
+          "y": 11
+        },
+        "5,11": {
+          "x": 5,
+          "y": 11
+        },
+        "4,12": {
+          "x": 4,
+          "y": 12
+        },
+        "5,12": {
+          "x": 5,
+          "y": 12
+        },
+        "4,13": {
+          "x": 4,
+          "y": 13,
+          "blocked": true
+        },
+        "5,13": {
+          "x": 5,
+          "y": 13
+        },
+        "6,12": {
+          "x": 6,
+          "y": 12
+        },
+        "6,13": {
+          "x": 6,
+          "y": 13
+        },
+        "7,12": {
+          "x": 7,
+          "y": 12
+        },
+        "7,13": {
+          "x": 7,
+          "y": 13,
+          "blocked": true
+        },
+        "6,11": {
+          "x": 6,
+          "y": 11
+        },
+        "7,11": {
+          "x": 7,
+          "y": 11
+        },
+        "8,11": {
+          "x": 8,
+          "y": 11
+        },
+        "8,12": {
+          "x": 8,
+          "y": 12
+        },
+        "7,9": {
+          "x": 7,
+          "y": 9
+        },
+        "8,9": {
+          "x": 8,
+          "y": 9
+        },
+        "7,10": {
+          "x": 7,
+          "y": 10
+        },
+        "8,10": {
+          "x": 8,
+          "y": 10
+        },
+        "9,9": {
+          "x": 9,
+          "y": 9,
+          "blocked": true
+        },
+        "9,10": {
+          "x": 9,
+          "y": 10,
+          "blocked": true
+        },
+        "9,11": {
+          "x": 9,
+          "y": 11,
+          "blocked": true
+        },
+        "9,12": {
+          "x": 9,
+          "y": 12,
+          "blocked": true
+        },
+        "6,10": {
+          "x": 6,
+          "y": 10
+        },
+        "6,9": {
+          "x": 6,
+          "y": 9,
+          "offsetZ": -0.038
+        },
+        "10,12": {
+          "x": 10,
+          "y": 12
+        },
+        "10,11": {
+          "x": 10,
+          "y": 11
+        },
+        "10,10": {
+          "x": 10,
+          "y": 10
+        },
+        "10,9": {
+          "x": 10,
+          "y": 9
+        },
+        "7,8": {
+          "x": 7,
+          "y": 8
+        },
+        "8,8": {
+          "x": 8,
+          "y": 8,
+          "blocked": true
+        },
+        "9,8": {
+          "x": 9,
+          "y": 8,
+          "blocked": true
+        },
+        "10,8": {
+          "x": 10,
+          "y": 8
+        },
+        "10,13": {
+          "x": 10,
+          "y": 13
+        },
+        "9,13": {
+          "x": 9,
+          "y": 13,
+          "blocked": true
+        },
+        "8,13": {
+          "x": 8,
+          "y": 13,
+          "blocked": true
+        },
+        "8,14": {
+          "x": 8,
+          "y": 14,
+          "blocked": true
+        },
+        "7,14": {
+          "x": 7,
+          "y": 14,
+          "blocked": true
+        },
+        "6,14": {
+          "x": 6,
+          "y": 14,
+          "blocked": true
+        },
+        "5,14": {
+          "x": 5,
+          "y": 14,
+          "blocked": true
+        },
+        "4,14": {
+          "x": 4,
+          "y": 14,
+          "blocked": true
+        },
+        "3,14": {
+          "x": 3,
+          "y": 14
+        },
+        "3,13": {
+          "x": 3,
+          "y": 13,
+          "blocked": true
+        },
+        "3,12": {
+          "x": 3,
+          "y": 12
+        },
+        "2,12": {
+          "x": 2,
+          "y": 12,
+          "blocked": true
+        },
+        "2,11": {
+          "x": 2,
+          "y": 11,
+          "blocked": true
+        },
+        "2,10": {
+          "x": 2,
+          "y": 10,
+          "blocked": true
+        },
+        "2,9": {
+          "x": 2,
+          "y": 9,
+          "blocked": true
+        },
+        "2,8": {
+          "x": 2,
+          "y": 8
+        },
+        "3,8": {
+          "x": 3,
+          "y": 8
+        }
+      }
+    },
+    {
+      "id": "layer-1",
+      "name": "Layer 1",
+      "elev": 1,
+      "visible": true,
+      "locked": false,
+      "tiles": {
+        "3,5": {
+          "x": 3,
+          "y": 5
+        },
+        "4,5": {
+          "x": 4,
+          "y": 5
+        },
+        "5,5": {
+          "x": 5,
+          "y": 5
+        },
+        "3,6": {
+          "x": 3,
+          "y": 6
+        },
+        "4,6": {
+          "x": 4,
+          "y": 6
+        },
+        "5,6": {
+          "x": 5,
+          "y": 6
+        },
+        "3,7": {
+          "x": 3,
+          "y": 7
+        },
+        "4,7": {
+          "x": 4,
+          "y": 7
+        },
+        "5,7": {
+          "x": 5,
+          "y": 7
+        },
+        "6,7": {
+          "x": 6,
+          "y": 7
+        },
+        "5,8": {
+          "x": 5,
+          "y": 8
+        },
+        "6,8": {
+          "x": 6,
+          "y": 8
+        },
+        "3,8": {
+          "x": 3,
+          "y": 8
+        },
+        "4,8": {
+          "x": 4,
+          "y": 8
+        },
+        "7,7": {
+          "x": 7,
+          "y": 7
+        },
+        "8,7": {
+          "x": 8,
+          "y": 7
+        },
+        "7,8": {
+          "x": 7,
+          "y": 8
+        },
+        "8,8": {
+          "x": 8,
+          "y": 8
+        },
+        "7,5": {
+          "x": 7,
+          "y": 5
+        },
+        "8,5": {
+          "x": 8,
+          "y": 5
+        },
+        "7,6": {
+          "x": 7,
+          "y": 6
+        },
+        "8,6": {
+          "x": 8,
+          "y": 6
+        },
+        "6,5": {
+          "x": 6,
+          "y": 5
+        },
+        "6,6": {
+          "x": 6,
+          "y": 6
+        },
+        "5,4": {
+          "x": 5,
+          "y": 4,
+          "offsetZ": -0.03
+        },
+        "6,4": {
+          "x": 6,
+          "y": 4,
+          "offsetZ": -0.03
+        },
+        "9,6": {
+          "x": 9,
+          "y": 6
+        },
+        "10,6": {
+          "x": 10,
+          "y": 6
+        },
+        "2,6": {
+          "x": 2,
+          "y": 6
+        },
+        "1,6": {
+          "x": 1,
+          "y": 6
+        },
+        "10,7": {
+          "x": 10,
+          "y": 7,
+          "blocked": true
+        },
+        "9,7": {
+          "x": 9,
+          "y": 7,
+          "blocked": true
+        },
+        "9,8": {
+          "x": 9,
+          "y": 8,
+          "blocked": true
+        },
+        "10,5": {
+          "x": 10,
+          "y": 5,
+          "blocked": true
+        },
+        "9,5": {
+          "x": 9,
+          "y": 5,
+          "blocked": true
+        },
+        "9,4": {
+          "x": 9,
+          "y": 4,
+          "blocked": true
+        },
+        "8,4": {
+          "x": 8,
+          "y": 4,
+          "blocked": true
+        },
+        "7,4": {
+          "x": 7,
+          "y": 4,
+          "blocked": true
+        },
+        "4,9": {
+          "x": 4,
+          "y": 9,
+          "blocked": true
+        },
+        "3,9": {
+          "x": 3,
+          "y": 9,
+          "blocked": true
+        },
+        "2,9": {
+          "x": 2,
+          "y": 9,
+          "blocked": true
+        },
+        "2,8": {
+          "x": 2,
+          "y": 8,
+          "blocked": true
+        },
+        "2,7": {
+          "x": 2,
+          "y": 7,
+          "blocked": true
+        },
+        "1,7": {
+          "x": 1,
+          "y": 7,
+          "blocked": true
+        },
+        "1,5": {
+          "x": 1,
+          "y": 5,
+          "blocked": true
+        },
+        "2,5": {
+          "x": 2,
+          "y": 5,
+          "blocked": true
+        },
+        "7,9": {
+          "x": 7,
+          "y": 9,
+          "blocked": true
+        },
+        "8,9": {
+          "x": 8,
+          "y": 9,
+          "blocked": true
+        }
+      }
+    },
+    {
+      "id": "layer-2",
+      "name": "Layer 2",
+      "elev": 2,
+      "visible": true,
+      "locked": false,
+      "tiles": {
+        "4,1": {
+          "x": 4,
+          "y": 1
+        },
+        "4,2": {
+          "x": 4,
+          "y": 2
+        },
+        "5,2": {
+          "x": 5,
+          "y": 2
+        },
+        "4,3": {
+          "x": 4,
+          "y": 3
+        },
+        "5,3": {
+          "x": 5,
+          "y": 3
+        },
+        "6,3": {
+          "x": 6,
+          "y": 3
+        },
+        "7,3": {
+          "x": 7,
+          "y": 3
+        },
+        "8,3": {
+          "x": 8,
+          "y": 3,
+          "blocked": true
+        },
+        "7,2": {
+          "x": 7,
+          "y": 2
+        },
+        "6,2": {
+          "x": 6,
+          "y": 2
+        },
+        "7,1": {
+          "x": 7,
+          "y": 1
+        },
+        "7,4": {
+          "x": 7,
+          "y": 4,
+          "blocked": true
+        },
+        "8,4": {
+          "x": 8,
+          "y": 4,
+          "blocked": true
+        },
+        "9,4": {
+          "x": 9,
+          "y": 4,
+          "blocked": true
+        },
+        "9,3": {
+          "x": 9,
+          "y": 3,
+          "blocked": true
+        },
+        "9,2": {
+          "x": 9,
+          "y": 2,
+          "blocked": true
+        },
+        "8,2": {
+          "x": 8,
+          "y": 2,
+          "blocked": true
+        },
+        "8,1": {
+          "x": 8,
+          "y": 1,
+          "blocked": true
+        },
+        "8,0": {
+          "x": 8,
+          "y": 0,
+          "blocked": true
+        },
+        "7,0": {
+          "x": 7,
+          "y": 0,
+          "blocked": true
+        },
+        "6,0": {
+          "x": 6,
+          "y": 0,
+          "blocked": true
+        },
+        "6,1": {
+          "x": 6,
+          "y": 1,
+          "blocked": true
+        },
+        "5,1": {
+          "x": 5,
+          "y": 1,
+          "blocked": true
+        },
+        "5,0": {
+          "x": 5,
+          "y": 0,
+          "blocked": true
+        },
+        "4,0": {
+          "x": 4,
+          "y": 0,
+          "blocked": true
+        },
+        "3,1": {
+          "x": 3,
+          "y": 1,
+          "blocked": true
+        },
+        "3,2": {
+          "x": 3,
+          "y": 2,
+          "blocked": true
+        },
+        "3,3": {
+          "x": 3,
+          "y": 3,
+          "blocked": true
+        },
+        "4,4": {
+          "x": 4,
+          "y": 4
+        },
+        "3,4": {
+          "x": 3,
+          "y": 4,
+          "blocked": true
+        },
+        "4,5": {
+          "x": 4,
+          "y": 5,
+          "blocked": true
+        },
+        "3,5": {
+          "x": 3,
+          "y": 5,
+          "blocked": true
+        }
+      }
+    }
+  ],
+  "elevMap": [
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      2,
+      2,
+      1,
+      1,
+      2,
+      2,
+      2,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      1,
+      1,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ]
+  ],
+  "waterTiles": [],
+  "stoneTiles": [],
+  "grassTiles": [],
+  "sandTiles": [],
+  "stairs": [],
+  "bridges": [],
+  "walls": [],
+  "vines": [],
+  "waterfallEdges": [],
+  "props": {
+    "layer-1:3,6": "barrel-explosive",
+    "layer-1:5,6": "barrel-explosive",
+    "layer-0:4,9": "crate",
+    "layer-2:4,2": "barrel"
+  },
+  "spawns": [
+    {
+      "id": "h1",
+      "name": "Cavaleiro Sagrado",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Guardião • Luz",
+      "emblem": "🛡",
+      "emblemBg": "#0369a1",
+      "sprite": "knight",
+      "x": 5,
+      "y": 10,
+      "facing": "W",
+      "maxHp": 145,
+      "maxPa": 3,
+      "maxPm": 4,
+      "spd": 13,
+      "jump": 1,
+      "flying": false,
+      "layerId": "layer-0",
+      "skills": [
+        "estocada",
+        "impacto",
+        "investida_solar",
+        "bastiao"
+      ],
+      "passiveId": "baluarte_juno",
+      "ultimateId": "egide_aurora"
+    },
+    {
+      "id": "h3",
+      "name": "Sacerdotisa",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Celeste • Luz",
+      "emblem": "✚",
+      "emblemBg": "#a16207",
+      "sprite": "priestess",
+      "x": 6,
+      "y": 10,
+      "facing": "W",
+      "maxHp": 100,
+      "maxPa": 3,
+      "maxPm": 4,
+      "spd": 14,
+      "jump": 1,
+      "flying": false,
+      "layerId": "layer-0",
+      "skills": [
+        "onda_solar",
+        "luz_curativa",
+        "julgamento_juno",
+        "bencao_celeste"
+      ],
+      "passiveId": "aura_celestial",
+      "ultimateId": "halito_sol"
+    },
+    {
+      "id": "h2",
+      "name": "Arqueiro Real",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Atirador • Vento",
+      "emblem": "🏹",
+      "emblemBg": "#15803d",
+      "sprite": "archer",
+      "x": 4,
+      "y": 10,
+      "facing": "W",
+      "maxHp": 105,
+      "maxPa": 3,
+      "maxPm": 4,
+      "spd": 16,
+      "jump": 2,
+      "flying": false,
+      "layerId": "layer-0",
+      "skills": [
+        "flecha_alta",
+        "tiro_repulsor",
+        "chuva_flechas",
+        "salto_acrobatico"
+      ],
+      "passiveId": "olho_altitude",
+      "ultimateId": "tempestade_plumas"
+    },
+    {
+      "id": "e1",
+      "name": "Harpia Rainha",
+      "lvl": 2,
+      "team": "enemy",
+      "role": "Mini-Boss • Voador",
+      "emblem": "👑",
+      "emblemBg": "#991b1b",
+      "sprite": "harpy-queen",
+      "x": 6,
+      "y": 3,
+      "facing": "W",
+      "maxHp": 138,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 10,
+      "jump": 2,
+      "flying": true,
+      "isBoss": true,
+      "layerId": "layer-2",
+      "skills": [
+        "rajada_real",
+        "garras"
+      ]
+    },
+    {
+      "id": "e2",
+      "name": "Harpia Vento",
+      "lvl": 2,
+      "team": "enemy",
+      "role": "Voador • Vento",
+      "emblem": "🪶",
+      "emblemBg": "#7e22ce",
+      "sprite": "harpy-wind",
+      "x": 4,
+      "y": 5,
+      "facing": "W",
+      "maxHp": 82,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 12,
+      "jump": 2,
+      "flying": true,
+      "layerId": "layer-1",
+      "skills": [
+        "garras",
+        "rajada_vento"
+      ]
+    },
+    {
+      "id": "e3",
+      "name": "Harpia Vento",
+      "lvl": 2,
+      "team": "enemy",
+      "role": "Voador • Vento",
+      "emblem": "🪶",
+      "emblemBg": "#7e22ce",
+      "sprite": "harpy-wind",
+      "x": 7,
+      "y": 5,
+      "facing": "W",
+      "maxHp": 82,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 12,
+      "jump": 2,
+      "flying": true,
+      "layerId": "layer-1",
+      "skills": [
+        "garras",
+        "rajada_vento"
+      ]
+    },
+    {
+      "id": "e4",
+      "name": "Harpia Garra",
+      "lvl": 2,
+      "team": "enemy",
+      "role": "Voador • Fera",
+      "emblem": "🪶",
+      "emblemBg": "#9a3412",
+      "sprite": "harpy-claw",
+      "x": 6,
+      "y": 7,
+      "facing": "W",
+      "maxHp": 88,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 15,
+      "jump": 2,
+      "flying": true,
+      "layerId": "layer-1",
+      "skills": [
+        "garras",
+        "rajada_vento"
+      ]
+    },
+    {
+      "id": "e5",
+      "name": "Harpia Garra",
+      "lvl": 2,
+      "team": "enemy",
+      "role": "Voador • Fera",
+      "emblem": "🪶",
+      "emblemBg": "#9a3412",
+      "sprite": "harpy-claw",
+      "x": 3,
+      "y": 7,
+      "facing": "W",
+      "maxHp": 88,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 15,
+      "jump": 2,
+      "flying": true,
+      "layerId": "layer-1",
+      "skills": [
+        "garras",
+        "rajada_vento"
+      ]
+    },
+    {
+      "id": "e6",
+      "name": "Harpia Tempestade",
+      "lvl": 2,
+      "team": "enemy",
+      "role": "Elite • Raio",
+      "emblem": "🪶",
+      "emblemBg": "#1d4ed8",
+      "sprite": "harpy-storm",
+      "x": 8,
+      "y": 7,
+      "facing": "W",
+      "maxHp": 112,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 16,
+      "jump": 2,
+      "flying": true,
+      "layerId": "layer-1",
+      "skills": [
+        "raio_borrasca",
+        "garras"
+      ]
+    },
+    {
+      "id": "e7",
+      "name": "Harpia Tempestade",
+      "lvl": 2,
+      "team": "enemy",
+      "role": "Elite • Raio",
+      "emblem": "🪶",
+      "emblemBg": "#1d4ed8",
+      "sprite": "harpy-storm",
+      "x": 4,
+      "y": 3,
+      "facing": "W",
+      "maxHp": 112,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 16,
+      "jump": 2,
+      "flying": true,
+      "layerId": "layer-2",
+      "skills": [
+        "raio_borrasca",
+        "garras"
+      ]
+    }
+  ],
+  "maxDeploy": 3,
+  "deployTiles": [
+    {
+      "x": 3,
+      "y": 9
+    },
+    {
+      "x": 1,
+      "y": 10
+    },
+    {
+      "x": 5,
+      "y": 10
+    },
+    {
+      "x": 2,
+      "y": 10
+    },
+    {
+      "x": 4,
+      "y": 10
+    },
+    {
+      "x": 3,
+      "y": 11
+    }
+  ]
+}

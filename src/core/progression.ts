@@ -42,6 +42,8 @@ export const DEFAULT_HERO_AI_ROLES: Record<string, HeroAIRole> = {
   h1: 'guardian',
   h2: 'tactical',
   h3: 'support',
+  h4: 'aggressive',
+  h5: 'tactical',
 };
 
 const VALID_AI_ROLES = new Set<HeroAIRole>(['aggressive', 'tactical', 'guardian', 'support']);
@@ -62,6 +64,16 @@ const STARTER_EQUIP_BY_HERO: Record<string, HeroEquipmentSlots> = {
     offHand: null,
     armor: 'tunica_novica__common__h3',
   },
+  h4: {
+    mainHand: 'adaga_sombra__common__h4',
+    offHand: 'adaga_falcao__common__h4_off',
+    armor: 'gibao_explorador__common__h4',
+  },
+  h5: {
+    mainHand: 'cajado_brasas__common__h5',
+    offHand: null,
+    armor: 'tunica_novica__common__h5',
+  },
 };
 
 function createStarterOwnedEquipment(): OwnedEquipment[] {
@@ -73,6 +85,11 @@ function createStarterOwnedEquipment(): OwnedEquipment[] {
     { instanceId: 'gibao_explorador__common__h2', defId: 'gibao_explorador', rarity: 'common' },
     { instanceId: 'cetro_juno__common__h3', defId: 'cetro_juno', rarity: 'common' },
     { instanceId: 'tunica_novica__common__h3', defId: 'tunica_novica', rarity: 'common' },
+    { instanceId: 'adaga_sombra__common__h4', defId: 'adaga_sombra', rarity: 'common' },
+    { instanceId: 'adaga_falcao__common__h4_off', defId: 'adaga_falcao', rarity: 'common' },
+    { instanceId: 'gibao_explorador__common__h4', defId: 'gibao_explorador', rarity: 'common' },
+    { instanceId: 'cajado_brasas__common__h5', defId: 'cajado_brasas', rarity: 'common' },
+    { instanceId: 'tunica_novica__common__h5', defId: 'tunica_novica', rarity: 'common' },
     // 3 extra items in the chest to test equipping & dual wield right away!
     { instanceId: 'sabre_vento__uncommon__chest1', defId: 'sabre_vento', rarity: 'uncommon' },
     { instanceId: 'escudo_calcario__common__chest2', defId: 'escudo_calcario', rarity: 'common' },
@@ -213,6 +230,17 @@ export function loadSave(): SaveData {
           )
       );
       if (validOwned.length > 0) base.ownedEquipment = validOwned.map((e) => ({ ...e }));
+      // Ensure starter gear exists for any newly added heroes (e.g. h4, h5) during save migration
+      for (const defOwned of createStarterOwnedEquipment()) {
+        if (
+          (defOwned.instanceId.endsWith('__h4') ||
+            defOwned.instanceId.endsWith('__h4_off') ||
+            defOwned.instanceId.endsWith('__h5')) &&
+          !base.ownedEquipment.some((e) => e.instanceId === defOwned.instanceId)
+        ) {
+          base.ownedEquipment.push(defOwned);
+        }
+      }
     }
 
     if (parsed.ownedCards && typeof parsed.ownedCards === 'object') {
@@ -788,7 +816,26 @@ export function evolveHeroClass(save: SaveData, heroId: string, nextClassId: Her
 }
 
 // ── STAGE PROGRESSION & RANKS ───────────────────────────────────────────────
-export function isStageUnlocked(save: SaveData, stageId: string): boolean {
+export function isStageUnlocked(
+  save: SaveData,
+  stageId: string,
+  campaignGraph?: import('./types.ts').CampaignGraph
+): boolean {
+  if (campaignGraph && campaignGraph.nodes.length > 0) {
+    const node = campaignGraph.nodes.find((n) => n.stageId === stageId);
+    if (node) {
+      if (node.isStart) return true;
+      if (save.completedStages.includes(stageId)) return true;
+      if (Array.isArray(save.unlockedStages) && save.unlockedStages.includes(stageId)) return true;
+      const hasCompletedParent = campaignGraph.nodes.some(
+        (parent) =>
+          parent.nextIds.includes(stageId) &&
+          save.completedStages.includes(parent.stageId)
+      );
+      if (hasCompletedParent) return true;
+      return false;
+    }
+  }
   if (stageId === FIRST_STAGE_ID) return true;
   if (Array.isArray(save.unlockedStages) && save.unlockedStages.includes(stageId)) return true;
   if (save.completedStages.includes(stageId)) return true;
@@ -798,7 +845,8 @@ export function isStageUnlocked(save: SaveData, stageId: string): boolean {
 export function unlockNextCampaignStage(
   save: SaveData,
   completedStageId: string,
-  campaignStages: StageDef[] = STAGES
+  campaignStages: StageDef[] = STAGES,
+  campaignGraph?: import('./types.ts').CampaignGraph
 ): string | null {
   if (!Array.isArray(save.unlockedStages)) save.unlockedStages = [FIRST_STAGE_ID];
   if (!save.unlockedStages.includes(FIRST_STAGE_ID)) save.unlockedStages.push(FIRST_STAGE_ID);
@@ -807,6 +855,19 @@ export function unlockNextCampaignStage(
   }
   if (!save.unlockedStages.includes(completedStageId)) {
     save.unlockedStages.push(completedStageId);
+  }
+  if (campaignGraph && campaignGraph.nodes.length > 0) {
+    const node = campaignGraph.nodes.find((n) => n.stageId === completedStageId);
+    if (node) {
+      let firstNext: string | null = null;
+      for (const nextId of node.nextIds) {
+        if (!firstNext) firstNext = nextId;
+        if (!save.unlockedStages.includes(nextId)) {
+          save.unlockedStages.push(nextId);
+        }
+      }
+      return firstNext;
+    }
   }
   const idx = campaignStages.findIndex((s) => s.id === completedStageId);
   if (idx >= 0 && idx + 1 < campaignStages.length) {

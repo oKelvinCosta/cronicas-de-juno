@@ -1,5 +1,10 @@
-import type { EquipRarity, HeroStatBonuses, StageDef } from '../core/types.ts';
+import type { CampaignGraph, EquipRarity, HeroStatBonuses, StageDef } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
+import {
+  createDefaultCampaignGraph,
+  OFFICIAL_STAGE_META,
+  resolveOrderedCampaignStages,
+} from '../core/campaignGraph.ts';
 import {
   EQUIP_RARITY_COLOR,
   EQUIP_RARITY_LABEL,
@@ -8,12 +13,19 @@ import {
 } from '../data/equipment.ts';
 import { CARDS } from '../data/cards.ts';
 import { getCardEquippedCount, findEquipmentOwner } from '../core/progression.ts';
-import { SPRITE_URLS } from '../render/assets.ts';
+import {
+  cleanStageDisplayName,
+  enableDialogLightDismiss,
+  ensureSharedUiStyles,
+  escapeHtml,
+} from './sharedStyles.ts';
 
 export interface WorldMapCallbacks {
   onSelectStage: (idx: number) => void;
   onStartStage: (idx: number) => void; // abre Preview da Fase!
   onOpenSquad?: () => void;
+  onOpenCampaignFlow?: () => void;
+  onOpenEditor?: (stageId?: string) => void;
   onOpenTitle?: () => void;
   onOpenGuide?: () => void;
   onToggleMusic?: () => void;
@@ -31,32 +43,11 @@ export interface WorldMapOptionsState {
 const STYLE_ID = 'juno-world-map-css';
 const HUB_ID = 'worldMapHub';
 
-const OFFICIAL_COORDS_BY_ID: Record<string, { x: number; y: number; thumb: string; region: string }> = {
-  'cliff-of-harpies': {
-    x: 20,
-    y: 63,
-    thumb: './assets/bg/stage1-penhasco-clean.jpg',
-    region: 'Borda Sul • Manhã',
-  },
-  'broken-wind-bridge': {
-    x: 50,
-    y: 31,
-    thumb: './assets/bg/stage2-ponte-clean.jpg',
-    region: 'Desfiladeiro • Vento',
-  },
-  'shattered-sky-altar': {
-    x: 78,
-    y: 40,
-    thumb: './assets/bg/stage3-altar-clean.jpg',
-    region: 'Cume Solar • Ocaso',
-  },
+const OFFICIAL_THUMBS_BY_ID: Record<string, string> = {
+  'cliff-of-harpies': './assets/bg/stage1-penhasco-clean.jpg',
+  'broken-wind-bridge': './assets/bg/stage2-ponte-clean.jpg',
+  'shattered-sky-altar': './assets/bg/stage3-altar-clean.jpg',
 };
-
-const OFFICIAL_COORDS_FALLBACK = [
-  OFFICIAL_COORDS_BY_ID['cliff-of-harpies'],
-  OFFICIAL_COORDS_BY_ID['broken-wind-bridge'],
-  OFFICIAL_COORDS_BY_ID['shattered-sky-altar'],
-];
 
 const SLOT_LABEL: Record<string, string> = {
   weapon1h: 'Arma 1M',
@@ -64,15 +55,6 @@ const SLOT_LABEL: Record<string, string> = {
   shield: 'Escudo',
   armor: 'Armadura',
 };
-
-function esc(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function formatStatBonuses(b: HeroStatBonuses): string[] {
   const out: string[] = [];
@@ -109,16 +91,21 @@ const WORLD_MAP_CSS = `
   inset: 0;
   z-index: 46;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
-  color: #f8f5ec;
+  font-family: var(--juno-font-sans, "Segoe UI", "Inter", system-ui, -apple-system, sans-serif);
+  color: var(--juno-text, #f8f5ec);
   background: #131c2e;
   pointer-events: auto;
 }
 #${HUB_ID}.hidden {
   display: none !important;
+}
+.wmh-stage-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 .wmh-bg {
   position: absolute;
@@ -130,8 +117,8 @@ const WORLD_MAP_CSS = `
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse at center, rgba(16, 22, 34, 0) 42%, rgba(8, 13, 24, 0.56) 100%),
-    linear-gradient(180deg, rgba(8, 13, 24, 0.62) 0%, rgba(8, 13, 24, 0) 24%, rgba(8, 13, 24, 0) 70%, rgba(7, 11, 20, 0.84) 100%);
+    radial-gradient(ellipse at center, rgba(16, 22, 34, 0) 44%, rgba(8, 13, 24, 0.52) 100%),
+    linear-gradient(180deg, rgba(8, 13, 24, 0.5) 0%, rgba(8, 13, 24, 0) 20%, rgba(8, 13, 24, 0) 68%, rgba(7, 11, 20, 0.88) 100%);
   pointer-events: none;
 }
 
@@ -159,7 +146,7 @@ const WORLD_MAP_CSS = `
 }
 .wmh-route-line.lit {
   stroke: #fde047;
-  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.88));
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.85));
 }
 .wmh-route-line.locked {
   stroke: rgba(148, 163, 184, 0.72);
@@ -184,14 +171,14 @@ const WORLD_MAP_CSS = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .wmh-node:hover {
   transform: translate(-50%, -54%) scale(1.06);
 }
 .wmh-node.active {
-  transform: translate(-50%, -55%) scale(1.09);
+  transform: translate(-50%, -55%) scale(1.08);
   z-index: 8;
 }
 .wmh-node:focus-visible {
@@ -201,14 +188,14 @@ const WORLD_MAP_CSS = `
 }
 .wmh-node-ring {
   position: relative;
-  width: 82px;
-  height: 82px;
+  width: 84px;
+  height: 84px;
   border-radius: 50%;
   padding: 3px;
   background: linear-gradient(145deg, #f3d98c, #8c6520);
   box-shadow:
-    0 12px 26px rgba(0, 0, 0, 0.62),
-    0 0 0 4px rgba(13, 20, 34, 0.56);
+    0 12px 24px rgba(0, 0, 0, 0.62),
+    0 0 0 3px rgba(13, 20, 34, 0.68);
   transition: box-shadow 0.18s, filter 0.18s;
 }
 .wmh-node-ring img {
@@ -221,12 +208,23 @@ const WORLD_MAP_CSS = `
 }
 .wmh-node.active .wmh-node-ring {
   background: linear-gradient(145deg, #fffbeb, #facc15 55%, #b45309);
-  box-shadow:
-    0 14px 30px rgba(0, 0, 0, 0.72),
-    0 0 26px rgba(250, 204, 21, 0.85),
-    0 0 0 4px rgba(254, 240, 138, 0.28);
+  animation: wmhRingPulse 2.1s ease-in-out infinite;
 }
-.wmh-node.done .wmh-node-ring {
+@keyframes wmhRingPulse {
+  0%, 100% {
+    box-shadow:
+      0 12px 28px rgba(0, 0, 0, 0.72),
+      0 0 20px rgba(250, 204, 21, 0.78),
+      0 0 0 4px rgba(254, 240, 138, 0.3);
+  }
+  50% {
+    box-shadow:
+      0 12px 32px rgba(0, 0, 0, 0.75),
+      0 0 30px rgba(253, 224, 71, 0.95),
+      0 0 0 7px rgba(254, 240, 138, 0.16);
+  }
+}
+.wmh-node.done:not(.active) .wmh-node-ring {
   background: linear-gradient(145deg, #a7f3d0, #10b981 60%, #065f46);
 }
 .wmh-node.locked {
@@ -235,31 +233,56 @@ const WORLD_MAP_CSS = `
 .wmh-node.locked .wmh-node-ring {
   background: linear-gradient(145deg, #94a3b8, #475569);
   filter: sepia(0.84) saturate(0.55) brightness(0.66);
+  animation: none;
   box-shadow:
     0 8px 18px rgba(0, 0, 0, 0.55),
-    0 0 0 3px rgba(15, 23, 42, 0.62);
+    0 0 0 3px rgba(15, 23, 42, 0.65);
 }
 .wmh-node.locked.active .wmh-node-ring {
-  filter: sepia(0.75) saturate(0.65) brightness(0.78);
+  filter: sepia(0.72) saturate(0.65) brightness(0.78);
+  animation: none;
   box-shadow:
     0 10px 22px rgba(0, 0, 0, 0.64),
-    0 0 0 3px rgba(248, 113, 113, 0.55);
+    0 0 0 3px rgba(248, 113, 113, 0.62);
 }
+
+/* Clean Top-Rim Banner Marker (never obscures node art) */
+.wmh-banner-pin {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #fffbeb, #eab308);
+  border: 1.5px solid #92400e;
+  color: #17141d;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.68), 0 0 12px rgba(250, 204, 21, 0.72);
+  pointer-events: none;
+}
+
 .wmh-pin {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 28px;
-  height: 28px;
+  top: -4px;
+  right: -5px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: Georgia, serif;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
   border: 2px solid #fef08a;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.62);
   color: #17141d;
 }
 .wmh-pin.S { background: linear-gradient(145deg, #fffbeb, #facc15); }
@@ -270,30 +293,13 @@ const WORLD_MAP_CSS = `
   background: linear-gradient(145deg, #334155, #0f172a);
   border-color: rgba(203, 213, 225, 0.65);
   color: #f1f5f9;
-  font-size: 13px;
-}
-
-.wmh-leader-sprite {
-  position: absolute;
-  top: -50px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 58px;
-  height: 58px;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(254, 240, 138, 0.52));
-  animation: wmhLeaderBob 1.7s ease-in-out infinite;
-}
-@keyframes wmhLeaderBob {
-  0%, 100% { transform: translate(-50%, 0); }
-  50% { transform: translate(-50%, -6px); }
+  font-size: 12px;
 }
 
 .wmh-node-label {
   padding: 5px 12px;
   border-radius: 999px;
-  background: linear-gradient(145deg, rgba(20, 30, 48, 0.94), rgba(11, 17, 30, 0.96));
+  background: linear-gradient(145deg, rgba(19, 28, 46, 0.95), rgba(10, 16, 28, 0.97));
   border: 1px solid rgba(223, 195, 125, 0.65);
   color: #fef8e8;
   font-size: 11.5px;
@@ -302,12 +308,16 @@ const WORLD_MAP_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.56);
+}
+.wmh-node.active .wmh-node-label {
+  border-color: #fde047;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.66), 0 0 12px rgba(250, 204, 21, 0.24);
 }
 .wmh-node.locked .wmh-node-label {
-  border-color: rgba(148, 163, 184, 0.45);
+  border-color: rgba(148, 163, 184, 0.42);
   color: #cbd5e1;
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
 }
 .wmh-node-roman {
   color: #fde047;
@@ -319,7 +329,7 @@ const WORLD_MAP_CSS = `
 /* Lock Warning Toast */
 .wmh-warn-banner {
   position: fixed;
-  top: 76px;
+  top: 68px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 12;
@@ -337,102 +347,43 @@ const WORLD_MAP_CSS = `
 }
 .wmh-warn-banner.visible { opacity: 1; }
 
-/* Top HUD Row */
+/* Top-Right Compact Utility Bar */
 .wmh-top {
   position: relative;
   z-index: 10;
   padding: 14px 18px 0;
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
+  justify-content: flex-end;
   pointer-events: none;
 }
-.wmh-stage-card {
-  pointer-events: auto;
-  max-width: min(490px, 100%);
-  padding: 10px 15px;
-  border-radius: 13px;
-  background: linear-gradient(145deg, rgba(24, 35, 56, 0.92), rgba(12, 18, 32, 0.95));
-  border: 1.5px solid rgba(229, 201, 132, 0.74);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 245, 212, 0.16);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.wmh-stage-kicker {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #bae6fd;
-}
-.wmh-status-pill {
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-}
-.wmh-status-pill.done { background: rgba(16, 185, 129, 0.22); border: 1px solid rgba(52, 211, 153, 0.6); color: #a7f3d0; }
-.wmh-status-pill.open { background: rgba(234, 179, 8, 0.2); border: 1px solid rgba(250, 204, 21, 0.6); color: #fef08a; }
-.wmh-status-pill.locked { background: rgba(185, 28, 28, 0.28); border: 1px solid rgba(248, 113, 113, 0.6); color: #fecaca; }
-
-.wmh-stage-title {
-  margin: 4px 0 3px;
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
-  font-size: 20px;
-  font-weight: 700;
-  color: #fae3a2;
-  line-height: 1.15;
-}
-.wmh-stage-meta {
-  font-size: 11.5px;
-  color: #d8e2f2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-}
-.wmh-stage-lock-hint {
-  margin-top: 5px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #fca5a5;
-}
-
 .wmh-company-bar {
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 7px 10px 7px 14px;
+  padding: 6px 8px 6px 14px;
   border-radius: 999px;
-  background: linear-gradient(145deg, rgba(24, 35, 56, 0.92), rgba(12, 18, 32, 0.95));
-  border: 1.5px solid rgba(229, 201, 132, 0.72);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: linear-gradient(145deg, rgba(22, 33, 54, 0.95), rgba(11, 17, 30, 0.97));
+  border: 1.5px solid var(--juno-border, rgba(229, 201, 132, 0.72));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 245, 212, 0.12);
 }
 .wmh-company-name {
   display: flex;
   flex-direction: column;
   line-height: 1.1;
   padding-right: 10px;
-  border-right: 1px solid rgba(223, 195, 125, 0.3);
+  border-right: 1px solid rgba(223, 195, 125, 0.28);
 }
 .wmh-company-name strong {
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
-  font-size: 11.5px;
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
+  font-size: 11px;
   letter-spacing: 0.1em;
-  color: #fae3a2;
+  color: var(--juno-gold-bright, #fae3a2);
 }
 .wmh-company-name span {
-  font-size: 10.5px;
+  font-size: 10px;
   color: #bae6fd;
   font-weight: 700;
   margin-top: 2px;
@@ -441,23 +392,58 @@ const WORLD_MAP_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
+  height: 30px;
+  padding: 0 10px;
   border-radius: 999px;
   background: rgba(180, 120, 20, 0.22);
-  border: 1px solid rgba(250, 204, 21, 0.52);
+  border: 1px solid rgba(250, 204, 21, 0.5);
   font-size: 12px;
   font-weight: 800;
   color: #fef08a;
   font-variant-numeric: tabular-nums;
 }
-.wmh-help-btn {
-  width: 32px;
-  height: 32px;
+.wmh-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 4px;
+  border-left: 1px solid rgba(223, 195, 125, 0.22);
+}
+.wmh-util-btn {
+  height: 30px;
+  padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid rgba(223, 195, 125, 0.65);
-  background: rgba(16, 24, 40, 0.92);
+  border: 1px solid rgba(223, 195, 125, 0.45);
+  background: rgba(15, 23, 40, 0.92);
   color: #faeed0;
-  font-size: 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: filter 0.12s, border-color 0.12s, background 0.12s;
+}
+.wmh-util-btn:hover {
+  border-color: #fef08a;
+  background: rgba(28, 42, 70, 0.96);
+  filter: brightness(1.1);
+}
+.wmh-custom-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #38bdf8;
+  box-shadow: 0 0 6px #38bdf8;
+}
+.wmh-help-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.62);
+  background: rgba(15, 23, 40, 0.94);
+  color: #faeed0;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
   display: inline-flex;
@@ -467,7 +453,7 @@ const WORLD_MAP_CSS = `
 }
 .wmh-help-btn:hover { filter: brightness(1.18); border-color: #fef08a; }
 
-/* Bottom Dock */
+/* Bottom Dock: Campaign Actions Left + Stage Briefing & Primary CTA Right */
 .wmh-dock-wrap {
   position: relative;
   z-index: 10;
@@ -476,19 +462,17 @@ const WORLD_MAP_CSS = `
 }
 .wmh-dock {
   pointer-events: auto;
-  max-width: 1180px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 10px 14px;
-  border-radius: 16px;
-  background: linear-gradient(145deg, rgba(22, 33, 54, 0.93), rgba(11, 17, 30, 0.96));
-  border: 1.5px solid rgba(229, 201, 132, 0.78);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 245, 212, 0.16);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: 15px;
+  background: var(--juno-panel, linear-gradient(155deg, rgba(22, 33, 54, 0.96), rgba(11, 17, 30, 0.98)));
+  border: 1.5px solid var(--juno-border, rgba(229, 201, 132, 0.78));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 245, 212, 0.14);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 .wmh-dock-left {
@@ -498,79 +482,126 @@ const WORLD_MAP_CSS = `
   flex-wrap: wrap;
 }
 .wmh-dock-btn {
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(223, 195, 125, 0.52);
-  background: rgba(16, 24, 42, 0.9);
-  color: #faeed0;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  transition: transform 0.12s, border-color 0.12s, filter 0.12s;
-}
-.wmh-dock-btn:hover {
-  border-color: #fef08a;
-  filter: brightness(1.14);
-  transform: translateY(-1px);
+  height: 44px;
+  padding: 0 15px;
+  font-size: 13px;
 }
 .wmh-dock-btn.attention {
-  border-color: rgba(52, 211, 153, 0.75);
-  box-shadow: 0 0 14px rgba(52, 211, 153, 0.25);
+  border-color: rgba(250, 204, 21, 0.72);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), 0 0 14px rgba(250, 204, 21, 0.16);
 }
-.wmh-badge {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: #f59e0b;
-  color: #17141d;
-  font-size: 10.5px;
-  font-weight: 900;
+.wmh-squad-alert {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  font-variant-numeric: tabular-nums;
-}
-.wmh-badge.info {
-  background: #38bdf8;
-  color: #082f49;
-}
-.wmh-prep-btn {
-  height: 44px;
-  padding: 0 24px;
-  border-radius: 11px;
-  border: 1px solid #fef3c7;
-  background: linear-gradient(110deg, #fae094 0%, #e2a732 45%, #fff5c8 55%, #bd7d14 100%);
-  background-size: 220% 100%;
-  color: #17141d;
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
-  font-size: 13.5px;
+  gap: 5px;
+  margin-left: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(234, 179, 8, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  color: #fde68a;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.42);
-  transition: filter 0.12s, transform 0.12s;
+  letter-spacing: 0.02em;
 }
-.wmh-prep-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
+.wmh-gold-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #fde047;
+  box-shadow: 0 0 8px rgba(253, 224, 71, 0.9);
+  animation: wmhDotPulse 1.6s ease-in-out infinite;
 }
-.wmh-prep-btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-  filter: grayscale(0.75);
-  box-shadow: none;
-  background: rgba(51, 65, 85, 0.8);
-  border-color: rgba(148, 163, 184, 0.45);
-  color: #cbd5e1;
+@keyframes wmhDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.32); opacity: 0.72; }
+}
+
+.wmh-dock-right {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.wmh-briefing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 3px;
+  min-width: 0;
+  padding-right: 14px;
+  border-right: 1px solid rgba(223, 195, 125, 0.24);
+}
+.wmh-brief-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.wmh-brief-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.wmh-brief-chap {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #bae6fd;
+}
+.wmh-brief-title {
+  margin: 0;
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--juno-gold-bright, #fae3a2);
+  line-height: 1.15;
+}
+.wmh-status-pill {
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.wmh-status-pill.done { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(52, 211, 153, 0.58); color: #a7f3d0; }
+.wmh-status-pill.open { background: rgba(234, 179, 8, 0.18); border: 1px solid rgba(250, 204, 21, 0.58); color: #fef08a; }
+.wmh-status-pill.locked { background: rgba(185, 28, 28, 0.26); border: 1px solid rgba(248, 113, 113, 0.58); color: #fecaca; }
+
+.wmh-brief-meta {
+  font-size: 11.5px;
+  color: #d8e2f2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+}
+.wmh-brief-meta strong {
+  color: #fff8e6;
+}
+.wmh-brief-lock {
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+.wmh-prep-btn {
+  height: 46px;
+  padding: 0 24px;
+  font-size: 13.5px;
+  flex-shrink: 0;
 }
 
 .wmh-dock-btn:focus-visible,
 .wmh-prep-btn:focus-visible,
+.wmh-util-btn:focus-visible,
 .wmh-help-btn:focus-visible,
 .wmh-dlg-close:focus-visible,
 .wmh-dlg-btn:focus-visible {
@@ -584,19 +615,17 @@ dialog.wmh-dialog {
   padding: 0;
   width: min(680px, calc(100vw - 26px));
   max-height: calc(100vh - 34px);
-  border-radius: 16px;
-  border: 1.5px solid rgba(229, 201, 132, 0.84);
-  background: linear-gradient(155deg, rgba(28, 41, 64, 0.98), rgba(13, 20, 35, 0.98));
-  color: #f8f5ec;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 245, 212, 0.2);
+  border-radius: 15px;
+  border: 1.5px solid var(--juno-border, rgba(229, 201, 132, 0.84));
+  background: var(--juno-panel-elevated, linear-gradient(155deg, rgba(28, 41, 64, 0.98), rgba(13, 20, 35, 0.99)));
+  color: var(--juno-text, #f8f5ec);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 245, 212, 0.16);
   overflow: hidden;
 }
 dialog.wmh-dialog.narrow { width: min(470px, calc(100vw - 26px)); }
 dialog.wmh-dialog:modal { overscroll-behavior: contain; }
 dialog.wmh-dialog::backdrop {
-  background: rgba(6, 10, 20, 0.72);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(5, 8, 16, 0.78);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -614,20 +643,20 @@ dialog.wmh-dialog::backdrop {
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(223, 195, 125, 0.28);
+  border-bottom: 1px solid var(--juno-border-subtle, rgba(223, 195, 125, 0.28));
 }
 .wmh-dlg-title {
   margin: 0;
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
   font-size: 20px;
-  color: #fae3a2;
+  color: var(--juno-gold-bright, #fae3a2);
 }
 .wmh-dlg-close {
   width: 30px;
   height: 30px;
   border-radius: 999px;
   border: 1px solid rgba(223, 195, 125, 0.55);
-  background: rgba(14, 21, 36, 0.9);
+  background: rgba(14, 21, 36, 0.92);
   color: #f8f5ec;
   font-size: 16px;
   cursor: pointer;
@@ -653,7 +682,7 @@ dialog.wmh-dialog::backdrop {
 .wmh-inv-card {
   padding: 9px 11px;
   border-radius: 11px;
-  background: rgba(11, 17, 30, 0.76);
+  background: rgba(11, 17, 30, 0.78);
   border: 1px solid rgba(223, 195, 125, 0.28);
   display: flex;
   gap: 10px;
@@ -681,7 +710,7 @@ dialog.wmh-dialog::backdrop {
 .wmh-inv-sub {
   margin-top: 2px;
   font-size: 10.5px;
-  color: #9eb0c9;
+  color: var(--juno-text-muted, #9eb0c9);
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -718,7 +747,7 @@ dialog.wmh-dialog::backdrop {
 .wmh-custom-row {
   padding: 10px 12px;
   border-radius: 11px;
-  background: rgba(11, 17, 30, 0.76);
+  background: rgba(11, 17, 30, 0.78);
   border: 1px solid rgba(125, 211, 252, 0.35);
   display: flex;
   align-items: center;
@@ -764,7 +793,7 @@ dialog.wmh-dialog::backdrop {
   gap: 12px;
   padding: 10px 12px;
   border-radius: 11px;
-  background: rgba(11, 17, 30, 0.72);
+  background: rgba(11, 17, 30, 0.78);
   border: 1px solid rgba(223, 195, 125, 0.26);
 }
 .wmh-opt-row strong { display: block; font-size: 13px; color: #fef8e8; }
@@ -777,19 +806,41 @@ dialog.wmh-dialog::backdrop {
   flex-wrap: wrap;
 }
 
+@media (max-width: 960px) {
+  .wmh-dock {
+    justify-content: center;
+  }
+  .wmh-dock-right {
+    justify-content: center;
+  }
+  .wmh-briefing {
+    align-items: center;
+    text-align: center;
+    border-right: none;
+    padding-right: 0;
+  }
+  .wmh-brief-head,
+  .wmh-brief-meta {
+    justify-content: center;
+  }
+}
 @media (max-width: 760px) {
+  .wmh-top { padding: 10px 12px 0; }
+  .wmh-company-bar { border-radius: 14px; padding: 8px 10px; }
   .wmh-node-ring { width: 64px; height: 64px; }
-  .wmh-leader-sprite { width: 46px; height: 46px; top: -40px; }
-  .wmh-dock { justify-content: center; }
   .wmh-prep-btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wmh-leader-sprite { animation: none; }
+  .wmh-node.active .wmh-node-ring,
+  .wmh-gold-dot {
+    animation: none !important;
+  }
 }
 `;
 
 export class WorldMapUI {
   private hub: HTMLElement;
+  private stageLayer: HTMLElement;
   private cb: WorldMapCallbacks;
   private selectedIdx = 0;
   private visible = false;
@@ -797,6 +848,7 @@ export class WorldMapUI {
   private lastStages: StageDef[] = [];
   private lastEngine: TacticalEngine | null = null;
   private lastCustomFlags: boolean[] = [];
+  private lastGraph: CampaignGraph | undefined;
 
   private optionsState: WorldMapOptionsState = {
     muted: false,
@@ -819,6 +871,10 @@ export class WorldMapUI {
     const hub = document.createElement('div');
     hub.id = HUB_ID;
 
+    const stageLayer = document.createElement('div');
+    stageLayer.className = 'wmh-stage-layer';
+    hub.appendChild(stageLayer);
+
     const legacyLayer = document.getElementById('worldMapLayer');
     if (legacyLayer) {
       legacyLayer.innerHTML = '';
@@ -828,9 +884,11 @@ export class WorldMapUI {
       document.body.appendChild(hub);
     }
     this.hub = hub;
+    this.stageLayer = stageLayer;
   }
 
   private ensureStyles(): void {
+    ensureSharedUiStyles();
     if (document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
     style.id = STYLE_ID;
@@ -854,7 +912,7 @@ export class WorldMapUI {
     }
     this.hub.classList.remove('hidden');
     if (this.lastEngine && this.lastStages.length > 0) {
-      this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags);
+      this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
     }
   }
 
@@ -879,26 +937,8 @@ export class WorldMapUI {
     if (this.optionsDialog?.open) this.optionsDialog.close();
   }
 
-  private enableLightDismiss(dlg: HTMLDialogElement): void {
-    let pressedOutside = false;
-    const outside = (e: PointerEvent): boolean => {
-      const r = dlg.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    dlg.addEventListener('pointerdown', (e) => {
-      pressedOutside = outside(e);
-    });
-    dlg.addEventListener('pointerup', (e) => {
-      if (pressedOutside && outside(e)) dlg.close();
-      pressedOutside = false;
-    });
-    dlg.addEventListener('close', () => {
-      dlg.returnValue = '';
-    });
-  }
-
   private showLockWarning(msg = '🔒 Conclua a fase anterior para liberar'): void {
-    const banner = this.hub.querySelector<HTMLElement>('.wmh-warn-banner');
+    const banner = this.stageLayer.querySelector<HTMLElement>('.wmh-warn-banner');
     if (!banner) return;
     banner.textContent = msg;
     banner.classList.add('visible');
@@ -908,22 +948,69 @@ export class WorldMapUI {
     }, 2400);
   }
 
+  private getCustomStages(): Array<{ st: StageDef; idx: number }> {
+    return this.lastStages
+      .map((st, idx) => ({ st, idx, isCustom: Boolean(this.lastCustomFlags[idx]) }))
+      .filter((item) => item.isCustom);
+  }
+
+  private openBagModal(): void {
+    if (!this.lastEngine) return;
+    if (!this.bagDialog) {
+      this.bagDialog = document.createElement('dialog');
+      this.bagDialog.className = 'wmh-dialog';
+      this.bagDialog.setAttribute('aria-labelledby', 'wmhBagTitle');
+      enableDialogLightDismiss(this.bagDialog);
+      this.hub.appendChild(this.bagDialog);
+    }
+    this.populateBagDialog(this.bagDialog, this.lastEngine);
+    if (!this.bagDialog.open) this.bagDialog.showModal();
+  }
+
+  private openCustomModal(): void {
+    if (!this.customDialog) {
+      this.customDialog = document.createElement('dialog');
+      this.customDialog.className = 'wmh-dialog narrow';
+      this.customDialog.setAttribute('aria-labelledby', 'wmhCustomTitle');
+      enableDialogLightDismiss(this.customDialog);
+      this.hub.appendChild(this.customDialog);
+    }
+    this.populateCustomDialog(this.customDialog, this.getCustomStages());
+    if (!this.customDialog.open) this.customDialog.showModal();
+  }
+
+  private openOptionsModal(): void {
+    if (!this.optionsDialog) {
+      this.optionsDialog = this.buildOptionsDialog();
+      this.hub.appendChild(this.optionsDialog);
+    }
+    this.syncOptionsDialogButtons();
+    if (!this.optionsDialog.open) this.optionsDialog.showModal();
+  }
+
   render(
     stages: StageDef[],
     activeIdx: number,
     engine: TacticalEngine,
-    customFlags: boolean[]
+    customFlags: boolean[],
+    campaignGraph?: CampaignGraph
   ): void {
     this.lastStages = stages;
     this.lastEngine = engine;
     this.lastCustomFlags = customFlags;
+    this.lastGraph = campaignGraph ?? engine.campaignGraph ?? this.lastGraph;
     this.selectedIdx = Math.max(0, Math.min(stages.length - 1, activeIdx));
 
     const save = engine.save;
     const activeStage = stages[this.selectedIdx];
     if (!activeStage) return;
 
-    const activeIsCustom = Boolean(customFlags[this.selectedIdx]);
+    const activeDisplayName = cleanStageDisplayName(activeStage.name);
+    const graphToRender = this.lastGraph ?? createDefaultCampaignGraph(stages);
+    const orderedCampaign = resolveOrderedCampaignStages(graphToRender, stages);
+    const campaignEntryById = new Map(orderedCampaign.map((e) => [e.stage.id, e]));
+    const activeCampaignEntry = campaignEntryById.get(activeStage.id);
+    const activeIsCustom = Boolean(customFlags[this.selectedIdx]) && !activeCampaignEntry;
     const activeUnlocked = activeIsCustom || engine.isStageUnlocked(activeStage.id);
     const activeDone = save.completedStages.includes(activeStage.id);
     const activeRank = save.bestRanks?.[activeStage.id];
@@ -939,73 +1026,76 @@ export class WorldMapUI {
             heroIds.reduce((sum, hid) => sum + (save.heroes[hid]?.level ?? 1), 0) / heroIds.length
           )
         : 1;
-    const leaderId = heroIds[0] ?? 'h1';
-    const leaderClass = engine.getHeroClass(leaderId);
 
-    const pendingCount = heroIds.reduce((acc, hid) => {
+    const hasPendingPoints = heroIds.some((hid) => {
       const h = save.heroes[hid];
-      if (!h) return acc;
-      return acc + (h.statPoints ?? 0) + (h.skillPoints ?? 0) + (engine.canEvolve(hid) ? 1 : 0);
-    }, 0);
+      if (!h) return false;
+      return (h.statPoints ?? 0) > 0 || (h.skillPoints ?? 0) > 0 || engine.canEvolve(hid);
+    });
 
-    // Official campaign nodes on the illustrated map
-    const officialNodes = stages
-      .map((st, idx) => ({ st, idx, isCustom: Boolean(customFlags[idx]) }))
-      .filter((item) => !item.isCustom)
-      .slice(0, 3)
-      .map((item, posIdx) => {
-        const meta = OFFICIAL_COORDS_BY_ID[item.st.id] ?? OFFICIAL_COORDS_FALLBACK[posIdx];
-        const unlocked = engine.isStageUnlocked(item.st.id);
-        const done = save.completedStages.includes(item.st.id);
-        const rank = save.bestRanks?.[item.st.id];
-        return {
-          idx: item.idx,
-          st: item.st,
-          x: meta.x,
-          y: meta.y,
-          thumb: item.st.paintedBackdrop?.imageUrl || meta.thumb,
-          region: meta.region,
-          unlocked,
-          done,
-          rank,
-        };
-      });
+    const stageIdxById = new Map<string, number>();
+    stages.forEach((st, idx) => stageIdxById.set(st.id, idx));
 
-    const customStages = stages
-      .map((st, idx) => ({ st, idx, isCustom: Boolean(customFlags[idx]) }))
-      .filter((item) => item.isCustom);
+    const mapNodes = orderedCampaign.map((entry) => {
+      const idx = stageIdxById.get(entry.stage.id) ?? 0;
+      const st = entry.stage;
+      const unlocked = engine.isStageUnlocked(st.id);
+      const done = save.completedStages.includes(st.id);
+      const rank = save.bestRanks?.[st.id];
+      const metaRegion = entry.node.region || OFFICIAL_STAGE_META[st.id]?.region || st.subtitle;
+      const thumb =
+        st.paintedBackdrop?.imageUrl ||
+        OFFICIAL_THUMBS_BY_ID[st.id] ||
+        './assets/bg/stage1-penhasco-clean.jpg';
+      return {
+        idx,
+        st,
+        node: entry.node,
+        roman: entry.roman,
+        displayName: cleanStageDisplayName(st.name),
+        x: entry.node.mapX,
+        y: entry.node.mapY,
+        thumb,
+        region: metaRegion,
+        unlocked,
+        done,
+        rank,
+      };
+    });
+    const nodeById = new Map(mapNodes.map((n) => [n.st.id, n]));
+
+    const customStages = this.getCustomStages();
 
     let routeSvg = '';
-    for (let i = 0; i < officialNodes.length - 1; i++) {
-      const a = officialNodes[i];
-      const b = officialNodes[i + 1];
-      const mx = (a.x + b.x) / 2;
-      const my = Math.min(a.y, b.y) - 9;
-      const lit = a.done && b.unlocked;
-      routeSvg += `
-        <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}" class="wmh-route-shadow" />
-        <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}" class="wmh-route-line ${lit ? 'lit' : 'locked'}" />
-      `;
+    for (const fromNode of mapNodes) {
+      for (const nextId of fromNode.node.nextIds) {
+        const toNode = nodeById.get(nextId);
+        if (!toNode) continue;
+        const mx = (fromNode.x + toNode.x) / 2;
+        const my = Math.min(fromNode.y, toNode.y) - 9;
+        const lit = fromNode.done && toNode.unlocked;
+        routeSvg += `
+          <path d="M ${fromNode.x} ${fromNode.y} Q ${mx} ${my} ${toNode.x} ${toNode.y}" class="wmh-route-shadow" />
+          <path d="M ${fromNode.x} ${fromNode.y} Q ${mx} ${my} ${toNode.x} ${toNode.y}" class="wmh-route-line ${lit ? 'lit' : 'locked'}" />
+        `;
+      }
     }
 
-    const activeCoordMeta =
-      OFFICIAL_COORDS_BY_ID[activeStage.id] ??
-      OFFICIAL_COORDS_FALLBACK[Math.min(2, Math.max(0, this.selectedIdx))];
+    const activeRegion =
+      activeCampaignEntry?.node.region ||
+      OFFICIAL_STAGE_META[activeStage.id]?.region ||
+      activeStage.subtitle;
     const activeChapterText = activeIsCustom
       ? 'Fase Customizada'
-      : `Capítulo ${activeStage.number} • ${activeCoordMeta?.region ?? 'Arquipélago'}`;
+      : `Capítulo ${activeCampaignEntry?.roman ?? activeStage.number}${activeRegion ? ` • ${activeRegion}` : ''}`;
 
     const statusBadge = !activeUnlocked
       ? '<span class="wmh-status-pill locked">🔒 Bloqueada</span>'
       : activeDone
-      ? `<span class="wmh-status-pill done">✓ Concluída${activeRank ? ` • Rank ${esc(activeRank)}` : ''}</span>`
+      ? `<span class="wmh-status-pill done">✓ Concluída${activeRank ? ` • Rank ${escapeHtml(activeRank)}` : ''}</span>`
       : '<span class="wmh-status-pill open">✦ Liberada</span>';
 
-    const wasBagOpen = Boolean(this.bagDialog?.open);
-    const wasCustomOpen = Boolean(this.customDialog?.open);
-    const wasOptionsOpen = Boolean(this.optionsDialog?.open);
-
-    this.hub.innerHTML = `
+    this.stageLayer.innerHTML = `
       <div class="wmh-bg" aria-hidden="true"></div>
       <div class="wmh-vignette" aria-hidden="true"></div>
 
@@ -1016,50 +1106,58 @@ export class WorldMapUI {
       <div class="wmh-warn-banner" role="status" aria-live="polite"></div>
 
       <div class="wmh-top">
-        <section class="wmh-stage-card" aria-label="Fase selecionada">
-          <div class="wmh-stage-kicker">
-            <span>${esc(activeChapterText)}</span>
-            ${statusBadge}
-          </div>
-          <h2 class="wmh-stage-title">${esc(activeStage.name)}</h2>
-          <div class="wmh-stage-meta">
-            <span>Máx. ${activeStage.maxDeploy ?? 3} Heróis</span>
-            <span>• ${activeEnemies} Inimigos</span>
-            <span>• Limite ${activeStage.turnLimit} turnos</span>
-            ${activeBoss ? `<span>• Alvo: <strong>${esc(activeBoss.name)}</strong> (Nvl ${activeBoss.lvl})</span>` : ''}
-          </div>
-          ${!activeUnlocked ? '<div class="wmh-stage-lock-hint">🔒 Conclua a fase anterior para liberar</div>' : ''}
-        </section>
-
         <div class="wmh-company-bar">
           <div class="wmh-company-name">
             <strong>UNIÃO DE JUNO</strong>
-            <span>Nível Médio ${avgLevel} • ${heroIds.length} Heróis</span>
+            <span>Nvl Médio ${avgLevel} • ${heroIds.length} Heróis</span>
           </div>
           <div class="wmh-gold-pill" title="Ouro acumulado">
             <span>💰</span>
             <span>${save.gold}</span>
           </div>
-          <button id="wmHelpBtn" type="button" class="wmh-help-btn" title="Guia Tático &amp; Atalhos (?)" aria-label="Guia Tático">?</button>
+          <div class="wmh-top-actions">
+            <button id="wmFlowBtn" type="button" class="wmh-util-btn" title="Fluxograma da Campanha &amp; Mapa">
+              <span>◈</span>
+              <span>Fluxograma</span>
+            </button>
+            <button id="wmEditorBtn" type="button" class="wmh-util-btn" title="Editor de Fases">
+              <span>🛠</span>
+              <span>Editor</span>
+            </button>
+            <button id="wmCustomBtn" type="button" class="wmh-util-btn" title="Fases Customizadas">
+              <span>🗺</span>
+              <span>Custom</span>
+              ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+            </button>
+            <button id="wmOptionsBtn" type="button" class="wmh-util-btn" title="Opções de Áudio &amp; Velocidade">
+              <span>⚙</span>
+              <span>Opções</span>
+            </button>
+            <button id="wmTitleBtn" type="button" class="wmh-util-btn" title="Voltar para a Capa">
+              <span>←</span>
+              <span>Capa</span>
+            </button>
+            <button id="wmHelpBtn" type="button" class="wmh-help-btn" title="Guia Tático &amp; Atalhos (?)" aria-label="Guia Tático">?</button>
+          </div>
         </div>
       </div>
 
       <div class="wmh-nodes">
-        ${officialNodes
-          .map((n, posIdx) => {
+        ${mapNodes
+          .map((n) => {
             const isSelected = n.idx === this.selectedIdx;
             const pinHtml = !n.unlocked
               ? '<span class="wmh-pin lock" aria-hidden="true">🔒</span>'
               : n.rank
-              ? `<span class="wmh-pin ${esc(n.rank)}" title="Melhor Rank: ${esc(n.rank)}">${esc(n.rank)}</span>`
+              ? `<span class="wmh-pin ${escapeHtml(n.rank)}" title="Melhor Rank: ${escapeHtml(n.rank)}">${escapeHtml(n.rank)}</span>`
               : n.done
               ? '<span class="wmh-pin done" title="Concluída">✓</span>'
               : '';
-            const leaderHtml = isSelected
-              ? `<img class="wmh-leader-sprite" src="${esc(SPRITE_URLS[leaderClass.sprite])}" alt="${esc(leaderClass.name)}" />`
+            const bannerPin = isSelected
+              ? '<span class="wmh-banner-pin" aria-hidden="true">⚔</span>'
               : '';
             const tip = n.unlocked
-              ? `${n.st.name} (${n.region})`
+              ? `${n.displayName} (${n.region})`
               : 'Conclua a fase anterior para liberar';
             return `
               <button
@@ -1068,17 +1166,17 @@ export class WorldMapUI {
                 style="left:${n.x}%;top:${n.y}%"
                 data-stage-idx="${n.idx}"
                 data-unlocked="${n.unlocked ? '1' : '0'}"
-                title="${esc(tip)}"
-                aria-label="${esc(n.st.name)}${n.unlocked ? '' : ' — Bloqueada: conclua a fase anterior para liberar'}"
+                title="${escapeHtml(tip)}"
+                aria-label="${escapeHtml(n.displayName)}${n.unlocked ? '' : ' — Bloqueada: conclua a fase anterior para liberar'}"
               >
                 <div class="wmh-node-ring">
-                  <img src="${esc(n.thumb)}" alt="${esc(n.st.name)}" />
+                  <img src="${escapeHtml(n.thumb)}" alt="${escapeHtml(n.displayName)}" />
+                  ${bannerPin}
                   ${pinHtml}
-                  ${leaderHtml}
                 </div>
                 <div class="wmh-node-label">
-                  <span class="wmh-node-roman">${'I'.repeat(posIdx + 1)}</span>
-                  <span>${esc(n.st.name)}</span>
+                  <span class="wmh-node-roman">${escapeHtml(n.roman)}</span>
+                  <span>${escapeHtml(n.displayName)}</span>
                 </div>
               </button>
             `;
@@ -1089,50 +1187,58 @@ export class WorldMapUI {
       <div class="wmh-dock-wrap">
         <nav class="wmh-dock" aria-label="Ações do Mapa">
           <div class="wmh-dock-left">
-            <button id="wmSquadBtn" type="button" class="wmh-dock-btn ${pendingCount > 0 ? 'attention' : ''}">
+            <button
+              id="wmSquadBtn"
+              type="button"
+              class="wmh-dock-btn juno-btn-glass ${hasPendingPoints ? 'attention' : ''}"
+              title="${hasPendingPoints ? 'Pontos de atributo, habilidade ou evolução disponíveis' : 'Gerenciar Equipe'}"
+            >
               <span>⚔</span>
               <span>Equipe</span>
-              ${pendingCount > 0 ? `<span class="wmh-badge">${pendingCount}</span>` : ''}
+              ${
+                hasPendingPoints
+                  ? '<span class="wmh-squad-alert"><span class="wmh-gold-dot" aria-hidden="true"></span><span>✦ Pontos</span></span>'
+                  : ''
+              }
             </button>
-            <button id="wmBagBtn" type="button" class="wmh-dock-btn">
-              <span>🎒</span>
-              <span>Baú / Itens</span>
-            </button>
-            <button id="wmCustomBtn" type="button" class="wmh-dock-btn">
-              <span>🗺</span>
-              <span>Fases Custom</span>
-              ${customStages.length > 0 ? `<span class="wmh-badge info">${customStages.length}</span>` : ''}
-            </button>
-            <button id="wmOptionsBtn" type="button" class="wmh-dock-btn">
-              <span>⚙</span>
-              <span>Opções</span>
-            </button>
-            <button id="wmTitleBtn" type="button" class="wmh-dock-btn">
-              <span>←</span>
-              <span>Capa</span>
+            <button id="wmBagBtn" type="button" class="wmh-dock-btn juno-btn-glass">
+              <span>❖</span>
+              <span>Baú</span>
             </button>
           </div>
 
-          <button
-            id="wmPrepBattleBtn"
-            type="button"
-            class="wmh-prep-btn"
-            ${activeUnlocked ? '' : 'disabled title="Conclua a fase anterior para liberar"'}
-          >
-            ▶ PREPARAR BATALHA
-          </button>
+          <div class="wmh-dock-right">
+            <section class="wmh-briefing" aria-label="Briefing da fase selecionada">
+              <div class="wmh-brief-head">
+                <span class="wmh-brief-chap">${escapeHtml(activeChapterText)}</span>
+                <div class="wmh-brief-title-row">
+                  <h2 class="wmh-brief-title">${escapeHtml(activeDisplayName)}</h2>
+                  ${statusBadge}
+                </div>
+              </div>
+              <div class="wmh-brief-meta">
+                <span>${activeEnemies} Inimigos</span>
+                ${activeBoss ? `<span>• Alvo: <strong>${escapeHtml(activeBoss.name)}</strong> (Nvl ${activeBoss.lvl})</span>` : ''}
+                <span>• Limite ${activeStage.turnLimit} turnos</span>
+                ${!activeUnlocked ? '<span class="wmh-brief-lock">• 🔒 Conclua a fase anterior</span>' : ''}
+              </div>
+            </section>
+
+            <button
+              id="wmPrepBattleBtn"
+              type="button"
+              class="wmh-prep-btn juno-btn-gold"
+              ${activeUnlocked ? '' : 'disabled title="Conclua a fase anterior para liberar"'}
+            >
+              ▶ PREPARAR BATALHA
+            </button>
+          </div>
         </nav>
       </div>
     `;
 
-    // Build / attach native <dialog> modals
-    this.bagDialog = this.buildBagDialog(engine);
-    this.customDialog = this.buildCustomDialog(customStages);
-    this.optionsDialog = this.buildOptionsDialog();
-    this.hub.append(this.bagDialog, this.customDialog, this.optionsDialog);
-
     // Node listeners
-    this.hub.querySelectorAll<HTMLButtonElement>('.wmh-node').forEach((btn) => {
+    this.stageLayer.querySelectorAll<HTMLButtonElement>('.wmh-node').forEach((btn) => {
       const idx = Number(btn.dataset.stageIdx);
       const unlocked = btn.dataset.unlocked === '1';
 
@@ -1144,10 +1250,13 @@ export class WorldMapUI {
 
       btn.addEventListener('click', () => {
         if (!Number.isFinite(idx)) return;
+        this.cb.onSelectStage(idx);
+        if (this.lastEngine && this.lastStages.length > 0) {
+          this.render(this.lastStages, idx, this.lastEngine, this.lastCustomFlags);
+        }
         if (!unlocked) {
           this.showLockWarning('🔒 Conclua a fase anterior para liberar');
         }
-        this.cb.onSelectStage(idx);
       });
 
       btn.addEventListener('dblclick', () => {
@@ -1161,27 +1270,32 @@ export class WorldMapUI {
     });
 
     // Top & Dock listeners
-    this.hub.querySelector<HTMLButtonElement>('#wmHelpBtn')?.addEventListener('click', () => {
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmHelpBtn')?.addEventListener('click', () => {
       this.cb.onOpenGuide?.();
     });
-    this.hub.querySelector<HTMLButtonElement>('#wmSquadBtn')?.addEventListener('click', () => {
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmSquadBtn')?.addEventListener('click', () => {
       if (this.cb.onOpenSquad) this.cb.onOpenSquad();
       else this.cb.onOpenClasses?.();
     });
-    this.hub.querySelector<HTMLButtonElement>('#wmBagBtn')?.addEventListener('click', () => {
-      if (this.bagDialog && !this.bagDialog.open) this.bagDialog.showModal();
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmBagBtn')?.addEventListener('click', () => {
+      this.openBagModal();
     });
-    this.hub.querySelector<HTMLButtonElement>('#wmCustomBtn')?.addEventListener('click', () => {
-      if (this.customDialog && !this.customDialog.open) this.customDialog.showModal();
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmFlowBtn')?.addEventListener('click', () => {
+      this.cb.onOpenCampaignFlow?.();
     });
-    this.hub.querySelector<HTMLButtonElement>('#wmOptionsBtn')?.addEventListener('click', () => {
-      this.syncOptionsDialogButtons();
-      if (this.optionsDialog && !this.optionsDialog.open) this.optionsDialog.showModal();
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmEditorBtn')?.addEventListener('click', () => {
+      this.cb.onOpenEditor?.(activeStage.id);
     });
-    this.hub.querySelector<HTMLButtonElement>('#wmTitleBtn')?.addEventListener('click', () => {
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmCustomBtn')?.addEventListener('click', () => {
+      this.openCustomModal();
+    });
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmOptionsBtn')?.addEventListener('click', () => {
+      this.openOptionsModal();
+    });
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmTitleBtn')?.addEventListener('click', () => {
       this.cb.onOpenTitle?.();
     });
-    this.hub.querySelector<HTMLButtonElement>('#wmPrepBattleBtn')?.addEventListener('click', () => {
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmPrepBattleBtn')?.addEventListener('click', () => {
       if (!activeUnlocked) {
         this.showLockWarning('🔒 Conclua a fase anterior para liberar');
         return;
@@ -1189,19 +1303,20 @@ export class WorldMapUI {
       this.cb.onStartStage(this.selectedIdx);
     });
 
-    if (wasBagOpen && this.bagDialog) this.bagDialog.showModal();
-    if (wasCustomOpen && this.customDialog) this.customDialog.showModal();
-    if (wasOptionsOpen && this.optionsDialog) {
+    // Only refresh dialogs if currently open (avoid rebuilding closed <dialog> DOM on every render).
+    if (this.bagDialog?.open) {
+      this.populateBagDialog(this.bagDialog, engine);
+    }
+    if (this.customDialog?.open) {
+      this.populateCustomDialog(this.customDialog, customStages);
+    }
+    if (this.optionsDialog?.open) {
       this.syncOptionsDialogButtons();
-      this.optionsDialog.showModal();
     }
   }
 
-  private buildBagDialog(engine: TacticalEngine): HTMLDialogElement {
+  private populateBagDialog(dlg: HTMLDialogElement, engine: TacticalEngine): void {
     const save = engine.save;
-    const dlg = document.createElement('dialog');
-    dlg.className = 'wmh-dialog';
-    dlg.setAttribute('aria-labelledby', 'wmhBagTitle');
 
     const equipCardsHtml =
       save.ownedEquipment.length === 0
@@ -1216,19 +1331,19 @@ export class WorldMapUI {
               const owner = findEquipmentOwner(save, owned.instanceId);
               const ownerName = owner ? engine.getHeroClass(owner.heroId).shortName : null;
               const ownerBadge = ownerName
-                ? `<span class="wmh-owner-tag">Com: ${esc(ownerName)}</span>`
+                ? `<span class="wmh-owner-tag">Com: ${escapeHtml(ownerName)}</span>`
                 : '<span class="wmh-owner-tag free">No Baú</span>';
               const stats = formatStatBonuses(resolveEquipmentStats(def.id, rarity));
               return `
                 <div class="wmh-inv-card" style="--rarity-col:${col}">
-                  <div class="wmh-inv-ico">${esc(def.icon)}</div>
+                  <div class="wmh-inv-ico">${escapeHtml(def.icon)}</div>
                   <div class="wmh-inv-meta">
-                    <div class="wmh-inv-name">${esc(def.name)}</div>
+                    <div class="wmh-inv-name">${escapeHtml(def.name)}</div>
                     <div class="wmh-inv-sub">
-                      <span>${esc(rLabel)} • ${esc(SLOT_LABEL[def.kind] ?? def.slot)}</span>
+                      <span>${escapeHtml(rLabel)} • ${escapeHtml(SLOT_LABEL[def.kind] ?? def.slot)}</span>
                       ${ownerBadge}
                     </div>
-                    <div class="wmh-inv-stats">${esc(stats.join(' • ') || def.desc)}</div>
+                    <div class="wmh-inv-stats">${escapeHtml(stats.join(' • ') || def.desc)}</div>
                   </div>
                 </div>
               `;
@@ -1249,14 +1364,14 @@ export class WorldMapUI {
               const stats = formatStatBonuses(card.effects);
               return `
                 <div class="wmh-inv-card" style="--rarity-col:${col}">
-                  <div class="wmh-inv-ico">${esc(card.icon)}</div>
+                  <div class="wmh-inv-ico">${escapeHtml(card.icon)}</div>
                   <div class="wmh-inv-meta">
-                    <div class="wmh-inv-name">${esc(card.name)} <span style="color:#fef08a">×${qty}</span></div>
+                    <div class="wmh-inv-name">${escapeHtml(card.name)} <span style="color:#fef08a">×${qty}</span></div>
                     <div class="wmh-inv-sub">
-                      <span>${esc(EQUIP_RARITY_LABEL[card.rarity])} • ${esc(card.subtitle)}</span>
+                      <span>${escapeHtml(EQUIP_RARITY_LABEL[card.rarity])} • ${escapeHtml(card.subtitle)}</span>
                       <span class="wmh-owner-tag ${used === 0 ? 'free' : ''}">Em uso: ${used}/${qty}</span>
                     </div>
-                    <div class="wmh-inv-stats">${esc(stats.join(' • ') || card.desc)}</div>
+                    <div class="wmh-inv-stats">${escapeHtml(stats.join(' • ') || card.desc)}</div>
                   </div>
                 </div>
               `;
@@ -1264,9 +1379,9 @@ export class WorldMapUI {
             .join('')}</div>`;
 
     dlg.innerHTML = `
-      <div class="wmh-dlg-body">
+      <div class="wmh-dlg-body juno-scroll">
         <div class="wmh-dlg-head">
-          <h1 id="wmhBagTitle" class="wmh-dlg-title">🎒 Baú &amp; Cartas da Companhia</h1>
+          <h1 id="wmhBagTitle" class="wmh-dlg-title">❖ Baú &amp; Cartas da Companhia</h1>
           <button type="button" class="wmh-dlg-close" aria-label="Fechar baú">×</button>
         </div>
 
@@ -1289,15 +1404,12 @@ export class WorldMapUI {
 
     dlg.querySelector('.wmh-dlg-close')?.addEventListener('click', () => dlg.close());
     dlg.querySelector('[data-close]')?.addEventListener('click', () => dlg.close());
-    this.enableLightDismiss(dlg);
-    return dlg;
   }
 
-  private buildCustomDialog(customStages: Array<{ st: StageDef; idx: number }>): HTMLDialogElement {
-    const dlg = document.createElement('dialog');
-    dlg.className = 'wmh-dialog narrow';
-    dlg.setAttribute('aria-labelledby', 'wmhCustomTitle');
-
+  private populateCustomDialog(
+    dlg: HTMLDialogElement,
+    customStages: Array<{ st: StageDef; idx: number }>
+  ): void {
     const listHtml =
       customStages.length === 0
         ? `<div class="wmh-empty">
@@ -1310,8 +1422,8 @@ export class WorldMapUI {
               return `
                 <div class="wmh-custom-row">
                   <div>
-                    <strong>${esc(st.name)}</strong>
-                    <span>${esc(st.subtitle)} • ${st.gridSize}×${st.gridSize} • ${enemies} inimigos</span>
+                    <strong>${escapeHtml(cleanStageDisplayName(st.name))}</strong>
+                    <span>${escapeHtml(st.subtitle)} • ${st.gridSize}×${st.gridSize} • ${enemies} inimigos</span>
                   </div>
                   <button type="button" class="wmh-dlg-btn primary" data-play-custom="${idx}">▶ Jogar</button>
                 </div>
@@ -1320,7 +1432,7 @@ export class WorldMapUI {
             .join('')}</div>`;
 
     dlg.innerHTML = `
-      <div class="wmh-dlg-body">
+      <div class="wmh-dlg-body juno-scroll">
         <div class="wmh-dlg-head">
           <h1 id="wmhCustomTitle" class="wmh-dlg-title">🗺 Fases Customizadas</h1>
           <button type="button" class="wmh-dlg-close" aria-label="Fechar fases custom">×</button>
@@ -1329,7 +1441,8 @@ export class WorldMapUI {
         ${listHtml}
 
         <div class="wmh-dlg-foot">
-          <a href="./editor.html" class="wmh-dlg-btn">🗺 Abrir Editor de Fases</a>
+          <button type="button" class="wmh-dlg-btn" data-open-flow>◈ Fluxograma &amp; Mapa</button>
+          <button type="button" class="wmh-dlg-btn" data-open-editor>🛠 Abrir Editor de Fases</button>
           <button type="button" class="wmh-dlg-btn primary" data-close>Fechar</button>
         </div>
       </div>
@@ -1337,6 +1450,14 @@ export class WorldMapUI {
 
     dlg.querySelector('.wmh-dlg-close')?.addEventListener('click', () => dlg.close());
     dlg.querySelector('[data-close]')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('[data-open-flow]')?.addEventListener('click', () => {
+      dlg.close();
+      this.cb.onOpenCampaignFlow?.();
+    });
+    dlg.querySelector('[data-open-editor]')?.addEventListener('click', () => {
+      dlg.close();
+      this.cb.onOpenEditor?.();
+    });
     dlg.querySelectorAll<HTMLButtonElement>('[data-play-custom]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.playCustom);
@@ -1346,8 +1467,6 @@ export class WorldMapUI {
         }
       });
     });
-    this.enableLightDismiss(dlg);
-    return dlg;
   }
 
   private buildOptionsDialog(): HTMLDialogElement {
@@ -1356,7 +1475,7 @@ export class WorldMapUI {
     dlg.setAttribute('aria-labelledby', 'wmhOptTitle');
 
     dlg.innerHTML = `
-      <div class="wmh-dlg-body">
+      <div class="wmh-dlg-body juno-scroll">
         <div class="wmh-dlg-head">
           <h1 id="wmhOptTitle" class="wmh-dlg-title">⚙ Opções</h1>
           <button type="button" class="wmh-dlg-close" aria-label="Fechar opções">×</button>
@@ -1409,7 +1528,7 @@ export class WorldMapUI {
       this.cb.onOpenGuide?.();
     });
 
-    this.enableLightDismiss(dlg);
+    enableDialogLightDismiss(dlg);
     return dlg;
   }
 

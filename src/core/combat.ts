@@ -44,7 +44,7 @@ import {
 import { computeBattleRank } from './ranks.ts';
 import { HERO_BASE_CLASS, HERO_CLASSES, getHeroClassDef } from '../data/classes.ts';
 import { SKILLS } from '../data/skills.ts';
-import { getLayerProp, resolveStageTile, syncElevMapFromLayers } from './customStages.ts';
+import { getLayerProp, resolveStageTile, syncElevMapFromLayers, tileKey } from './customStages.ts';
 import { DEFAULT_HERO_SPAWN_BASE, computeHeroDerivedStats } from './stats.ts';
 import {
   applyBattleLootToSave,
@@ -86,7 +86,8 @@ function buildHeroSpawnFallback(heroId: string, x: number, y: number, layerId?: 
 export function createInitialState(
   stage: StageDef,
   save?: SaveData,
-  deployment?: DeploymentEntry[]
+  deployment?: DeploymentEntry[],
+  campaignGraph?: import('./types.ts').CampaignGraph
 ): GameState {
   if (stage.layers && stage.layers.length > 0) {
     syncElevMapFromLayers(stage);
@@ -214,11 +215,11 @@ export function createInitialState(
       druidForm: classDef?.id === 'druid' ? 'human' : undefined,
       baseSkills: classDef?.id === 'druid' ? [...activeSkills] : undefined,
       skillLevels,
-      atk: derived?.atk ?? 0,
-      matk: derived?.matk ?? 0,
-      rangedAtk: derived?.rangedAtk ?? 0,
-      def: derived?.def ?? 0,
-      mdef: derived?.mdef ?? 0,
+      atk: derived?.atk ?? s.atk ?? 0,
+      matk: derived?.matk ?? s.matk ?? 0,
+      rangedAtk: derived?.rangedAtk ?? s.rangedAtk ?? 0,
+      def: derived?.def ?? s.def ?? 0,
+      mdef: derived?.mdef ?? s.mdef ?? 0,
       critPct: derived?.critPct ?? 0,
       evasionPct: derived?.evasionPct ?? 0,
       collisionBonusPct: derived?.collisionBonusPct ?? 0,
@@ -229,6 +230,7 @@ export function createInitialState(
       startShield: derived?.startShield ?? 0,
       regenPerTurn: derived?.regenPerTurn ?? 0,
       kbBonus: derived?.kbBonus ?? 0,
+      kbResist: s.kbResist ?? 0,
       backstabBonusPct: derived?.backstabBonusPct ?? 0,
       highGroundBonusPct: derived?.highGroundBonusPct ?? 0,
       collisionDmgRedPct: derived?.collisionDmgRedPct ?? 0,
@@ -265,6 +267,7 @@ export function createInitialState(
     pendingLoot: createEmptyLoot(),
     lastBattleLoot: undefined,
     lootApplied: false,
+    campaignGraph,
     ended: false,
     winner: null,
   };
@@ -409,7 +412,7 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
     state.lastBattleLoot = cloneLoot(state.pendingLoot);
 
     if (save) {
-      unlockNextCampaignStage(save, state.stage.id);
+      unlockNextCampaignStage(save, state.stage.id, undefined, state.campaignGraph);
       recordStageRank(save, state.stage.id, rankRes.rank);
       applyBattleLootToSave(save, state.pendingLoot);
       state.lootApplied = true;
@@ -722,10 +725,13 @@ export function applyKnockback(
   sourceTeam: Team,
   visitedBarrels = new Set<string>(),
   caster?: Unit,
-  save?: SaveData
+  save?: SaveData,
+  isPull = false
 ): boolean {
   if (!target.alive || target.falling) return false;
-  const pv = predictKnockback(state, origin, target, amount, caster);
+  const pv = predictKnockback(state, origin, target, amount, caster, isPull);
+  const rawDir = kbVec(origin.x, origin.y, target.x, target.y);
+  const moveDir = isPull ? { x: -rawDir.x, y: -rawDir.y } : rawDir;
 
   if (pv.outcome === 'ringout') {
     target.x = pv.to.x;
@@ -745,7 +751,7 @@ export function applyKnockback(
 
   if (pv.outcome === 'barrel-boom') {
     // Move target adjacent to barrel first if KB > 1 covered ground
-    const dir = kbVec(origin.x, origin.y, target.x, target.y);
+    const dir = moveDir;
     const stopX = pv.to.x - dir.x;
     const stopY = pv.to.y - dir.y;
     const stopTile = pickStepTile(state, stopX, stopY, pv.destElev >= 0 ? pv.destElev : 0, target.layerId);
@@ -763,7 +769,7 @@ export function applyKnockback(
   }
 
   if (pv.outcome === 'collision-unit') {
-    const dir = kbVec(origin.x, origin.y, target.x, target.y);
+    const dir = moveDir;
     const stopX = pv.to.x - dir.x;
     const stopY = pv.to.y - dir.y;
     const stopTile = pickStepTile(state, stopX, stopY, pv.destElev >= 0 ? pv.destElev : 0, target.layerId);
@@ -791,7 +797,7 @@ export function applyKnockback(
   }
 
   if (pv.outcome === 'collision-prop') {
-    const dir = kbVec(origin.x, origin.y, target.x, target.y);
+    const dir = moveDir;
     const stopX = pv.to.x - dir.x;
     const stopY = pv.to.y - dir.y;
     const stopTile = pickStepTile(state, stopX, stopY, pv.destElev >= 0 ? pv.destElev : 0, target.layerId);
@@ -936,6 +942,21 @@ export function executeSkill(
     }
     if (caster.team === 'hero') addFury(state, 5, events, 'metamorfose', caster);
     grantXp(state, caster, 12, events, save);
+    return events;
+  }
+
+  if (sk.kind === 'summon' && sk.summonProp) {
+    const key = tileKey(resolvedTarget.x, resolvedTarget.y, resolvedTarget.layerId);
+    state.props[key] = sk.summonProp;
+    events.push({
+      type: 'status',
+      unitId: caster.id,
+      status: 'pm',
+      label: sk.summonProp === 'barrel-explosive' ? 'BARRIL!' : 'ROCHA!',
+      at: { ...resolvedTarget },
+    });
+    if (caster.team === 'hero') addFury(state, 5, events, 'alquimia', caster);
+    grantXp(state, caster, 14, events, save);
     return events;
   }
 
@@ -1128,7 +1149,7 @@ export function executeSkill(
           at: { x: target.x, y: target.y, layerId: target.layerId },
         });
       }
-      if (target.alive && effectiveKb > 0) {
+      if (target.alive && (effectiveKb > 0 || (sk.pull && sk.pull > 0))) {
         knockTargets.push(target);
       }
     }
@@ -1166,7 +1187,11 @@ export function executeSkill(
 
   for (const kt of knockTargets) {
     if (!kt.alive || kt.falling) continue;
-    applyKnockback(state, attackOrigin, kt, effectiveKb, events, caster.team, visitedBarrels, caster, save);
+    if (effectiveKb > 0) {
+      applyKnockback(state, attackOrigin, kt, effectiveKb, events, caster.team, visitedBarrels, caster, save, false);
+    } else if (sk.pull && sk.pull > 0) {
+      applyKnockback(state, attackOrigin, kt, sk.pull, events, caster.team, visitedBarrels, caster, save, true);
+    }
   }
 
   // Emit reaction / combo callout banners

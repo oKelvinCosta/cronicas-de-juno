@@ -1,10 +1,14 @@
 import type { AoePattern, ElementType, SkillDef, SkillLevelSpec } from '../core/types.ts';
+import { ensureSharedUiStyles } from './sharedStyles.ts';
+
+export type SkillTooltipContext = 'battle' | 'sheet';
 
 export interface SkillTooltipData {
   skill: SkillDef;
   level: number;
   equipped?: boolean;
   note?: string;
+  context?: SkillTooltipContext;
 }
 
 const STYLE_ID = 'juno-skill-tooltip-css';
@@ -63,21 +67,27 @@ const TOOLTIP_CSS = `
   z-index: 220;
   width: min(336px, calc(100vw - 16px));
   padding: 12px 13px 11px;
-  border-radius: 13px;
+  border-radius: 12px;
   pointer-events: none;
-  color: #f8f5ec;
-  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
-  background: linear-gradient(155deg, rgba(24, 35, 56, 0.97), rgba(11, 17, 30, 0.98));
-  border: 1.5px solid rgba(229, 201, 132, 0.82);
+  color: var(--juno-text, #f8f5ec);
+  font-family: var(--juno-font-sans, "Segoe UI", "Inter", system-ui, -apple-system, sans-serif);
+  background: var(--juno-panel-elevated, linear-gradient(155deg, rgba(24, 35, 56, 0.98), rgba(11, 17, 30, 0.99)));
+  border: 1.5px solid var(--juno-border, rgba(229, 201, 132, 0.82));
   box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.72),
-    0 0 22px rgba(223, 195, 125, 0.16),
-    inset 0 1px 0 rgba(255, 246, 214, 0.2);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+    0 16px 38px rgba(0, 0, 0, 0.72),
+    0 0 18px rgba(223, 195, 125, 0.14),
+    inset 0 1px 0 rgba(255, 246, 214, 0.16);
   opacity: 0;
   transform: translateY(4px) scale(0.98);
   transition: opacity 0.14s ease-out, transform 0.14s ease-out;
+}
+#${TOOLTIP_ID}.compact {
+  width: min(256px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border-radius: 10px;
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.74),
+    inset 0 1px 0 rgba(255, 246, 214, 0.14);
 }
 #${TOOLTIP_ID}.visible {
   opacity: 1;
@@ -91,7 +101,11 @@ const TOOLTIP_CSS = `
   align-items: flex-start;
   gap: 10px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(223, 195, 125, 0.26);
+  border-bottom: 1px solid rgba(223, 195, 125, 0.24);
+}
+#${TOOLTIP_ID}.compact .jst-head {
+  gap: 8px;
+  padding-bottom: 6px;
 }
 .jst-icon {
   width: 38px;
@@ -102,9 +116,15 @@ const TOOLTIP_CSS = `
   justify-content: center;
   font-size: 19px;
   flex-shrink: 0;
-  background: rgba(10, 16, 28, 0.9);
+  background: rgba(10, 16, 28, 0.92);
   border: 1.5px solid var(--jst-accent, rgba(223, 195, 125, 0.75));
-  box-shadow: 0 0 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.42);
+}
+#${TOOLTIP_ID}.compact .jst-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  font-size: 15px;
 }
 .jst-head-meta {
   flex: 1;
@@ -114,14 +134,17 @@ const TOOLTIP_CSS = `
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 .jst-name {
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
   font-size: 14.5px;
   font-weight: 700;
-  color: #fae3a2;
+  color: var(--juno-gold-bright, #fae3a2);
   line-height: 1.2;
+}
+#${TOOLTIP_ID}.compact .jst-name {
+  font-size: 13px;
 }
 .jst-lvl {
   font-size: 10.5px;
@@ -132,6 +155,10 @@ const TOOLTIP_CSS = `
   border: 1px solid rgba(250, 204, 21, 0.55);
   color: #fef08a;
   white-space: nowrap;
+}
+#${TOOLTIP_ID}.compact .jst-lvl {
+  font-size: 9.5px;
+  padding: 1px 5px;
 }
 .jst-lvl.unlearned {
   background: rgba(51, 65, 85, 0.55);
@@ -144,6 +171,10 @@ const TOOLTIP_CSS = `
   gap: 4px;
   margin-top: 5px;
 }
+#${TOOLTIP_ID}.compact .jst-badges {
+  margin-top: 4px;
+  gap: 3px;
+}
 .jst-pill {
   font-size: 9.5px;
   font-weight: 800;
@@ -151,8 +182,12 @@ const TOOLTIP_CSS = `
   border-radius: 999px;
   letter-spacing: 0.25px;
   border: 1px solid rgba(223, 195, 125, 0.35);
-  background: rgba(16, 24, 40, 0.85);
+  background: rgba(16, 24, 40, 0.88);
   color: #e2e8f0;
+}
+#${TOOLTIP_ID}.compact .jst-pill {
+  font-size: 9px;
+  padding: 1px 5px;
 }
 .jst-pill.kind-active { background: rgba(196, 134, 24, 0.25); border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
 .jst-pill.kind-passive { background: rgba(14, 116, 144, 0.32); border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
@@ -165,14 +200,23 @@ const TOOLTIP_CSS = `
   gap: 5px;
   margin-top: 8px;
 }
+#${TOOLTIP_ID}.compact .jst-specs {
+  gap: 4px;
+  margin-top: 6px;
+}
 .jst-spec {
   font-size: 10.5px;
   font-weight: 700;
   padding: 3px 7px;
   border-radius: 6px;
-  background: rgba(10, 16, 28, 0.72);
+  background: rgba(10, 16, 28, 0.78);
   border: 1px solid rgba(148, 163, 184, 0.26);
   color: #f8f5ec;
+}
+#${TOOLTIP_ID}.compact .jst-spec {
+  font-size: 9.8px;
+  padding: 2px 5.5px;
+  border-radius: 5px;
 }
 .jst-spec.pa { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
 .jst-spec.dmg { border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
@@ -186,6 +230,16 @@ const TOOLTIP_CSS = `
   font-size: 11.5px;
   line-height: 1.42;
   color: #dce6f5;
+}
+#${TOOLTIP_ID}.compact .jst-desc {
+  margin-top: 6px;
+  font-size: 10.8px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  overflow: clip;
 }
 .jst-levels {
   margin-top: 9px;
@@ -203,7 +257,7 @@ const TOOLTIP_CSS = `
   border-radius: 7px;
   font-size: 10.5px;
   line-height: 1.3;
-  background: rgba(10, 15, 26, 0.55);
+  background: rgba(10, 15, 26, 0.62);
   border: 1px solid rgba(148, 163, 184, 0.16);
   color: #9fb0c8;
 }
@@ -237,6 +291,11 @@ const TOOLTIP_CSS = `
   background: rgba(180, 120, 20, 0.18);
   border: 1px solid rgba(250, 204, 21, 0.35);
 }
+#${TOOLTIP_ID}.compact .jst-note {
+  margin-top: 6px;
+  padding: 4px 7px;
+  font-size: 10px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   #${TOOLTIP_ID} {
@@ -252,6 +311,7 @@ let globalDismissBound = false;
 
 function ensureStyles(): void {
   if (typeof document === 'undefined') return;
+  ensureSharedUiStyles();
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ID;
@@ -304,13 +364,17 @@ function formatRange(skill: SkillDef, spec: SkillLevelSpec): string {
   return `Alc ${spec.minRange}–${spec.maxRange}`;
 }
 
-function buildSpecChips(skill: SkillDef, spec: SkillLevelSpec): Array<{ text: string; cls: string }> {
+function buildSpecChips(
+  skill: SkillDef,
+  spec: SkillLevelSpec,
+  isBattle: boolean
+): Array<{ text: string; cls: string }> {
   const chips: Array<{ text: string; cls: string }> = [];
 
   if (skill.isUltimate) {
-    chips.push({ text: '⚡ 0 PA • 100% Fúria', cls: 'pa' });
+    chips.push({ text: isBattle ? '⚡ 0 PA • 100% Fúria' : '⚡ 0 PA • 100% Fúria', cls: 'pa' });
   } else if (skill.isPassive) {
-    chips.push({ text: '◈ Passiva (0 PA)', cls: 'pa' });
+    chips.push({ text: isBattle ? '◈ Passiva' : '◈ Passiva (0 PA)', cls: 'pa' });
   } else {
     chips.push({ text: `◆ ${spec.pa} PA`, cls: 'pa' });
   }
@@ -320,15 +384,40 @@ function buildSpecChips(skill: SkillDef, spec: SkillLevelSpec): Array<{ text: st
   const aoeLabel = AOE_LABEL[spec.aoe ?? 'single'];
   chips.push({ text: `◎ ${aoeLabel}`, cls: '' });
 
-  if (skill.requiresLine) chips.push({ text: 'Linha Reta', cls: '' });
-  if (skill.requiresLoS) chips.push({ text: 'Linha de Visão', cls: '' });
-  if (skill.arcShot) chips.push({ text: 'Tiro em Arco', cls: '' });
+  if (!isBattle) {
+    if (skill.requiresLine) chips.push({ text: 'Linha Reta', cls: '' });
+    if (skill.requiresLoS) chips.push({ text: 'Linha de Visão', cls: '' });
+    if (skill.arcShot) chips.push({ text: 'Tiro em Arco', cls: '' });
+  }
 
   if (spec.dmg) chips.push({ text: `⚔ ${spec.dmg} Dano`, cls: 'dmg' });
   if (spec.heal) chips.push({ text: `✚ +${spec.heal} Cura`, cls: 'heal' });
   if (spec.shield) chips.push({ text: `🛡 +${spec.shield} Escudo`, cls: 'shield' });
   if (spec.kb) chips.push({ text: `⇄ Empurrão ${spec.kb}`, cls: 'kb' });
+  if (spec.pull) chips.push({ text: `🪝 Puxa ${spec.pull} tile${spec.pull > 1 ? 's' : ''}`, cls: 'kb' });
+  if (spec.summonProp === 'barrel-explosive') chips.push({ text: '🛢 Planta Barril', cls: 'extra' });
   if (spec.grantPm) chips.push({ text: `» +${spec.grantPm} PM`, cls: 'extra' });
+
+  if (spec.dmg || spec.heal) {
+    const scaleMode =
+      skill.statType ??
+      (skill.arcShot && skill.element === 'wind'
+        ? 'rangedAtk'
+        : skill.element === 'physical'
+        ? 'atk'
+        : 'matk');
+    const scaleLabel =
+      scaleMode === 'atk'
+        ? '⚔ Escala: ATK (FOR)'
+        : scaleMode === 'rangedAtk'
+        ? '🏹 Escala: DIST (DES)'
+        : scaleMode === 'adaptive'
+        ? '✦ Adaptativo (Maior ATK/MATK/DIST)'
+        : scaleMode === 'hybrid'
+        ? '✦ Híbrido (70% Maior ATK/MATK)'
+        : '✦ Escala: MATK (INT)';
+    chips.push({ text: scaleLabel, cls: 'extra' });
+  }
 
   if (spec.appliesVulnerable) chips.push({ text: `⚠ Vulnerável (${spec.appliesVulnerable}t)`, cls: 'extra' });
   if (spec.appliesBurn) chips.push({ text: `🔥 Queimadura (${spec.appliesBurn}t)`, cls: 'kb' });
@@ -354,13 +443,22 @@ function buildSpecChips(skill: SkillDef, spec: SkillLevelSpec): Array<{ text: st
   return chips;
 }
 
-function renderTooltipContent(box: HTMLElement, data: SkillTooltipData): void {
+function resolveTooltipContext(data: SkillTooltipData, anchor?: HTMLElement): SkillTooltipContext {
+  if (data.context) return data.context;
+  // Auto-detect battle HUD anchors when callers omit context so combat tooltips stay compact.
+  if (anchor?.closest('#skillMenu, #bottomRightHud')) return 'battle';
+  return 'sheet';
+}
+
+function renderTooltipContent(box: HTMLElement, data: SkillTooltipData, context: SkillTooltipContext): void {
   const { skill, level, equipped, note } = data;
+  const isBattle = context === 'battle';
   const clampedLevel = level >= 1 ? Math.min(3, Math.floor(level)) : 0;
   const previewIdx = clampedLevel >= 1 ? clampedLevel - 1 : 0;
   const spec = skill.levels[previewIdx];
   const elMeta = ELEMENT_META[skill.element] ?? ELEMENT_META.physical;
 
+  box.classList.toggle('compact', isBattle);
   box.textContent = '';
   box.style.setProperty('--jst-accent', sanitizeCssColor(skill.color));
 
@@ -384,7 +482,11 @@ function renderTooltipContent(box: HTMLElement, data: SkillTooltipData): void {
 
   const lvlBadge = document.createElement('span');
   lvlBadge.className = `jst-lvl ${clampedLevel === 0 ? 'unlearned' : ''}`;
-  lvlBadge.textContent = clampedLevel > 0 ? `Lv ${clampedLevel}/3` : 'Lv 0/3';
+  lvlBadge.textContent = isBattle
+    ? `Lv ${Math.max(1, clampedLevel)}`
+    : clampedLevel > 0
+    ? `Lv ${clampedLevel}/3`
+    : 'Lv 0/3';
 
   titleRow.append(nameEl, lvlBadge);
 
@@ -412,7 +514,7 @@ function renderTooltipContent(box: HTMLElement, data: SkillTooltipData): void {
 
   badges.append(kindBadge, elemBadge);
 
-  if (equipped) {
+  if (!isBattle && equipped) {
     const eqBadge = document.createElement('span');
     eqBadge.className = 'jst-pill equipped';
     eqBadge.textContent = '✓ Equipada';
@@ -426,7 +528,7 @@ function renderTooltipContent(box: HTMLElement, data: SkillTooltipData): void {
   // Spec chips
   const specsWrap = document.createElement('div');
   specsWrap.className = 'jst-specs';
-  for (const ch of buildSpecChips(skill, spec)) {
+  for (const ch of buildSpecChips(skill, spec, isBattle)) {
     const sp = document.createElement('span');
     sp.className = `jst-spec ${ch.cls}`.trim();
     sp.textContent = ch.text;
@@ -440,25 +542,27 @@ function renderTooltipContent(box: HTMLElement, data: SkillTooltipData): void {
   desc.textContent = skill.desc;
   box.appendChild(desc);
 
-  // Level breakdown (Lv 1 / Lv 2 / Lv 3)
-  const lvlsWrap = document.createElement('div');
-  lvlsWrap.className = 'jst-levels';
-  skill.levels.forEach((lvSpec, idx) => {
-    const lvNum = idx + 1;
-    const row = document.createElement('div');
-    row.className = `jst-lvl-row ${clampedLevel === lvNum ? 'current' : ''}`;
+  // Level breakdown (Lv 1 / Lv 2 / Lv 3) — shown only in Sheet mode
+  if (!isBattle) {
+    const lvlsWrap = document.createElement('div');
+    lvlsWrap.className = 'jst-levels';
+    skill.levels.forEach((lvSpec, idx) => {
+      const lvNum = idx + 1;
+      const row = document.createElement('div');
+      row.className = `jst-lvl-row ${clampedLevel === lvNum ? 'current' : ''}`;
 
-    const tag = document.createElement('span');
-    tag.className = 'jst-lvl-tag';
-    tag.textContent = `Lv ${lvNum}`;
+      const tag = document.createElement('span');
+      tag.className = 'jst-lvl-tag';
+      tag.textContent = `Lv ${lvNum}`;
 
-    const sum = document.createElement('span');
-    sum.textContent = lvSpec.summary;
+      const sum = document.createElement('span');
+      sum.textContent = lvSpec.summary;
 
-    row.append(tag, sum);
-    lvlsWrap.appendChild(row);
-  });
-  box.appendChild(lvlsWrap);
+      row.append(tag, sum);
+      lvlsWrap.appendChild(row);
+    });
+    box.appendChild(lvlsWrap);
+  }
 
   if (note) {
     const noteEl = document.createElement('div');
@@ -518,7 +622,7 @@ export function hideSkillTooltip(): void {
   clearPendingTimer();
   activeOwner = null;
   if (tooltipEl) {
-    tooltipEl.classList.remove('visible');
+    tooltipEl.classList.remove('visible', 'compact');
     tooltipEl.classList.add('hidden');
     tooltipEl.setAttribute('aria-hidden', 'true');
   }
@@ -542,7 +646,8 @@ export function attachSkillHoverTooltip(
       if (!data) return;
 
       const box = ensureTooltipEl();
-      renderTooltipContent(box, data);
+      const context = resolveTooltipContext(data, el);
+      renderTooltipContent(box, data, context);
       box.classList.remove('hidden');
       box.setAttribute('aria-hidden', 'false');
       positionTooltip(box, el);

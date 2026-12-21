@@ -1,7 +1,8 @@
 import type { DeploymentEntry, HeroProgress, StageDef, TileRef } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
 import { resolveStageTile, tileKey } from '../core/customStages.ts';
-import { PORTRAIT_URLS, SPRITE_URLS } from '../render/assets.ts';
+import { PORTRAIT_URLS } from '../render/assets.ts';
+import { cleanStageDisplayName, ensureSharedUiStyles, escapeHtml } from './sharedStyles.ts';
 
 export interface StagePreviewCallbacks {
   onBackToMap: () => void;
@@ -15,18 +16,9 @@ export interface StagePreviewCallbacks {
 const STYLE_ID = 'juno-stage-preview-css';
 const OVERLAY_ID = 'stagePreviewOverlay';
 
-function esc(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function getHeroRosterIds(heroes: Record<string, HeroProgress>): string[] {
   const keys = Object.keys(heroes);
-  const preferred = ['h1', 'h2', 'h3'];
+  const preferred = ['h1', 'h2', 'h3', 'h4', 'h5'];
   return [
     ...preferred.filter((k) => keys.includes(k)),
     ...keys.filter((k) => !preferred.includes(k)),
@@ -64,27 +56,29 @@ const STAGE_PREVIEW_CSS = `
   outline-offset: 2px;
 }
 
-/* Top Bar */
+/* Top Corner Islands (keeps top-center sky open over deployed units) */
 .jsp-top {
-  pointer-events: auto;
+  pointer-events: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 9px 14px;
-  border-radius: 14px;
+}
+.jsp-top-left,
+.jsp-top-right {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 13px;
+  border-radius: 13px;
   background: linear-gradient(145deg, rgba(22, 33, 54, 0.92), rgba(11, 17, 30, 0.95));
   border: 1.5px solid rgba(229, 201, 132, 0.76);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 245, 212, 0.16);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .jsp-top-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
   min-width: 0;
 }
 .jsp-back-btn {
@@ -132,12 +126,7 @@ const STAGE_PREVIEW_CSS = `
   color: #fae3a2;
   line-height: 1.15;
 }
-.jsp-top-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
+/* Top-right controls styled inside .jsp-top-right island */
 .jsp-counter {
   height: 34px;
   padding: 0 12px;
@@ -199,79 +188,58 @@ const STAGE_PREVIEW_CSS = `
 }
 .jsp-dock {
   pointer-events: auto;
-  max-width: 1180px;
-  width: 100%;
+  width: fit-content;
+  max-width: min(960px, 100%);
   padding: 10px 14px;
-  border-radius: 16px;
-  background: linear-gradient(145deg, rgba(22, 33, 54, 0.93), rgba(11, 17, 30, 0.96));
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(20, 29, 48, 0.94), rgba(10, 15, 27, 0.97));
   border: 1.5px solid rgba(229, 201, 132, 0.78);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 245, 212, 0.16);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 245, 212, 0.16);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.jsp-dock-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 11px;
-  color: #cbd5e1;
-}
-.jsp-dock-head strong {
-  color: #fde68a;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 10.5px;
 }
 .jsp-dock-body {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  gap: 14px;
 }
 .jsp-heroes {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 10px;
   flex: 1;
   min-width: 0;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding: 2px;
   scrollbar-width: thin;
   scrollbar-color: rgba(223, 195, 125, 0.5) rgba(11, 17, 30, 0.6);
 }
 .jsp-hero-card {
   position: relative;
-  min-width: 240px;
-  max-width: 290px;
-  flex: 1 0 240px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: linear-gradient(155deg, rgba(28, 41, 64, 0.9), rgba(14, 21, 36, 0.96));
-  border: 1.5px solid rgba(223, 195, 125, 0.44);
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  width: 74px;
+  height: 74px;
+  flex: 0 0 74px;
+  padding: 2px;
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(32, 46, 72, 0.94), rgba(13, 19, 32, 0.98));
+  border: 2px solid rgba(223, 195, 125, 0.44);
   cursor: grab;
+  overflow: visible;
   transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s, opacity 0.14s;
 }
 .jsp-hero-card:hover {
-  border-color: rgba(250, 227, 162, 0.85);
+  border-color: rgba(250, 227, 162, 0.9);
   transform: translateY(-2px);
 }
 .jsp-hero-card.placed {
-  border-color: rgba(56, 189, 248, 0.72);
-  background: linear-gradient(155deg, rgba(22, 48, 72, 0.92), rgba(12, 22, 38, 0.96));
+  border-color: #38bdf8;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.34);
 }
 .jsp-hero-card.selected {
   border-color: #fde047;
-  background: linear-gradient(155deg, rgba(96, 68, 22, 0.58), rgba(20, 30, 48, 0.96));
-  box-shadow: 0 0 18px rgba(250, 204, 21, 0.36);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.56);
+  transform: translateY(-2px);
 }
 .jsp-hero-card.dragging {
   opacity: 0.58;
@@ -279,114 +247,54 @@ const STAGE_PREVIEW_CSS = `
 }
 .jsp-card-visual {
   position: relative;
-  width: 56px;
-  height: 56px;
-  flex-shrink: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #141e30;
 }
 .jsp-portrait {
-  width: 52px;
-  height: 52px;
-  border-radius: 9px;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  border: 1.5px solid var(--cls-accent, #dfc37d);
-  background: #141e30;
   display: block;
 }
-.jsp-sprite {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
-  pointer-events: none;
-}
-.jsp-card-meta {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  text-align: left;
-}
-.jsp-card-name-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-.jsp-card-name {
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #fae3a2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .jsp-card-lvl {
-  font-size: 10px;
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 10.5px;
   font-weight: 800;
+  letter-spacing: 0.04em;
   padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(12, 18, 32, 0.92);
-  border: 1px solid rgba(223, 195, 125, 0.48);
-  color: #fde68a;
-  flex-shrink: 0;
-}
-.jsp-role-badge {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(16, 24, 42, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  color: var(--cls-accent, #bae6fd);
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.jsp-status-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: 1px;
-}
-.jsp-status-pill {
-  font-size: 10px;
-  font-weight: 800;
-  color: #9eb0c9;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.jsp-hero-card.placed .jsp-status-pill {
-  color: #7dd3fc;
-}
-.jsp-hero-card.selected .jsp-status-pill {
-  color: #fef08a;
+  border-radius: 6px;
+  background: rgba(9, 13, 24, 0.9);
+  border: 1px solid rgba(229, 201, 132, 0.65);
+  color: #fae3a2;
+  line-height: 1.25;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
 }
 .jsp-remove-btn {
-  width: 22px;
-  height: 22px;
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  width: 19px;
+  height: 19px;
   border-radius: 999px;
-  border: 1px solid rgba(248, 113, 113, 0.65);
-  background: rgba(127, 29, 29, 0.72);
+  border: 1px solid rgba(248, 113, 113, 0.8);
+  background: rgba(127, 29, 29, 0.92);
   color: #fee2e2;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
   transition: filter 0.12s, transform 0.1s;
 }
 .jsp-remove-btn:hover {
@@ -466,6 +374,7 @@ export class StagePreviewUI {
   }
 
   private ensureStyles(): void {
+    ensureSharedUiStyles();
     if (document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
     style.id = STYLE_ID;
@@ -580,6 +489,10 @@ export class StagePreviewUI {
 
     const validLast = this.filterValidLastDeployment(this.lastDeployment);
     this.deployment = validLast;
+    if (this.deployment.length === 0) {
+      // First entry (or invalid/empty saved deployment): pre-populate up to maxDeploy automatically
+      this.populateAutoDeployment(false);
+    }
     this.draggedHeroId = null;
     this.selectedHeroId =
       this.deployment.length < this.maxDeploy ? this.pickFirstUnplacedHeroId() : null;
@@ -625,58 +538,64 @@ export class StagePreviewUI {
     return true;
   }
 
-  private applyAutoDeployment(): void {
+  private populateAutoDeployment(preferLastDeployment: boolean): void {
     if (!this.engine || !this.stage) return;
-    const validLast = this.filterValidLastDeployment(this.lastDeployment);
-
-    if (this.deployment.length === 0 && validLast.length > 0) {
-      this.deployment = validLast;
-    } else {
-      const usedHeroes = new Set(this.deployment.map((d) => d.heroId));
-      const usedTiles = new Set(
-        this.deployment.map((d) => tileKey(d.x, d.y, d.layerId))
-      );
-      const roster = getHeroRosterIds(this.engine.save.heroes);
-
-      // First try matching stage default hero spawns onto valid deployTiles when empty
-      if (this.deployment.length === 0) {
-        for (const hid of roster) {
-          if (this.deployment.length >= this.maxDeploy) break;
-          const sp = this.stage.spawns.find((s) => s.team === 'hero' && s.id === hid);
-          if (!sp) continue;
-          const dt = this.findDeployTile({ x: sp.x, y: sp.y, layerId: sp.layerId });
-          if (!dt) continue;
-          const tk = tileKey(dt.x, dt.y, dt.layerId);
-          if (usedTiles.has(tk)) continue;
-          usedHeroes.add(hid);
-          usedTiles.add(tk);
-          this.deployment.push({
-            heroId: hid,
-            x: dt.x,
-            y: dt.y,
-            ...(dt.layerId ? { layerId: dt.layerId } : {}),
-          });
-        }
+    if (preferLastDeployment) {
+      const validLast = this.filterValidLastDeployment(this.lastDeployment);
+      if (this.deployment.length === 0 && validLast.length > 0) {
+        this.deployment = validLast;
       }
+    }
 
-      // Fill any remaining slots with first available heroes & deployTiles
+    const usedHeroes = new Set(this.deployment.map((d) => d.heroId));
+    const usedTiles = new Set(
+      this.deployment.map((d) => tileKey(d.x, d.y, d.layerId))
+    );
+    const roster = getHeroRosterIds(this.engine.save.heroes);
+
+    // First try matching stage default hero spawns onto valid deployTiles when empty
+    if (this.deployment.length === 0) {
       for (const hid of roster) {
         if (this.deployment.length >= this.maxDeploy) break;
-        if (usedHeroes.has(hid)) continue;
-        const freeTile = this.deployTiles.find(
-          (dt) => !usedTiles.has(tileKey(dt.x, dt.y, dt.layerId))
-        );
-        if (!freeTile) break;
+        const sp = this.stage.spawns.find((s) => s.team === 'hero' && s.id === hid);
+        if (!sp) continue;
+        const dt = this.findDeployTile({ x: sp.x, y: sp.y, layerId: sp.layerId });
+        if (!dt) continue;
+        const tk = tileKey(dt.x, dt.y, dt.layerId);
+        if (usedTiles.has(tk)) continue;
         usedHeroes.add(hid);
-        usedTiles.add(tileKey(freeTile.x, freeTile.y, freeTile.layerId));
+        usedTiles.add(tk);
         this.deployment.push({
           heroId: hid,
-          x: freeTile.x,
-          y: freeTile.y,
-          ...(freeTile.layerId ? { layerId: freeTile.layerId } : {}),
+          x: dt.x,
+          y: dt.y,
+          ...(dt.layerId ? { layerId: dt.layerId } : {}),
         });
       }
     }
+
+    // Fill any remaining slots with first available heroes & deployTiles
+    for (const hid of roster) {
+      if (this.deployment.length >= this.maxDeploy) break;
+      if (usedHeroes.has(hid)) continue;
+      const freeTile = this.deployTiles.find(
+        (dt) => !usedTiles.has(tileKey(dt.x, dt.y, dt.layerId))
+      );
+      if (!freeTile) break;
+      usedHeroes.add(hid);
+      usedTiles.add(tileKey(freeTile.x, freeTile.y, freeTile.layerId));
+      this.deployment.push({
+        heroId: hid,
+        x: freeTile.x,
+        y: freeTile.y,
+        ...(freeTile.layerId ? { layerId: freeTile.layerId } : {}),
+      });
+    }
+  }
+
+  private applyAutoDeployment(): void {
+    if (!this.engine || !this.stage) return;
+    this.populateAutoDeployment(true);
 
     this.selectedHeroId =
       this.deployment.length < this.maxDeploy ? this.pickFirstUnplacedHeroId() : null;
@@ -827,11 +746,7 @@ export class StagePreviewUI {
     const save = engine.save;
 
     const placedCount = this.deployment.length;
-    const isCustom = stage.number === 99;
-    const chapterText = isCustom
-      ? 'Fase Customizada • Prévia'
-      : `Capítulo ${stage.number} • Prévia & Respawn`;
-    const enemyCount = stage.spawns.filter((s) => s.team === 'enemy').length;
+    const displayStageName = cleanStageDisplayName(stage.name) || stage.name;
     const roster = getHeroRosterIds(save.heroes);
 
     const counterCls =
@@ -843,46 +758,35 @@ export class StagePreviewUI {
         const cls = engine.getHeroClass(hid);
         const isPlaced = this.deployment.some((d) => d.heroId === hid);
         const isSelected = this.selectedHeroId === hid;
-        const statusText = isPlaced
+        const statusAria = isPlaced
           ? isSelected
-            ? 'Em campo ✓ • Clique num tile'
-            : 'Em campo ✓'
+            ? 'Em campo, selecionado'
+            : 'Em campo'
           : isSelected
-          ? 'Selecionado — clique num tile azul'
-          : placedCount >= this.maxDeploy
-          ? 'Clique p/ trocar ou arraste'
-          : 'Clique ou arraste ao mapa';
+          ? 'Selecionado'
+          : 'Disponível';
 
         return `
           <div
             class="jsp-hero-card ${isPlaced ? 'placed' : ''} ${isSelected ? 'selected' : ''}"
-            data-hero-id="${esc(hid)}"
+            data-hero-id="${escapeHtml(hid)}"
             draggable="true"
             role="button"
             tabindex="0"
             aria-pressed="${isSelected ? 'true' : 'false'}"
-            aria-label="${esc(`${cls.name} Nível ${prog.level} — ${statusText}`)}"
-            style="--cls-accent:${esc(cls.accent)}"
+            aria-label="${escapeHtml(`${cls.name} LV ${prog.level} — ${statusAria}`)}"
+            title="${escapeHtml(`${cls.name} • LV ${prog.level}`)}"
+            style="--cls-accent:${escapeHtml(cls.accent)}"
           >
             <div class="jsp-card-visual">
-              <img class="jsp-portrait" src="${esc(PORTRAIT_URLS[cls.portrait])}" alt="${esc(cls.name)}" draggable="false" />
-              <img class="jsp-sprite" src="${esc(SPRITE_URLS[cls.sprite])}" alt="" aria-hidden="true" draggable="false" />
+              <img class="jsp-portrait" src="${escapeHtml(PORTRAIT_URLS[cls.portrait])}" alt="${escapeHtml(cls.name)}" draggable="false" />
+              <span class="jsp-card-lvl">LV ${prog.level}</span>
             </div>
-            <div class="jsp-card-meta">
-              <div class="jsp-card-name-row">
-                <span class="jsp-card-name">${esc(cls.emblem)} ${esc(cls.name)}</span>
-                <span class="jsp-card-lvl">Nvl ${prog.level}</span>
-              </div>
-              <span class="jsp-role-badge">${esc(cls.role)}</span>
-              <div class="jsp-status-line">
-                <span class="jsp-status-pill">${esc(statusText)}</span>
-                ${
-                  isPlaced
-                    ? `<button type="button" class="jsp-remove-btn" data-remove-hero="${esc(hid)}" aria-label="Remover ${esc(cls.name)} do campo" title="Remover do campo">×</button>`
-                    : ''
-                }
-              </div>
-            </div>
+            ${
+              isPlaced
+                ? `<button type="button" class="jsp-remove-btn" data-remove-hero="${escapeHtml(hid)}" aria-label="Remover ${escapeHtml(cls.name)} do campo" title="Remover do campo">×</button>`
+                : ''
+            }
           </div>
         `;
       })
@@ -896,19 +800,13 @@ export class StagePreviewUI {
             <span>Mapa</span>
           </button>
           <div class="jsp-stage-info">
-            <div class="jsp-stage-kicker">
-              <span>${esc(chapterText)}</span>
-              <span>• Limite ${stage.turnLimit} turnos</span>
-              <span>• ${enemyCount} Inimigos</span>
-            </div>
-            <h1 class="jsp-stage-title">${esc(stage.name)}</h1>
+            <h1 class="jsp-stage-title">${escapeHtml(displayStageName)}</h1>
           </div>
         </div>
 
         <div class="jsp-top-right">
           <div class="jsp-counter ${counterCls}" aria-live="polite">
-            <span>Posicionados:</span>
-            <strong>${placedCount} / ${this.maxDeploy}</strong>
+            <strong>${placedCount}/${this.maxDeploy}</strong>
           </div>
           <button id="jspClearBtn" type="button" class="jsp-tool-btn" ${placedCount === 0 ? 'disabled' : ''}>
             <span>✕</span>
@@ -922,13 +820,9 @@ export class StagePreviewUI {
       </header>
 
       <div class="jsp-dock-wrap">
-        <section class="jsp-dock" aria-label="Posicionamento de Heróis">
-          <div class="jsp-dock-head">
-            <strong>Posicionar Heróis (Tiles Azuis)</strong>
-            <span>Clique num herói → clique no tile azul (ou arraste até o mapa) • Botão direito remove</span>
-          </div>
+        <section class="jsp-dock" aria-label="Escolha sua formação">
           <div class="jsp-dock-body">
-            <div class="jsp-heroes">
+            <div class="jsp-heroes juno-scroll">
               ${cardsHtml}
             </div>
             <button

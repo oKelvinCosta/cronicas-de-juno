@@ -1,3 +1,5 @@
+import { enableDialogLightDismiss, ensureSharedUiStyles } from './sharedStyles.ts';
+
 export interface TitleScreenCallbacks {
   onContinue: () => void;
   onNewGame: () => void;
@@ -5,6 +7,8 @@ export interface TitleScreenCallbacks {
   onToggleMute: () => void;
   onToggleSpeed: () => void;
   onOpenGuide: () => void;
+  onOpenEditor?: () => void;
+  onOpenCampaignFlow?: () => void;
   onImportStageJson: (file: File) => void;
   onClearCustomStages: () => void;
 }
@@ -51,11 +55,11 @@ const TITLE_CSS = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 24px 20px 32px;
+  justify-content: space-between;
+  padding: clamp(20px, 4vh, 42px) 20px clamp(28px, 4.2vh, 44px);
   overflow: hidden;
-  color: #f8f5ec;
-  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  color: var(--juno-text, #f8f5ec);
+  font-family: var(--juno-font-sans, "Segoe UI", "Inter", system-ui, -apple-system, sans-serif);
   background: #0d1422;
 }
 #${OVERLAY_ID}.hidden {
@@ -66,15 +70,15 @@ const TITLE_CSS = `
   inset: 0;
   background: url('./assets/bg/title-mural-juno.jpg') center/cover no-repeat;
   transform: scale(1.02);
-  filter: saturate(1.04) contrast(1.03);
+  filter: saturate(1.05) contrast(1.03);
   pointer-events: none;
 }
 .jts-vignette {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse at 50% 42%, rgba(8, 13, 24, 0.34) 0%, rgba(7, 11, 20, 0.72) 66%, rgba(4, 7, 14, 0.92) 100%),
-    linear-gradient(180deg, rgba(6, 10, 20, 0.56) 0%, rgba(10, 16, 30, 0.32) 38%, rgba(8, 13, 24, 0.84) 100%);
+    radial-gradient(ellipse at 50% 42%, rgba(8, 13, 24, 0) 32%, rgba(5, 9, 18, 0.56) 76%, rgba(4, 7, 14, 0.88) 100%),
+    linear-gradient(180deg, rgba(5, 9, 18, 0.68) 0%, rgba(7, 11, 22, 0.14) 24%, rgba(8, 13, 24, 0.04) 44%, rgba(6, 10, 20, 0.24) 60%, rgba(5, 9, 18, 0.86) 81%, rgba(4, 7, 14, 0.96) 100%);
   pointer-events: none;
 }
 .jts-particles {
@@ -106,11 +110,11 @@ const TITLE_CSS = `
   z-index: 68;
 }
 .jts-admin-btn {
-  height: 34px;
-  padding: 0 13px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(223, 195, 125, 0.55);
-  background: linear-gradient(145deg, rgba(24, 34, 54, 0.86), rgba(12, 18, 32, 0.92));
+  border: 1px solid rgba(223, 195, 125, 0.52);
+  background: rgba(14, 21, 36, 0.88);
   color: rgba(250, 238, 208, 0.9);
   font-size: 11.5px;
   font-weight: 700;
@@ -118,16 +122,14 @@ const TITLE_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  opacity: 0.86;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  opacity: 0.84;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   transition: opacity 0.14s, border-color 0.14s, filter 0.14s;
 }
 .jts-admin-btn:hover,
 .jts-admin-btn.open {
   opacity: 1;
-  border-color: #fae3a2;
+  border-color: var(--juno-gold-bright, #fae3a2);
   filter: brightness(1.12);
 }
 .jts-admin-btn:focus-visible,
@@ -141,7 +143,7 @@ const TITLE_CSS = `
 }
 .jts-admin-drop {
   position: absolute;
-  top: 42px;
+  top: 40px;
   right: 0;
   min-width: 224px;
   border-radius: 12px;
@@ -149,11 +151,9 @@ const TITLE_CSS = `
   display: flex;
   flex-direction: column;
   gap: 3px;
-  background: linear-gradient(145deg, rgba(32, 46, 70, 0.96), rgba(15, 22, 38, 0.98));
-  border: 1.5px solid rgba(229, 201, 132, 0.78);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--juno-panel-elevated, linear-gradient(155deg, rgba(28, 41, 64, 0.98), rgba(13, 20, 35, 0.99)));
+  border: 1.5px solid var(--juno-border, rgba(229, 201, 132, 0.78));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
 }
 .jts-admin-drop.hidden {
   display: none;
@@ -161,7 +161,7 @@ const TITLE_CSS = `
 .jts-admin-meta {
   padding: 4px 10px 3px;
   font-size: 10px;
-  color: #9eb0c9;
+  color: var(--juno-text-muted, #9eb0c9);
   text-transform: uppercase;
   letter-spacing: 0.75px;
 }
@@ -171,7 +171,7 @@ const TITLE_CSS = `
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
-  color: #f8f5ec;
+  color: var(--juno-text, #f8f5ec);
   font-size: 12px;
   font-weight: 600;
   text-align: left;
@@ -197,57 +197,45 @@ const TITLE_CSS = `
   background: rgba(223, 195, 125, 0.22);
 }
 
-/* Center Stage: Logo + Menu */
+/* Stage Composition: High Crest + Open Mural Center + Floating Lower-Center Menu */
 .jts-center {
   position: relative;
   z-index: 2;
+  flex: 1;
+  width: min(860px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: space-between;
   text-align: center;
-  width: min(640px, 100%);
-  gap: 24px;
+  min-height: 0;
 }
 .jts-logo-block {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 18px 28px 14px;
-  border-radius: 18px;
-  background: radial-gradient(ellipse at center, rgba(11, 17, 30, 0.68) 0%, rgba(11, 17, 30, 0.24) 68%, rgba(11, 17, 30, 0) 100%);
-  animation: jtsRevealDown 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  padding: 4px 20px 8px;
+  background: radial-gradient(ellipse at 50% 52%, rgba(6, 10, 20, 0.45) 0%, rgba(6, 10, 20, 0) 74%);
+  animation: jtsRevealDown 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes jtsRevealDown {
-  from { opacity: 0; transform: translateY(-14px); }
+  from { opacity: 0.72; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
-}
-.jts-eyebrow {
-  padding: 4px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(229, 201, 132, 0.58);
-  background: rgba(14, 22, 38, 0.74);
-  color: #fde68a;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-  margin-bottom: 10px;
 }
 .jts-title {
   margin: 0;
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
-  font-size: clamp(34px, 5.4vw, 60px);
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
+  font-size: clamp(30px, 4.3vw, 52px);
   font-weight: 800;
-  letter-spacing: 0.07em;
-  line-height: 1.06;
+  letter-spacing: 0.08em;
+  line-height: 1.05;
   text-transform: uppercase;
   background: linear-gradient(115deg, #f3d078 8%, #fffbeb 38%, #e2a93b 62%, #fbe5a2 92%);
   background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 3px 0 rgba(16, 18, 28, 0.92)) drop-shadow(0 10px 26px rgba(0, 0, 0, 0.88));
+  filter: drop-shadow(0 3px 0 rgba(12, 16, 26, 0.96)) drop-shadow(0 12px 26px rgba(0, 0, 0, 0.92));
   animation: jtsGoldSweep 7s linear infinite;
 }
 @keyframes jtsGoldSweep {
@@ -259,8 +247,8 @@ const TITLE_CSS = `
   align-items: center;
   justify-content: center;
   gap: 12px;
-  width: min(360px, 78vw);
-  margin: 10px 0 8px;
+  width: min(340px, 74vw);
+  margin: 9px 0 7px;
 }
 .jts-ornament span {
   flex: 1;
@@ -271,8 +259,8 @@ const TITLE_CSS = `
   background: linear-gradient(90deg, rgba(250, 227, 162, 0.88), transparent);
 }
 .jts-ornament i {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   display: block;
   transform: rotate(45deg);
   background: #fef08a;
@@ -281,82 +269,110 @@ const TITLE_CSS = `
 }
 .jts-subtitle {
   margin: 0;
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
-  font-size: clamp(14px, 2vw, 20px);
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
+  font-size: clamp(13px, 1.85vw, 18px);
   font-weight: 600;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.26em;
   text-transform: uppercase;
-  color: #e6f2ff;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92), 0 0 18px rgba(186, 230, 253, 0.28);
+  color: #eef6ff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.96), 0 0 20px rgba(8, 13, 24, 0.92);
 }
 
-/* Vertical Menu */
-.jts-menu-card {
-  width: min(350px, 92vw);
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: linear-gradient(155deg, rgba(22, 33, 54, 0.86), rgba(11, 17, 30, 0.92));
-  border: 1.5px solid rgba(229, 201, 132, 0.72);
-  box-shadow:
-    0 18px 46px rgba(0, 0, 0, 0.68),
-    inset 0 1px 0 rgba(255, 245, 212, 0.16);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+/* Floating Borderless Menu (Tactics Ogre Reborn style) */
+.jts-menu-nav {
+  width: min(380px, 92vw);
+  padding: 12px 16px 4px;
+  background: radial-gradient(ellipse at 50% 48%, rgba(5, 9, 18, 0.64) 0%, rgba(5, 9, 18, 0.22) 56%, rgba(5, 9, 18, 0) 80%);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  animation: jtsRevealUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+  align-items: center;
+  gap: 8px;
+  animation: jtsRevealUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes jtsRevealUp {
-  from { opacity: 0; transform: translateY(16px); }
+  from { opacity: 0.72; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .jts-menu-list {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 3px;
 }
 .jts-menu-btn {
   position: relative;
-  width: 100%;
-  min-height: 44px;
-  padding: 9px 16px 9px 40px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  width: min(330px, 86vw);
+  height: 41px;
+  padding: 0 28px;
+  border: none;
+  border-radius: 0;
   background: transparent;
-  color: #f4ebd4;
-  text-align: left;
+  color: rgba(244, 235, 212, 0.9);
   cursor: pointer;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 2px;
-  transition: background 0.14s, border-color 0.14s, transform 0.14s, color 0.14s;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.96), 0 0 14px rgba(0, 0, 0, 0.85);
+  transition: color 0.14s ease, transform 0.14s ease;
 }
+.jts-menu-btn::before,
+.jts-menu-btn::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(250, 227, 162, 0.72) 50%, transparent 100%);
+  transition: opacity 0.15s ease;
+}
+.jts-menu-btn::before { top: 0; }
+.jts-menu-btn::after { bottom: 0; }
+
 .jts-menu-btn.focused:not([aria-disabled="true"]),
 .jts-menu-btn:hover:not([aria-disabled="true"]) {
-  background: linear-gradient(90deg, rgba(196, 138, 34, 0.28) 0%, rgba(36, 52, 82, 0.78) 100%);
-  border-color: rgba(250, 227, 162, 0.72);
-  color: #fffbeb;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 0 12px rgba(250, 204, 21, 0.12);
+  background: linear-gradient(
+    90deg,
+    rgba(212, 161, 61, 0) 0%,
+    rgba(196, 138, 34, 0.24) 24%,
+    rgba(235, 186, 74, 0.34) 50%,
+    rgba(196, 138, 34, 0.24) 76%,
+    rgba(212, 161, 61, 0) 100%
+  );
+  color: #fffdf5;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.96), 0 0 16px rgba(250, 204, 21, 0.42);
+}
+.jts-menu-btn.focused:not([aria-disabled="true"])::before,
+.jts-menu-btn.focused:not([aria-disabled="true"])::after,
+.jts-menu-btn:hover:not([aria-disabled="true"])::before,
+.jts-menu-btn:hover:not([aria-disabled="true"])::after {
+  opacity: 1;
 }
 .jts-menu-btn[aria-disabled="true"] {
-  opacity: 0.46;
+  opacity: 0.35;
   cursor: not-allowed;
+}
+.jts-menu-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .jts-cursor {
   position: absolute;
-  left: 13px;
+  right: calc(100% + 14px);
   top: 50%;
   transform: translateY(-50%);
-  font-size: 16px;
+  font-size: 14px;
   color: #fde047;
-  text-shadow: 0 0 12px rgba(250, 204, 21, 0.9);
+  text-shadow: 0 0 12px rgba(250, 204, 21, 0.95);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s;
+  transition: opacity 0.12s ease;
 }
-.jts-menu-btn.focused .jts-cursor {
+.jts-menu-btn.focused:not([aria-disabled="true"]) .jts-cursor {
   opacity: 1;
   animation: jtsCursorBob 1.1s ease-in-out infinite;
 }
@@ -365,25 +381,21 @@ const TITLE_CSS = `
   50% { transform: translate(4px, -50%); }
 }
 .jts-menu-label {
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
-  font-size: 16px;
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: 0.05em;
-}
-.jts-menu-hint {
-  font-size: 10.5px;
-  color: #9eb0c9;
-  font-weight: 600;
+  letter-spacing: 0.08em;
 }
 
 /* Inline New Game Confirmation */
 .jts-confirm-box {
-  margin-top: 6px;
-  padding: 11px 12px;
-  border-radius: 11px;
-  background: rgba(14, 20, 34, 0.94);
+  width: min(350px, 90vw);
+  margin-top: 4px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: rgba(11, 17, 30, 0.96);
   border: 1px solid rgba(251, 146, 60, 0.65);
-  box-shadow: inset 0 0 18px rgba(154, 52, 18, 0.22);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72), inset 0 0 16px rgba(154, 52, 18, 0.22);
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -411,7 +423,7 @@ const TITLE_CSS = `
   font-weight: 700;
   cursor: pointer;
   border: 1px solid rgba(223, 195, 125, 0.52);
-  background: rgba(24, 34, 54, 0.92);
+  background: rgba(24, 34, 54, 0.94);
   color: #f8f5ec;
 }
 .jts-inline-btn:hover { filter: brightness(1.14); border-color: #fae3a2; }
@@ -422,21 +434,22 @@ const TITLE_CSS = `
 }
 
 .jts-kbd-tip {
-  margin-top: 4px;
+  margin-top: 2px;
   font-size: 10.5px;
-  color: rgba(214, 224, 240, 0.72);
-  letter-spacing: 0.04em;
+  color: rgba(214, 224, 240, 0.68);
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
 }
 .jts-footer-ver {
   position: absolute;
-  bottom: 12px;
+  bottom: 11px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 2;
   font-size: 10.5px;
-  color: rgba(226, 232, 240, 0.65);
-  letter-spacing: 0.08em;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  color: rgba(226, 232, 240, 0.58);
+  letter-spacing: 0.09em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
 }
 
@@ -446,20 +459,18 @@ dialog.jts-dialog {
   padding: 0;
   width: min(480px, calc(100vw - 28px));
   max-height: calc(100vh - 36px);
-  border-radius: 16px;
-  border: 1.5px solid rgba(229, 201, 132, 0.82);
-  background: linear-gradient(155deg, rgba(28, 41, 64, 0.98), rgba(13, 20, 35, 0.98));
-  color: #f8f5ec;
-  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 245, 212, 0.2);
+  border-radius: 15px;
+  border: 1.5px solid var(--juno-border, rgba(229, 201, 132, 0.82));
+  background: var(--juno-panel-elevated, linear-gradient(155deg, rgba(28, 41, 64, 0.98), rgba(13, 20, 35, 0.99)));
+  color: var(--juno-text, #f8f5ec);
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 245, 212, 0.16);
   overflow: hidden;
 }
 dialog.jts-dialog:modal {
   overscroll-behavior: contain;
 }
 dialog.jts-dialog::backdrop {
-  background: rgba(6, 10, 20, 0.72);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(5, 8, 16, 0.78);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -477,20 +488,20 @@ dialog.jts-dialog::backdrop {
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(223, 195, 125, 0.28);
+  border-bottom: 1px solid var(--juno-border-subtle, rgba(223, 195, 125, 0.28));
 }
 .jts-dlg-title {
   margin: 0;
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
   font-size: 20px;
-  color: #fae3a2;
+  color: var(--juno-gold-bright, #fae3a2);
 }
 .jts-dlg-close {
   width: 30px;
   height: 30px;
   border-radius: 999px;
   border: 1px solid rgba(223, 195, 125, 0.55);
-  background: rgba(14, 21, 36, 0.9);
+  background: rgba(14, 21, 36, 0.92);
   color: #f8f5ec;
   font-size: 16px;
   cursor: pointer;
@@ -512,7 +523,7 @@ dialog.jts-dialog::backdrop {
   gap: 12px;
   padding: 10px 12px;
   border-radius: 11px;
-  background: rgba(11, 17, 30, 0.72);
+  background: rgba(11, 17, 30, 0.78);
   border: 1px solid rgba(223, 195, 125, 0.26);
 }
 .jts-opt-info strong {
@@ -523,7 +534,7 @@ dialog.jts-dialog::backdrop {
 .jts-opt-info span {
   display: block;
   font-size: 11px;
-  color: #9eb0c9;
+  color: var(--juno-text-muted, #9eb0c9);
   margin-top: 2px;
 }
 .jts-dlg-btn {
@@ -562,7 +573,7 @@ dialog.jts-dialog::backdrop {
 .jts-credits-card {
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(11, 17, 30, 0.72);
+  background: rgba(11, 17, 30, 0.78);
   border: 1px solid rgba(223, 195, 125, 0.24);
 }
 .jts-credits-card h2 {
@@ -589,7 +600,7 @@ dialog.jts-dialog::backdrop {
   .jts-title,
   .jts-cursor,
   .jts-logo-block,
-  .jts-menu-card {
+  .jts-menu-nav {
     animation: none !important;
   }
   .jts-mote { opacity: 0.35; }
@@ -611,7 +622,6 @@ export class TitleScreenUI {
   private adminOpen = false;
 
   private menuButtons = new Map<MenuActionId, HTMLButtonElement>();
-  private continueHintEl!: HTMLElement;
   private confirmBox!: HTMLElement;
   private cancelConfirmBtn!: HTMLButtonElement;
   private doConfirmBtn!: HTMLButtonElement;
@@ -705,6 +715,7 @@ export class TitleScreenUI {
   }
 
   private ensureStyles(): void {
+    ensureSharedUiStyles();
     if (document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
     style.id = STYLE_ID;
@@ -765,11 +776,29 @@ export class TitleScreenUI {
     adminMeta.className = 'jts-admin-meta';
     adminMeta.textContent = 'Ferramentas';
 
-    const editorLink = document.createElement('a');
-    editorLink.href = './editor.html';
-    editorLink.className = 'jts-admin-item';
-    editorLink.setAttribute('role', 'menuitem');
-    editorLink.innerHTML = '<span>🗺</span><span>Editor de Fases</span>';
+    const editorBtn = document.createElement(this.cb.onOpenEditor ? 'button' : 'a');
+    if (editorBtn instanceof HTMLAnchorElement) {
+      editorBtn.href = './editor.html';
+    } else {
+      editorBtn.type = 'button';
+      editorBtn.addEventListener('click', () => {
+        this.setAdminOpen(false);
+        this.cb.onOpenEditor?.();
+      });
+    }
+    editorBtn.className = 'jts-admin-item';
+    editorBtn.setAttribute('role', 'menuitem');
+    editorBtn.innerHTML = '<span>🛠</span><span>Editor de Fases</span>';
+
+    const flowBtn = document.createElement('button');
+    flowBtn.type = 'button';
+    flowBtn.className = 'jts-admin-item';
+    flowBtn.setAttribute('role', 'menuitem');
+    flowBtn.innerHTML = '<span>◈</span><span>Fluxograma &amp; Mapa</span>';
+    flowBtn.addEventListener('click', () => {
+      this.setAdminOpen(false);
+      this.cb.onOpenCampaignFlow?.();
+    });
 
     const importBtn = document.createElement('button');
     importBtn.type = 'button';
@@ -806,19 +835,15 @@ export class TitleScreenUI {
       this.cb.onClearCustomStages();
     });
 
-    this.adminDrop.append(adminMeta, editorLink, importBtn, this.importInput, sep, clearBtn);
+    this.adminDrop.append(adminMeta, editorBtn, flowBtn, importBtn, this.importInput, sep, clearBtn);
     adminWrap.append(this.adminBtn, this.adminDrop);
 
-    // Center Logo + Menu
+    // High Crest + Open Mural Center + Lower Floating Menu
     const center = document.createElement('main');
     center.className = 'jts-center';
 
     const logoBlock = document.createElement('div');
     logoBlock.className = 'jts-logo-block';
-
-    const eyebrow = document.createElement('div');
-    eyebrow.className = 'jts-eyebrow';
-    eyebrow.textContent = 'HD-2D • RPG Tático';
 
     const h1 = document.createElement('h1');
     h1.className = 'jts-title font-title';
@@ -837,17 +862,17 @@ export class TitleScreenUI {
     sub.className = 'jts-subtitle font-title';
     sub.textContent = 'Arquipélago dos Ventos';
 
-    logoBlock.append(eyebrow, h1, ornament, sub);
+    logoBlock.append(h1, ornament, sub);
 
-    const menuCard = document.createElement('nav');
-    menuCard.className = 'jts-menu-card';
-    menuCard.setAttribute('aria-label', 'Menu Principal');
+    const menuNav = document.createElement('nav');
+    menuNav.className = 'jts-menu-nav';
+    menuNav.setAttribute('aria-label', 'Menu Principal');
 
     const menuList = document.createElement('div');
     menuList.className = 'jts-menu-list';
 
-    const defs: Array<{ id: MenuActionId; label: string; hint?: string }> = [
-      { id: 'continue', label: 'Continuar', hint: '' },
+    const defs: Array<{ id: MenuActionId; label: string }> = [
+      { id: 'continue', label: 'Continuar' },
       { id: 'newgame', label: 'Novo Jogo' },
       { id: 'options', label: 'Opções' },
       { id: 'credits', label: 'Créditos' },
@@ -859,6 +884,9 @@ export class TitleScreenUI {
       btn.className = 'jts-menu-btn';
       btn.dataset.action = d.id;
 
+      const inner = document.createElement('span');
+      inner.className = 'jts-menu-inner';
+
       const cursor = document.createElement('span');
       cursor.className = 'jts-cursor';
       cursor.setAttribute('aria-hidden', 'true');
@@ -868,13 +896,8 @@ export class TitleScreenUI {
       lbl.className = 'jts-menu-label';
       lbl.textContent = d.label;
 
-      btn.append(cursor, lbl);
-
-      if (d.id === 'continue') {
-        this.continueHintEl = document.createElement('span');
-        this.continueHintEl.className = 'jts-menu-hint';
-        btn.appendChild(this.continueHintEl);
-      }
+      inner.append(cursor, lbl);
+      btn.appendChild(inner);
 
       btn.addEventListener('mouseenter', () => {
         if (this.isActionDisabled(d.id)) return;
@@ -929,12 +952,12 @@ export class TitleScreenUI {
     kbdTip.className = 'jts-kbd-tip';
     kbdTip.textContent = '↑ ↓ Navegar • Enter Confirmar';
 
-    menuCard.append(menuList, this.confirmBox, kbdTip);
-    center.append(logoBlock, menuCard);
+    menuNav.append(menuList, this.confirmBox, kbdTip);
+    center.append(logoBlock, menuNav);
 
     const footerVer = document.createElement('div');
     footerVer.className = 'jts-footer-ver';
-    footerVer.textContent = 'Crônicas de Juno • Edição HD-2D • Zero dependências externas';
+    footerVer.textContent = 'Crônicas de Juno • Edição HD-2D';
 
     this.optionsDialog = this.buildOptionsDialog();
     this.creditsDialog = this.buildCreditsDialog();
@@ -943,33 +966,13 @@ export class TitleScreenUI {
     return root;
   }
 
-  private enableLightDismiss(dlg: HTMLDialogElement): void {
-    let pressedOutside = false;
-    const isOutside = (e: PointerEvent): boolean => {
-      const r = dlg.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    dlg.addEventListener('pointerdown', (e) => {
-      pressedOutside = isOutside(e);
-    });
-    dlg.addEventListener('pointerup', (e) => {
-      if (pressedOutside && isOutside(e)) {
-        dlg.close();
-      }
-      pressedOutside = false;
-    });
-    dlg.addEventListener('close', () => {
-      dlg.returnValue = '';
-    });
-  }
-
   private buildOptionsDialog(): HTMLDialogElement {
     const dlg = document.createElement('dialog');
     dlg.className = 'jts-dialog';
     dlg.setAttribute('aria-labelledby', 'jtsOptionsTitle');
 
     const body = document.createElement('div');
-    body.className = 'jts-dlg-body';
+    body.className = 'jts-dlg-body juno-scroll';
 
     const head = document.createElement('div');
     head.className = 'jts-dlg-head';
@@ -988,7 +991,6 @@ export class TitleScreenUI {
     const list = document.createElement('div');
     list.className = 'jts-opt-list';
 
-    // Music row
     const musicRow = document.createElement('div');
     musicRow.className = 'jts-opt-row';
     const musicInfo = document.createElement('div');
@@ -1000,7 +1002,6 @@ export class TitleScreenUI {
     this.optMusicBtn.addEventListener('click', () => this.cb.onToggleMusic());
     musicRow.append(musicInfo, this.optMusicBtn);
 
-    // SFX row
     const sfxRow = document.createElement('div');
     sfxRow.className = 'jts-opt-row';
     const sfxInfo = document.createElement('div');
@@ -1012,7 +1013,6 @@ export class TitleScreenUI {
     this.optSfxBtn.addEventListener('click', () => this.cb.onToggleMute());
     sfxRow.append(sfxInfo, this.optSfxBtn);
 
-    // Speed row
     const spdRow = document.createElement('div');
     spdRow.className = 'jts-opt-row';
     const spdInfo = document.createElement('div');
@@ -1024,7 +1024,6 @@ export class TitleScreenUI {
     this.optSpeedBtn.addEventListener('click', () => this.cb.onToggleSpeed());
     spdRow.append(spdInfo, this.optSpeedBtn);
 
-    // Guide row
     const guideRow = document.createElement('div');
     guideRow.className = 'jts-opt-row';
     const guideInfo = document.createElement('div');
@@ -1053,7 +1052,7 @@ export class TitleScreenUI {
 
     body.append(head, list, foot);
     dlg.appendChild(body);
-    this.enableLightDismiss(dlg);
+    enableDialogLightDismiss(dlg);
     return dlg;
   }
 
@@ -1063,7 +1062,7 @@ export class TitleScreenUI {
     dlg.setAttribute('aria-labelledby', 'jtsCreditsTitle');
 
     const body = document.createElement('div');
-    body.className = 'jts-dlg-body';
+    body.className = 'jts-dlg-body juno-scroll';
 
     const head = document.createElement('div');
     head.className = 'jts-dlg-head';
@@ -1084,7 +1083,7 @@ export class TitleScreenUI {
     content.innerHTML = `
       <div class="jts-credits-card">
         <h2>Crônicas de Juno — Arquipélago dos Ventos</h2>
-        <p>RPG Tático HD-2D isométrico construído em TypeScript puro, Canvas 2D artesanal e áudio Web Audio sem dependências externas.</p>
+        <p>RPG Tático HD-2D isométrico construído em TypeScript puro, Canvas 2D artesanal e áudio Web Audio.</p>
       </div>
       <div class="jts-credits-card">
         <h2>Inspirações Táticas & Visuais</h2>
@@ -1106,7 +1105,7 @@ export class TitleScreenUI {
 
     body.append(head, content, foot);
     dlg.appendChild(body);
-    this.enableLightDismiss(dlg);
+    enableDialogLightDismiss(dlg);
     return dlg;
   }
 
@@ -1215,15 +1214,7 @@ export class TitleScreenUI {
     const contBtn = this.menuButtons.get('continue');
     if (contBtn) {
       contBtn.setAttribute('aria-disabled', String(!this.hasSave));
-      if (!this.hasSave) {
-        contBtn.title = 'Nenhum progresso salvo';
-        this.continueHintEl.textContent = 'Nenhum progresso salvo';
-        this.continueHintEl.style.display = 'block';
-      } else {
-        contBtn.removeAttribute('title');
-        this.continueHintEl.textContent = 'Retomar campanha salva';
-        this.continueHintEl.style.display = 'block';
-      }
+      contBtn.removeAttribute('title');
     }
 
     this.confirmOpen = false;

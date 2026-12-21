@@ -1,4260 +1,890 @@
-"use strict";
-(() => {
-  // src/core/customStages.ts
-  var DRAFT_STAGE_KEY = "cronicas-de-juno-editor-draft-v1";
-  var CUSTOM_STAGES_KEY = "cronicas-de-juno-custom-stages-v1";
-  var SELECTED_STAGE_KEY = "cronicas-de-juno-editor-selected-v1";
-  function hasIndependentLayers(stage) {
-    return Array.isArray(stage.layers) && stage.layers.length > 0;
-  }
-  function tileKey(x, y, layerId) {
-    return layerId ? `${layerId}:${x},${y}` : `${x},${y}`;
-  }
-  function parsePropKey(key) {
-    const colonIdx = key.lastIndexOf(":");
-    const coordPart = colonIdx >= 0 ? key.slice(colonIdx + 1) : key;
-    const parts = coordPart.split(",");
-    if (parts.length !== 2) return null;
-    const x = Number(parts[0]);
-    const y = Number(parts[1]);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-    return colonIdx >= 0 ? { layerId: key.slice(0, colonIdx), x, y } : { x, y };
-  }
-  function getLayerTileElev(layer, tile) {
-    return tile.elev ?? layer.elev;
-  }
-  function getLayerTileOffsetZ(layer, tile) {
-    return (layer.offsetZ ?? 0) + (tile.offsetZ ?? 0);
-  }
-  function getLayerTileScore(elev, offsetZ, dzV, layerIdx) {
-    const dzScale = Math.abs(dzV ?? -0.075) || 0.075;
-    return elev - offsetZ / dzScale + layerIdx * 1e-4;
-  }
-  function getStageTilesAt(stage, x, y, elevMapOverride) {
-    const size = stage.gridSize;
-    if (x < 0 || y < 0 || x >= size || y >= size) return [];
-    const k = `${x},${y}`;
-    const legacyBlocked = Boolean(stage.blockedTiles?.some((b) => b.x === x && b.y === y));
-    if (hasIndependentLayers(stage)) {
-      const out = [];
-      const dzV = stage.paintedBackdrop?.dzV;
-      stage.layers.forEach((layer, layerIdx) => {
-        const tile = layer.tiles?.[k];
-        if (!tile) return;
-        const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
-        const offsetZ = getLayerTileOffsetZ(layer, tile);
-        out.push({
-          x,
-          y,
-          layerId: layer.id,
-          layerName: layer.name,
-          layerIdx,
-          elev: effElev,
-          offsetZ,
-          score: getLayerTileScore(effElev, offsetZ, dzV, layerIdx),
-          // Legacy blockedTiles only applies below as a top-tile fallback when undefined
-          blocked: tile.blocked === true,
-          terrain: tile.terrain,
-          bridge: tile.bridge,
-          stair: tile.stair
-        });
-      });
-      if (out.length > 1) out.sort((a, b) => a.score - b.score);
-      if (out.length > 0 && legacyBlocked) {
-        const top = out[out.length - 1];
-        const topLayer = stage.layers[top.layerIdx];
-        const rawTopTile = topLayer?.tiles?.[k];
-        if (rawTopTile && rawTopTile.blocked === void 0) {
-          top.blocked = true;
-        }
-      }
-      return out;
-    }
-    const map = elevMapOverride ?? stage.elevMap;
-    const e = map[y]?.[x] ?? -1;
-    if (e < 0) return [];
-    const cfg = stage.paintedBackdrop;
-    const offZ = cfg ? (cfg.elevOffsets?.[e] ?? 0) + (cfg.tileHeightOffsets?.[k] ?? 0) : 0;
-    return [
-      {
-        x,
-        y,
-        layerId: "",
-        layerName: stage.floorNames?.[e]?.trim() || `Andar ${e}`,
-        layerIdx: 0,
-        elev: e,
-        offsetZ: offZ,
-        score: getLayerTileScore(e, offZ, cfg?.dzV, 0),
-        blocked: legacyBlocked
-      }
-    ];
-  }
-  function getAllStageTiles(stage, elevMapOverride) {
-    const size = stage.gridSize;
-    const out = [];
-    if (hasIndependentLayers(stage)) {
-      const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
-      const dzV = stage.paintedBackdrop?.dzV;
-      const topByXY = /* @__PURE__ */ new Map();
-      stage.layers.forEach((layer, layerIdx) => {
-        if (!layer.tiles) return;
-        for (const tile of Object.values(layer.tiles)) {
-          const { x, y } = tile;
-          if (x < 0 || y < 0 || x >= size || y >= size) continue;
-          const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
-          const offsetZ = getLayerTileOffsetZ(layer, tile);
-          const resolved = {
-            x,
-            y,
-            layerId: layer.id,
-            layerName: layer.name,
-            layerIdx,
-            elev: effElev,
-            offsetZ,
-            score: getLayerTileScore(effElev, offsetZ, dzV, layerIdx),
-            blocked: tile.blocked === true,
-            terrain: tile.terrain,
-            bridge: tile.bridge,
-            stair: tile.stair
-          };
-          out.push(resolved);
-          const xy = `${x},${y}`;
-          const prevTop = topByXY.get(xy);
-          if (!prevTop || resolved.score >= prevTop.score) topByXY.set(xy, resolved);
-        }
-      });
-      if (legacyBlocked.size > 0) {
-        for (const xy of legacyBlocked) {
-          const top = topByXY.get(xy);
-          if (!top) continue;
-          const rawTile = stage.layers[top.layerIdx]?.tiles?.[xy];
-          if (rawTile && rawTile.blocked === void 0) top.blocked = true;
-        }
-      }
-      return out;
-    }
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const tiles = getStageTilesAt(stage, x, y, elevMapOverride);
-        if (tiles.length > 0) out.push(tiles[0]);
-      }
-    }
-    return out;
-  }
-  function resolveStageTile(stage, x, y, layerId, elevMapOverride) {
-    const tiles = getStageTilesAt(stage, x, y, elevMapOverride);
-    if (tiles.length === 0) return null;
-    if (layerId) {
-      const exact = tiles.find((t) => t.layerId === layerId);
-      if (exact) return exact;
-    }
-    return tiles[tiles.length - 1];
-  }
-  function getLayerProp(props, stage, x, y, layerId) {
-    if (hasIndependentLayers(stage)) {
-      const targetLayerId = layerId || resolveStageTile(stage, x, y)?.layerId;
-      if (targetLayerId) {
-        const scopedKey = tileKey(x, y, targetLayerId);
-        const scopedProp = props[scopedKey];
-        if (scopedProp) return { key: scopedKey, prop: scopedProp };
-      }
-      const legacyKey = `${x},${y}`;
-      const legacyProp = props[legacyKey];
-      if (!legacyProp) return null;
-      if (!targetLayerId) return { key: legacyKey, prop: legacyProp };
-      const top = resolveStageTile(stage, x, y);
-      if (top && top.layerId === targetLayerId) {
-        return { key: legacyKey, prop: legacyProp };
-      }
-      return null;
-    }
-    const k = `${x},${y}`;
-    const prop = props[k];
-    return prop ? { key: k, prop } : null;
-  }
-  function setLayerProp(stage, x, y, layerId, prop) {
-    const legacyKey = `${x},${y}`;
-    if (hasIndependentLayers(stage)) {
-      if (stage.props[legacyKey]) {
-        const top = resolveStageTile(stage, x, y);
-        if (top) {
-          if (top.layerId !== layerId) {
-            const topScoped = tileKey(x, y, top.layerId);
-            if (!stage.props[topScoped]) stage.props[topScoped] = stage.props[legacyKey];
-          }
-          delete stage.props[legacyKey];
-        }
-      }
-      stage.props[tileKey(x, y, layerId)] = prop;
-    } else {
-      stage.props[legacyKey] = prop;
-    }
-  }
-  function deleteLayerProp(stage, x, y, layerId) {
-    const legacyKey = `${x},${y}`;
-    if (hasIndependentLayers(stage)) {
-      const scopedKey = tileKey(x, y, layerId);
-      if (stage.props[scopedKey]) {
-        delete stage.props[scopedKey];
-        return true;
-      }
-      if (stage.props[legacyKey]) {
-        const top = resolveStageTile(stage, x, y);
-        if (top && top.layerId === layerId) {
-          delete stage.props[legacyKey];
-          return true;
-        }
-      }
-      return false;
-    }
-    if (stage.props[legacyKey]) {
-      delete stage.props[legacyKey];
-      return true;
-    }
-    return false;
-  }
-  function ensureUniqueLayerMesh(stage) {
-    const layers = ensureStageLayers(stage);
-    const usedIds = /* @__PURE__ */ new Set();
-    const renamed = /* @__PURE__ */ new Map();
-    for (let i = 0; i < layers.length; i++) {
-      const l = layers[i];
-      const orig = l.id && l.id.trim() ? l.id.trim() : `layer-${i}`;
-      let next = orig;
-      let suffix = 1;
-      while (usedIds.has(next)) {
-        next = `${orig}-${suffix++}`;
-      }
-      if (next !== l.id) {
-        renamed.set(l.id, next);
-        l.id = next;
-      }
-      usedIds.add(next);
-    }
-    if (renamed.size > 0) {
-      for (const s of stage.spawns) {
-        if (s.layerId && renamed.has(s.layerId)) s.layerId = renamed.get(s.layerId);
-      }
-    }
-    const nextProps = {};
-    for (const [k, prop] of Object.entries(stage.props ?? {})) {
-      const parsed = parsePropKey(k);
-      if (!parsed) {
-        nextProps[k] = prop;
-        continue;
-      }
-      if (parsed.layerId) {
-        const lid = renamed.get(parsed.layerId) ?? parsed.layerId;
-        nextProps[tileKey(parsed.x, parsed.y, lid)] = prop;
-      } else {
-        const top = resolveStageTile(stage, parsed.x, parsed.y);
-        if (top?.layerId) {
-          const scoped = tileKey(parsed.x, parsed.y, top.layerId);
-          if (!nextProps[scoped]) nextProps[scoped] = prop;
-        } else {
-          nextProps[k] = prop;
-        }
-      }
-    }
-    stage.props = nextProps;
-    for (const b of stage.blockedTiles ?? []) {
-      const top = resolveStageTile(stage, b.x, b.y);
-      if (!top?.layerId) continue;
-      const rawTile = layers[top.layerIdx]?.tiles?.[`${b.x},${b.y}`];
-      if (rawTile && rawTile.blocked === void 0) rawTile.blocked = true;
-    }
-    const applyTerrain = (list, terr) => {
-      for (const c of list ?? []) {
-        const top = resolveStageTile(stage, c.x, c.y);
-        if (!top?.layerId) continue;
-        const rawTile = layers[top.layerIdx]?.tiles?.[`${c.x},${c.y}`];
-        if (rawTile && rawTile.terrain === void 0) rawTile.terrain = terr;
-      }
-    };
-    applyTerrain(stage.waterTiles, "water");
-    applyTerrain(stage.stoneTiles, "stone");
-    applyTerrain(stage.grassTiles, "grass");
-    applyTerrain(stage.sandTiles, "sand");
-    for (const br of stage.bridges ?? []) {
-      const top = resolveStageTile(stage, br.x, br.y);
-      if (!top?.layerId) continue;
-      const rawTile = layers[top.layerIdx]?.tiles?.[`${br.x},${br.y}`];
-      if (rawTile && rawTile.bridge === void 0) rawTile.bridge = { axis: br.axis, style: br.style };
-    }
-    for (const st of stage.stairs ?? []) {
-      const top = resolveStageTile(stage, st.x, st.y);
-      if (!top?.layerId) continue;
-      const rawTile = layers[top.layerIdx]?.tiles?.[`${st.x},${st.y}`];
-      if (rawTile && rawTile.stair === void 0) rawTile.stair = st.dir;
-    }
-  }
-  function ensureStageLayers(stage) {
-    if (Array.isArray(stage.layers) && stage.layers.length > 0) {
-      for (const l of stage.layers) {
-        if (!l.tiles || typeof l.tiles !== "object") l.tiles = {};
-        if (l.visible === void 0) l.visible = true;
-        if (l.locked === void 0) l.locked = false;
-      }
-      return stage.layers;
-    }
-    const size = stage.gridSize;
-    const byElev = /* @__PURE__ */ new Map();
-    byElev.set(0, {});
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const e = stage.elevMap[y]?.[x] ?? -1;
-        if (e < 0) continue;
-        if (!byElev.has(e)) byElev.set(e, {});
-        const k = `${x},${y}`;
-        const tileOff = stage.paintedBackdrop?.tileHeightOffsets?.[k];
-        byElev.get(e)[k] = {
-          x,
-          y,
-          ...tileOff ? { offsetZ: tileOff } : {}
-        };
-      }
-    }
-    const layers = Array.from(byElev.entries()).sort(([a], [b]) => a - b).map(([elev, tiles]) => {
-      const offZ = stage.paintedBackdrop?.elevOffsets?.[elev];
-      return {
-        id: `layer-${elev}`,
-        name: stage.floorNames?.[elev]?.trim() || `Layer ${elev}`,
-        elev,
-        ...offZ ? { offsetZ: offZ } : {},
-        visible: true,
-        locked: false,
-        tiles
-      };
-    });
-    stage.layers = layers;
-    return layers;
-  }
-  function reindexLayersAsFloors(stage) {
-    const layers = ensureStageLayers(stage);
-    layers.forEach((layer, idx) => {
-      const oldElev = layer.elev;
-      const delta = idx - oldElev;
-      layer.elev = idx;
-      if (delta !== 0) {
-        for (const tile of Object.values(layer.tiles)) {
-          if (tile.elev !== void 0) {
-            const shifted = Math.max(0, tile.elev + delta);
-            if (shifted === idx) delete tile.elev;
-            else tile.elev = shifted;
-          }
-        }
-      }
-    });
-    syncElevMapFromLayers(stage);
-  }
-  function syncElevMapFromLayers(stage) {
-    const layers = ensureStageLayers(stage);
-    const size = stage.gridSize;
-    const nextMap = [];
-    const nextTopOffsets = {};
-    const nextTopElev = [];
-    const nextTopScore = [];
-    const nextTopBlocked = [];
-    for (let y = 0; y < size; y++) {
-      nextMap.push(Array(size).fill(-1));
-      nextTopElev.push(Array(size).fill(-1));
-      nextTopScore.push(Array(size).fill(-Infinity));
-      nextTopBlocked.push(Array(size).fill(void 0));
-    }
-    const dzV = stage.paintedBackdrop?.dzV;
-    layers.forEach((layer, layerIdx) => {
-      for (const tile of Object.values(layer.tiles)) {
-        const { x, y } = tile;
-        if (x < 0 || y < 0 || x >= size || y >= size) continue;
-        const effElev = Math.max(0, Math.round(getLayerTileElev(layer, tile)));
-        const offZ = getLayerTileOffsetZ(layer, tile);
-        const score = getLayerTileScore(effElev, offZ, dzV, layerIdx);
-        if (score >= nextTopScore[y][x]) {
-          nextTopScore[y][x] = score;
-          nextTopElev[y][x] = effElev;
-          nextMap[y][x] = effElev;
-          nextTopBlocked[y][x] = tile.blocked;
-          const k = `${x},${y}`;
-          if (Math.abs(offZ) >= 1e-4) nextTopOffsets[k] = offZ;
-          else delete nextTopOffsets[k];
-        }
-      }
-    });
-    stage.elevMap = nextMap;
-    if (stage.paintedBackdrop) {
-      stage.paintedBackdrop.elevOffsets = {};
-      stage.paintedBackdrop.tileHeightOffsets = nextTopOffsets;
-    }
-    const legacyBlocked = new Set((stage.blockedTiles ?? []).map((b) => `${b.x},${b.y}`));
-    const mergedBlocked = [];
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        if (nextMap[y][x] < 0) continue;
-        const k = `${x},${y}`;
-        const explicit = nextTopBlocked[y][x];
-        if (explicit === true || explicit === void 0 && legacyBlocked.has(k)) {
-          mergedBlocked.push({ x, y });
-        }
-      }
-    }
-    stage.blockedTiles = mergedBlocked;
-  }
-  function createLayer(elev, existing, name) {
-    let n = elev;
-    let id = `layer-${n}`;
-    while (existing.some((l) => l.id === id)) {
-      n++;
-      id = `layer-${n}-${Date.now().toString(36).slice(-3)}`;
-    }
-    return {
-      id,
-      name: name ?? `Layer ${elev}`,
-      elev,
-      offsetZ: 0,
-      visible: true,
-      locked: false,
-      tiles: {}
-    };
-  }
-  function cloneStage(stage) {
-    return JSON.parse(JSON.stringify(stage));
-  }
-  function createBlankStage(gridSize = 10) {
-    const size = Math.max(4, Math.min(24, Math.floor(gridSize)));
-    const elevMap = [];
-    for (let y = 0; y < size; y++) {
-      const row = [];
-      for (let x = 0; x < size; x++) {
-        const edge = x === 0 || y === 0 || x === size - 1 || y === size - 1;
-        row.push(edge ? -1 : 0);
-      }
-      elevMap.push(row);
-    }
-    return {
-      id: `custom-stage-${Date.now().toString(36)}`,
-      number: 99,
-      name: "Nova Fase",
-      subtitle: "Cen\xE1rio Customizado",
-      theme: "morning",
-      turnLimit: 15,
-      gridSize: size,
-      skyBackgroundUrl: "./assets/bg/sky-clouds-juno.jpg",
-      paintedBackdrop: {
-        imageUrl: "",
-        imageAspect: 16 / 9,
-        originU: 0.5,
-        originV: 0.25,
-        vxU: 0.042,
-        vxV: 0.028,
-        vyU: -0.042,
-        vyV: 0.028,
-        dzV: -0.075,
-        fitMode: "contain",
-        floorScale: 0.92,
-        floorOffsetX: 0,
-        floorOffsetY: 0,
-        floorOpacity: 1,
-        elevOffsets: {},
-        tileHeightOffsets: {}
-      },
-      blockedTiles: [],
-      elevMap,
-      waterTiles: [],
-      stoneTiles: [],
-      grassTiles: [],
-      sandTiles: [],
-      stairs: [],
-      bridges: [],
-      walls: [],
-      vines: [],
-      waterfallEdges: [],
-      props: {},
-      spawns: [
-        {
-          id: "h1",
-          name: "Cavaleiro Sagrado",
-          lvl: 1,
-          team: "hero",
-          role: "Guardi\xE3o \u2022 Luz",
-          emblem: "\u{1F6E1}",
-          emblemBg: "#0369a1",
-          sprite: "knight",
-          x: Math.min(size - 2, 2),
-          y: Math.min(size - 2, 4),
-          facing: "E",
-          maxHp: 145,
-          maxPa: 3,
-          maxPm: 4,
-          spd: 13,
-          jump: 1,
-          flying: false,
-          skills: ["estocada", "impacto", "investida_solar", "bastiao"],
-          passiveId: "baluarte_juno",
-          ultimateId: "egide_aurora"
-        },
-        {
-          id: "h2",
-          name: "Arqueiro Real",
-          lvl: 1,
-          team: "hero",
-          role: "Atirador \u2022 Vento",
-          emblem: "\u{1F3F9}",
-          emblemBg: "#15803d",
-          sprite: "archer",
-          x: Math.min(size - 2, 2),
-          y: Math.min(size - 2, 2),
-          facing: "E",
-          maxHp: 105,
-          maxPa: 3,
-          maxPm: 4,
-          spd: 16,
-          jump: 2,
-          flying: false,
-          skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
-          passiveId: "olho_altitude",
-          ultimateId: "tempestade_plumas"
-        },
-        {
-          id: "h3",
-          name: "Sacerdotisa",
-          lvl: 1,
-          team: "hero",
-          role: "Celeste \u2022 Luz",
-          emblem: "\u271A",
-          emblemBg: "#a16207",
-          sprite: "priestess",
-          x: Math.min(size - 2, 3),
-          y: Math.min(size - 2, 3),
-          facing: "E",
-          maxHp: 100,
-          maxPa: 3,
-          maxPm: 4,
-          spd: 14,
-          jump: 1,
-          flying: false,
-          skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
-          passiveId: "aura_celestial",
-          ultimateId: "halito_sol"
-        },
-        {
-          id: "e1",
-          name: "Harpia Vento",
-          lvl: 1,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: Math.max(1, size - 3),
-          y: Math.max(1, 3),
-          facing: "W",
-          maxHp: 82,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 12,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        }
-      ]
-    };
-  }
-  function validateStage(stage) {
-    const errors = [];
-    const warnings = [];
-    const size = stage.gridSize;
-    const waterSet = new Set((stage.waterTiles ?? []).map((w) => `${w.x},${w.y}`));
-    const bridgeSet = new Set((stage.bridges ?? []).map((b) => `${b.x},${b.y}`));
-    const layered = hasIndependentLayers(stage);
-    let walkableTiles = 0;
-    let ringoutEdgeTiles = 0;
-    const allTiles = getAllStageTiles(stage);
-    for (const t of allTiles) {
-      if (!t.blocked) {
-        walkableTiles++;
-        if (getStageTilesAt(stage, t.x + 1, t.y).length === 0 || getStageTilesAt(stage, t.x - 1, t.y).length === 0 || getStageTilesAt(stage, t.x, t.y + 1).length === 0 || getStageTilesAt(stage, t.x, t.y - 1).length === 0) {
-          ringoutEdgeTiles++;
-        }
-      }
-    }
-    const seenSpawns = /* @__PURE__ */ new Set();
-    const heroes = stage.spawns.filter((s) => s.team === "hero");
-    const enemies = stage.spawns.filter((s) => s.team === "enemy");
-    if (heroes.length === 0) errors.push("Adicione pelo menos 1 her\xF3i.");
-    if (enemies.length === 0) errors.push("Adicione pelo menos 1 inimigo.");
-    if (walkableTiles === 0) errors.push("Nenhum tile caminh\xE1vel (elev >= 0) definido.");
-    for (const s of stage.spawns) {
-      const k = `${s.x},${s.y}`;
-      const tile = resolveStageTile(stage, s.x, s.y, s.layerId);
-      if (s.layerId && layered && tile && tile.layerId !== s.layerId) {
-        warnings.push(`${s.name} referencia layer "${s.layerId}" ausente em (${s.x},${s.y}); usando "${tile.layerName}".`);
-      }
-      const sk = tileKey(s.x, s.y, layered ? tile?.layerId : void 0);
-      if (seenSpawns.has(sk)) errors.push(`Spawn duplicado em (${s.x},${s.y}) [${s.name}].`);
-      seenSpawns.add(sk);
-      if (!tile) errors.push(`${s.name} est\xE1 em abismo (${s.x},${s.y}).`);
-      else if (tile.blocked) errors.push(`${s.name} est\xE1 em tile bloqueado (${s.x},${s.y}).`);
-      else if ((tile.terrain === "water" || !tile.terrain && waterSet.has(k)) && !tile.bridge && !bridgeSet.has(k) && !s.flying) {
-        warnings.push(`${s.name} inicia dentro da \xE1gua (${s.x},${s.y}).`);
-      }
-      const propMatch = getLayerProp(stage.props, stage, s.x, s.y, tile?.layerId);
-      const p = propMatch?.prop;
-      if (p && ["pillar", "pillar-broken", "crate", "barrel", "barrel-explosive", "boulder"].includes(p)) {
-        errors.push(`${s.name} est\xE1 sobre o prop "${p}" (${s.x},${s.y}).`);
-      }
-    }
-    if (heroes.length > 0 && enemies.length > 0) {
-      const startHero = heroes[0];
-      const startTile = resolveStageTile(stage, startHero.x, startHero.y, startHero.layerId);
-      if (startTile) {
-        const startKey = tileKey(startTile.x, startTile.y, startTile.layerId);
-        const visited = /* @__PURE__ */ new Set([startKey]);
-        const q = [startTile];
-        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-        while (q.length > 0) {
-          const cur = q.shift();
-          for (const [dx, dy] of dirs) {
-            const nx = cur.x + dx;
-            const ny = cur.y + dy;
-            if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
-            for (const nt of getStageTilesAt(stage, nx, ny)) {
-              if (nt.blocked || Math.abs(nt.elev - cur.elev) > 1) continue;
-              const nk = tileKey(nt.x, nt.y, nt.layerId);
-              if (visited.has(nk)) continue;
-              visited.add(nk);
-              q.push(nt);
-            }
-          }
-        }
-        const reachableEnemies = enemies.filter((e) => {
-          const et = resolveStageTile(stage, e.x, e.y, e.layerId);
-          return et ? visited.has(tileKey(et.x, et.y, et.layerId)) : false;
-        });
-        if (reachableEnemies.length === 0) {
-          warnings.push("Nenhum inimigo \xE9 alcan\xE7\xE1vel a p\xE9 (\u0394\u22641) pelo 1\xBA her\xF3i (verifique escadas/desn\xEDveis).");
-        }
-      }
-    }
-    const barrelCount = Object.values(stage.props).filter((p) => p === "barrel-explosive").length;
-    return {
-      walkableTiles,
-      ringoutEdgeTiles,
-      heroCount: heroes.length,
-      enemyCount: enemies.length,
-      barrelCount,
-      errors,
-      warnings
-    };
-  }
-  function parseStageJson(raw) {
-    try {
-      const data = JSON.parse(raw);
-      if (!data || typeof data !== "object") return { error: "JSON inv\xE1lido." };
-      if (typeof data.gridSize !== "number" || data.gridSize < 4 || data.gridSize > 24) {
-        return { error: 'Campo "gridSize" ausente ou fora do intervalo (4\u201324).' };
-      }
-      if (!Array.isArray(data.elevMap) || data.elevMap.length !== data.gridSize) {
-        return { error: 'Campo "elevMap" precisa ser uma matriz gridSize \xD7 gridSize.' };
-      }
-      if (!Array.isArray(data.spawns)) {
-        return { error: 'Campo "spawns" precisa ser uma lista de unidades.' };
-      }
-      const stage = {
-        id: typeof data.id === "string" && data.id.trim() ? data.id.trim() : `import-${Date.now().toString(36)}`,
-        number: typeof data.number === "number" ? data.number : 99,
-        name: typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Fase Importada",
-        subtitle: typeof data.subtitle === "string" ? data.subtitle : "Importada via JSON",
-        theme: data.theme === "breezy" || data.theme === "sunset" ? data.theme : "morning",
-        turnLimit: typeof data.turnLimit === "number" ? Math.max(5, Math.floor(data.turnLimit)) : 15,
-        gridSize: Math.floor(data.gridSize),
-        skyBackgroundUrl: typeof data.skyBackgroundUrl === "string" ? data.skyBackgroundUrl : "./assets/bg/sky-clouds-juno.jpg",
-        paintedBackdrop: data.paintedBackdrop ? { ...data.paintedBackdrop } : void 0,
-        blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
-        floorNames: data.floorNames && typeof data.floorNames === "object" ? { ...data.floorNames } : {},
-        layers: Array.isArray(data.layers) ? data.layers.map((l) => {
-          const clonedTiles = {};
-          if (l.tiles && typeof l.tiles === "object") {
-            for (const [k, t] of Object.entries(l.tiles)) {
-              if (t && typeof t === "object") clonedTiles[k] = { ...t };
-            }
-          }
-          return { ...l, tiles: clonedTiles };
-        }) : void 0,
-        elevMap: data.elevMap.map((r) => Array.isArray(r) ? r.map((v) => typeof v === "number" ? Math.floor(v) : -1) : []),
-        waterTiles: Array.isArray(data.waterTiles) ? data.waterTiles : [],
-        stoneTiles: Array.isArray(data.stoneTiles) ? data.stoneTiles : [],
-        grassTiles: Array.isArray(data.grassTiles) ? data.grassTiles : [],
-        sandTiles: Array.isArray(data.sandTiles) ? data.sandTiles : [],
-        stairs: Array.isArray(data.stairs) ? data.stairs : [],
-        bridges: Array.isArray(data.bridges) ? data.bridges : [],
-        walls: Array.isArray(data.walls) ? data.walls : [],
-        vines: Array.isArray(data.vines) ? data.vines : [],
-        waterfallEdges: Array.isArray(data.waterfallEdges) ? data.waterfallEdges : [],
-        props: data.props && typeof data.props === "object" ? { ...data.props } : {},
-        spawns: data.spawns.map((s) => ({ ...s })),
-        maxDeploy: typeof data.maxDeploy === "number" ? Math.max(1, Math.floor(data.maxDeploy)) : void 0,
-        deployTiles: Array.isArray(data.deployTiles) ? data.deployTiles.map((t) => ({ ...t })) : void 0
-      };
-      return { stage };
-    } catch (err) {
-      return { error: err instanceof Error ? err.message : "Erro ao interpretar JSON." };
-    }
-  }
-  function serializeStageToTS(stage) {
-    const safe = cloneStage(stage);
-    if (safe.paintedBackdrop?.imageUrl?.startsWith("data:")) {
-      safe.paintedBackdrop.imageUrl = "./assets/bg/SEU_CHAO.png";
-    }
-    if (safe.skyBackgroundUrl?.startsWith("data:")) {
-      safe.skyBackgroundUrl = "./assets/bg/SEU_FUNDO.jpg";
-    }
-    return `// Cole dentro do array STAGES em src/data/stages.ts
-${JSON.stringify(safe, null, 2)},`;
-  }
-  function downloadStageJson(stage) {
-    const blob = new Blob([JSON.stringify(stage, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${stage.id || "fase-juno"}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1e3);
-  }
-  function saveDraftStage(stage) {
-    try {
-      if (typeof localStorage === "undefined") return { ok: false, error: "localStorage indispon\xEDvel." };
-      localStorage.setItem(DRAFT_STAGE_KEY, JSON.stringify(stage));
-      return { ok: true };
-    } catch {
-      return {
-        ok: false,
-        error: "Imagem muito grande para o localStorage (~5 MB). Exporte o JSON ou use uma imagem menor."
-      };
-    }
-  }
-  function loadDraftStage() {
-    try {
-      if (typeof localStorage === "undefined") return null;
-      const raw = localStorage.getItem(DRAFT_STAGE_KEY);
-      if (!raw) return null;
-      return parseStageJson(raw).stage ?? null;
-    } catch {
-      return null;
-    }
-  }
-  function loadCustomStages() {
-    try {
-      if (typeof localStorage === "undefined") return [];
-      const raw = localStorage.getItem(CUSTOM_STAGES_KEY);
-      if (!raw) return [];
-      const arr = JSON.parse(raw);
-      if (!Array.isArray(arr)) return [];
-      return arr.map((item) => parseStageJson(JSON.stringify(item)).stage).filter((s) => Boolean(s));
-    } catch {
-      return [];
-    }
-  }
-  function upsertCustomStage(stage) {
-    try {
-      if (typeof localStorage === "undefined") return { ok: false, error: "localStorage indispon\xEDvel." };
-      const list = loadCustomStages().filter((s) => s.id !== stage.id);
-      list.push(stage);
-      localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(list));
-      return { ok: true };
-    } catch {
-      return {
-        ok: false,
-        error: "Limite do localStorage atingido (~5 MB). Exporte o JSON ou reduza a imagem."
-      };
-    }
-  }
-  function saveSelectedStageRef(ref) {
-    try {
-      if (typeof localStorage !== "undefined") localStorage.setItem(SELECTED_STAGE_KEY, ref);
-    } catch {
-    }
-  }
-  function loadSelectedStageRef() {
-    try {
-      if (typeof localStorage === "undefined") return null;
-      return localStorage.getItem(SELECTED_STAGE_KEY);
-    } catch {
-      return null;
-    }
-  }
+"use strict";(()=>{var Sa="cronicas-de-juno-editor-draft-v1",vt="cronicas-de-juno-custom-stages-v1",ka="cronicas-de-juno-editor-selected-v1";function Ye(n){return Array.isArray(n.layers)&&n.layers.length>0}function pe(n,o,r){return r?`${r}:${n},${o}`:`${n},${o}`}function Ke(n){let o=n.lastIndexOf(":"),a=(o>=0?n.slice(o+1):n).split(",");if(a.length!==2)return null;let d=Number(a[0]),g=Number(a[1]);return!Number.isFinite(d)||!Number.isFinite(g)?null:o>=0?{layerId:n.slice(0,o),x:d,y:g}:{x:d,y:g}}function Q(n,o){return o.elev??n.elev}function Be(n,o){return(n.offsetZ??0)+(o.offsetZ??0)}function Ze(n,o,r,a){let d=Math.abs(r??-.075)||.075;return n-o/d+a*1e-4}function De(n,o,r,a){let d=n.gridSize;if(o<0||r<0||o>=d||r>=d)return[];let g=`${o},${r}`,u=!!n.blockedTiles?.some(L=>L.x===o&&L.y===r);if(Ye(n)){let L=[],A=n.paintedBackdrop?.dzV;if(n.layers.forEach((N,v)=>{let M=N.tiles?.[g];if(!M)return;let i=Math.max(0,Math.round(Q(N,M))),K=Be(N,M);L.push({x:o,y:r,layerId:N.id,layerName:N.name,layerIdx:v,elev:i,offsetZ:K,score:Ze(i,K,A,v),blocked:M.blocked===!0,terrain:M.terrain,bridge:M.bridge,stair:M.stair})}),L.length>1&&L.sort((N,v)=>N.score-v.score),L.length>0&&u){let N=L[L.length-1],M=n.layers[N.layerIdx]?.tiles?.[g];M&&M.blocked===void 0&&(N.blocked=!0)}return L}let y=(a??n.elevMap)[r]?.[o]??-1;if(y<0)return[];let S=n.paintedBackdrop,f=S?(S.elevOffsets?.[y]??0)+(S.tileHeightOffsets?.[g]??0):0;return[{x:o,y:r,layerId:"",layerName:n.floorNames?.[y]?.trim()||`Andar ${y}`,layerIdx:0,elev:y,offsetZ:f,score:Ze(y,f,S?.dzV,0),blocked:u}]}function on(n,o){let r=n.gridSize,a=[];if(Ye(n)){let d=new Set((n.blockedTiles??[]).map(b=>`${b.x},${b.y}`)),g=n.paintedBackdrop?.dzV,u=new Map;if(n.layers.forEach((b,y)=>{if(b.tiles)for(let S of Object.values(b.tiles)){let{x:f,y:L}=S;if(f<0||L<0||f>=r||L>=r)continue;let A=Math.max(0,Math.round(Q(b,S))),N=Be(b,S),v={x:f,y:L,layerId:b.id,layerName:b.name,layerIdx:y,elev:A,offsetZ:N,score:Ze(A,N,g,y),blocked:S.blocked===!0,terrain:S.terrain,bridge:S.bridge,stair:S.stair};a.push(v);let M=`${f},${L}`,i=u.get(M);(!i||v.score>=i.score)&&u.set(M,v)}}),d.size>0)for(let b of d){let y=u.get(b);if(!y)continue;let S=n.layers[y.layerIdx]?.tiles?.[b];S&&S.blocked===void 0&&(y.blocked=!0)}return a}for(let d=0;d<r;d++)for(let g=0;g<r;g++){let u=De(n,g,d,o);u.length>0&&a.push(u[0])}return a}function ne(n,o,r,a,d){let g=De(n,o,r,d);if(g.length===0)return null;if(a){let u=g.find(b=>b.layerId===a);if(u)return u}return g[g.length-1]}function Ut(n,o,r,a,d){if(Ye(o)){let b=d||ne(o,r,a)?.layerId;if(b){let L=pe(r,a,b),A=n[L];if(A)return{key:L,prop:A}}let y=`${r},${a}`,S=n[y];if(!S)return null;if(!b)return{key:y,prop:S};let f=ne(o,r,a);return f&&f.layerId===b?{key:y,prop:S}:null}let g=`${r},${a}`,u=n[g];return u?{key:g,prop:u}:null}function Ta(n,o,r,a,d){let g=`${o},${r}`;if(Ye(n)){if(n.props[g]){let u=ne(n,o,r);if(u){if(u.layerId!==a){let b=pe(o,r,u.layerId);n.props[b]||(n.props[b]=n.props[g])}delete n.props[g]}}n.props[pe(o,r,a)]=d}else n.props[g]=d}function xt(n,o,r,a){let d=`${o},${r}`;if(Ye(n)){let g=pe(o,r,a);if(n.props[g])return delete n.props[g],!0;if(n.props[d]){let u=ne(n,o,r);if(u&&u.layerId===a)return delete n.props[d],!0}return!1}return n.props[d]?(delete n.props[d],!0):!1}function Ia(n){let o=Je(n),r=new Set,a=new Map;for(let u=0;u<o.length;u++){let b=o[u],y=b.id&&b.id.trim()?b.id.trim():`layer-${u}`,S=y,f=1;for(;r.has(S);)S=`${y}-${f++}`;S!==b.id&&(a.set(b.id,S),b.id=S),r.add(S)}if(a.size>0)for(let u of n.spawns)u.layerId&&a.has(u.layerId)&&(u.layerId=a.get(u.layerId));let d={};for(let[u,b]of Object.entries(n.props??{})){let y=Ke(u);if(!y){d[u]=b;continue}if(y.layerId){let S=a.get(y.layerId)??y.layerId;d[pe(y.x,y.y,S)]=b}else{let S=ne(n,y.x,y.y);if(S?.layerId){let f=pe(y.x,y.y,S.layerId);d[f]||(d[f]=b)}else d[u]=b}}n.props=d;for(let u of n.blockedTiles??[]){let b=ne(n,u.x,u.y);if(!b?.layerId)continue;let y=o[b.layerIdx]?.tiles?.[`${u.x},${u.y}`];y&&y.blocked===void 0&&(y.blocked=!0)}let g=(u,b)=>{for(let y of u??[]){let S=ne(n,y.x,y.y);if(!S?.layerId)continue;let f=o[S.layerIdx]?.tiles?.[`${y.x},${y.y}`];f&&f.terrain===void 0&&(f.terrain=b)}};g(n.waterTiles,"water"),g(n.stoneTiles,"stone"),g(n.grassTiles,"grass"),g(n.sandTiles,"sand");for(let u of n.bridges??[]){let b=ne(n,u.x,u.y);if(!b?.layerId)continue;let y=o[b.layerIdx]?.tiles?.[`${u.x},${u.y}`];y&&y.bridge===void 0&&(y.bridge={axis:u.axis,style:u.style})}for(let u of n.stairs??[]){let b=ne(n,u.x,u.y);if(!b?.layerId)continue;let y=o[b.layerIdx]?.tiles?.[`${u.x},${u.y}`];y&&y.stair===void 0&&(y.stair=u.dir)}}function Je(n){if(Array.isArray(n.layers)&&n.layers.length>0){for(let d of n.layers)(!d.tiles||typeof d.tiles!="object")&&(d.tiles={}),d.visible===void 0&&(d.visible=!0),d.locked===void 0&&(d.locked=!1);return n.layers}let o=n.gridSize,r=new Map;r.set(0,{});for(let d=0;d<o;d++)for(let g=0;g<o;g++){let u=n.elevMap[d]?.[g]??-1;if(u<0)continue;r.has(u)||r.set(u,{});let b=`${g},${d}`,y=n.paintedBackdrop?.tileHeightOffsets?.[b];r.get(u)[b]={x:g,y:d,...y?{offsetZ:y}:{}}}let a=Array.from(r.entries()).sort(([d],[g])=>d-g).map(([d,g])=>{let u=n.paintedBackdrop?.elevOffsets?.[d];return{id:`layer-${d}`,name:n.floorNames?.[d]?.trim()||`Layer ${d}`,elev:d,...u?{offsetZ:u}:{},visible:!0,locked:!1,tiles:g}});return n.layers=a,a}function rt(n){Je(n).forEach((r,a)=>{let d=r.elev,g=a-d;if(r.elev=a,g!==0){for(let u of Object.values(r.tiles))if(u.elev!==void 0){let b=Math.max(0,u.elev+g);b===a?delete u.elev:u.elev=b}}}),V(n)}function V(n){let o=Je(n),r=n.gridSize,a=[],d={},g=[],u=[],b=[];for(let L=0;L<r;L++)a.push(Array(r).fill(-1)),g.push(Array(r).fill(-1)),u.push(Array(r).fill(-1/0)),b.push(Array(r).fill(void 0));let y=n.paintedBackdrop?.dzV;o.forEach((L,A)=>{for(let N of Object.values(L.tiles)){let{x:v,y:M}=N;if(v<0||M<0||v>=r||M>=r)continue;let i=Math.max(0,Math.round(Q(L,N))),K=Be(L,N),$e=Ze(i,K,y,A);if($e>=u[M][v]){u[M][v]=$e,g[M][v]=i,a[M][v]=i,b[M][v]=N.blocked;let be=`${v},${M}`;Math.abs(K)>=1e-4?d[be]=K:delete d[be]}}}),n.elevMap=a,n.paintedBackdrop&&(n.paintedBackdrop.elevOffsets={},n.paintedBackdrop.tileHeightOffsets=d);let S=new Set((n.blockedTiles??[]).map(L=>`${L.x},${L.y}`)),f=[];for(let L=0;L<r;L++)for(let A=0;A<r;A++){if(a[L][A]<0)continue;let N=`${A},${L}`,v=b[L][A];(v===!0||v===void 0&&S.has(N))&&f.push({x:A,y:L})}n.blockedTiles=f}function Ea(n,o,r){let a=n,d=`layer-${a}`;for(;o.some(g=>g.id===d);)a++,d=`layer-${a}-${Date.now().toString(36).slice(-3)}`;return{id:d,name:r??`Layer ${n}`,elev:n,offsetZ:0,visible:!0,locked:!1,tiles:{}}}function U(n){return JSON.parse(JSON.stringify(n))}function wt(n=10){let o=Math.max(4,Math.min(24,Math.floor(n))),r=[];for(let a=0;a<o;a++){let d=[];for(let g=0;g<o;g++){let u=g===0||a===0||g===o-1||a===o-1;d.push(u?-1:0)}r.push(d)}return{id:`custom-stage-${Date.now().toString(36)}`,number:99,name:"Nova Fase",subtitle:"Cen\xE1rio Customizado",theme:"morning",turnLimit:15,gridSize:o,skyBackgroundUrl:"./assets/bg/sky-clouds-juno.jpg",paintedBackdrop:{imageUrl:"",imageAspect:16/9,originU:.5,originV:.25,vxU:.042,vxV:.028,vyU:-.042,vyV:.028,dzV:-.075,fitMode:"contain",floorScale:.92,floorOffsetX:0,floorOffsetY:0,floorOpacity:1,elevOffsets:{},tileHeightOffsets:{}},blockedTiles:[],elevMap:r,waterTiles:[],stoneTiles:[],grassTiles:[],sandTiles:[],stairs:[],bridges:[],walls:[],vines:[],waterfallEdges:[],props:{},spawns:[{id:"h1",name:"Cavaleiro Sagrado",lvl:1,team:"hero",role:"Guardi\xE3o \u2022 Luz",emblem:"\u{1F6E1}",emblemBg:"#0369a1",sprite:"knight",x:Math.min(o-2,2),y:Math.min(o-2,4),facing:"E",maxHp:145,maxPa:3,maxPm:4,spd:13,jump:1,flying:!1,skills:["estocada","impacto","investida_solar","bastiao"],passiveId:"baluarte_juno",ultimateId:"egide_aurora"},{id:"h2",name:"Arqueiro Real",lvl:1,team:"hero",role:"Atirador \u2022 Vento",emblem:"\u{1F3F9}",emblemBg:"#15803d",sprite:"archer",x:Math.min(o-2,2),y:Math.min(o-2,2),facing:"E",maxHp:105,maxPa:3,maxPm:4,spd:16,jump:2,flying:!1,skills:["flecha_alta","tiro_repulsor","chuva_flechas","salto_acrobatico"],passiveId:"olho_altitude",ultimateId:"tempestade_plumas"},{id:"h3",name:"Sacerdotisa",lvl:1,team:"hero",role:"Celeste \u2022 Luz",emblem:"\u271A",emblemBg:"#a16207",sprite:"priestess",x:Math.min(o-2,3),y:Math.min(o-2,3),facing:"E",maxHp:100,maxPa:3,maxPm:4,spd:14,jump:1,flying:!1,skills:["onda_solar","luz_curativa","julgamento_juno","bencao_celeste"],passiveId:"aura_celestial",ultimateId:"halito_sol"},{id:"e1",name:"Harpia Vento",lvl:1,team:"enemy",role:"Voador \u2022 Vento",emblem:"\u{1FAB6}",emblemBg:"#7e22ce",sprite:"harpy-wind",x:Math.max(1,o-3),y:Math.max(1,3),facing:"W",maxHp:82,maxPa:2,maxPm:3,spd:12,jump:2,flying:!0,skills:["garras","rajada_vento"]}]}}function La(n){let o=[],r=[],a=n.gridSize,d=new Set((n.waterTiles??[]).map(v=>`${v.x},${v.y}`)),g=new Set((n.bridges??[]).map(v=>`${v.x},${v.y}`)),u=Ye(n),b=0,y=0,S=on(n);for(let v of S)v.blocked||(b++,(De(n,v.x+1,v.y).length===0||De(n,v.x-1,v.y).length===0||De(n,v.x,v.y+1).length===0||De(n,v.x,v.y-1).length===0)&&y++);let f=new Set,L=n.spawns.filter(v=>v.team==="hero"),A=n.spawns.filter(v=>v.team==="enemy");L.length===0&&o.push("Adicione pelo menos 1 her\xF3i."),A.length===0&&o.push("Adicione pelo menos 1 inimigo."),b===0&&o.push("Nenhum tile caminh\xE1vel (elev >= 0) definido.");for(let v of n.spawns){let M=`${v.x},${v.y}`,i=ne(n,v.x,v.y,v.layerId);v.layerId&&u&&i&&i.layerId!==v.layerId&&r.push(`${v.name} referencia layer "${v.layerId}" ausente em (${v.x},${v.y}); usando "${i.layerName}".`);let K=pe(v.x,v.y,u?i?.layerId:void 0);f.has(K)&&o.push(`Spawn duplicado em (${v.x},${v.y}) [${v.name}].`),f.add(K),i?i.blocked?o.push(`${v.name} est\xE1 em tile bloqueado (${v.x},${v.y}).`):(i.terrain==="water"||!i.terrain&&d.has(M))&&!i.bridge&&!g.has(M)&&!v.flying&&r.push(`${v.name} inicia dentro da \xE1gua (${v.x},${v.y}).`):o.push(`${v.name} est\xE1 em abismo (${v.x},${v.y}).`);let be=Ut(n.props,n,v.x,v.y,i?.layerId)?.prop;be&&["pillar","pillar-broken","crate","barrel","barrel-explosive","boulder"].includes(be)&&o.push(`${v.name} est\xE1 sobre o prop "${be}" (${v.x},${v.y}).`)}if(L.length>0&&A.length>0){let v=L[0],M=ne(n,v.x,v.y,v.layerId);if(M){let i=pe(M.x,M.y,M.layerId),K=new Set([i]),$e=[M],be=[[1,0],[-1,0],[0,1],[0,-1]];for(;$e.length>0;){let ye=$e.shift();for(let[D,k]of be){let F=ye.x+D,he=ye.y+k;if(!(F<0||he<0||F>=a||he>=a))for(let ke of De(n,F,he)){if(ke.blocked||Math.abs(ke.elev-ye.elev)>1)continue;let Qe=pe(ke.x,ke.y,ke.layerId);K.has(Qe)||(K.add(Qe),$e.push(ke))}}}A.filter(ye=>{let D=ne(n,ye.x,ye.y,ye.layerId);return D?K.has(pe(D.x,D.y,D.layerId)):!1}).length===0&&r.push("Nenhum inimigo \xE9 alcan\xE7\xE1vel a p\xE9 (\u0394\u22641) pelo 1\xBA her\xF3i (verifique escadas/desn\xEDveis).")}}let N=Object.values(n.props).filter(v=>v==="barrel-explosive").length;return{walkableTiles:b,ringoutEdgeTiles:y,heroCount:L.length,enemyCount:A.length,barrelCount:N,errors:o,warnings:r}}function Fe(n){try{let o=JSON.parse(n);return!o||typeof o!="object"?{error:"JSON inv\xE1lido."}:typeof o.gridSize!="number"||o.gridSize<4||o.gridSize>24?{error:'Campo "gridSize" ausente ou fora do intervalo (4\u201324).'}:!Array.isArray(o.elevMap)||o.elevMap.length!==o.gridSize?{error:'Campo "elevMap" precisa ser uma matriz gridSize \xD7 gridSize.'}:Array.isArray(o.spawns)?{stage:{id:typeof o.id=="string"&&o.id.trim()?o.id.trim():`import-${Date.now().toString(36)}`,number:typeof o.number=="number"?o.number:99,name:typeof o.name=="string"&&o.name.trim()?o.name.trim():"Fase Importada",subtitle:typeof o.subtitle=="string"?o.subtitle:"Importada via JSON",theme:o.theme==="breezy"||o.theme==="sunset"?o.theme:"morning",turnLimit:typeof o.turnLimit=="number"?Math.max(5,Math.floor(o.turnLimit)):15,gridSize:Math.floor(o.gridSize),skyBackgroundUrl:typeof o.skyBackgroundUrl=="string"?o.skyBackgroundUrl:"./assets/bg/sky-clouds-juno.jpg",paintedBackdrop:o.paintedBackdrop?{...o.paintedBackdrop}:void 0,blockedTiles:Array.isArray(o.blockedTiles)?o.blockedTiles:[],floorNames:o.floorNames&&typeof o.floorNames=="object"?{...o.floorNames}:{},layers:Array.isArray(o.layers)?o.layers.map(a=>{let d={};if(a.tiles&&typeof a.tiles=="object")for(let[g,u]of Object.entries(a.tiles))u&&typeof u=="object"&&(d[g]={...u});return{...a,tiles:d}}):void 0,elevMap:o.elevMap.map(a=>Array.isArray(a)?a.map(d=>typeof d=="number"?Math.floor(d):-1):[]),waterTiles:Array.isArray(o.waterTiles)?o.waterTiles:[],stoneTiles:Array.isArray(o.stoneTiles)?o.stoneTiles:[],grassTiles:Array.isArray(o.grassTiles)?o.grassTiles:[],sandTiles:Array.isArray(o.sandTiles)?o.sandTiles:[],stairs:Array.isArray(o.stairs)?o.stairs:[],bridges:Array.isArray(o.bridges)?o.bridges:[],walls:Array.isArray(o.walls)?o.walls:[],vines:Array.isArray(o.vines)?o.vines:[],waterfallEdges:Array.isArray(o.waterfallEdges)?o.waterfallEdges:[],props:o.props&&typeof o.props=="object"?{...o.props}:{},spawns:o.spawns.map(a=>({...a})),maxDeploy:typeof o.maxDeploy=="number"?Math.max(1,Math.floor(o.maxDeploy)):void 0,deployTiles:Array.isArray(o.deployTiles)?o.deployTiles.map(a=>({...a})):void 0}}:{error:'Campo "spawns" precisa ser uma lista de unidades.'}}catch(o){return{error:o instanceof Error?o.message:"Erro ao interpretar JSON."}}}function Ma(n){let o=U(n);return o.paintedBackdrop?.imageUrl?.startsWith("data:")&&(o.paintedBackdrop.imageUrl="./assets/bg/SEU_CHAO.png"),o.skyBackgroundUrl?.startsWith("data:")&&(o.skyBackgroundUrl="./assets/bg/SEU_FUNDO.jpg"),`// Cole dentro do array STAGES em src/data/stages.ts
+${JSON.stringify(o,null,2)},`}function $a(n){let o=new Blob([JSON.stringify(n,null,2)],{type:"application/json"}),r=URL.createObjectURL(o),a=document.createElement("a");a.href=r,a.download=`${n.id||"fase-juno"}.json`,document.body.appendChild(a),a.click(),a.remove(),window.setTimeout(()=>URL.revokeObjectURL(r),1e3)}function Vt(n){try{return typeof localStorage>"u"?{ok:!1,error:"localStorage indispon\xEDvel."}:(localStorage.setItem(Sa,JSON.stringify(n)),{ok:!0})}catch{return{ok:!1,error:"Imagem muito grande para o localStorage (~5 MB). Exporte o JSON ou use uma imagem menor."}}}function St(){try{if(typeof localStorage>"u")return null;let n=localStorage.getItem(Sa);return n?Fe(n).stage??null:null}catch{return null}}function Ue(){try{if(typeof localStorage>"u")return[];let n=localStorage.getItem(vt);if(!n)return[];let o=JSON.parse(n);return Array.isArray(o)?o.map(r=>Fe(JSON.stringify(r)).stage).filter(r=>!!r):[]}catch{return[]}}function st(n){try{if(typeof localStorage>"u")return{ok:!1,error:"localStorage indispon\xEDvel."};let o=Ue().filter(r=>r.id!==n.id);return o.push(n),localStorage.setItem(vt,JSON.stringify(o)),{ok:!0}}catch{return{ok:!1,error:"Limite do localStorage atingido (~5 MB). Exporte o JSON ou reduza a imagem."}}}function He(n){try{typeof localStorage<"u"&&localStorage.setItem(ka,n)}catch{}}function Ba(){try{return typeof localStorage>"u"?null:localStorage.getItem(ka)}catch{return null}}function _t(){return typeof window<"u"&&(window.location.protocol==="http:"||window.location.protocol==="https:")}async function Wt(){if(!_t())return{stages:[],diskAvailable:!1};try{let n=await fetch("/api/stages",{cache:"no-store"});if(n.ok){let o=await n.json();if(Array.isArray(o?.stages))return{stages:o.stages.map(a=>Fe(JSON.stringify(a)).stage).filter(a=>!!a),diskAvailable:!0}}}catch{}try{let n=await fetch("./assets/stages/index.json",{cache:"no-store"});if(!n.ok)return{stages:[],diskAvailable:!1};let o=await n.json(),r=Array.isArray(o?.files)?o.files:[],a=[];for(let d of r)if(!(!d.fileName||typeof d.fileName!="string")&&!(d.fileName.includes("/")||d.fileName.includes("\\")||d.fileName.includes("..")))try{let g=await fetch(`./assets/stages/${encodeURIComponent(d.fileName)}`,{cache:"no-store"});if(!g.ok)continue;let u=Fe(await g.text()).stage;u&&a.push(u)}catch{}return{stages:a,diskAvailable:!1}}catch{return{stages:[],diskAvailable:!1}}}async function Ha(n){if(_t())try{let r=await fetch("/api/stages/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({stage:n})});if(r.ok){let a=await r.json();if(a?.ok)return st(n),{ok:!0,savedTo:"disk",fileName:a.fileName}}}catch{}let o=st(n);return o.ok?{ok:!0,savedTo:"local"}:{ok:!1,savedTo:"local",error:o.error}}async function Ca(n){if(_t())try{if((await fetch(`/api/stages/${encodeURIComponent(n)}`,{method:"DELETE"})).ok)return{ok:!0,deletedFrom:"disk"}}catch{}return{ok:!0,deletedFrom:"local"}}function qt(n,o,r){return[{id:"h1",name:"Cavaleiro Sagrado",lvl:1,team:"hero",role:"Guardi\xE3o \u2022 Luz",emblem:"\u{1F6E1}",emblemBg:"#0369a1",sprite:"knight",x:n[0],y:n[1],facing:"E",maxHp:145,maxPa:3,maxPm:4,spd:13,jump:1,flying:!1,skills:["estocada","impacto","investida_solar","bastiao"],passiveId:"baluarte_juno",ultimateId:"egide_aurora"},{id:"h2",name:"Arqueiro Real",lvl:1,team:"hero",role:"Atirador \u2022 Vento",emblem:"\u{1F3F9}",emblemBg:"#15803d",sprite:"archer",x:o[0],y:o[1],facing:"E",maxHp:105,maxPa:3,maxPm:4,spd:16,jump:2,flying:!1,skills:["flecha_alta","tiro_repulsor","chuva_flechas","salto_acrobatico"],passiveId:"olho_altitude",ultimateId:"tempestade_plumas"},{id:"h3",name:"Sacerdotisa",lvl:1,team:"hero",role:"Celeste \u2022 Luz",emblem:"\u271A",emblemBg:"#a16207",sprite:"priestess",x:r[0],y:r[1],facing:"E",maxHp:100,maxPa:3,maxPm:4,spd:14,jump:1,flying:!1,skills:["onda_solar","luz_curativa","julgamento_juno","bencao_celeste"],passiveId:"aura_celestial",ultimateId:"halito_sol"}]}var xe=[{id:"cliff-of-harpies",number:1,name:"Penhasco das Harpias",subtitle:"Cen\xE1rio Ilustrado \u2022 Eleva\xE7\xE3o 3D",theme:"morning",turnLimit:15,gridSize:10,skyBackgroundUrl:"./assets/bg/sky-clouds-juno.jpg",paintedBackdrop:{imageUrl:"./assets/bg/stage1-penhasco-clean.jpg",imageAspect:16/9,originU:.4768,originV:.3178,vxU:.0412,vxV:.0282,vyU:-.0434,vyV:.0318,dzV:-.095,fitMode:"cover",floorScale:1,floorOffsetX:0,floorOffsetY:0,floorOpacity:1,elevOffsets:{},tileHeightOffsets:{},waterfallSpot:{u:.49,v:.91,widthU:.075}},blockedTiles:[],elevMap:[[-1,-1,-1,-1,-1,-1,0,0,-1,-1],[-1,2,2,-1,0,0,0,0,0,-1],[2,2,2,-1,0,0,0,0,0,-1],[2,2,2,-1,0,0,0,0,0,-1],[2,2,2,1,0,0,0,0,-1,-1],[2,2,1,1,0,0,0,0,-1,-1],[-1,-1,1,1,0,0,0,0,-1,-1],[-1,-1,-1,0,0,0,0,-1,-1,-1],[-1,-1,-1,-1,0,0,-1,-1,-1,-1],[-1,-1,-1,-1,-1,0,-1,-1,-1,-1]],waterTiles:[],bridges:[],stairs:[],walls:[],vines:[],waterfallEdges:[],props:{"3,7":"crate","4,7":"barrel","5,7":"crate","7,4":"barrel-explosive"},maxDeploy:3,deployTiles:[{x:2,y:5},{x:2,y:2},{x:4,y:2},{x:1,y:3},{x:1,y:4},{x:3,y:5}],spawns:[...qt([2,5],[2,2],[4,2]),{id:"e1",name:"Harpia Vento",lvl:1,team:"enemy",role:"Voador \u2022 Vento",emblem:"\u{1FAB6}",emblemBg:"#7e22ce",sprite:"harpy-wind",x:6,y:4,facing:"W",maxHp:82,maxPa:2,maxPm:3,spd:12,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e2",name:"Harpia Garra",lvl:2,team:"enemy",role:"Voador \u2022 Fera",emblem:"\u{1FAB6}",emblemBg:"#9a3412",sprite:"harpy-claw",x:7,y:2,facing:"W",maxHp:88,maxPa:2,maxPm:3,spd:15,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e3",name:"Harpia Rainha",lvl:3,team:"enemy",role:"Mini-Boss \u2022 Voador",emblem:"\u{1F451}",emblemBg:"#991b1b",sprite:"harpy-queen",x:8,y:1,facing:"W",maxHp:138,maxPa:2,maxPm:3,spd:10,jump:2,flying:!0,isBoss:!0,skills:["rajada_real","garras"]}]},{id:"broken-wind-bridge",number:2,name:"Ponte dos Ventos",subtitle:"Pontes G\xEAmeas \u2022 C\xE9u Nublado",theme:"breezy",turnLimit:20,gridSize:12,skyBackgroundUrl:"./assets/bg/sky-breezy-juno.jpg",paintedBackdrop:{imageUrl:"./assets/bg/stage2-ponte-clean.jpg",imageAspect:16/9,originU:.528,originV:.042,vxU:.056,vxV:.043,vyU:-.053,vyV:.046,dzV:-.046,fitMode:"cover",floorScale:1,floorOffsetX:0,floorOffsetY:0,floorOpacity:1,elevOffsets:{},tileHeightOffsets:{"5,5":-.012,"5,6":-.018,"5,7":-.01,"2,2":-.022},waterfallSpot:{u:.915,v:.62,widthU:.085}},blockedTiles:[],elevMap:[[-1,-1,2,2,2,-1,-1,-1,-1,-1,-1,-1],[-1,-1,2,2,2,-1,-1,-1,-1,-1,-1,-1],[-1,-1,1,1,1,1,-1,-1,-1,-1,-1,-1],[-1,-1,1,1,1,1,1,-1,-1,-1,-1,-1],[-1,-1,1,1,1,1,1,-1,-1,-1,-1,-1],[-1,-1,0,-1,-1,0,-1,-1,-1,-1,-1,-1],[-1,-1,0,-1,-1,0,-1,-1,-1,-1,-1,-1],[-1,-1,0,-1,-1,0,-1,-1,-1,-1,-1,-1],[-1,-1,0,0,-1,0,-1,-1,-1,-1,-1,-1],[-1,0,0,0,0,0,0,-1,-1,-1,-1,-1],[-1,0,0,0,0,0,0,-1,-1,-1,-1,-1],[-1,-1,0,0,0,0,0,-1,-1,-1,-1,-1]],waterTiles:[],bridges:[{x:2,y:5,axis:"y",style:"wood"},{x:2,y:6,axis:"y",style:"wood"},{x:2,y:7,axis:"y",style:"wood"},{x:5,y:5,axis:"y",style:"stone"},{x:5,y:6,axis:"y",style:"stone"},{x:5,y:7,axis:"y",style:"stone"}],stairs:[],walls:[],vines:[],waterfallEdges:[],props:{"2,4":"barrel-explosive","3,4":"barrel-explosive","5,4":"barrel-explosive","6,4":"barrel","3,9":"crate","4,9":"shrine"},maxDeploy:3,deployTiles:[{x:5,y:9},{x:2,y:10},{x:4,y:10},{x:3,y:10},{x:6,y:10},{x:2,y:9}],spawns:[...qt([5,9],[2,10],[4,10]),{id:"e1",name:"Harpia Vento",lvl:3,team:"enemy",role:"Voador \u2022 Vento",emblem:"\u{1FAB6}",emblemBg:"#7e22ce",sprite:"harpy-wind",x:2,y:3,facing:"S",maxHp:88,maxPa:2,maxPm:4,spd:15,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e2",name:"Harpia Garra",lvl:3,team:"enemy",role:"Voador \u2022 Fera",emblem:"\u{1FAB6}",emblemBg:"#9a3412",sprite:"harpy-claw",x:5,y:3,facing:"S",maxHp:94,maxPa:2,maxPm:4,spd:14,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e3",name:"Harpia Garra",lvl:3,team:"enemy",role:"Voador \u2022 Fera",emblem:"\u{1FAB6}",emblemBg:"#9a3412",sprite:"harpy-claw",x:4,y:3,facing:"S",maxHp:94,maxPa:2,maxPm:4,spd:12,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e4",name:"Harpia Vento",lvl:3,team:"enemy",role:"Voador \u2022 Vento",emblem:"\u{1FAB6}",emblemBg:"#7e22ce",sprite:"harpy-wind",x:6,y:3,facing:"S",maxHp:88,maxPa:2,maxPm:4,spd:11,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e5",name:"Harpia Tempestade",lvl:4,team:"enemy",role:"Elite \u2022 Raio",emblem:"\u26A1",emblemBg:"#1d4ed8",sprite:"harpy-storm",x:3,y:2,facing:"S",maxHp:116,maxPa:2,maxPm:3,spd:17,jump:2,flying:!0,skills:["raio_borrasca","garras"]},{id:"e6",name:"Soberana Tempestade",lvl:5,team:"enemy",role:"Mini-Boss \u2022 Raio",emblem:"\u{1F451}",emblemBg:"#1e3a8a",sprite:"harpy-storm",x:2,y:2,facing:"S",maxHp:146,maxPa:2,maxPm:3,spd:9,jump:2,flying:!0,isBoss:!0,skills:["raio_borrasca","rajada_real"]}]},{id:"shattered-sky-altar",number:3,name:"Altar do C\xE9u Partido",subtitle:"Zigurate Celestial \u2022 P\xF4r do Sol",theme:"sunset",turnLimit:22,gridSize:12,skyBackgroundUrl:"./assets/bg/sky-sunset-juno.jpg",paintedBackdrop:{imageUrl:"./assets/bg/stage3-altar-clean.jpg",imageAspect:16/9,originU:.595,originV:.315,vxU:.048,vxV:.0305,vyU:-.0415,vyV:.0335,dzV:-.072,fitMode:"cover",floorScale:1,floorOffsetX:0,floorOffsetY:0,floorOpacity:1,elevOffsets:{},tileHeightOffsets:{"2,4":-.036,"3,4":-.036,"4,4":-.036,"2,8":-.036,"3,8":-.036,"4,8":-.036},waterfallSpot:{u:.855,v:.72,widthU:.068}},blockedTiles:[{x:3,y:1}],elevMap:[[-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],[-1,2,2,2,2,2,-1,-1,-1,-1,-1,-1],[-1,2,2,2,2,2,-1,-1,-1,-1,-1,-1],[-1,2,2,2,2,2,-1,-1,-1,-1,-1,-1],[-1,-1,1,1,1,-1,-1,-1,-1,-1,-1,-1],[-1,1,1,1,1,1,-1,-1,-1,-1,-1,-1],[-1,1,1,1,1,1,-1,-1,-1,-1,-1,-1],[-1,1,1,1,1,1,-1,-1,-1,-1,-1,-1],[-1,-1,0,0,0,-1,-1,-1,-1,-1,-1,-1],[-1,0,0,0,0,0,-1,-1,-1,-1,-1,-1],[-1,0,0,0,0,0,-1,-1,-1,-1,-1,-1],[-1,0,0,0,0,0,-1,-1,-1,-1,-1,-1]],waterTiles:[],bridges:[],stairs:[],walls:[],vines:[],waterfallEdges:[],props:{"3,5":"barrel-explosive","3,6":"barrel-explosive","1,6":"barrel-explosive","5,6":"barrel-explosive","2,9":"shrine","4,9":"crate","4,2":"barrel"},maxDeploy:3,deployTiles:[{x:3,y:9},{x:1,y:10},{x:5,y:10},{x:2,y:10},{x:4,y:10},{x:3,y:11}],spawns:[...qt([3,9],[1,10],[5,10]),{id:"e1",name:"Guarda Vento",lvl:4,team:"enemy",role:"Voador \u2022 Vento",emblem:"\u{1FAB6}",emblemBg:"#7e22ce",sprite:"harpy-wind",x:2,y:6,facing:"S",maxHp:96,maxPa:2,maxPm:4,spd:15,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e2",name:"Guarda Garra",lvl:4,team:"enemy",role:"Voador \u2022 Fera",emblem:"\u{1FAB6}",emblemBg:"#9a3412",sprite:"harpy-claw",x:4,y:6,facing:"S",maxHp:102,maxPa:2,maxPm:4,spd:14,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e3",name:"Guarda Tempestade",lvl:5,team:"enemy",role:"Elite \u2022 Raio",emblem:"\u26A1",emblemBg:"#1d4ed8",sprite:"harpy-storm",x:2,y:5,facing:"S",maxHp:118,maxPa:2,maxPm:3,spd:17,jump:2,flying:!0,skills:["raio_borrasca","garras"]},{id:"e4",name:"Guarda Tempestade",lvl:5,team:"enemy",role:"Elite \u2022 Raio",emblem:"\u26A1",emblemBg:"#1d4ed8",sprite:"harpy-storm",x:4,y:5,facing:"S",maxHp:118,maxPa:2,maxPm:3,spd:12,jump:2,flying:!0,skills:["raio_borrasca","garras"]},{id:"e5",name:"Guarda Vento",lvl:4,team:"enemy",role:"Voador \u2022 Vento",emblem:"\u{1FAB6}",emblemBg:"#7e22ce",sprite:"harpy-wind",x:1,y:3,facing:"S",maxHp:96,maxPa:2,maxPm:4,spd:11,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e6",name:"Guarda Garra",lvl:4,team:"enemy",role:"Voador \u2022 Fera",emblem:"\u{1FAB6}",emblemBg:"#9a3412",sprite:"harpy-claw",x:5,y:3,facing:"S",maxHp:102,maxPa:2,maxPm:4,spd:10,jump:2,flying:!0,skills:["garras","rajada_vento"]},{id:"e7",name:"Matriarca Rainha",lvl:6,team:"enemy",role:"BOSS \u2022 Soberana",emblem:"\u{1F451}",emblemBg:"#7f1d1d",sprite:"harpy-queen",x:3,y:2,facing:"S",maxHp:196,maxPa:3,maxPm:4,spd:9,jump:2,flying:!0,isBoss:!0,skills:["rajada_real","raio_borrasca","garras"]}]}];var Oa="./assets/bg/sky-clouds-juno.jpg";var Pa=["./assets/bg/stage1-penhasco-clean.jpg","./assets/bg/stage2-ponte-clean.jpg","./assets/bg/stage3-altar-clean.jpg"],za={stone:"./assets/textures/stone-top.png",grass:"./assets/textures/grass-top.png",sand:"./assets/textures/sand-top.png",water:"./assets/textures/water-top.png",cliff:"./assets/textures/cliff-side.png"};var rn={knight:"./assets/sprites/knight.png",archer:"./assets/sprites/archer.png",priestess:"./assets/sprites/priestess.png",swordsman:"./assets/sprites/swordsman.png","archer-novice":"./assets/sprites/archer-novice.png",acolyte:"./assets/sprites/acolyte.png",templar:"./assets/sprites/templar.png",monk:"./assets/sprites/monk.png",druid:"./assets/sprites/druid.png","druid-wolf":"./assets/sprites/druid-wolf.png","druid-bear":"./assets/sprites/druid-bear.png",thief:"./assets/sprites/thief.png",assassin:"./assets/sprites/assassin.png",corsair:"./assets/sprites/corsair.png",mage:"./assets/sprites/mage.png",wizard:"./assets/sprites/wizard.png",alchemist:"./assets/sprites/alchemist.png","harpy-wind":"./assets/sprites/harpy-wind.png","harpy-claw":"./assets/sprites/harpy-claw.png","harpy-storm":"./assets/sprites/harpy-storm.png","harpy-queen":"./assets/sprites/harpy-queen.png","stone-golem":"./assets/sprites/stone-golem.png","cloud-mage":"./assets/sprites/cloud-mage.png","shield-warden":"./assets/sprites/shield-warden.png"},Ra=rn;var Na={pillar:"./assets/props/pillar.png","pillar-broken":"./assets/props/pillar-broken.png",crate:"./assets/props/crate.png",barrel:"./assets/props/barrel.png","barrel-explosive":"./assets/props/barrel-explosive.png","grass-tuft":"./assets/props/grass-tuft.png",boulder:"./assets/props/boulder.png",shrine:"./assets/props/shrine.png"};var sn={knight:"./assets/portraits/knight.png",archer:"./assets/portraits/archer.png",priestess:"./assets/portraits/priestess.png",swordsman:"./assets/portraits/swordsman.png","archer-novice":"./assets/portraits/archer-novice.png",acolyte:"./assets/portraits/acolyte.png",templar:"./assets/portraits/templar.png",monk:"./assets/portraits/monk.png",druid:"./assets/portraits/druid.png","druid-wolf":"./assets/portraits/druid-wolf.png","druid-bear":"./assets/portraits/druid-bear.png",thief:"./assets/portraits/thief.png",assassin:"./assets/portraits/assassin.png",corsair:"./assets/portraits/corsair.png",mage:"./assets/portraits/mage.png",wizard:"./assets/portraits/wizard.png",alchemist:"./assets/portraits/alchemist.png","harpy-wind":"./assets/portraits/harpy-wind.png","harpy-claw":"./assets/portraits/harpy-claw.png","harpy-storm":"./assets/portraits/harpy-storm.png","harpy-queen":"./assets/portraits/harpy-queen.png","stone-golem":"./assets/portraits/stone-golem.png","cloud-mage":"./assets/portraits/cloud-mage.png","shield-warden":"./assets/portraits/shield-warden.png"},Aa=new WeakMap;function lt(n){let o=Aa.get(n);return o||(o={stageInFlight:new Map,spriteInFlight:new Map,textureInFlight:new Map,propInFlight:new Map,essentialInFlight:null,remainingInFlight:null,attemptedStages:new Set,attemptedSprites:new Set,attemptedTextures:new Set,attemptedProps:new Set,countedKeys:new Set},Aa.set(n,o)),o}function Da(n){return!!(n&&n.complete&&n.naturalWidth>0)}function ja(n){let o=document.createElement("canvas");o.width=n.naturalWidth||256,o.height=n.naturalHeight||256;let r=o.getContext("2d");return!r||n.naturalWidth===0||n.naturalHeight===0||(r.drawImage(n,0,0),r.globalCompositeOperation="source-in",r.fillStyle="#fff9eb",r.fillRect(0,0,o.width,o.height),r.globalCompositeOperation="source-over"),o}function ln(n){return new Promise(o=>{let r=new Image;r.onload=()=>o(r),r.onerror=()=>o(r),r.src=n})}function it(n,o,r,a){o.countedKeys.has(r)||(o.countedKeys.add(r),n.loadedCount++,n.totalCount<n.loadedCount&&(n.totalCount=n.loadedCount),a?.(n.loadedCount,n.totalCount))}function kt(n,o,r,a,d,g){let u=n[a];if(Da(u))return g?.(u,!0),Promise.resolve(u);let b=o.get(a);if(b)return b;let y=ln(d).then(S=>(n[a]=S,g?.(S,!1),r.add(a),S)).finally(()=>{o.delete(a)});return o.set(a,y),y}function dn(n,o){let r=lt(n);return kt(n.textures,r.textureInFlight,r.attemptedTextures,o,za[o])}function cn(n,o){let r=lt(n);return kt(n.props,r.propInFlight,r.attemptedProps,o,Na[o])}async function pn(n){if(Da(n.bg))return n.bg;let o=await dt(n,Oa);return o&&(n.bg=o),n.bg}function un(){return{bg:new Image,stageBgs:{},textures:{},sprites:{},spriteFlashes:{},props:{},portraits:{...sn},ready:!1,loadedCount:0,totalCount:0}}async function fn(n,o){let r=Ra[o];if(!r){let d=new Image;return n.sprites[o]=d,n.spriteFlashes[o]=ja(d),d}let a=lt(n);return kt(n.sprites,a.spriteInFlight,a.attemptedSprites,o,r,(d,g)=>{(!g||!n.spriteFlashes[o])&&(n.spriteFlashes[o]=ja(d))})}async function dt(n,o){if(!o)return null;let r=lt(n);return kt(n.stageBgs,r.stageInFlight,r.attemptedStages,o,o)}async function Fa(n){let o=un(),r=Object.keys(za),a=Object.keys(Ra),d=Object.keys(Na);o.totalCount=1+Pa.length+r.length+a.length+d.length;let g=lt(o),u=[];u.push(pn(o).then(()=>{it(o,g,`bg:${Oa}`,n)}));for(let b of Pa)u.push(dt(o,b).then(()=>{it(o,g,`stage:${b}`,n)}));for(let b of r)u.push(dn(o,b).then(()=>{it(o,g,`tex:${b}`,n)}));for(let b of a)u.push(fn(o,b).then(()=>{it(o,g,`sprite:${b}`,n)}));for(let b of d)u.push(cn(o,b).then(()=>{it(o,g,`prop:${b}`,n)}));return await Promise.all(u),o.ready=!0,o}function Gt(n,o,r,a){let d=n*o.dzV,g=o.elevOffsets?.[n]??0,u=r!==void 0&&a!==void 0?o.tileHeightOffsets?.[`${Math.round(r)},${Math.round(a)}`]??0:0;return d+g+u}function Ae(n,o,r,a){let g=(n.fitMode??"cover")==="contain"?Math.min(a,r/n.imageAspect):Math.max(r/n.imageAspect,a),u=n.floorScale??1,b=g*n.imageAspect*u*o.zoom,y=g*u*o.zoom,S=(n.floorOffsetX??0)*r,f=(n.floorOffsetY??0)*a;return{x:(r-b)/2+S+o.panX,y:(a-y)/2+f+o.panY,w:b,h:y}}function we(n,o,r,a,d,g=!0,u){let b=a.originU+n*a.vxU+o*a.vyU,y=u!==void 0?r*a.dzV+u:g?Gt(r,a,n,o):Gt(r,a),S=a.originV+n*a.vxV+o*a.vyV+y,f=a.vxU*d.w,L=a.vxV*d.h,A=a.vyU*d.w,N=a.vyV*d.h,v=Math.abs(f-A),M=Math.abs(L+N),i=Math.abs(a.dzV*d.h);return{sx:d.x+b*d.w,sy:d.y+S*d.h,tw:v,th:M,eh:i}}function Xe(n,o,r,a,d,g){let u=g!==void 0?r*a.dzV+g:Gt(r,a,n,o),b=(y,S)=>{let f=a.originU+y*a.vxU+S*a.vyU,L=a.originV+y*a.vxV+S*a.vyV+u;return{x:d.x+f*d.w,y:d.y+L*d.h}};return[b(n-.5,o-.5),b(n+.5,o-.5),b(n+.5,o+.5),b(n-.5,o+.5)]}function mn(n,o,r){let a=0,d=0;for(let g=0;g<4;g++){let u=r[g],b=r[(g+1)%4],y=(b.x-u.x)*(o-u.y)-(b.y-u.y)*(n-u.x);y>=0&&a++,y<=0&&d++}return a===4||d===4}function Ua(n,o,r,a,d,g){for(let u=(r-1)*2;u>=0;u--)for(let b=r-1;b>=0;b--){let y=u-b;if(y<0||y>=r)continue;let S=g(b,y);if(S<0)continue;let f=Xe(b,y,S,a,d);if(mn(n,o,f))return{x:b,y}}return null}var Va="juno-shared-ui-css",gn=`
+/* \u2500\u2500 Cr\xF4nicas de Juno: Shared UI Tokens & Primitives \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+:root {
+  --juno-gold: #dfc37d;
+  --juno-gold-bright: #fae3a2;
+  --juno-gold-vivid: #fde047;
+  --juno-panel: linear-gradient(155deg, rgba(22, 33, 54, 0.96), rgba(11, 17, 30, 0.98));
+  --juno-panel-elevated: linear-gradient(155deg, rgba(28, 41, 64, 0.97), rgba(13, 20, 35, 0.99));
+  --juno-panel-solid: #111a2c;
+  --juno-surface: rgba(11, 17, 30, 0.84);
+  --juno-border: rgba(223, 195, 125, 0.68);
+  --juno-border-subtle: rgba(223, 195, 125, 0.28);
+  --juno-text: #f8f5ec;
+  --juno-text-muted: #9eb0c9;
+  --juno-font-sans: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --juno-font-title: Georgia, "Cinzel", "Times New Roman", serif;
+}
 
-  // src/core/stageStorage.ts
-  function isHttpContext() {
-    return typeof window !== "undefined" && (window.location.protocol === "http:" || window.location.protocol === "https:");
-  }
-  async function loadProjectStages() {
-    if (!isHttpContext()) return { stages: [], diskAvailable: false };
-    try {
-      const res = await fetch("/api/stages", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data?.stages)) {
-          const stages = data.stages.map((item) => parseStageJson(JSON.stringify(item)).stage).filter((s) => Boolean(s));
-          return { stages, diskAvailable: true };
-        }
-      }
-    } catch {
-    }
-    try {
-      const mRes = await fetch("./assets/stages/index.json", { cache: "no-store" });
-      if (!mRes.ok) return { stages: [], diskAvailable: false };
-      const manifest = await mRes.json();
-      const files = Array.isArray(manifest?.files) ? manifest.files : [];
-      const stages = [];
-      for (const f of files) {
-        if (!f.fileName || typeof f.fileName !== "string") continue;
-        if (f.fileName.includes("/") || f.fileName.includes("\\") || f.fileName.includes("..")) continue;
-        try {
-          const sRes = await fetch(`./assets/stages/${encodeURIComponent(f.fileName)}`, { cache: "no-store" });
-          if (!sRes.ok) continue;
-          const parsed = parseStageJson(await sRes.text()).stage;
-          if (parsed) stages.push(parsed);
-        } catch {
-        }
-      }
-      return { stages, diskAvailable: false };
-    } catch {
-      return { stages: [], diskAvailable: false };
-    }
-  }
-  async function saveStageToProject(stage) {
-    if (isHttpContext()) {
-      try {
-        const res = await fetch("/api/stages/save", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ stage })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.ok) {
-            upsertCustomStage(stage);
-            return { ok: true, savedTo: "disk", fileName: data.fileName };
-          }
-        }
-      } catch {
-      }
-    }
-    const localRes = upsertCustomStage(stage);
-    if (localRes.ok) {
-      return { ok: true, savedTo: "local" };
-    }
-    return { ok: false, savedTo: "local", error: localRes.error };
-  }
-  async function deleteStageFromProject(id) {
-    if (isHttpContext()) {
-      try {
-        const res = await fetch(`/api/stages/${encodeURIComponent(id)}`, { method: "DELETE" });
-        if (res.ok) {
-          return { ok: true, deletedFrom: "disk" };
-        }
-      } catch {
-      }
-    }
-    return { ok: true, deletedFrom: "local" };
-  }
+/* Custom Scrollbar (Modern standard + WebKit fallback) */
+.juno-scroll {
+  --juno-sb-thumb: rgba(223, 195, 125, 0.64);
+  --juno-sb-track: rgba(9, 14, 24, 0.78);
+  scrollbar-color: var(--juno-sb-thumb) var(--juno-sb-track);
+  scrollbar-width: thin;
+}
 
-  // src/data/stages.ts
-  function makeHeroes(k, a, p) {
-    return [
-      {
-        id: "h1",
-        name: "Cavaleiro Sagrado",
-        lvl: 1,
-        team: "hero",
-        role: "Guardi\xE3o \u2022 Luz",
-        emblem: "\u{1F6E1}",
-        emblemBg: "#0369a1",
-        sprite: "knight",
-        x: k[0],
-        y: k[1],
-        facing: "E",
-        maxHp: 145,
-        maxPa: 3,
-        maxPm: 4,
-        spd: 13,
-        jump: 1,
-        flying: false,
-        skills: ["estocada", "impacto", "investida_solar", "bastiao"],
-        passiveId: "baluarte_juno",
-        ultimateId: "egide_aurora"
-      },
-      {
-        id: "h2",
-        name: "Arqueiro Real",
-        lvl: 1,
-        team: "hero",
-        role: "Atirador \u2022 Vento",
-        emblem: "\u{1F3F9}",
-        emblemBg: "#15803d",
-        sprite: "archer",
-        x: a[0],
-        y: a[1],
-        facing: "E",
-        maxHp: 105,
-        maxPa: 3,
-        maxPm: 4,
-        spd: 16,
-        jump: 2,
-        flying: false,
-        skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
-        passiveId: "olho_altitude",
-        ultimateId: "tempestade_plumas"
-      },
-      {
-        id: "h3",
-        name: "Sacerdotisa",
-        lvl: 1,
-        team: "hero",
-        role: "Celeste \u2022 Luz",
-        emblem: "\u271A",
-        emblemBg: "#a16207",
-        sprite: "priestess",
-        x: p[0],
-        y: p[1],
-        facing: "E",
-        maxHp: 100,
-        maxPa: 3,
-        maxPm: 4,
-        spd: 14,
-        jump: 1,
-        flying: false,
-        skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
-        passiveId: "aura_celestial",
-        ultimateId: "halito_sol"
-      }
-    ];
+@supports not (scrollbar-color: auto) {
+  .juno-scroll {
+    scrollbar-width: auto;
   }
-  var STAGES = [
-    // ── FASE 1: PENHASCO DAS HARPIAS (Pintura fiel ao concept art + grid 3D por cima!) ──
-    {
-      id: "cliff-of-harpies",
-      number: 1,
-      name: "Penhasco das Harpias",
-      subtitle: "Cen\xE1rio Ilustrado \u2022 Eleva\xE7\xE3o 3D",
-      theme: "morning",
-      turnLimit: 15,
-      gridSize: 10,
-      skyBackgroundUrl: "./assets/bg/sky-clouds-juno.jpg",
-      paintedBackdrop: {
-        imageUrl: "./assets/bg/stage1-penhasco-clean.jpg",
-        imageAspect: 16 / 9,
-        originU: 0.4768,
-        originV: 0.3178,
-        vxU: 0.0412,
-        vxV: 0.0282,
-        vyU: -0.0434,
-        vyV: 0.0318,
-        dzV: -0.095,
-        fitMode: "cover",
-        floorScale: 1,
-        floorOffsetX: 0,
-        floorOffsetY: 0,
-        floorOpacity: 1,
-        elevOffsets: {},
-        tileHeightOffsets: {},
-        waterfallSpot: { u: 0.49, v: 0.91, widthU: 0.075 }
-      },
-      blockedTiles: [],
-      elevMap: [
-        // x=0   1   2   3   4   5   6   7   8   9
-        [-1, -1, -1, -1, -1, -1, 0, 0, -1, -1],
-        // y=0 (terraço dos pilares)
-        [-1, 2, 2, -1, 0, 0, 0, 0, 0, -1],
-        // y=1
-        [2, 2, 2, -1, 0, 0, 0, 0, 0, -1],
-        // y=2 (Arqueiro em 2,2; Sacerdotisa 4,2; Garra 7,2; Rainha 8,2)
-        [2, 2, 2, -1, 0, 0, 0, 0, 0, -1],
-        // y=3 (8,3 = borda do abismo!)
-        [2, 2, 2, 1, 0, 0, 0, 0, -1, -1],
-        // y=4 (escadaria central)
-        [2, 2, 1, 1, 0, 0, 0, 0, -1, -1],
-        // y=5 (Cavaleiro em 2,5)
-        [-1, -1, 1, 1, 0, 0, 0, 0, -1, -1],
-        // y=6
-        [-1, -1, -1, 0, 0, 0, 0, -1, -1, -1],
-        // y=7 (caixas/barris laterais)
-        [-1, -1, -1, -1, 0, 0, -1, -1, -1, -1],
-        // y=8
-        [-1, -1, -1, -1, -1, 0, -1, -1, -1, -1]
-        // y=9 (ponte de pedra)
-      ],
-      waterTiles: [],
-      bridges: [],
-      stairs: [],
-      walls: [],
-      vines: [],
-      waterfallEdges: [],
-      props: {
-        "3,7": "crate",
-        "4,7": "barrel",
-        "5,7": "crate",
-        "7,4": "barrel-explosive"
-      },
-      maxDeploy: 3,
-      deployTiles: [
-        { x: 2, y: 5 },
-        { x: 2, y: 2 },
-        { x: 4, y: 2 },
-        { x: 1, y: 3 },
-        { x: 1, y: 4 },
-        { x: 3, y: 5 }
-      ],
-      spawns: [
-        ...makeHeroes([2, 5], [2, 2], [4, 2]),
-        {
-          id: "e1",
-          name: "Harpia Vento",
-          lvl: 1,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 6,
-          y: 4,
-          facing: "W",
-          maxHp: 82,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 12,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e2",
-          name: "Harpia Garra",
-          lvl: 2,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 7,
-          y: 2,
-          facing: "W",
-          maxHp: 88,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 15,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e3",
-          name: "Harpia Rainha",
-          lvl: 3,
-          team: "enemy",
-          role: "Mini-Boss \u2022 Voador",
-          emblem: "\u{1F451}",
-          emblemBg: "#991b1b",
-          sprite: "harpy-queen",
-          x: 8,
-          y: 1,
-          facing: "W",
-          maxHp: 138,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 10,
-          jump: 2,
-          flying: true,
-          isBoss: true,
-          skills: ["rajada_real", "garras"]
-        }
-      ]
-    },
-    // ── FASE 2: PONTE DOS VENTOS (12×12 • Ilustração Pintada + Pontes Gêmeas) ──
-    {
-      id: "broken-wind-bridge",
-      number: 2,
-      name: "Ponte dos Ventos",
-      subtitle: "Pontes G\xEAmeas \u2022 C\xE9u Nublado",
-      theme: "breezy",
-      turnLimit: 20,
-      gridSize: 12,
-      skyBackgroundUrl: "./assets/bg/sky-breezy-juno.jpg",
-      paintedBackdrop: {
-        imageUrl: "./assets/bg/stage2-ponte-clean.jpg",
-        imageAspect: 16 / 9,
-        originU: 0.528,
-        originV: 0.042,
-        vxU: 0.056,
-        vxV: 0.043,
-        vyU: -0.053,
-        vyV: 0.046,
-        dzV: -0.046,
-        fitMode: "cover",
-        floorScale: 1,
-        floorOffsetX: 0,
-        floorOffsetY: 0,
-        floorOpacity: 1,
-        elevOffsets: {},
-        tileHeightOffsets: {
-          "5,5": -0.012,
-          "5,6": -0.018,
-          "5,7": -0.01,
-          "2,2": -0.022
-        },
-        waterfallSpot: { u: 0.915, v: 0.62, widthU: 0.085 }
-      },
-      blockedTiles: [],
-      elevMap: [
-        // x=0   1   2   3   4   5   6   7   8   9  10  11
-        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
-        // y=0 (dais superior)
-        [-1, -1, 2, 2, 2, -1, -1, -1, -1, -1, -1, -1],
-        // y=1 (Soberana Tempestade 3,1)
-        [-1, -1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
-        // y=2 (escada 2,2)
-        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
-        // y=3 (praça NE)
-        [-1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1],
-        // y=4 (cabeceiras das pontes)
-        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
-        // y=5 (ponte madeira x=2 / pedra x=5)
-        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
-        // y=6
-        [-1, -1, 0, -1, -1, 0, -1, -1, -1, -1, -1, -1],
-        // y=7
-        [-1, -1, 0, 0, -1, 0, -1, -1, -1, -1, -1, -1],
-        // y=8 (abismo em 4,8 entre pontes!)
-        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
-        // y=9 (platô SW)
-        [-1, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1],
-        // y=10
-        [-1, -1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]
-        // y=11
-      ],
-      waterTiles: [],
-      bridges: [
-        { x: 2, y: 5, axis: "y", style: "wood" },
-        { x: 2, y: 6, axis: "y", style: "wood" },
-        { x: 2, y: 7, axis: "y", style: "wood" },
-        { x: 5, y: 5, axis: "y", style: "stone" },
-        { x: 5, y: 6, axis: "y", style: "stone" },
-        { x: 5, y: 7, axis: "y", style: "stone" }
-      ],
-      stairs: [],
-      walls: [],
-      vines: [],
-      waterfallEdges: [],
-      props: {
-        "2,4": "barrel-explosive",
-        "3,4": "barrel-explosive",
-        "5,4": "barrel-explosive",
-        "6,4": "barrel",
-        "3,9": "crate",
-        "4,9": "shrine"
-      },
-      maxDeploy: 3,
-      deployTiles: [
-        { x: 5, y: 9 },
-        { x: 2, y: 10 },
-        { x: 4, y: 10 },
-        { x: 3, y: 10 },
-        { x: 6, y: 10 },
-        { x: 2, y: 9 }
-      ],
-      spawns: [
-        ...makeHeroes([5, 9], [2, 10], [4, 10]),
-        {
-          id: "e1",
-          name: "Harpia Vento",
-          lvl: 3,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 2,
-          y: 3,
-          facing: "S",
-          maxHp: 88,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 15,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e2",
-          name: "Harpia Garra",
-          lvl: 3,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 5,
-          y: 3,
-          facing: "S",
-          maxHp: 94,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 14,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e3",
-          name: "Harpia Garra",
-          lvl: 3,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 4,
-          y: 3,
-          facing: "S",
-          maxHp: 94,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 12,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e4",
-          name: "Harpia Vento",
-          lvl: 3,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 6,
-          y: 3,
-          facing: "S",
-          maxHp: 88,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 11,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e5",
-          name: "Harpia Tempestade",
-          lvl: 4,
-          team: "enemy",
-          role: "Elite \u2022 Raio",
-          emblem: "\u26A1",
-          emblemBg: "#1d4ed8",
-          sprite: "harpy-storm",
-          x: 3,
-          y: 2,
-          facing: "S",
-          maxHp: 116,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 17,
-          jump: 2,
-          flying: true,
-          skills: ["raio_borrasca", "garras"]
-        },
-        {
-          id: "e6",
-          name: "Soberana Tempestade",
-          lvl: 5,
-          team: "enemy",
-          role: "Mini-Boss \u2022 Raio",
-          emblem: "\u{1F451}",
-          emblemBg: "#1e3a8a",
-          sprite: "harpy-storm",
-          x: 2,
-          y: 2,
-          facing: "S",
-          maxHp: 146,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 9,
-          jump: 2,
-          flying: true,
-          isBoss: true,
-          skills: ["raio_borrasca", "rajada_real"]
-        }
-      ]
-    },
-    // ── FASE 3: ALTAR DO CÉU PARTIDO (12×12 • Ilustração Pintada Pôr do Sol) ──
-    {
-      id: "shattered-sky-altar",
-      number: 3,
-      name: "Altar do C\xE9u Partido",
-      subtitle: "Zigurate Celestial \u2022 P\xF4r do Sol",
-      theme: "sunset",
-      turnLimit: 22,
-      gridSize: 12,
-      skyBackgroundUrl: "./assets/bg/sky-sunset-juno.jpg",
-      paintedBackdrop: {
-        imageUrl: "./assets/bg/stage3-altar-clean.jpg",
-        imageAspect: 16 / 9,
-        originU: 0.595,
-        originV: 0.315,
-        vxU: 0.048,
-        vxV: 0.0305,
-        vyU: -0.0415,
-        vyV: 0.0335,
-        dzV: -0.072,
-        fitMode: "cover",
-        floorScale: 1,
-        floorOffsetX: 0,
-        floorOffsetY: 0,
-        floorOpacity: 1,
-        elevOffsets: {},
-        tileHeightOffsets: {
-          "2,4": -0.036,
-          "3,4": -0.036,
-          "4,4": -0.036,
-          "2,8": -0.036,
-          "3,8": -0.036,
-          "4,8": -0.036
-        },
-        waterfallSpot: { u: 0.855, v: 0.72, widthU: 0.068 }
-      },
-      blockedTiles: [{ x: 3, y: 1 }],
-      elevMap: [
-        // x=0   1   2   3   4   5   6   7   8   9  10  11
-        [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
-        // y=0 (muralha traseira)
-        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
-        // y=1 (altar bloqueado em 3,1)
-        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
-        // y=2 (medalhão sol superior em 3,2!)
-        [-1, 2, 2, 2, 2, 2, -1, -1, -1, -1, -1, -1],
-        // y=3 (beira do terraço superior)
-        [-1, -1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1],
-        // y=4 (escadaria superior)
-        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
-        // y=5 (terraço médio)
-        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
-        // y=6 (medalhão central em 3,6!)
-        [-1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1],
-        // y=7
-        [-1, -1, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1],
-        // y=8 (escadaria inferior)
-        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
-        // y=9 (terraço SW)
-        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1],
-        // y=10 (medalhão inferior em 3,10!)
-        [-1, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1]
-        // y=11
-      ],
-      waterTiles: [],
-      bridges: [],
-      stairs: [],
-      walls: [],
-      vines: [],
-      waterfallEdges: [],
-      props: {
-        "3,5": "barrel-explosive",
-        "3,6": "barrel-explosive",
-        "1,6": "barrel-explosive",
-        "5,6": "barrel-explosive",
-        "2,9": "shrine",
-        "4,9": "crate",
-        "4,2": "barrel"
-      },
-      maxDeploy: 3,
-      deployTiles: [
-        { x: 3, y: 9 },
-        { x: 1, y: 10 },
-        { x: 5, y: 10 },
-        { x: 2, y: 10 },
-        { x: 4, y: 10 },
-        { x: 3, y: 11 }
-      ],
-      spawns: [
-        ...makeHeroes([3, 9], [1, 10], [5, 10]),
-        {
-          id: "e1",
-          name: "Guarda Vento",
-          lvl: 4,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 2,
-          y: 6,
-          facing: "S",
-          maxHp: 96,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 15,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e2",
-          name: "Guarda Garra",
-          lvl: 4,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 4,
-          y: 6,
-          facing: "S",
-          maxHp: 102,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 14,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e3",
-          name: "Guarda Tempestade",
-          lvl: 5,
-          team: "enemy",
-          role: "Elite \u2022 Raio",
-          emblem: "\u26A1",
-          emblemBg: "#1d4ed8",
-          sprite: "harpy-storm",
-          x: 2,
-          y: 5,
-          facing: "S",
-          maxHp: 118,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 17,
-          jump: 2,
-          flying: true,
-          skills: ["raio_borrasca", "garras"]
-        },
-        {
-          id: "e4",
-          name: "Guarda Tempestade",
-          lvl: 5,
-          team: "enemy",
-          role: "Elite \u2022 Raio",
-          emblem: "\u26A1",
-          emblemBg: "#1d4ed8",
-          sprite: "harpy-storm",
-          x: 4,
-          y: 5,
-          facing: "S",
-          maxHp: 118,
-          maxPa: 2,
-          maxPm: 3,
-          spd: 12,
-          jump: 2,
-          flying: true,
-          skills: ["raio_borrasca", "garras"]
-        },
-        {
-          id: "e5",
-          name: "Guarda Vento",
-          lvl: 4,
-          team: "enemy",
-          role: "Voador \u2022 Vento",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#7e22ce",
-          sprite: "harpy-wind",
-          x: 1,
-          y: 3,
-          facing: "S",
-          maxHp: 96,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 11,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e6",
-          name: "Guarda Garra",
-          lvl: 4,
-          team: "enemy",
-          role: "Voador \u2022 Fera",
-          emblem: "\u{1FAB6}",
-          emblemBg: "#9a3412",
-          sprite: "harpy-claw",
-          x: 5,
-          y: 3,
-          facing: "S",
-          maxHp: 102,
-          maxPa: 2,
-          maxPm: 4,
-          spd: 10,
-          jump: 2,
-          flying: true,
-          skills: ["garras", "rajada_vento"]
-        },
-        {
-          id: "e7",
-          name: "Matriarca Rainha",
-          lvl: 6,
-          team: "enemy",
-          role: "BOSS \u2022 Soberana",
-          emblem: "\u{1F451}",
-          emblemBg: "#7f1d1d",
-          sprite: "harpy-queen",
-          x: 3,
-          y: 2,
-          facing: "S",
-          maxHp: 196,
-          maxPa: 3,
-          maxPm: 4,
-          spd: 9,
-          jump: 2,
-          flying: true,
-          isBoss: true,
-          skills: ["rajada_real", "raio_borrasca", "garras"]
-        }
-      ]
-    }
-  ];
+  .juno-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .juno-scroll::-webkit-scrollbar-track {
+    background: var(--juno-sb-track);
+    border-radius: 999px;
+  }
+  .juno-scroll::-webkit-scrollbar-thumb {
+    background: var(--juno-sb-thumb);
+    border-radius: 999px;
+    border: 1px solid rgba(11, 17, 30, 0.7);
+  }
+  .juno-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(250, 227, 162, 0.85);
+  }
+}
 
-  // src/render/assets.ts
-  var TEXTURE_PATHS = {
-    stone: "./assets/textures/stone-top.png",
-    grass: "./assets/textures/grass-top.png",
-    sand: "./assets/textures/sand-top.png",
-    water: "./assets/textures/water-top.png",
-    cliff: "./assets/textures/cliff-side.png"
-  };
-  var SPRITE_URLS = {
-    knight: "./assets/sprites/knight.png",
-    archer: "./assets/sprites/archer.png",
-    priestess: "./assets/sprites/priestess.png",
-    swordsman: "./assets/sprites/swordsman.png",
-    "archer-novice": "./assets/sprites/archer-novice.png",
-    acolyte: "./assets/sprites/acolyte.png",
-    templar: "./assets/sprites/templar.png",
-    monk: "./assets/sprites/monk.png",
-    druid: "./assets/sprites/druid.png",
-    "druid-wolf": "./assets/sprites/druid-wolf.png",
-    "druid-bear": "./assets/sprites/druid-bear.png",
-    "harpy-wind": "./assets/sprites/harpy-wind.png",
-    "harpy-claw": "./assets/sprites/harpy-claw.png",
-    "harpy-storm": "./assets/sprites/harpy-storm.png",
-    "harpy-queen": "./assets/sprites/harpy-queen.png"
-  };
-  var SPRITE_PATHS = SPRITE_URLS;
-  var PROP_PATHS = {
-    pillar: "./assets/props/pillar.png",
-    "pillar-broken": "./assets/props/pillar-broken.png",
-    crate: "./assets/props/crate.png",
-    barrel: "./assets/props/barrel.png",
-    "barrel-explosive": "./assets/props/barrel-explosive.png",
-    "grass-tuft": "./assets/props/grass-tuft.png",
-    boulder: "./assets/props/boulder.png",
-    shrine: "./assets/props/shrine.png"
-  };
-  var PORTRAIT_URLS = {
-    knight: "./assets/portraits/knight.png",
-    archer: "./assets/portraits/archer.png",
-    priestess: "./assets/portraits/priestess.png",
-    swordsman: "./assets/portraits/swordsman.png",
-    "archer-novice": "./assets/portraits/archer-novice.png",
-    acolyte: "./assets/portraits/acolyte.png",
-    templar: "./assets/portraits/templar.png",
-    monk: "./assets/portraits/monk.png",
-    druid: "./assets/portraits/druid.png",
-    "druid-wolf": "./assets/portraits/druid-wolf.png",
-    "druid-bear": "./assets/portraits/druid-bear.png",
-    "harpy-wind": "./assets/portraits/harpy-wind.png",
-    "harpy-claw": "./assets/portraits/harpy-claw.png",
-    "harpy-storm": "./assets/portraits/harpy-storm.png",
-    "harpy-queen": "./assets/portraits/harpy-queen.png"
-  };
-  function makeFlashCanvas(img) {
-    const c = document.createElement("canvas");
-    c.width = img.naturalWidth || 256;
-    c.height = img.naturalHeight || 256;
-    const g = c.getContext("2d");
-    if (!g) return c;
-    g.drawImage(img, 0, 0);
-    g.globalCompositeOperation = "source-in";
-    g.fillStyle = "#fff9eb";
-    g.fillRect(0, 0, c.width, c.height);
-    g.globalCompositeOperation = "source-over";
-    return c;
-  }
-  function loadImage(src) {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(img);
-      img.src = src;
-    });
-  }
-  async function ensureStageImage(bank, url) {
-    if (!url) return null;
-    const cached = bank.stageBgs[url];
-    if (cached && cached.complete && cached.naturalWidth > 0) return cached;
-    const img = await loadImage(url);
-    bank.stageBgs[url] = img;
-    return img;
-  }
-  async function loadAssetBank(onProgress) {
-    const bank = {
-      bg: new Image(),
-      stageBgs: {},
-      textures: {},
-      sprites: {},
-      spriteFlashes: {},
-      props: {},
-      portraits: { ...PORTRAIT_URLS },
-      ready: false,
-      loadedCount: 0,
-      totalCount: 4 + Object.keys(TEXTURE_PATHS).length + Object.keys(SPRITE_PATHS).length + Object.keys(PROP_PATHS).length
-    };
-    const bump = () => {
-      bank.loadedCount++;
-      onProgress?.(bank.loadedCount, bank.totalCount);
-    };
-    const jobs = [];
-    jobs.push(
-      loadImage("./assets/bg/sky-clouds-juno.jpg").then((img) => {
-        bank.bg = img;
-        bump();
-      })
-    );
-    jobs.push(
-      loadImage("./assets/bg/stage1-penhasco-clean.jpg").then((img) => {
-        bank.stageBgs["./assets/bg/stage1-penhasco-clean.jpg"] = img;
-        bump();
-      })
-    );
-    jobs.push(
-      loadImage("./assets/bg/stage2-ponte-clean.jpg").then((img) => {
-        bank.stageBgs["./assets/bg/stage2-ponte-clean.jpg"] = img;
-        bump();
-      })
-    );
-    jobs.push(
-      loadImage("./assets/bg/stage3-altar-clean.jpg").then((img) => {
-        bank.stageBgs["./assets/bg/stage3-altar-clean.jpg"] = img;
-        bump();
-      })
-    );
-    Object.keys(TEXTURE_PATHS).forEach((k) => {
-      jobs.push(
-        loadImage(TEXTURE_PATHS[k]).then((img) => {
-          bank.textures[k] = img;
-          bump();
-        })
-      );
-    });
-    Object.keys(SPRITE_PATHS).forEach((k) => {
-      jobs.push(
-        loadImage(SPRITE_PATHS[k]).then((img) => {
-          bank.sprites[k] = img;
-          bank.spriteFlashes[k] = makeFlashCanvas(img);
-          bump();
-        })
-      );
-    });
-    Object.keys(PROP_PATHS).forEach((k) => {
-      jobs.push(
-        loadImage(PROP_PATHS[k]).then((img) => {
-          bank.props[k] = img;
-          bump();
-        })
-      );
-    });
-    await Promise.all(jobs);
-    bank.ready = true;
-    return bank;
-  }
+/* Shared Commercial Buttons */
+.juno-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  border: 1px solid #fef3c7;
+  background: linear-gradient(125deg, #f7db8c 0%, #dda12d 48%, #f9eaad 62%, #b67712 100%);
+  background-size: 200% 100%;
+  color: #17141d;
+  font-family: var(--juno-font-title);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(217, 145, 24, 0.34), inset 0 1px 0 rgba(255, 252, 232, 0.55);
+  transition: filter 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+}
+.juno-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.44), inset 0 1px 0 rgba(255, 252, 232, 0.7);
+}
+.juno-btn-gold:active:not(:disabled) {
+  transform: translateY(0);
+}
+.juno-btn-gold:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: grayscale(0.7);
+  box-shadow: none;
+  background: rgba(51, 65, 85, 0.82);
+  border-color: rgba(148, 163, 184, 0.42);
+  color: #cbd5e1;
+}
 
-  // src/render/iso.ts
-  function getEffectiveZ(elev, cfg, x, y) {
-    const base = elev * cfg.dzV;
-    const lvlOff = cfg.elevOffsets?.[elev] ?? 0;
-    const tileOff = x !== void 0 && y !== void 0 ? cfg.tileHeightOffsets?.[`${Math.round(x)},${Math.round(y)}`] ?? 0 : 0;
-    return base + lvlOff + tileOff;
-  }
-  function getPaintedRect(cfg, cam, canvasW, canvasH) {
-    const mode = cfg.fitMode ?? "cover";
-    const baseH = mode === "contain" ? Math.min(canvasH, canvasW / cfg.imageAspect) : Math.max(canvasW / cfg.imageAspect, canvasH);
-    const scale = cfg.floorScale ?? 1;
-    const w = baseH * cfg.imageAspect * scale * cam.zoom;
-    const h = baseH * scale * cam.zoom;
-    const offX = (cfg.floorOffsetX ?? 0) * canvasW;
-    const offY = (cfg.floorOffsetY ?? 0) * canvasH;
-    return {
-      x: (canvasW - w) / 2 + offX + cam.panX,
-      y: (canvasH - h) / 2 + offY + cam.panY,
-      w,
-      h
-    };
-  }
-  function paintedProject(x, y, z, cfg, rect, applyTileOffset = true, extraOffsetZ) {
-    const u = cfg.originU + x * cfg.vxU + y * cfg.vyU;
-    const zShift = extraOffsetZ !== void 0 ? z * cfg.dzV + extraOffsetZ : applyTileOffset ? getEffectiveZ(z, cfg, x, y) : getEffectiveZ(z, cfg);
-    const v = cfg.originV + x * cfg.vxV + y * cfg.vyV + zShift;
-    const pxVx = cfg.vxU * rect.w;
-    const pyVx = cfg.vxV * rect.h;
-    const pxVy = cfg.vyU * rect.w;
-    const pyVy = cfg.vyV * rect.h;
-    const tw = Math.abs(pxVx - pxVy);
-    const th = Math.abs(pyVx + pyVy);
-    const eh = Math.abs(cfg.dzV * rect.h);
-    return {
-      sx: rect.x + u * rect.w,
-      sy: rect.y + v * rect.h,
-      tw,
-      th,
-      eh
-    };
-  }
-  function paintedTileCorners(x, y, z, cfg, rect, extraOffsetZ) {
-    const zShift = extraOffsetZ !== void 0 ? z * cfg.dzV + extraOffsetZ : getEffectiveZ(z, cfg, x, y);
-    const corner = (cx, cy) => {
-      const u = cfg.originU + cx * cfg.vxU + cy * cfg.vyU;
-      const v = cfg.originV + cx * cfg.vxV + cy * cfg.vyV + zShift;
-      return { x: rect.x + u * rect.w, y: rect.y + v * rect.h };
-    };
-    return [
-      corner(x - 0.5, y - 0.5),
-      corner(x + 0.5, y - 0.5),
-      corner(x + 0.5, y + 0.5),
-      corner(x - 0.5, y + 0.5)
-    ];
-  }
-  function pointInQuad(px, py, q) {
-    let pos = 0;
-    let neg = 0;
-    for (let i = 0; i < 4; i++) {
-      const a = q[i];
-      const b = q[(i + 1) % 4];
-      const cross = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
-      if (cross >= 0) pos++;
-      if (cross <= 0) neg++;
-    }
-    return pos === 4 || neg === 4;
-  }
-  function paintedScreenToTile(mx, my, size, cfg, rect, getElev) {
-    for (let sum = (size - 1) * 2; sum >= 0; sum--) {
-      for (let x = size - 1; x >= 0; x--) {
-        const y = sum - x;
-        if (y < 0 || y >= size) continue;
-        const elev = getElev(x, y);
-        if (elev < 0) continue;
-        const quad = paintedTileCorners(x, y, elev, cfg, rect);
-        if (pointInQuad(mx, my, quad)) return { x, y };
-      }
-    }
-    return null;
-  }
+.juno-btn-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 10px;
+  border: 1px solid var(--juno-border);
+  background: linear-gradient(155deg, rgba(24, 35, 56, 0.94), rgba(12, 18, 32, 0.96));
+  color: #faeed0;
+  font-family: var(--juno-font-sans);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 245, 212, 0.1);
+  transition: filter 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+}
+.juno-btn-glass:hover:not(:disabled) {
+  border-color: var(--juno-gold-bright);
+  filter: brightness(1.13);
+  transform: translateY(-1px);
+}
+.juno-btn-glass:active:not(:disabled) {
+  transform: translateY(0);
+}
+.juno-btn-glass:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 
-  // src/editor/editor.ts
-  var MAX_FLOOR_LIMIT = 15;
-  var BASE_FLOOR_COLORS = [
-    [248, 206, 76],
-    // 0: Gold
-    [76, 204, 250],
-    // 1: Cyan
-    [108, 232, 134],
-    // 2: Emerald
-    [244, 152, 86],
-    // 3: Amber-Orange
-    [224, 124, 240],
-    // 4: Violet
-    [248, 113, 133],
-    // 5: Rose
-    [129, 140, 248],
-    // 6: Indigo
-    [45, 212, 191]
-    // 7: Teal
-  ];
-  function hslToRgb(h, s, l) {
-    const c = (1 - Math.abs(2 * l - 1)) * s;
-    const hp = (h % 360 + 360) % 360 / 60;
-    const x = c * (1 - Math.abs(hp % 2 - 1));
-    let r = 0, g = 0, b = 0;
-    if (hp < 1) {
-      r = c;
-      g = x;
-    } else if (hp < 2) {
-      r = x;
-      g = c;
-    } else if (hp < 3) {
-      g = c;
-      b = x;
-    } else if (hp < 4) {
-      g = x;
-      b = c;
-    } else if (hp < 5) {
-      r = x;
-      b = c;
-    } else {
-      r = c;
-      b = x;
-    }
-    const m = l - c / 2;
-    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
-  }
-  function getColorForIndex(idx) {
-    if (idx >= 0 && idx < BASE_FLOOR_COLORS.length) return BASE_FLOOR_COLORS[idx];
-    return hslToRgb(idx * 137.5, 0.78, 0.64);
-  }
-  function rgbCss(rgb, a = 1) {
-    return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
-  }
-  function pointInQuad2(px, py, q) {
-    let pos = 0;
-    let neg = 0;
-    for (let i = 0; i < 4; i++) {
-      const a = q[i];
-      const b = q[(i + 1) % 4];
-      const cross = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
-      if (cross >= 0) pos++;
-      if (cross <= 0) neg++;
-    }
-    return pos === 4 || neg === 4;
-  }
-  function traceRoundedQuad(ctx, q, radiusRatio = 0.14) {
-    ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const prev = q[(i + 3) % 4];
-      const curr = q[i];
-      const next = q[(i + 1) % 4];
-      const sx = curr.x + (prev.x - curr.x) * radiusRatio;
-      const sy = curr.y + (prev.y - curr.y) * radiusRatio;
-      const ex = curr.x + (next.x - curr.x) * radiusRatio;
-      const ey = curr.y + (next.y - curr.y) * radiusRatio;
-      if (i === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
-      ctx.quadraticCurveTo(curr.x, curr.y, ex, ey);
-    }
-    ctx.closePath();
-  }
-  function escHtml(raw) {
-    return String(raw ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  }
-  function cleanStageForOutput(src) {
-    const copy = cloneStage(src);
-    if (copy.paintedBackdrop && !copy.paintedBackdrop.imageUrl?.trim()) {
-      delete copy.paintedBackdrop;
-    }
-    return copy;
-  }
-  function el(id) {
-    return document.getElementById(id);
-  }
-  function syncNumInput(inp, val, digits) {
-    if (document.activeElement === inp) return;
-    inp.value = String(Number(val.toFixed(digits)));
-  }
-  function defaultBackdropForStage(stage) {
-    if (!stage.paintedBackdrop) {
-      stage.paintedBackdrop = {
-        imageUrl: "",
-        imageAspect: 16 / 9,
-        originU: 0.5,
-        originV: 0.25,
-        vxU: 0.042,
-        vxV: 0.028,
-        vyU: -0.042,
-        vyV: 0.028,
-        dzV: -0.075,
-        fitMode: "contain",
-        floorScale: 0.92,
-        floorOffsetX: 0,
-        floorOffsetY: 0,
-        floorOpacity: 1,
-        elevOffsets: {},
-        tileHeightOffsets: {}
-      };
-    } else {
-      stage.paintedBackdrop.elevOffsets = stage.paintedBackdrop.elevOffsets ?? {};
-      stage.paintedBackdrop.tileHeightOffsets = stage.paintedBackdrop.tileHeightOffsets ?? {};
-      stage.paintedBackdrop.fitMode = stage.paintedBackdrop.fitMode ?? "cover";
-      stage.paintedBackdrop.floorScale = stage.paintedBackdrop.floorScale ?? 1;
-      stage.paintedBackdrop.floorOffsetX = stage.paintedBackdrop.floorOffsetX ?? 0;
-      stage.paintedBackdrop.floorOffsetY = stage.paintedBackdrop.floorOffsetY ?? 0;
-      stage.paintedBackdrop.floorOpacity = stage.paintedBackdrop.floorOpacity ?? 1;
-    }
-    if (!stage.skyBackgroundUrl) stage.skyBackgroundUrl = "./assets/bg/sky-clouds-juno.jpg";
-    if (!stage.blockedTiles) stage.blockedTiles = [];
-    if (!stage.floorNames) stage.floorNames = {};
-    ensureStageLayers(stage);
-    ensureUniqueLayerMesh(stage);
-    syncElevMapFromLayers(stage);
-  }
-  function readFileAsResizedDataUrl(file, maxDim = 1600, keepAlpha = true) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("Falha ao ler arquivo."));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error("Imagem inv\xE1lida."));
-        img.onload = () => {
-          const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-          const w = Math.max(1, Math.round(img.naturalWidth * ratio));
-          const h = Math.max(1, Math.round(img.naturalHeight * ratio));
-          const c = document.createElement("canvas");
-          c.width = w;
-          c.height = h;
-          const g = c.getContext("2d");
-          if (!g) {
-            resolve({ dataUrl: String(reader.result), aspect: img.naturalWidth / img.naturalHeight });
-            return;
-          }
-          g.drawImage(img, 0, 0, w, h);
-          const mime = keepAlpha || file.type === "image/png" ? "image/png" : "image/jpeg";
-          const dataUrl = mime === "image/png" ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.88);
-          resolve({ dataUrl, aspect: w / h });
-        };
-        img.src = String(reader.result);
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-  var CAL_SPECS = [
-    { key: "originU", label: "Origem U", min: -0.2, max: 1.2, step: 5e-4, digits: 4 },
-    { key: "originV", label: "Origem V", min: -0.2, max: 1.2, step: 5e-4, digits: 4 },
-    { key: "vxU", label: "Eixo X.u", min: 5e-3, max: 0.16, step: 2e-4, digits: 4 },
-    { key: "vxV", label: "Eixo X.v", min: -0.1, max: 0.1, step: 2e-4, digits: 4 },
-    { key: "vyU", label: "Eixo Y.u", min: -0.16, max: 0.04, step: 2e-4, digits: 4 },
-    { key: "vyV", label: "Eixo Y.v", min: -0.1, max: 0.1, step: 2e-4, digits: 4 },
-    { key: "dzV", label: "Altura Z", min: -0.3, max: -5e-3, step: 5e-4, digits: 4 },
-    { key: "imageAspect", label: "Aspect", min: 0.4, max: 3.2, step: 1e-3, digits: 3 }
-  ];
-  var TAB_LABELS = {
-    images: "\u{1F5BC} Modo Imagens",
-    calibrate: "\u{1F4D0} Modo Calibra\xE7\xE3o 3D",
-    tiles: "\u{1F9F1} Modo Layers Independentes",
-    terrain: "\u26F0 Modo Terreno",
-    entities: "\u2694 Modo Entidades"
-  };
-  var DEFAULT_TOOL_BY_TAB = {
-    calibrate: "tile-select",
-    tiles: "tile-add",
-    terrain: "terr-stone",
-    entities: "prop-crate"
-  };
-  async function runEditor() {
-    const canvas = el("editorCanvas");
-    const ctx = canvas.getContext("2d");
-    const bank = await loadAssetBank();
-    let projectStages = [];
-    let diskAvailable = false;
-    const projLoad = await loadProjectStages();
-    projectStages = projLoad.stages;
-    diskAvailable = projLoad.diskAvailable;
-    let currentStageRef = "builtin:0";
-    let stage = cloneStage(STAGES[0]);
-    function updateDiskBadge() {
-      const b = el("diskBadge");
-      if (diskAvailable) {
-        b.className = "disk-pill online";
-        b.textContent = "\u25CF Projeto";
-        b.title = 'Conectado ao servidor local \u2014 "Salvar" grava diretamente em assets/stages/*.json';
-      } else {
-        b.className = "disk-pill local";
-        b.textContent = "\u25CF Local";
-        b.title = 'Modo navegador (localStorage). Rode "npm run dev" para gravar direto em assets/stages/*.json';
-      }
-    }
-    updateDiskBadge();
-    function resolveInitialStage() {
-      const savedRef = loadSelectedStageRef();
-      if (savedRef) {
-        if (savedRef.startsWith("project:")) {
-          const id = savedRef.slice("project:".length);
-          const found = projectStages.find((s) => s.id === id);
-          if (found) return { stage: cloneStage(found), ref: savedRef };
-        } else if (savedRef.startsWith("custom:")) {
-          const id = savedRef.slice("custom:".length);
-          const found = loadCustomStages().find((s) => s.id === id);
-          if (found) return { stage: cloneStage(found), ref: savedRef };
-        } else if (savedRef.startsWith("builtin:")) {
-          const idx = Number(savedRef.slice("builtin:".length));
-          if (STAGES[idx]) return { stage: cloneStage(STAGES[idx]), ref: savedRef };
-        } else if (savedRef === "draft") {
-          const d = loadDraftStage();
-          if (d) return { stage: cloneStage(d), ref: "draft" };
-        }
-      }
-      const draft = loadDraftStage();
-      if (draft) return { stage: cloneStage(draft), ref: "draft" };
-      if (projectStages.length > 0) return { stage: cloneStage(projectStages[0]), ref: `project:${projectStages[0].id}` };
-      return { stage: cloneStage(STAGES[0]), ref: "builtin:0" };
-    }
-    const init = resolveInitialStage();
-    stage = init.stage;
-    currentStageRef = init.ref;
-    defaultBackdropForStage(stage);
-    let undoStack = [];
-    let redoStack = [];
-    let activeTab = "images";
-    let tool = "tile-add";
-    let activeLayerId = stage.layers[stage.layers.length - 1]?.id ?? stage.layers[0].id;
-    let brushSize = 1;
-    let brushShape = "square";
-    let calStep = 1e-3;
-    let stairDir = "N";
-    let spawnFacing = "W";
-    let spawnLvl = 2;
-    let spawnJump = 2;
-    let spawnBoss = false;
-    let entPlacementMode = "exact";
-    let selectedTile = null;
-    let hoverTile = null;
-    let hoverRef = null;
-    let dragLayerId = null;
-    let lockToastAt = 0;
-    let clipboardCal = null;
-    let deleteArmedLayerId = null;
-    let deleteStageArmed = false;
-    const view = {
-      wireframe: true,
-      elevColors: true,
-      skirts3D: true,
-      showBg: true,
-      showEntities: true,
-      showHandles: false,
-      ghostGrid: true,
-      soloFloor: false,
-      dimInactive: true,
-      gridOpacity: 0.78,
-      axisSpan: 4
-    };
-    const cam = {
-      zoom: 1,
-      panX: 0,
-      panY: 0,
-      rotation: 0,
-      tileW: 64,
-      tileH: 32,
-      elevH: 20
-    };
-    let dpr = 1;
-    let viewW = 900;
-    let viewH = 600;
-    let toastTimer = null;
-    function toast(msg, isErr = false) {
-      const t = el("editorToast");
-      t.textContent = msg;
-      t.classList.toggle("err", isErr);
-      t.classList.remove("hidden");
-      if (toastTimer !== null) window.clearTimeout(toastTimer);
-      toastTimer = window.setTimeout(() => t.classList.add("hidden"), 2800);
-    }
-    function warnLocked(name) {
-      const now = performance.now();
-      if (now - lockToastAt < 900) return;
-      lockToastAt = now;
-      toast(`"${name}" est\xE1 travada \u{1F512}`, true);
-    }
-    function getLayers() {
-      return ensureStageLayers(stage);
-    }
-    function getActiveLayer() {
-      const layers = getLayers();
-      let found = layers.find((l) => l.id === activeLayerId);
-      if (!found) {
-        found = layers[0];
-        activeLayerId = found.id;
-      }
-      return found;
-    }
-    function getLayerById(id) {
-      return getLayers().find((l) => l.id === id);
-    }
-    function getLayerColor(layer) {
-      const idx = Math.max(0, getLayers().indexOf(layer));
-      return getColorForIndex(layer.elev >= 0 && idx < BASE_FLOOR_COLORS.length ? layer.elev : idx);
-    }
-    function getVisualScore(layer, tile, layerIdx) {
-      return getLayerTileScore(
-        getLayerTileElev(layer, tile),
-        getLayerTileOffsetZ(layer, tile),
-        stage.paintedBackdrop?.dzV,
-        layerIdx
-      );
-    }
-    function resize() {
-      const wrap = el("canvasWrap");
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      viewW = wrap.clientWidth || 800;
-      viewH = wrap.clientHeight || 600;
-      canvas.width = Math.floor(viewW * dpr);
-      canvas.height = Math.floor(viewH * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    function pushUndo() {
-      undoStack.push(JSON.stringify(stage));
-      if (undoStack.length > 50) undoStack.shift();
-      redoStack = [];
-    }
-    function autoSave() {
-      syncElevMapFromLayers(stage);
-      const res = saveDraftStage(stage);
-      el("autosaveStatus").textContent = res.ok ? "Rascunho salvo" : "\u26A0 Exporte ou salve em disco";
-    }
-    async function refreshStageImages() {
-      if (stage.skyBackgroundUrl) await ensureStageImage(bank, stage.skyBackgroundUrl).catch(() => null);
-      if (stage.paintedBackdrop?.imageUrl) await ensureStageImage(bank, stage.paintedBackdrop.imageUrl).catch(() => null);
-    }
-    function populateStagePicker() {
-      const sel = el("stagePicker");
-      sel.innerHTML = "";
-      const makeGroup = (label, items) => {
-        if (items.length === 0) return;
-        const g = document.createElement("optgroup");
-        g.label = label;
-        for (const it of items) {
-          const o = document.createElement("option");
-          o.value = it.value;
-          o.textContent = it.text;
-          g.appendChild(o);
-        }
-        sel.appendChild(g);
-      };
-      makeGroup(
-        "Salvas no Projeto (assets/stages/)",
-        projectStages.map((s) => ({ value: `project:${s.id}`, text: `\u{1F4BE} ${s.name}` }))
-      );
-      const projectIds = new Set(projectStages.map((s) => s.id));
-      const localOnly = loadCustomStages().filter((s) => !projectIds.has(s.id));
-      makeGroup(
-        "Salvas no Navegador",
-        localOnly.map((s) => ({ value: `custom:${s.id}`, text: `\u2605 ${s.name}` }))
-      );
-      makeGroup(
-        "Fases do Jogo",
-        STAGES.map((s, i) => ({ value: `builtin:${i}`, text: `Fase ${s.number}: ${s.name}` }))
-      );
-      makeGroup("Rascunho", [{ value: "draft", text: "\u{1F4DD} Rascunho Atual" }]);
-      if (Array.from(sel.options).some((o) => o.value === currentStageRef)) {
-        sel.value = currentStageRef;
-      }
-      const canDelete = currentStageRef.startsWith("project:") || currentStageRef.startsWith("custom:");
-      el("delStageBtn").classList.toggle("hidden", !canDelete);
-    }
-    function getElev(x, y) {
-      if (x < 0 || y < 0 || x >= stage.gridSize || y >= stage.gridSize) return -1;
-      return stage.elevMap[y]?.[x] ?? -1;
-    }
-    function isLayerVisible(layer) {
-      if (view.soloFloor) return layer.id === activeLayerId;
-      return layer.visible !== false;
-    }
-    function getBrushCells(cx, cy) {
-      const size = stage.gridSize;
-      const out = [];
-      if (brushSize === 1) {
-        if (cx >= 0 && cy >= 0 && cx < size && cy < size) out.push({ x: cx, y: cy });
-        return out;
-      }
-      if (brushSize === 2) {
-        for (let dy = 0; dy <= 1; dy++) {
-          for (let dx = 0; dx <= 1; dx++) {
-            const nx = cx + dx;
-            const ny = cy + dy;
-            if (nx >= 0 && ny >= 0 && nx < size && ny < size) out.push({ x: nx, y: ny });
-          }
-        }
-        return out;
-      }
-      const r = Math.floor(brushSize / 2);
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (brushShape === "diamond" && Math.abs(dx) + Math.abs(dy) > r) continue;
-          const nx = cx + dx;
-          const ny = cy + dy;
-          if (nx >= 0 && ny >= 0 && nx < size && ny < size) out.push({ x: nx, y: ny });
-        }
-      }
-      return out;
-    }
-    function pickRenderedTile(px, py, restrictLayerId) {
-      const cfg = stage.paintedBackdrop;
-      const rect = getPaintedRect(cfg, cam, viewW, viewH);
-      const layers = getLayers();
-      const size = stage.gridSize;
-      const buckets = /* @__PURE__ */ new Map();
-      layers.forEach((layer, layerIdx) => {
-        if (restrictLayerId) {
-          if (layer.id !== restrictLayerId) return;
-        } else if (!isLayerVisible(layer)) {
-          return;
-        }
-        for (const tile of Object.values(layer.tiles)) {
-          const s = tile.x + tile.y;
-          if (!buckets.has(s)) buckets.set(s, []);
-          buckets.get(s).push({ layer, tile, score: getVisualScore(layer, tile, layerIdx) });
-        }
-      });
-      for (let sum = (size - 1) * 2; sum >= 0; sum--) {
-        const slice = buckets.get(sum);
-        if (!slice) continue;
-        slice.sort((a, b) => b.score - a.score);
-        for (const item of slice) {
-          const effElev = getLayerTileElev(item.layer, item.tile);
-          const offZ = getLayerTileOffsetZ(item.layer, item.tile);
-          const quad = paintedTileCorners(item.tile.x, item.tile.y, effElev, cfg, rect, offZ);
-          if (pointInQuad2(px, py, quad)) {
-            return { layerId: item.layer.id, x: item.tile.x, y: item.tile.y };
-          }
-        }
-      }
-      return null;
-    }
-    function pickActiveLayerCoord(px, py) {
-      const active = getActiveLayer();
-      const hitActive = pickRenderedTile(px, py, active.id);
-      if (hitActive) return { x: hitActive.x, y: hitActive.y };
-      const cfg = stage.paintedBackdrop;
-      const rect = getPaintedRect(cfg, cam, viewW, viewH);
-      const planeOff = active.offsetZ ?? 0;
-      const size = stage.gridSize;
-      for (let sum = (size - 1) * 2; sum >= 0; sum--) {
-        for (let x = size - 1; x >= 0; x--) {
-          const y = sum - x;
-          if (y < 0 || y >= size) continue;
-          const q = paintedTileCorners(x, y, active.elev, cfg, rect, planeOff);
-          if (pointInQuad2(px, py, q)) return { x, y };
-        }
-      }
-      return null;
-    }
-    function pickEditorRef(px, py) {
-      const isEntityTool = activeTab === "entities" && (tool.startsWith("prop-") || tool.startsWith("spawn-"));
-      if (isEntityTool) {
-        if (entPlacementMode === "active-layer") {
-          const ref3 = pickRenderedTile(px, py, getActiveLayer().id);
-          return { coord: ref3 ? { x: ref3.x, y: ref3.y } : null, ref: ref3 };
-        }
-        const ref2 = pickRenderedTile(px, py);
-        return { coord: ref2 ? { x: ref2.x, y: ref2.y } : null, ref: ref2 };
-      }
-      if (activeTab === "tiles" && tool !== "tile-select") {
-        const coord = pickActiveLayerCoord(px, py);
-        const active = getActiveLayer();
-        const ref2 = coord && active.tiles[`${coord.x},${coord.y}`] ? { layerId: active.id, x: coord.x, y: coord.y } : null;
-        return { coord, ref: ref2 };
-      }
-      const ref = pickRenderedTile(px, py);
-      if (ref) return { coord: { x: ref.x, y: ref.y }, ref };
-      const cfg = stage.paintedBackdrop;
-      const rect = getPaintedRect(cfg, cam, viewW, viewH);
-      const fallback = paintedScreenToTile(px, py, stage.gridSize, cfg, rect, getElev);
-      return { coord: fallback, ref: null };
-    }
-    function buildCalControls() {
-      const container = el("calControlsContainer");
-      container.innerHTML = "";
-      for (const spec of CAL_SPECS) {
-        const row = document.createElement("div");
-        row.className = "cal-row";
-        row.innerHTML = `
-        <span class="cal-lbl">${spec.label}</span>
-        <input id="calR_${spec.key}" type="range" min="${spec.min}" max="${spec.max}" step="${spec.step}" />
-        <input id="calN_${spec.key}" type="number" min="${spec.min - 0.5}" max="${spec.max + 0.5}" step="${spec.step}" class="num-inp" />
+.juno-btn-gold:focus-visible,
+.juno-btn-glass:focus-visible {
+  outline: 2px solid var(--juno-gold-vivid);
+  outline-offset: 2px;
+}
+`;function _a(){if(typeof document>"u"||document.getElementById(Va))return;let n=document.createElement("style");n.id=Va,n.textContent=gn,document.head.appendChild(n)}var bn="juno-stage-editor-css-";function Wa(n){_a();let o=`${bn}${n}`;if(document.getElementById(o))return;let r=`#${n}`,a=`
+${r} {
+  --bg: #0b0f1b;
+  --panel: #131929;
+  --card: #182034;
+  --card-2: #1e273d;
+  --gold: #dfc37d;
+  --gold-bright: #fae3a2;
+  --border: rgba(223, 195, 125, 0.36);
+  --border-soft: rgba(168, 182, 208, 0.22);
+  --text: #f3ead8;
+  --muted: #9aa7be;
+  font-family: var(--juno-font-sans, "Segoe UI", "Inter", system-ui, -apple-system, sans-serif);
+  color: var(--text);
+  background: var(--bg);
+}
+${r} * { box-sizing: border-box; }
+${r} .hidden { display: none !important; }
+${r} .app {
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr) 32px;
+  grid-template-columns: 356px minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* Top Bar (Tactics Ogre: Reborn Bronze & Slate Ribbon) */
+${r} .topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  background: linear-gradient(180deg, rgba(27, 33, 52, 0.98), rgba(13, 17, 29, 0.98));
+  border-bottom: 1.5px solid rgba(229, 201, 132, 0.68);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 245, 212, 0.14);
+  z-index: 6;
+}
+${r} .tb-group { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+${r} .brand { display: flex; align-items: center; gap: 7px; padding-right: 4px; }
+${r} .brand-mark {
+  width: 24px; height: 24px; border-radius: 6px;
+  background: linear-gradient(135deg, #fde68a, #b45309);
+  color: #151218;
+  font-family: Georgia, "Cinzel", serif; font-weight: 900; font-size: 13px;
+  display: grid; place-items: center;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.35);
+}
+${r} .brand h1 {
+  margin: 0;
+  font-family: Georgia, "Cinzel", serif;
+  font-size: 13.5px;
+  color: #fbe9bb;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+${r} .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: linear-gradient(155deg, rgba(30, 39, 60, 0.95), rgba(15, 20, 34, 0.98));
+  color: var(--text);
+  font-family: inherit; font-weight: 600; font-size: 11.4px;
+  padding: 5px 10px; cursor: pointer; white-space: nowrap; text-decoration: none;
+  transition: filter 0.12s, border-color 0.12s, transform 0.08s;
+}
+${r} .btn:hover { filter: brightness(1.14); border-color: var(--gold-bright); }
+${r} .btn:active { transform: translateY(1px); }
+${r} .btn-sm { padding: 4px 8.5px; font-size: 11px; }
+${r} .btn-xs { padding: 3px 6.5px; font-size: 10.4px; border-radius: 6px; }
+${r} .btn-gold {
+  background: linear-gradient(110deg, #fae094 0%, #dca133 48%, #fff3c2 55%, #b87a14 100%);
+  color: #16121a; border-color: #fef3c7; font-weight: 800;
+}
+${r} .btn-flow {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: linear-gradient(145deg, rgba(14, 72, 112, 0.9), rgba(12, 29, 50, 0.96));
+  color: #e0f2fe;
+}
+${r} .btn-danger {
+  border-color: rgba(248, 113, 113, 0.45); color: #fecaca;
+  background: linear-gradient(145deg, rgba(127, 29, 29, 0.56), rgba(69, 14, 14, 0.8));
+}
+
+${r} .coord-pill {
+  padding: 3px 9px; border-radius: 999px; background: #0c1220;
+  border: 1px solid var(--border); font-size: 11px; font-weight: 700;
+  color: #fde68a; font-variant-numeric: tabular-nums;
+  min-width: 96px; text-align: center;
+}
+${r} .disk-pill {
+  padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+  border: 1px solid var(--border-soft); background: #0c1220; white-space: nowrap;
+}
+${r} .disk-pill.online {
+  border-color: rgba(52, 211, 153, 0.65); background: rgba(16, 185, 129, 0.14); color: #a7f3d0;
+}
+${r} .disk-pill.local {
+  border-color: rgba(251, 191, 36, 0.52); background: rgba(245, 158, 11, 0.12); color: #fde68a;
+}
+
+/* Left Sidebar */
+${r} .sidebar {
+  grid-row: 2; grid-column: 1;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  min-height: 0; overflow: hidden;
+}
+${r} .tabs {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
+  padding: 6px 7px; background: #0c111e; border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+${r} .tab-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 3px; border-radius: 8px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--muted); font-size: 10px; font-weight: 700; cursor: pointer;
+}
+${r} .tab-btn .t-ico { font-size: 14px; line-height: 1; }
+${r} .tab-btn:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+${r} .tab-btn.active {
+  background: linear-gradient(180deg, rgba(229, 195, 125, 0.2), rgba(229, 195, 125, 0.06));
+  border-color: var(--gold); color: var(--gold-bright);
+}
+
+${r} .tab-scroll {
+  flex: 1; min-height: 0; overflow-y: auto;
+  padding: 9px; display: flex; flex-direction: column; gap: 9px;
+}
+${r} .tab-scroll::-webkit-scrollbar { width: 6px; }
+${r} .tab-scroll::-webkit-scrollbar-thumb { background: rgba(223, 195, 125, 0.35); border-radius: 99px; }
+
+${r} .card {
+  background: var(--card); border: 1px solid var(--border-soft);
+  border-radius: 10px; padding: 9px 10px; display: flex; flex-direction: column; gap: 7px;
+}
+${r} .card.highlight { border-color: var(--gold); background: var(--card-2); }
+${r} .card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+${r} .card h3 {
+  margin: 0; font-family: Georgia, serif; font-size: 10.6px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #ebd091; font-weight: 800;
+}
+${r} .hint { font-size: 10.3px; color: var(--muted); line-height: 1.38; }
+
+${r} .row { display: flex; align-items: center; gap: 6px; }
+${r} .row-between { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+${r} .field { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+${r} .field label { font-size: 10.2px; color: var(--muted); font-weight: 600; }
+
+${r} .txt-inp, ${r} .num-inp, ${r} .sel-inp {
+  width: 100%; background: #0c1220; border: 1px solid var(--border-soft);
+  border-radius: 6px; color: var(--text); padding: 5px 7px; font-size: 11.4px;
+  font-family: inherit;
+}
+${r} .txt-inp:focus, ${r} .num-inp:focus, ${r} .sel-inp:focus { outline: none; border-color: var(--gold); }
+${r} input[type="range"] { width: 100%; accent-color: #eab308; cursor: pointer; margin: 0; }
+
+${r} .thumb-wrap {
+  position: relative; height: 74px; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border-soft);
+  background: repeating-conic-gradient(#1b2538 0% 25%, #121a28 0% 50%) 0 0 / 16px 16px;
+}
+${r} .thumb-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+${r} .ro-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+  background: #0d1322; border-radius: 7px; padding: 6px; text-align: center;
+  font-size: 10.4px; font-variant-numeric: tabular-nums;
+}
+${r} .ro-grid span { display: block; font-size: 9.2px; color: var(--muted); }
+${r} .ro-grid strong { color: #fef08a; font-size: 11.5px; }
+
+/* Tools & Brush */
+${r} .tool-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+${r} .tool-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+${r} .tool-btn {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 6px 5px; border-radius: 7px; border: 1px solid var(--border-soft);
+  background: #121a2a; color: #dbe7f5; font-size: 10.8px; font-weight: 600; cursor: pointer;
+}
+${r} .tool-btn:hover { border-color: var(--gold); }
+${r} .tool-btn.active {
+  background: linear-gradient(135deg, rgba(234, 179, 8, 0.25), rgba(180, 83, 9, 0.25));
+  border-color: var(--gold-bright); color: #fef08a;
+}
+
+${r} .brush-chips { display: flex; gap: 4px; flex: 1; }
+${r} .chip-btn {
+  flex: 1; padding: 4px 4px; border-radius: 6px;
+  border: 1px solid var(--border-soft); background: #121a2a; color: #cbd5e1;
+  font-size: 10.5px; font-weight: 700; cursor: pointer; text-align: center;
+}
+${r} .chip-btn:hover { border-color: var(--gold); }
+${r} .chip-btn.active { background: rgba(234, 179, 8, 0.22); border-color: #fef08a; color: #fef08a; }
+
+/* Calibration Rows */
+${r} .cal-row {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) 74px 46px;
+  align-items: center; gap: 5px; font-size: 10.6px;
+}
+${r} .cal-row .cal-lbl { color: #cbd5e1; font-weight: 600; }
+${r} .cal-row .num-inp { padding: 3px 5px; font-size: 10.8px; font-variant-numeric: tabular-nums; }
+${r} .nudge-pair { display: flex; gap: 2px; }
+${r} .nudge-btn {
+  width: 21px; height: 22px; padding: 0; border-radius: 5px;
+  border: 1px solid var(--border-soft); background: #1c283e; color: var(--text);
+  font-weight: 800; cursor: pointer; font-size: 11px;
+}
+${r} .nudge-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+
+/* Layers */
+${r} .layers-list { display: flex; flex-direction: column; gap: 5px; max-height: 230px; overflow-y: auto; }
+${r} .layer-item {
+  display: grid; grid-template-columns: 14px 12px minmax(0, 1fr) auto; align-items: center; gap: 6px;
+  padding: 5px 6px; border-radius: 8px;
+  border: 1px solid var(--border-soft); background: #121b2b; cursor: pointer;
+  position: relative; transition: border-color 0.12s, background 0.12s, opacity 0.12s;
+}
+${r} .layer-item.dragging { opacity: 0.42; border-style: dashed; border-color: var(--gold-bright); }
+${r} .layer-item.drop-above { box-shadow: 0 -2px 0 0 #fef08a; }
+${r} .layer-item.drop-below { box-shadow: 0 2px 0 0 #fef08a; }
+${r} .drag-grip { cursor: grab; color: rgba(236, 201, 116, 0.65); font-size: 12px; line-height: 1; text-align: center; user-select: none; }
+${r} .layer-item.active { background: linear-gradient(90deg, rgba(236, 201, 116, 0.18), rgba(28, 40, 62, 0.96)); border-color: var(--gold-bright); }
+${r} .layer-item.locked { opacity: 0.78; }
+${r} .layer-item.hidden-layer { opacity: 0.50; }
+${r} .layer-color { width: 12px; height: 28px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.28); }
+${r} .layer-mid { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+${r} .layer-top { display: flex; align-items: center; gap: 5px; }
+${r} .layer-lvl { font-size: 9.8px; font-weight: 800; color: #fde68a; background: rgba(15, 23, 42, 0.9); padding: 1px 5px; border-radius: 4px; flex-shrink: 0; }
+${r} .layer-name-inp {
+  background: transparent; border: 1px solid transparent; border-radius: 4px;
+  color: var(--text); font-weight: 700; font-size: 11px; padding: 1px 3px; width: 100%; min-width: 0;
+}
+${r} .layer-name-inp:focus { outline: none; background: #0d1422; border-color: var(--gold); }
+${r} .layer-sub { font-size: 9.8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+${r} .layer-actions { display: flex; align-items: center; gap: 3px; }
+${r} .icon-btn {
+  width: 24px; height: 24px; padding: 0; border-radius: 6px;
+  border: 1px solid var(--border-soft); background: #192438;
+  color: #dbe7f5; font-size: 11.5px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+${r} .icon-btn.on { background: rgba(234, 179, 8, 0.26); border-color: #fde047; color: #fef08a; }
+${r} .icon-btn.off { opacity: 0.45; }
+${r} .icon-btn.del:hover { border-color: #f87171; color: #fecaca; }
+
+${r} .active-layer-bar {
+  background: #101827; border: 1px solid rgba(223, 195, 125, 0.26);
+  border-radius: 8px; padding: 7px 8px; display: flex; flex-direction: column; gap: 6px;
+}
+${r} .toggle-inline { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: #dbe7f5; cursor: pointer; }
+
+/* Entity Filter & Search */
+${r} .ent-search-row { display: flex; align-items: center; gap: 5px; }
+${r} .ent-search-inp {
+  flex: 1; min-width: 0; padding: 5px 8px; border-radius: 6px;
+  border: 1px solid var(--border-soft); background: #0d1422; color: var(--text);
+  font-size: 11px;
+}
+${r} .ent-search-inp:focus { outline: none; border-color: var(--gold); }
+${r} .ent-filter-bar { display: flex; flex-wrap: wrap; gap: 4px; }
+${r} .ent-chip {
+  padding: 3px 7px; border-radius: 999px; border: 1px solid var(--border-soft);
+  background: #121b2b; color: var(--muted); font-size: 10px; font-weight: 700; cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+${r} .ent-chip:hover { border-color: var(--gold); color: var(--text); }
+${r} .ent-chip.active {
+  background: rgba(236, 201, 116, 0.22); border-color: var(--gold-bright); color: #fef08a;
+}
+${r} .ent-filter-empty { font-size: 10.6px; color: var(--muted); margin: 4px 0 0; text-align: center; }
+
+/* Spawns List */
+${r} .spawns-list { display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+${r} .spawn-row {
+  display: flex; align-items: center; gap: 7px; padding: 5px 7px;
+  border-radius: 7px; background: #121b2b; border: 1px solid var(--border-soft); cursor: pointer;
+}
+${r} .spawn-row:hover { border-color: var(--gold); }
+${r} .spawn-row.enemy { border-color: rgba(239, 68, 68, 0.36); }
+${r} .spawn-row img { width: 26px; height: 26px; border-radius: 5px; object-fit: cover; }
+${r} .sr-meta { flex: 1; display: flex; flex-direction: column; font-size: 10.4px; min-width: 0; }
+${r} .sr-meta span { color: var(--muted); }
+${r} .sr-del { border: none; background: transparent; color: #fca5a5; cursor: pointer; font-weight: 800; padding: 2px 5px; }
+
+/* Canvas Center */
+${r} .canvas-wrap { position: relative; overflow: hidden; background: #0c1220; grid-row: 2; grid-column: 2; }
+${r} #editorCanvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+${r} .view-bar {
+  position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 9px; flex-wrap: nowrap;
+  padding: 6px 13px; border-radius: 999px;
+  background: rgba(14, 20, 34, 0.92); border: 1px solid var(--border);
+  backdrop-filter: blur(8px); font-size: 10.8px; white-space: nowrap;
+}
+${r} .view-bar label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: #e2e8f0; }
+${r} .canvas-badge {
+  position: absolute; top: 12px; left: 12px;
+  padding: 5px 11px; border-radius: 999px;
+  background: rgba(14, 20, 34, 0.88); border: 1px solid var(--border);
+  font-size: 10.8px; color: #fde68a; pointer-events: none;
+}
+${r} #editorToast {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  padding: 6px 14px; border-radius: 999px; font-size: 11.4px; font-weight: 700;
+  background: rgba(20, 29, 48, 0.96); border: 1px solid var(--gold); color: #fef08a;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); z-index: 10; pointer-events: none; white-space: nowrap;
+}
+${r} #editorToast.err { border-color: #ef4444; color: #fecaca; }
+
+/* Validation Footer */
+${r} .footer {
+  grid-column: 1 / -1; grid-row: 3;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 0 14px; background: #101626; border-top: 1px solid var(--border); font-size: 10.8px;
+}
+${r} .val-pills { display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; overflow: hidden; }
+${r} .val-pill { padding: 2px 9px; border-radius: 999px; background: #1e293b; color: #e2e8f0; border: 1px solid var(--border-soft); white-space: nowrap; }
+${r} .val-pill.ok { background: rgba(16, 185, 129, 0.16); border-color: rgba(110, 231, 183, 0.6); color: #a7f3d0; }
+${r} .val-pill.warn { background: rgba(245, 158, 11, 0.18); border-color: rgba(252, 211, 77, 0.65); color: #fde68a; }
+${r} .val-pill.err { background: rgba(239, 68, 68, 0.2); border-color: rgba(248, 113, 113, 0.7); color: #fecaca; }
+`,d=document.createElement("style");d.id=o,d.textContent=a,document.head.appendChild(d)}function qa(n){return`
+  <div class="app">
+    <header class="topbar">
+      <div class="tb-group">
+        ${n?'<button id="editorBackBtn" type="button" class="btn btn-sm">\u2190 Voltar ao Jogo</button>':'<a id="editorBackLink" href="./index.html" class="btn btn-sm">\u2190 Jogo</a>'}
+        <div class="brand">
+          <span class="brand-mark">J</span>
+          <h1>Editor de Fases</h1>
+        </div>
+        <select id="stagePicker" class="sel-inp" title="Carregar fase" style="max-width:195px"></select>
+        <button id="newStageBtn" type="button" class="btn btn-sm">+ Nova</button>
+        <button id="delStageBtn" type="button" class="btn btn-sm btn-danger hidden" title="Excluir fase salva selecionada">\u{1F5D1}</button>
+      </div>
+
+      <div class="tb-group">
+        <button id="undoBtn" type="button" class="btn btn-sm" title="Desfazer (Ctrl+Z)">\u21B6</button>
+        <button id="redoBtn" type="button" class="btn btn-sm" title="Refazer (Ctrl+Y)">\u21B7</button>
+        <div id="cursorCoord" class="coord-pill">\u2014</div>
+        <span id="diskBadge" class="disk-pill local">\u25CF Local</span>
+      </div>
+
+      <div class="tb-group">
+        <button id="saveStageBtn" type="button" class="btn btn-gold btn-sm" title="Salvar na pasta assets/stages/ (Ctrl+S)">\u{1F4BE} Salvar</button>
+        ${n?'<button id="sendToFlowBtn" type="button" class="btn btn-flow btn-sm" title="Salvar fase e posicionar no Fluxograma / Mapa">\u25C8 Fluxograma &amp; Mapa</button>':""}
+        <button id="importJsonBtn" type="button" class="btn btn-sm">Importar</button>
+        <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+        <button id="exportJsonBtn" type="button" class="btn btn-sm">Exportar</button>
+        <button id="copyTsBtn" type="button" class="btn btn-sm">TS</button>
+        <button id="saveAndTestBtn" type="button" class="btn btn-sm" style="border-color:#fef08a;color:#fef08a">\u25B6 Testar</button>
+        <button id="saveAndTestFuryBtn" type="button" class="btn btn-sm" style="border-color:#fb923c;color:#fed7aa" title="Testar com F\xFAria 100%">\u26A1 F\xFAria</button>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <nav class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="images" role="tab"><span class="t-ico">\u{1F5BC}</span>Imagens</button>
+        <button type="button" class="tab-btn" data-tab="calibrate" role="tab"><span class="t-ico">\u{1F4D0}</span>Calibrar</button>
+        <button type="button" class="tab-btn" data-tab="tiles" role="tab"><span class="t-ico">\u{1F9F1}</span>Tiles</button>
+        <button type="button" class="tab-btn" data-tab="terrain" role="tab"><span class="t-ico">\u26F0</span>Terreno</button>
+        <button type="button" class="tab-btn" data-tab="entities" role="tab"><span class="t-ico">\u2694</span>Entidades</button>
+      </nav>
+
+      <!-- TAB 1: IMAGENS & CONFIG -->
+      <div id="panel-images" class="tab-scroll tab-panel">
+        <div class="card">
+          <h3>Metadados da Fase</h3>
+          <div class="field"><label>Nome</label><input id="metaName" type="text" class="txt-inp" /></div>
+          <div class="field"><label>Subt\xEDtulo</label><input id="metaSub" type="text" class="txt-inp" /></div>
+          <div class="row">
+            <div class="field"><label>ID do Arquivo (.json)</label><input id="metaId" type="text" class="txt-inp" /></div>
+            <div class="field" style="flex:0 0 112px">
+              <label>Tema</label>
+              <select id="metaTheme" class="sel-inp">
+                <option value="morning">Manh\xE3</option>
+                <option value="breezy">Vento</option>
+                <option value="sunset">Ocaso</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Turnos Limite</label><input id="metaTurnLimit" type="number" min="5" max="40" value="14" class="num-inp" /></div>
+            <div class="field"><label>M\xE1x. Her\xF3is (Deploy)</label><input id="metaMaxDeploy" type="number" min="1" max="6" value="3" class="num-inp" /></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Camada 1 \u2014 Fundo (Tela Inteira)</h3>
+          <div class="thumb-wrap"><img id="bgThumb" alt="Fundo" /></div>
+          <div class="row">
+            <button id="bgUploadBtn" type="button" class="btn btn-gold btn-sm" style="flex:1">Subir Fundo</button>
+            <button id="bgPresetBtn" type="button" class="btn btn-sm">C\xE9u Juno</button>
+            <input id="bgFileInput" type="file" accept="image/*" class="hidden" />
+          </div>
+          <div class="field"><label>Caminho / URL</label><input id="bgUrlInp" type="text" class="txt-inp" /></div>
+        </div>
+
+        <div class="card">
+          <h3>Camada 2 \u2014 Ch\xE3o / Ilha</h3>
+          <div class="thumb-wrap"><img id="floorThumb" alt="Ch\xE3o" /></div>
+          <div class="row">
+            <button id="floorUploadBtn" type="button" class="btn btn-gold btn-sm" style="flex:1">Subir PNG/JPG</button>
+            <button id="floorPresetBtn" type="button" class="btn btn-sm">Fases 1\u20133</button>
+            <button id="floorClearBtn" type="button" class="btn btn-sm btn-danger">Limpar</button>
+            <input id="floorFileInput" type="file" accept="image/*" class="hidden" />
+          </div>
+          <div class="field"><label>Caminho / URL</label><input id="floorUrlInp" type="text" class="txt-inp" /></div>
+          <div class="row">
+            <div class="field">
+              <label>Encaixe</label>
+              <select id="floorFit" class="sel-inp">
+                <option value="contain">Contain (PNG ilha)</option>
+                <option value="cover">Cover (16:9 cheio)</option>
+              </select>
+            </div>
+            <div class="field" style="flex:0 0 120px">
+              <label>Opacidade (%)</label>
+              <div class="row"><input id="floorOpacity" type="range" min="0.1" max="1" step="0.05" value="1" /><input id="floorOpacityNum" type="number" class="num-inp" style="width:52px" /></div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Escala (%)</label><div class="row"><input id="floorScale" type="range" min="0.2" max="2.2" step="0.01" value="1" /><input id="floorScaleNum" type="number" class="num-inp" style="width:56px" /></div></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Offset X</label><div class="row"><input id="floorOffX" type="range" min="-0.5" max="0.5" step="0.002" value="0" /><input id="floorOffXNum" type="number" step="0.005" class="num-inp" style="width:58px" /></div></div>
+            <div class="field"><label>Offset Y</label><div class="row"><input id="floorOffY" type="range" min="-0.5" max="0.5" step="0.002" value="0" /><input id="floorOffYNum" type="number" step="0.005" class="num-inp" style="width:58px" /></div></div>
+          </div>
+          <div class="ro-grid">
+            <div><span>Tile W</span><strong id="roTileW">\u2014</strong></div>
+            <div><span>Tile H</span><strong id="roTileH">\u2014</strong></div>
+            <div><span>Elev H</span><strong id="roElevH">\u2014</strong></div>
+            <div><span>Propor\xE7\xE3o</span><strong id="roRatio">\u2014</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: CALIBRAR -->
+      <div id="panel-calibrate" class="tab-scroll tab-panel hidden">
+        <div class="card">
+          <div class="card-head">
+            <h3>Calibra\xE7\xE3o 3D dos Eixos</h3>
+            <button id="snapIsoBtn" type="button" class="btn btn-xs">Iso 2:1</button>
+          </div>
+          <div class="row">
+            <div class="field"><label>Passo</label><select id="calStepSel" class="sel-inp"><option value="0.0002">Ultra Fino (0.0002)</option><option value="0.001" selected>Fino (0.001)</option><option value="0.005">M\xE9dio (0.005)</option><option value="0.02">R\xE1pido (0.02)</option></select></div>
+            <div class="field"><label>Eixos</label><select id="axisSpanSel" class="sel-inp"><option value="2">2 tiles</option><option value="4" selected>4 tiles</option><option value="8">8 tiles</option></select></div>
+          </div>
+          <div id="calControlsContainer" style="display:flex;flex-direction:column;gap:5px"></div>
+          <div class="row">
+            <button id="copyCalBtn" type="button" class="btn btn-xs" style="flex:1">Copiar</button>
+            <button id="pasteCalBtn" type="button" class="btn btn-xs" style="flex:1">Colar</button>
+            <button id="resetCalBtn" type="button" class="btn btn-xs btn-danger">Reset</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Ajuste Fino por Andar</h3>
+            <button id="resetAllElevOffBtn" type="button" class="btn btn-xs">Zerar</button>
+          </div>
+          <div id="elevOffsetsContainer" style="display:flex;flex-direction:column;gap:5px"></div>
+        </div>
+
+        <div id="calSelectedTileBox" class="card">
+          <div class="card-head">
+            <h3>Tile Selecionado</h3>
+            <button id="clearAllTileOffBtn" type="button" class="btn btn-xs">Zerar Todos</button>
+          </div>
+          <div id="calSelTileTitle" class="hint">Nenhum tile selecionado</div>
+          <div class="row">
+            <input id="calSelTileOff" type="range" min="-0.3" max="0.3" step="0.001" value="0" disabled />
+            <input id="calSelTileOffNum" type="number" step="0.001" value="0" class="num-inp" style="width:72px" disabled />
+            <button id="calSelTileReset" type="button" class="btn btn-xs" disabled>0</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: TILES & LAYERS -->
+      <div id="panel-tiles" class="tab-scroll tab-panel hidden">
+        <div class="card">
+          <div class="card-head"><h3>Malha (Grid)</h3><div class="row"><button type="button" class="btn btn-xs" data-grid-preset="8">8</button><button type="button" class="btn btn-xs" data-grid-preset="10">10</button><button type="button" class="btn btn-xs" data-grid-preset="12">12</button><button type="button" class="btn btn-xs" data-grid-preset="16">16</button></div></div>
+          <div class="row">
+            <input id="gridSizeInput" type="number" min="4" max="24" value="10" class="num-inp" style="width:62px" />
+            <button id="applyGridSizeBtn" type="button" class="btn btn-xs">Aplicar</button>
+            <button id="makeIslandBtn" type="button" class="btn btn-xs">Ilha Base</button>
+            <button id="clearAllTilesBtn" type="button" class="btn btn-xs btn-danger">Limpar Tudo</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Pincel</h3><span id="brushBadge" style="font-size:10px;color:#fde68a;font-weight:700">1\xD71</span></div>
+          <div class="row">
+            <div class="brush-chips"><button type="button" class="chip-btn active" data-brush-size="1">1\xD71</button><button type="button" class="chip-btn" data-brush-size="2">2\xD72</button><button type="button" class="chip-btn" data-brush-size="3">3\xD73</button><button type="button" class="chip-btn" data-brush-size="5">5\xD75</button></div>
+            <button type="button" class="chip-btn active" data-brush-shape="square" title="Quadrado">\u25A1</button>
+            <button type="button" class="chip-btn" data-brush-shape="diamond" title="Losango">\u25C6</button>
+          </div>
+          <div class="tool-grid">
+            <button type="button" class="tool-btn active" data-tool="tile-add">\uFF0B Tile</button>
+            <button type="button" class="tool-btn" data-tool="tile-erase">\u2715 Apagar</button>
+            <button type="button" class="tool-btn" data-tool="tile-fill">\u{1FAA3} Balde</button>
+            <button type="button" class="tool-btn" data-tool="elev-up">\u25B2 Subir Z</button>
+            <button type="button" class="tool-btn" data-tool="elev-down">\u25BC Descer Z</button>
+            <button type="button" class="tool-btn" data-tool="tile-select">\u2316 Selecionar</button>
+            <button type="button" class="tool-btn" data-tool="pan">\u270B Mover C\xE2mera</button>
+          </div>
+          <div class="row-between">
+            <label class="toggle-inline"><input id="togGhostGrid" type="checkbox" checked /> Grade Fantasma</label>
+            <label class="toggle-inline"><input id="togSoloFloor" type="checkbox" /> Solo</label>
+            <label class="toggle-inline"><input id="togDimInactive" type="checkbox" checked /> Esmaecer</label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Andares (Layers)</h3>
+            <div class="row">
+              <button id="addFloorBtn" type="button" class="btn btn-xs btn-gold">+ Layer</button>
+              <button id="showAllFloorsBtn" type="button" class="btn btn-xs">\u{1F441} All</button>
+              <button id="unlockAllFloorsBtn" type="button" class="btn btn-xs">\u{1F513} All</button>
+            </div>
+          </div>
+          <div id="layersList" class="layers-list"></div>
+          <div class="active-layer-bar">
+            <div class="row-between">
+              <strong id="activeLayerTitle" style="font-size:10.8px;color:#fef08a">Layer 0 ativa</strong>
+              <div class="row" style="gap:5px">
+                <span style="font-size:9.8px;color:var(--muted)">Base Z</span>
+                <input id="activeLayerElevNum" type="number" step="1" min="0" max="15" class="num-inp" style="width:42px;padding:2px 4px" />
+                <span style="font-size:9.8px;color:var(--muted)">Off Z</span>
+                <input id="activeLayerZNum" type="number" step="0.002" min="-0.5" max="0.5" class="num-inp" style="width:62px;padding:2px 4px" />
+              </div>
+            </div>
+            <div class="row">
+              <button id="fillActiveFloorBtn" type="button" class="btn btn-xs" style="flex:1">Preencher</button>
+              <button id="clearActiveFloorBtn" type="button" class="btn btn-xs btn-danger" style="flex:1">Limpar Layer</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tileInspectorCard" class="card">
+          <h3>Inspetor do Tile</h3>
+          <div id="tileInspTitle" style="font-weight:700;color:#fef08a">Clique com "\u2316 Selecionar" no mapa</div>
+          <div id="tileInspBody" class="hidden" style="display:flex;flex-direction:column;gap:6px">
+            <div class="row-between" style="font-size:10.4px;color:#bae6fd">
+              <span id="inspLayerBadge">Layer: \u2014</span>
+              <button id="inspActivateLayerBtn" type="button" class="btn btn-xs hidden">Ativar Layer</button>
+            </div>
+            <div class="row">
+              <button id="inspElevDown" type="button" class="btn btn-sm" style="flex:1">\u25BC -1</button>
+              <button id="inspElevUp" type="button" class="btn btn-sm" style="flex:1">\u25B2 +1</button>
+              <button id="inspAbyss" type="button" class="btn btn-sm btn-danger">Remover</button>
+            </div>
+            <div class="field">
+              <label>Altura Individual (Offset Z)</label>
+              <div class="row">
+                <input id="inspOffRange" type="range" min="-0.4" max="0.4" step="0.001" value="0" />
+                <input id="inspOffNum" type="number" min="-0.8" max="0.8" step="0.001" value="0" class="num-inp" style="width:74px" />
+              </div>
+            </div>
+            <div class="row-between">
+              <label class="toggle-inline"><input id="inspBlocked" type="checkbox" /> Tile Bloqueado</label>
+              <button id="inspResetOff" type="button" class="btn btn-xs">Zerar Z</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: TERRENO -->
+      <div id="panel-terrain" class="tab-scroll tab-panel hidden">
+        <div class="card">
+          <div class="card-head">
+            <h3>Brush de Terreno</h3>
+            <span id="terrainBrushBadge" style="font-size:10px;color:#fde68a;font-weight:700">1\xD71</span>
+          </div>
+          <div class="row">
+            <div class="brush-chips">
+              <button type="button" class="chip-btn active" data-brush-size="1">1\xD71</button>
+              <button type="button" class="chip-btn" data-brush-size="2">2\xD72</button>
+              <button type="button" class="chip-btn" data-brush-size="3">3\xD73</button>
+              <button type="button" class="chip-btn" data-brush-size="5">5\xD75</button>
+            </div>
+            <button type="button" class="tool-btn btn-xs" data-tool="pan">\u270B</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Superf\xEDcie</h3>
+          <div class="tool-grid-2">
+            <button type="button" class="tool-btn" data-tool="terr-stone">Calc\xE1rio</button>
+            <button type="button" class="tool-btn" data-tool="terr-grass">Grama Dourada</button>
+            <button type="button" class="tool-btn" data-tool="terr-sand">Lajota Antiga</button>
+            <button type="button" class="tool-btn" data-tool="terr-water">\xC1gua (2 PM)</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Pontes, Escadas &amp; Bloqueios</h3>
+          <div class="tool-grid-2">
+            <button type="button" class="tool-btn" data-tool="bridge-wood">Ponte Madeira</button>
+            <button type="button" class="tool-btn" data-tool="bridge-stone">Ponte Pedra</button>
+            <button type="button" class="tool-btn" data-tool="blocked">\u26D4 Bloqueado</button>
+            <button type="button" class="tool-btn" data-tool="clear-meta">Limpar Marca</button>
+          </div>
+          <div class="row" style="margin-top:4px">
+            <button type="button" class="tool-btn" data-tool="stair" style="flex:1">\u2195 Escada</button>
+            <select id="stairDir" class="sel-inp"><option value="N">Sobe N</option><option value="E">Sobe E</option><option value="S">Sobe S</option><option value="W">Sobe O</option></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: ENTIDADES -->
+      <div id="panel-entities" class="tab-scroll tab-panel hidden">
+        <div class="card highlight">
+          <h3>Alvo de Posicionamento</h3>
+          <div class="row">
+            <div class="field">
+              <label>Modo de Clique no Mapa</label>
+              <select id="entPlacementMode" class="sel-inp">
+                <option value="exact">Exato sob o mouse (Qualquer andar)</option>
+                <option value="active-layer">Somente na Layer Ativa</option>
+              </select>
+            </div>
+          </div>
+          <div id="entActiveLayerInfo" class="hint">Colocando no tile exato sob o mouse.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>\xC1rea de Respawn dos Her\xF3is</h3>
+            <button id="clearDeployTilesBtn" type="button" class="btn btn-xs btn-danger">Limpar Azuis</button>
+          </div>
+          <div class="tool-grid-2">
+            <button type="button" class="tool-btn" data-tool="deploy-tile">\u{1F535} Tile Respawn</button>
+            <button type="button" class="tool-btn" data-tool="deploy-erase">\u2715 Apagar Respawn</button>
+          </div>
+          <div class="hint">Se n\xE3o marcar tiles azuis, os her\xF3is poder\xE3o entrar nos spawns iniciais definidos abaixo.</div>
+        </div>
+
+        <div class="card">
+          <h3>Objetos / Props</h3>
+          <div class="tool-grid">
+            <button type="button" class="tool-btn" data-tool="prop-crate">Caixa</button>
+            <button type="button" class="tool-btn" data-tool="prop-barrel">Barril</button>
+            <button type="button" class="tool-btn" data-tool="prop-barrel-explosive">\u{1F525} Explosivo</button>
+            <button type="button" class="tool-btn" data-tool="prop-shrine">Santu\xE1rio</button>
+            <button type="button" class="tool-btn" data-tool="prop-pillar">Pilar</button>
+            <button type="button" class="tool-btn" data-tool="prop-pillar-broken">Pilar Queb.</button>
+            <button type="button" class="tool-btn" data-tool="prop-boulder">Pedra</button>
+            <button type="button" class="tool-btn" data-tool="prop-grass-tuft">Tufo Grama</button>
+            <button type="button" class="tool-btn" data-tool="prop-erase">Apagar Prop</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Her\xF3is &amp; Inimigos</h3>
+          <div class="ent-search-row">
+            <input id="entSearchInp" type="search" class="ent-search-inp" placeholder="\u{1F50D} Filtrar nome, papel ou classe..." />
+            <button id="entSearchClear" type="button" class="icon-btn" title="Limpar filtro">\u2715</button>
+          </div>
+          <div class="ent-filter-bar">
+            <button type="button" class="ent-chip active" data-ent-filter="all">Todos</button>
+            <button type="button" class="ent-chip" data-ent-filter="hero">Her\xF3is</button>
+            <button type="button" class="ent-chip" data-ent-filter="enemy">Inimigos</button>
+            <button type="button" class="ent-chip" data-ent-filter="ground">Terrestres</button>
+            <button type="button" class="ent-chip" data-ent-filter="flying">Voadores</button>
+            <button type="button" class="ent-chip" data-ent-filter="boss">Boss/Elite</button>
+          </div>
+          <div id="entToolGrid" class="tool-grid">
+            <button type="button" class="tool-btn" data-tool="spawn-h1" data-spawn-team="hero" data-spawn-move="ground" data-spawn-keywords="cavaleiro sagrado paladino guardiao espada luz h1">\u{1F6E1} Cavaleiro</button>
+            <button type="button" class="tool-btn" data-tool="spawn-h2" data-spawn-team="hero" data-spawn-move="ground" data-spawn-keywords="arqueiro real cacador druida arco fera vento h2">\u{1F3F9} Arqueiro</button>
+            <button type="button" class="tool-btn" data-tool="spawn-h3" data-spawn-team="hero" data-spawn-move="ground" data-spawn-keywords="sacerdotisa cleriga monge cura luz celeste h3">\u271A Sacerdotisa</button>
+            <button type="button" class="tool-btn" data-tool="spawn-h4" data-spawn-team="hero" data-spawn-move="ground" data-spawn-keywords="gatuno assassino corsario ladino adaga arpa\u0303o puxe h4">\u{1F5E1} Gatuno</button>
+            <button type="button" class="tool-btn" data-tool="spawn-h5" data-spawn-team="hero" data-spawn-move="ground" data-spawn-keywords="mago arcanista alquimista cajado fogo barril h5">\u{1F52E} Mago</button>
+            <button type="button" class="tool-btn" data-tool="spawn-harpy-wind" data-spawn-team="enemy" data-spawn-move="flying" data-spawn-keywords="harpia vento voador agil inimigo">H. Vento</button>
+            <button type="button" class="tool-btn" data-tool="spawn-harpy-claw" data-spawn-team="enemy" data-spawn-move="flying" data-spawn-keywords="harpia garra voador fera inimigo">H. Garra</button>
+            <button type="button" class="tool-btn" data-tool="spawn-harpy-storm" data-spawn-team="enemy" data-spawn-move="flying" data-spawn-boss="elite" data-spawn-keywords="harpia tempestade elite raio voador inimigo">H. Tempest.</button>
+            <button type="button" class="tool-btn" data-tool="spawn-harpy-queen" data-spawn-team="enemy" data-spawn-move="flying" data-spawn-boss="boss" data-spawn-keywords="harpia rainha boss chefe voador inimigo">\u{1F451} H. Rainha</button>
+            <button type="button" class="tool-btn" data-tool="spawn-stone-golem" data-spawn-team="enemy" data-spawn-move="ground" data-spawn-keywords="golem pedra tanque def resistencia kb sismo terrestre inimigo">\u{1FAA8} Golem Pedra</button>
+            <button type="button" class="tool-btn" data-tool="spawn-cloud-mage" data-spawn-team="enemy" data-spawn-move="flying" data-spawn-keywords="mago nuvens flutuante voador raio alcance inimigo">\u26A1 Mago Nuvens</button>
+            <button type="button" class="tool-btn" data-tool="spawn-shield-warden" data-spawn-team="enemy" data-spawn-move="ground" data-spawn-boss="elite" data-spawn-keywords="sentinela blindado escudo elite kb guarda terrestre inimigo">\u{1F6E1} Sentinela</button>
+            <button type="button" class="tool-btn" data-tool="spawn-erase" data-spawn-keep="1">Apagar Unid.</button>
+          </div>
+          <p id="entFilterEmpty" class="ent-filter-empty hidden">Nenhuma entidade encontrada para este filtro.</p>
+          <div class="row">
+            <div class="field">
+              <label>Dire\xE7\xE3o</label>
+              <select id="spawnFacing" class="sel-inp"><option value="W">Oeste (\u2190)</option><option value="E">Leste (\u2192)</option><option value="N">Norte (\u2191)</option><option value="S">Sul (\u2193)</option></select>
+            </div>
+            <div class="field"><label>N\xEDvel</label><input id="spawnLvl" type="number" min="1" max="20" value="2" class="num-inp" /></div>
+            <div class="field"><label>Salto</label><input id="spawnJump" type="number" min="1" max="6" value="2" class="num-inp" /></div>
+            <label class="toggle-inline" style="margin-top:15px"><input id="spawnBoss" type="checkbox" />Boss</label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Unidades na Fase</h3>
+          <div id="spawnsList" class="spawns-list"></div>
+        </div>
+      </div>
+    </aside>
+
+    <main id="canvasWrap" class="canvas-wrap">
+      <canvas id="editorCanvas"></canvas>
+      <div id="canvasModeBadge" class="canvas-badge">\u{1F5BC} Modo Imagens</div>
+      <div id="editorToast" class="hidden"></div>
+      <div class="view-bar">
+        <label><input id="togWire" type="checkbox" checked /> Wireframe</label>
+        <label><input id="togColors" type="checkbox" checked /> Cores</label>
+        <label><input id="togSkirts" type="checkbox" checked /> 3D</label>
+        <label><input id="togBg" type="checkbox" checked /> Fundo</label>
+        <label><input id="togEnt" type="checkbox" checked /> Entidades</label>
+        <label><input id="togHandles" type="checkbox" /> Al\xE7as</label>
+        <label>Opac. <input id="gridOpacity" type="range" min="0.15" max="1" step="0.05" value="0.78" style="width:62px" /></label>
+        <button id="resetCamBtn" type="button" class="btn btn-xs">Centralizar</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="val-pills">
+        <span id="valTiles" class="val-pill">0 tiles</span>
+        <span id="valFloors" class="val-pill">0 andares</span>
+        <span id="valRing" class="val-pill">0 bordas</span>
+        <span id="valHeroes" class="val-pill">0 her\xF3is</span>
+        <span id="valEnemies" class="val-pill">0 inimigos</span>
+        <span id="valBarrels" class="val-pill">0 barris</span>
+        <span id="valStatus" class="val-pill ok">\u2713 Mapa v\xE1lido</span>
+      </div>
+      <div style="color:var(--muted);display:flex;gap:12px;white-space:nowrap">
+        <span>B: Pincel \u2022 E: Borracha \u2022 G: Balde \u2022 [ ]: Brush</span>
+        <span id="autosaveStatus" style="color:#a7f3d0">Rascunho pronto</span>
+      </div>
+    </footer>
+  </div>
+  `}var Tt=15,Jt=[[248,206,76],[76,204,250],[108,232,134],[244,152,86],[224,124,240],[248,113,133],[129,140,248],[45,212,191]];function yn(n,o,r){let a=(1-Math.abs(2*r-1))*o,d=(n%360+360)%360/60,g=a*(1-Math.abs(d%2-1)),u=0,b=0,y=0;d<1?(u=a,b=g):d<2?(u=g,b=a):d<3?(b=a,y=g):d<4?(b=g,y=a):d<5?(u=g,y=a):(u=a,y=g);let S=r-a/2;return[Math.round((u+S)*255),Math.round((b+S)*255),Math.round((y+S)*255)]}function hn(n){return n>=0&&n<Jt.length?Jt[n]:yn(n*137.5,.78,.64)}function Zt(n,o=1){return`rgba(${n[0]}, ${n[1]}, ${n[2]}, ${o})`}function Ga(n,o,r){let a=0,d=0;for(let g=0;g<4;g++){let u=r[g],b=r[(g+1)%4],y=(b.x-u.x)*(o-u.y)-(b.y-u.y)*(n-u.x);y>=0&&a++,y<=0&&d++}return a===4||d===4}function vn(n,o,r=.14){n.beginPath();for(let a=0;a<4;a++){let d=o[(a+3)%4],g=o[a],u=o[(a+1)%4],b=g.x+(d.x-g.x)*r,y=g.y+(d.y-g.y)*r,S=g.x+(u.x-g.x)*r,f=g.y+(u.y-g.y)*r;a===0?n.moveTo(b,y):n.lineTo(b,y),n.quadraticCurveTo(g.x,g.y,S,f)}n.closePath()}function It(n){return String(n??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}function Yt(n){let o=U(n);return o.paintedBackdrop&&!o.paintedBackdrop.imageUrl?.trim()&&delete o.paintedBackdrop,o}function ue(n,o,r){document.activeElement!==n&&(n.value=String(Number(o.toFixed(r))))}function Se(n){n.paintedBackdrop?(n.paintedBackdrop.elevOffsets=n.paintedBackdrop.elevOffsets??{},n.paintedBackdrop.tileHeightOffsets=n.paintedBackdrop.tileHeightOffsets??{},n.paintedBackdrop.fitMode=n.paintedBackdrop.fitMode??"cover",n.paintedBackdrop.floorScale=n.paintedBackdrop.floorScale??1,n.paintedBackdrop.floorOffsetX=n.paintedBackdrop.floorOffsetX??0,n.paintedBackdrop.floorOffsetY=n.paintedBackdrop.floorOffsetY??0,n.paintedBackdrop.floorOpacity=n.paintedBackdrop.floorOpacity??1):n.paintedBackdrop={imageUrl:"",imageAspect:16/9,originU:.5,originV:.25,vxU:.042,vxV:.028,vyU:-.042,vyV:.028,dzV:-.075,fitMode:"contain",floorScale:.92,floorOffsetX:0,floorOffsetY:0,floorOpacity:1,elevOffsets:{},tileHeightOffsets:{}},n.skyBackgroundUrl||(n.skyBackgroundUrl="./assets/bg/sky-clouds-juno.jpg"),n.blockedTiles||(n.blockedTiles=[]),n.floorNames||(n.floorNames={}),Je(n),Ia(n),V(n)}function Za(n,o=1600,r=!0){return new Promise((a,d)=>{let g=new FileReader;g.onerror=()=>d(new Error("Falha ao ler arquivo.")),g.onload=()=>{let u=new Image;u.onerror=()=>d(new Error("Imagem inv\xE1lida.")),u.onload=()=>{let b=Math.min(1,o/Math.max(u.naturalWidth,u.naturalHeight)),y=Math.max(1,Math.round(u.naturalWidth*b)),S=Math.max(1,Math.round(u.naturalHeight*b)),f=document.createElement("canvas");f.width=y,f.height=S;let L=f.getContext("2d");if(!L){a({dataUrl:String(g.result),aspect:u.naturalWidth/u.naturalHeight});return}L.drawImage(u,0,0,y,S);let N=(r||n.type==="image/png"?"image/png":"image/jpeg")==="image/png"?f.toDataURL("image/png"):f.toDataURL("image/jpeg",.88);a({dataUrl:N,aspect:y/S})},u.src=String(g.result)},g.readAsDataURL(n)})}var Kt=[{key:"originU",label:"Origem U",min:-.2,max:1.2,step:5e-4,digits:4},{key:"originV",label:"Origem V",min:-.2,max:1.2,step:5e-4,digits:4},{key:"vxU",label:"Eixo X.u",min:.005,max:.16,step:2e-4,digits:4},{key:"vxV",label:"Eixo X.v",min:-.1,max:.1,step:2e-4,digits:4},{key:"vyU",label:"Eixo Y.u",min:-.16,max:.04,step:2e-4,digits:4},{key:"vyV",label:"Eixo Y.v",min:-.1,max:.1,step:2e-4,digits:4},{key:"dzV",label:"Altura Z",min:-.3,max:-.005,step:5e-4,digits:4},{key:"imageAspect",label:"Aspect",min:.4,max:3.2,step:.001,digits:3}],xn={images:"\u{1F5BC} Modo Imagens",calibrate:"\u{1F4D0} Modo Calibra\xE7\xE3o 3D",tiles:"\u{1F9F1} Modo Layers Independentes",terrain:"\u26F0 Modo Terreno",entities:"\u2694 Modo Entidades"},wn={calibrate:"tile-select",tiles:"tile-add",terrain:"terr-stone",entities:"prop-crate"};async function Sn(n){let o=n?.root??document.body,r=n?.hostId||o.id||"junoStageEditorRoot";o.id||(o.id=r),Wa(r),o.innerHTML=qa(!!n?.onBack);let a=e=>o.querySelector(`#${e}`)??document.getElementById(e),d=e=>o.querySelectorAll(e),g=!0,u=!1,b=!1,y=0,S=a("editorCanvas"),f=S.getContext("2d"),L=await Fa(),A=[],N=!1,v=await Wt();A=v.stages,N=v.diskAvailable;let M="builtin:0",i=U(xe[0]);function K(){let e=a("diskBadge");N?(e.className="disk-pill online",e.textContent="\u25CF Projeto",e.title='Conectado ao servidor local \u2014 "Salvar" grava diretamente em assets/stages/*.json'):(e.className="disk-pill local",e.textContent="\u25CF Local",e.title='Modo navegador (localStorage). Rode "npm run dev" para gravar direto em assets/stages/*.json')}K();function $e(){let e=Ba();if(e){if(e.startsWith("project:")){let s=e.slice(8),l=A.find(c=>c.id===s);if(l)return{stage:U(l),ref:e}}else if(e.startsWith("custom:")){let s=e.slice(7),l=Ue().find(c=>c.id===s);if(l)return{stage:U(l),ref:e}}else if(e.startsWith("builtin:")){let s=Number(e.slice(8));if(xe[s])return{stage:U(xe[s]),ref:e}}else if(e==="draft"){let s=St();if(s)return{stage:U(s),ref:"draft"}}}let t=St();return t?{stage:U(t),ref:"draft"}:A.length>0?{stage:U(A[0]),ref:`project:${A[0].id}`}:{stage:U(xe[0]),ref:"builtin:0"}}let be=$e();i=be.stage,M=be.ref,Se(i);let Ve=[],ye=[],D="images",k="tile-add",F=i.layers[i.layers.length-1]?.id??i.layers[0].id,he=1,ke="square",Qe=.001,Xt="N",je="W",Qt=2,Te=2,Et=!1,ct="exact",H=null,ee=null,J=null,et=null,ea=0,ta=null,_e=null,pt=!1,P={wireframe:!0,elevColors:!0,skirts3D:!0,showBg:!0,showEntities:!0,showHandles:!1,ghostGrid:!0,soloFloor:!1,dimInactive:!0,gridOpacity:.78,axisSpan:4},G={zoom:1,panX:0,panY:0,rotation:0,tileW:64,tileH:32,elevH:20},tt=1,re=900,se=600,Lt=null;function j(e,t=!1){let s=a("editorToast");s.textContent=e,s.classList.toggle("err",t),s.classList.remove("hidden"),Lt!==null&&window.clearTimeout(Lt),Lt=window.setTimeout(()=>s.classList.add("hidden"),2800)}function W(e){let t=performance.now();t-ea<900||(ea=t,j(`"${e}" est\xE1 travada \u{1F512}`,!0))}function Z(){return Je(i)}function Y(){let e=Z(),t=e.find(s=>s.id===F);return t||(t=e[0],F=t.id),t}function ve(e){return Z().find(t=>t.id===e)}function ut(e){let t=Math.max(0,Z().indexOf(e));return hn(e.elev>=0&&t<Jt.length?e.elev:t)}function aa(e,t,s){return Ze(Q(e,t),Be(e,t),i.paintedBackdrop?.dzV,s)}function We(){let e=a("canvasWrap");tt=Math.min(2,window.devicePixelRatio||1),re=e.clientWidth||800,se=e.clientHeight||600,S.width=Math.floor(re*tt),S.height=Math.floor(se*tt),f.setTransform(tt,0,0,tt,0,0)}function z(){Ve.push(JSON.stringify(i)),Ve.length>50&&Ve.shift(),ye=[]}function $(){b=!0,V(i);let e=Vt(i);a("autosaveStatus").textContent=e.ok?"Rascunho salvo":"\u26A0 Exporte ou salve em disco"}async function ie(){i.skyBackgroundUrl&&await dt(L,i.skyBackgroundUrl).catch(()=>null),i.paintedBackdrop?.imageUrl&&await dt(L,i.paintedBackdrop.imageUrl).catch(()=>null)}function Mt(){let e=a("stagePicker");e.innerHTML="";let t=(m,p)=>{if(p.length===0)return;let w=document.createElement("optgroup");w.label=m;for(let I of p){let h=document.createElement("option");h.value=I.value,h.textContent=I.text,w.appendChild(h)}e.appendChild(w)};t("Salvas no Projeto (assets/stages/)",A.map(m=>({value:`project:${m.id}`,text:`\u{1F4BE} ${m.name}`})));let s=new Set(A.map(m=>m.id)),l=Ue().filter(m=>!s.has(m.id));t("Salvas no Navegador",l.map(m=>({value:`custom:${m.id}`,text:`\u2605 ${m.name}`}))),t("Fases do Jogo",xe.map((m,p)=>({value:`builtin:${p}`,text:`Fase ${m.number}: ${m.name}`}))),t("Rascunho",[{value:"draft",text:"\u{1F4DD} Rascunho Atual"}]),Array.from(e.options).some(m=>m.value===M)&&(e.value=M);let c=M.startsWith("project:")||M.startsWith("custom:");a("delStageBtn").classList.toggle("hidden",!c)}function qe(e,t){return e<0||t<0||e>=i.gridSize||t>=i.gridSize?-1:i.elevMap[t]?.[e]??-1}function $t(e){return P.soloFloor?e.id===F:e.visible!==!1}function na(e,t){let s=i.gridSize,l=[];if(he===1)return e>=0&&t>=0&&e<s&&t<s&&l.push({x:e,y:t}),l;if(he===2){for(let m=0;m<=1;m++)for(let p=0;p<=1;p++){let w=e+p,I=t+m;w>=0&&I>=0&&w<s&&I<s&&l.push({x:w,y:I})}return l}let c=Math.floor(he/2);for(let m=-c;m<=c;m++)for(let p=-c;p<=c;p++){if(ke==="diamond"&&Math.abs(p)+Math.abs(m)>c)continue;let w=e+p,I=t+m;w>=0&&I>=0&&w<s&&I<s&&l.push({x:w,y:I})}return l}function at(e,t,s){let l=i.paintedBackdrop,c=Ae(l,G,re,se),m=Z(),p=i.gridSize,w=new Map;m.forEach((I,h)=>{if(s){if(I.id!==s)return}else if(!$t(I))return;for(let E of Object.values(I.tiles)){let C=E.x+E.y;w.has(C)||w.set(C,[]),w.get(C).push({layer:I,tile:E,score:aa(I,E,h)})}});for(let I=(p-1)*2;I>=0;I--){let h=w.get(I);if(h){h.sort((E,C)=>C.score-E.score);for(let E of h){let C=Q(E.layer,E.tile),T=Be(E.layer,E.tile),x=Xe(E.tile.x,E.tile.y,C,l,c,T);if(Ga(e,t,x))return{layerId:E.layer.id,x:E.tile.x,y:E.tile.y}}}}return null}function Ya(e,t){let s=Y(),l=at(e,t,s.id);if(l)return{x:l.x,y:l.y};let c=i.paintedBackdrop,m=Ae(c,G,re,se),p=s.offsetZ??0,w=i.gridSize;for(let I=(w-1)*2;I>=0;I--)for(let h=w-1;h>=0;h--){let E=I-h;if(E<0||E>=w)continue;let C=Xe(h,E,s.elev,c,m,p);if(Ga(e,t,C))return{x:h,y:E}}return null}function Bt(e,t){if(D==="entities"&&(k.startsWith("prop-")||k.startsWith("spawn-")||k.startsWith("deploy-"))){if(ct==="active-layer"){let I=at(e,t,Y().id);return{coord:I?{x:I.x,y:I.y}:null,ref:I}}let w=at(e,t);return{coord:w?{x:w.x,y:w.y}:null,ref:w}}if(D==="tiles"&&k!=="tile-select"){let w=Ya(e,t),I=Y(),h=w&&I.tiles[`${w.x},${w.y}`]?{layerId:I.id,x:w.x,y:w.y}:null;return{coord:w,ref:h}}let l=at(e,t);if(l)return{coord:{x:l.x,y:l.y},ref:l};let c=i.paintedBackdrop,m=Ae(c,G,re,se);return{coord:Ua(e,t,i.gridSize,c,m,qe),ref:null}}function Ka(){let e=a("calControlsContainer");e.innerHTML="";for(let t of Kt){let s=document.createElement("div");s.className="cal-row",s.innerHTML=`
+        <span class="cal-lbl">${t.label}</span>
+        <input id="calR_${t.key}" type="range" min="${t.min}" max="${t.max}" step="${t.step}" />
+        <input id="calN_${t.key}" type="number" min="${t.min-.5}" max="${t.max+.5}" step="${t.step}" class="num-inp" />
         <div class="nudge-pair">
           <button type="button" class="nudge-btn" data-dir="-1">\u2212</button>
           <button type="button" class="nudge-btn" data-dir="1">+</button>
         </div>
-      `;
-        const rangeInp = row.querySelector(`#calR_${spec.key}`);
-        const numInp = row.querySelector(`#calN_${spec.key}`);
-        const applyVal = (v) => {
-          if (!Number.isFinite(v)) return;
-          const clamped = spec.key === "imageAspect" ? Math.max(0.2, Math.min(5, v)) : v;
-          stage.paintedBackdrop[spec.key] = clamped;
-          rangeInp.value = String(Math.max(spec.min, Math.min(spec.max, clamped)));
-          syncNumInput(numInp, clamped, spec.digits);
-          updateScaleReadout();
-          autoSave();
-        };
-        rangeInp.oninput = () => applyVal(Number(rangeInp.value));
-        numInp.oninput = () => {
-          const v = Number(numInp.value);
-          if (Number.isFinite(v)) applyVal(v);
-        };
-        row.querySelectorAll(".nudge-btn").forEach((btn) => {
-          btn.onclick = () => {
-            pushUndo();
-            applyVal(stage.paintedBackdrop[spec.key] + Number(btn.dataset.dir) * calStep);
-            syncCalControls();
-          };
-        });
-        container.appendChild(row);
-      }
-    }
-    function syncCalControls() {
-      const cfg = stage.paintedBackdrop;
-      for (const spec of CAL_SPECS) {
-        const r = document.getElementById(`calR_${spec.key}`);
-        const n = document.getElementById(`calN_${spec.key}`);
-        if (r) r.value = String(Math.max(spec.min, Math.min(spec.max, cfg[spec.key])));
-        if (n) syncNumInput(n, cfg[spec.key], spec.digits);
-      }
-      updateScaleReadout();
-    }
-    function updateScaleReadout() {
-      const cfg = stage.paintedBackdrop;
-      const rect = getPaintedRect(cfg, cam, viewW, viewH);
-      const p = paintedProject(0, 0, 0, cfg, rect, false, 0);
-      el("roTileW").textContent = `${p.tw.toFixed(1)}px`;
-      el("roTileH").textContent = `${p.th.toFixed(1)}px`;
-      el("roElevH").textContent = `${p.eh.toFixed(1)}px`;
-      el("roRatio").textContent = p.th > 0.1 ? (p.tw / p.th).toFixed(2) : "\u2014";
-    }
-    function renderElevOffsetsList() {
-      const box = el("elevOffsetsContainer");
-      box.innerHTML = "";
-      for (const layer of getLayers()) {
-        const rgb = getLayerColor(layer);
-        const val = layer.offsetZ ?? 0;
-        const row = document.createElement("div");
-        row.className = "elev-off-row";
-        row.innerHTML = `
-        <span class="elev-badge" title="${escHtml(layer.name)}"><i class="swatch" style="background:${rgbCss(rgb)}"></i>Z${layer.elev}</span>
-        <input type="range" min="-0.3" max="0.3" step="0.001" value="${val}" />
-        <input type="number" min="-0.6" max="0.6" step="0.001" value="${Number(val.toFixed(3))}" class="num-inp" />
-      `;
-        const [rng, num] = Array.from(row.querySelectorAll("input"));
-        const setV = (v) => {
-          if (!Number.isFinite(v)) return;
-          layer.offsetZ = v;
-          rng.value = String(Math.max(-0.3, Math.min(0.3, v)));
-          syncNumInput(num, v, 3);
-          if (layer.id === activeLayerId) syncNumInput(el("activeLayerZNum"), v, 3);
-          autoSave();
-        };
-        rng.oninput = () => setV(Number(rng.value));
-        num.oninput = () => setV(Number(num.value));
-        box.appendChild(row);
-      }
-    }
-    function renderLayersPanel() {
-      const list = el("layersList");
-      list.innerHTML = "";
-      const layers = getLayers();
-      const active = getActiveLayer();
-      const coordCount = /* @__PURE__ */ new Map();
-      for (const l of layers) {
-        for (const k of Object.keys(l.tiles)) coordCount.set(k, (coordCount.get(k) ?? 0) + 1);
-      }
-      const sorted = [...layers].reverse();
-      for (const layer of sorted) {
-        const rgb = getLayerColor(layer);
-        const count = Object.keys(layer.tiles).length;
-        const overlaps = Object.keys(layer.tiles).filter((k) => (coordCount.get(k) ?? 0) > 1).length;
-        const isActive = layer.id === active.id;
-        const isHidden = layer.visible === false;
-        const isLocked = Boolean(layer.locked);
-        const item = document.createElement("div");
-        item.className = `layer-item ${isActive ? "active" : ""} ${isLocked ? "locked" : ""} ${isHidden ? "hidden-layer" : ""} ${overlaps > 0 ? "overlapping-hint" : ""}`;
-        item.draggable = true;
-        item.dataset.layerId = layer.id;
-        item.innerHTML = `
+      `;let l=s.querySelector(`#calR_${t.key}`),c=s.querySelector(`#calN_${t.key}`),m=p=>{if(!Number.isFinite(p))return;let w=t.key==="imageAspect"?Math.max(.2,Math.min(5,p)):p;i.paintedBackdrop[t.key]=w,l.value=String(Math.max(t.min,Math.min(t.max,w))),ue(c,w,t.digits),Ie(),$()};l.oninput=()=>m(Number(l.value)),c.oninput=()=>{let p=Number(c.value);Number.isFinite(p)&&m(p)},s.querySelectorAll(".nudge-btn").forEach(p=>{p.onclick=()=>{z(),m(i.paintedBackdrop[t.key]+Number(p.dataset.dir)*Qe),nt()}}),e.appendChild(s)}}function nt(){let e=i.paintedBackdrop;for(let t of Kt){let s=o.querySelector(`#calR_${t.key}`),l=o.querySelector(`#calN_${t.key}`);s&&(s.value=String(Math.max(t.min,Math.min(t.max,e[t.key])))),l&&ue(l,e[t.key],t.digits)}Ie()}function Ie(){let e=i.paintedBackdrop,t=Ae(e,G,re,se),s=we(0,0,0,e,t,!1,0);a("roTileW").textContent=`${s.tw.toFixed(1)}px`,a("roTileH").textContent=`${s.th.toFixed(1)}px`,a("roElevH").textContent=`${s.eh.toFixed(1)}px`,a("roRatio").textContent=s.th>.1?(s.tw/s.th).toFixed(2):"\u2014"}function Ce(){let e=a("elevOffsetsContainer");e.innerHTML="";for(let t of Z()){let s=ut(t),l=t.offsetZ??0,c=document.createElement("div");c.className="elev-off-row",c.innerHTML=`
+        <span class="elev-badge" title="${It(t.name)}"><i class="swatch" style="background:${Zt(s)}"></i>Z${t.elev}</span>
+        <input type="range" min="-0.3" max="0.3" step="0.001" value="${l}" />
+        <input type="number" min="-0.6" max="0.6" step="0.001" value="${Number(l.toFixed(3))}" class="num-inp" />
+      `;let[m,p]=Array.from(c.querySelectorAll("input")),w=I=>{Number.isFinite(I)&&(t.offsetZ=I,m.value=String(Math.max(-.3,Math.min(.3,I))),ue(p,I,3),t.id===F&&ue(a("activeLayerZNum"),I,3),$())};m.oninput=()=>w(Number(m.value)),p.oninput=()=>w(Number(p.value)),e.appendChild(c)}}function _(){let e=a("layersList");e.innerHTML="";let t=Z(),s=Y(),l=new Map;for(let p of t)for(let w of Object.keys(p.tiles))l.set(w,(l.get(w)??0)+1);let c=[...t].reverse();for(let p of c){let w=ut(p),I=Object.keys(p.tiles).length,h=Object.keys(p.tiles).filter(B=>(l.get(B)??0)>1).length,E=p.id===s.id,C=p.visible===!1,T=!!p.locked,x=document.createElement("div");x.className=`layer-item ${E?"active":""} ${T?"locked":""} ${C?"hidden-layer":""} ${h>0?"overlapping-hint":""}`,x.draggable=!0,x.dataset.layerId=p.id,x.innerHTML=`
         <span class="drag-grip" title="Arraste para reordenar andar">\u22EE\u22EE</span>
-        <div class="layer-color" style="background:${rgbCss(rgb)}"></div>
+        <div class="layer-color" style="background:${Zt(w)}"></div>
         <div class="layer-mid">
           <div class="layer-top">
-            <span class="layer-lvl">Z${layer.elev}</span>
-            <input type="text" class="layer-name-inp" value="${escHtml(layer.name)}" />
+            <span class="layer-lvl">Z${p.elev}</span>
+            <input type="text" class="layer-name-inp" value="${It(p.name)}" />
           </div>
-          <span class="layer-sub">${count} tile${count === 1 ? "" : "s"}${overlaps > 0 ? ` \u2022 ${overlaps} sobrep.` : ""}${isLocked ? " \u2022 travada" : ""}${isHidden ? " \u2022 oculta" : ""}</span>
+          <span class="layer-sub">${I} tile${I===1?"":"s"}${h>0?` \u2022 ${h} sobrep.`:""}${T?" \u2022 travada":""}${C?" \u2022 oculta":""}</span>
         </div>
         <div class="layer-actions">
-          <button type="button" class="icon-btn eye-btn ${isHidden ? "off" : "on"}" title="${isHidden ? "Mostrar layer" : "Ocultar layer"}">${isHidden ? "\u{1F6AB}" : "\u{1F441}"}</button>
-          <button type="button" class="icon-btn lock-btn ${isLocked ? "on" : ""}" title="${isLocked ? "Destravar layer" : "Travar layer"}">${isLocked ? "\u{1F512}" : "\u{1F513}"}</button>
-          <button type="button" class="icon-btn del del-btn" title="Excluir layer">${deleteArmedLayerId === layer.id ? "?" : "\u{1F5D1}"}</button>
+          <button type="button" class="icon-btn eye-btn ${C?"off":"on"}" title="${C?"Mostrar layer":"Ocultar layer"}">${C?"\u{1F6AB}":"\u{1F441}"}</button>
+          <button type="button" class="icon-btn lock-btn ${T?"on":""}" title="${T?"Destravar layer":"Travar layer"}">${T?"\u{1F512}":"\u{1F513}"}</button>
+          <button type="button" class="icon-btn del del-btn" title="Excluir layer">${_e===p.id?"?":"\u{1F5D1}"}</button>
         </div>
-      `;
-        item.addEventListener("dragstart", (e) => {
-          dragLayerId = layer.id;
-          item.classList.add("dragging");
-          if (e.dataTransfer) {
-            e.dataTransfer.effectAllowed = "move";
-            e.dataTransfer.setData("text/plain", layer.id);
-          }
-        });
-        item.addEventListener("dragend", () => {
-          dragLayerId = null;
-          list.querySelectorAll(".layer-item").forEach((elItem) => {
-            elItem.classList.remove("dragging", "drop-above", "drop-below");
-          });
-        });
-        item.addEventListener("dragover", (e) => {
-          e.preventDefault();
-          if (!dragLayerId || dragLayerId === layer.id) return;
-          const rect = item.getBoundingClientRect();
-          const isAbove = e.clientY < rect.top + rect.height / 2;
-          item.classList.toggle("drop-above", isAbove);
-          item.classList.toggle("drop-below", !isAbove);
-        });
-        item.addEventListener("dragleave", () => {
-          item.classList.remove("drop-above", "drop-below");
-        });
-        item.addEventListener("drop", (e) => {
-          e.preventDefault();
-          const sourceId = dragLayerId || e.dataTransfer?.getData("text/plain");
-          item.classList.remove("drop-above", "drop-below");
-          if (!sourceId || sourceId === layer.id) return;
-          const rect = item.getBoundingClientRect();
-          const dropAbove = e.clientY < rect.top + rect.height / 2;
-          pushUndo();
-          const curLayers = getLayers();
-          const fromIdx = curLayers.findIndex((l) => l.id === sourceId);
-          const targetIdx = curLayers.findIndex((l) => l.id === layer.id);
-          if (fromIdx < 0 || targetIdx < 0) return;
-          const [moved] = curLayers.splice(fromIdx, 1);
-          const adjTarget = curLayers.findIndex((l) => l.id === layer.id);
-          const insertIdx = dropAbove ? adjTarget + 1 : adjTarget;
-          curLayers.splice(insertIdx, 0, moved);
-          reindexLayersAsFloors(stage);
-          activeLayerId = moved.id;
-          renderLayersPanel();
-          renderElevOffsetsList();
-          syncSelectedTilePanel();
-          syncSpawnsList();
-          updateValidationBar();
-          autoSave();
-          toast(`"${moved.name}" movida para o Andar Z${moved.elev}!`);
-        });
-        const nameInp = item.querySelector(".layer-name-inp");
-        nameInp.onclick = (e) => e.stopPropagation();
-        nameInp.oninput = () => {
-          layer.name = nameInp.value;
-          if (layer.id === activeLayerId) el("activeLayerTitle").textContent = `${layer.name} ativa`;
-          autoSave();
-        };
-        item.querySelector(".eye-btn").onclick = (e) => {
-          e.stopPropagation();
-          layer.visible = isHidden;
-          renderLayersPanel();
-          autoSave();
-        };
-        item.querySelector(".lock-btn").onclick = (e) => {
-          e.stopPropagation();
-          layer.locked = !isLocked;
-          renderLayersPanel();
-          autoSave();
-        };
-        item.querySelector(".del-btn").onclick = (e) => {
-          e.stopPropagation();
-          if (layers.length <= 1) {
-            toast("Mantenha pelo menos 1 layer.", true);
-            return;
-          }
-          if (isLocked) {
-            warnLocked(layer.name);
-            return;
-          }
-          if (deleteArmedLayerId !== layer.id) {
-            deleteArmedLayerId = layer.id;
-            renderLayersPanel();
-            toast(`Clique novamente para excluir "${layer.name}".`);
-            window.setTimeout(() => {
-              if (deleteArmedLayerId === layer.id) {
-                deleteArmedLayerId = null;
-                renderLayersPanel();
-              }
-            }, 3e3);
-            return;
-          }
-          deleteArmedLayerId = null;
-          pushUndo();
-          stage.layers = layers.filter((l) => l.id !== layer.id);
-          for (const k of Object.keys(stage.props)) {
-            if (parsePropKey(k)?.layerId === layer.id) delete stage.props[k];
-          }
-          for (const s of stage.spawns) {
-            if (s.layerId === layer.id) s.layerId = void 0;
-          }
-          reindexLayersAsFloors(stage);
-          if (selectedTile?.layerId === layer.id) selectedTile = null;
-          if (activeLayerId === layer.id) activeLayerId = stage.layers[0].id;
-          renderLayersPanel();
-          renderElevOffsetsList();
-          syncSelectedTilePanel();
-          syncSpawnsList();
-          updateValidationBar();
-          autoSave();
-          toast(`Layer "${layer.name}" removida \u2014 andares reindexados.`);
-        };
-        item.onclick = () => {
-          activeLayerId = layer.id;
-          renderLayersPanel();
-        };
-        list.appendChild(item);
-      }
-      el("activeLayerTitle").textContent = `${active.name} ativa`;
-      const entInfo = document.getElementById("entActiveLayerInfo");
-      if (entInfo) {
-        entInfo.textContent = entPlacementMode === "active-layer" ? `Colocando exclusivamente em "${active.name}" (Z${active.elev}).` : "Colocando no tile exato sob o mouse (qualquer andar vis\xEDvel).";
-      }
-      syncNumInput(el("activeLayerElevNum"), active.elev, 0);
-      syncNumInput(el("activeLayerZNum"), active.offsetZ ?? 0, 3);
-      el("valFloors").textContent = `${layers.length} layer${layers.length === 1 ? "" : "s"}`;
-    }
-    function syncFormsFromStage() {
-      defaultBackdropForStage(stage);
-      const cfg = stage.paintedBackdrop;
-      el("metaName").value = stage.name;
-      el("metaSub").value = stage.subtitle;
-      el("metaId").value = stage.id;
-      el("metaTheme").value = stage.theme;
-      el("metaTurnLimit").value = String(stage.turnLimit);
-      el("gridSizeInput").value = String(stage.gridSize);
-      const bgThumb = el("bgThumb");
-      if (stage.skyBackgroundUrl) {
-        bgThumb.src = stage.skyBackgroundUrl;
-        bgThumb.style.visibility = "visible";
-      } else {
-        bgThumb.removeAttribute("src");
-        bgThumb.style.visibility = "hidden";
-      }
-      el("bgUrlInp").value = stage.skyBackgroundUrl?.startsWith("data:") ? "(upload local)" : stage.skyBackgroundUrl ?? "";
-      const floorThumb = el("floorThumb");
-      if (cfg.imageUrl) {
-        floorThumb.src = cfg.imageUrl;
-        floorThumb.style.visibility = "visible";
-      } else {
-        floorThumb.removeAttribute("src");
-        floorThumb.style.visibility = "hidden";
-      }
-      el("floorUrlInp").value = cfg.imageUrl?.startsWith("data:") ? "(upload local)" : cfg.imageUrl ?? "";
-      el("floorFit").value = cfg.fitMode ?? "cover";
-      const scale = cfg.floorScale ?? 1;
-      const offX = cfg.floorOffsetX ?? 0;
-      const offY = cfg.floorOffsetY ?? 0;
-      const op = cfg.floorOpacity ?? 1;
-      el("floorScale").value = String(Math.max(0.2, Math.min(2.2, scale)));
-      syncNumInput(el("floorScaleNum"), scale * 100, 1);
-      el("floorOffX").value = String(Math.max(-0.5, Math.min(0.5, offX)));
-      syncNumInput(el("floorOffXNum"), offX, 3);
-      el("floorOffY").value = String(Math.max(-0.5, Math.min(0.5, offY)));
-      syncNumInput(el("floorOffYNum"), offY, 3);
-      el("floorOpacity").value = String(op);
-      syncNumInput(el("floorOpacityNum"), op * 100, 0);
-      document.querySelectorAll("[data-grid-preset]").forEach((b) => {
-        b.classList.toggle("active", Number(b.dataset.gridPreset) === stage.gridSize);
-      });
-      syncCalControls();
-      renderLayersPanel();
-      renderElevOffsetsList();
-      syncSelectedTilePanel();
-      syncSpawnsList();
-      updateValidationBar();
-      populateStagePicker();
-    }
-    function syncSelectedTilePanel() {
-      const calBox = el("calSelectedTileBox");
-      const inspBody = el("tileInspBody");
-      const layer = selectedTile ? getLayerById(selectedTile.layerId) : void 0;
-      const tile = selectedTile && layer ? layer.tiles[`${selectedTile.x},${selectedTile.y}`] : void 0;
-      if (!selectedTile || !layer || !tile) {
-        el("calSelTileTitle").textContent = "Nenhum tile selecionado";
-        el("calSelTileOff").disabled = true;
-        el("calSelTileOffNum").disabled = true;
-        el("calSelTileReset").disabled = true;
-        calBox.classList.remove("highlight");
-        el("tileInspTitle").textContent = 'Clique com "\u2316 Selecionar" no mapa';
-        inspBody.classList.add("hidden");
-        return;
-      }
-      const effElev = getLayerTileElev(layer, tile);
-      const v = tile.offsetZ ?? 0;
-      const label = `(${tile.x}, ${tile.y}) \u2022 Z${effElev}`;
-      el("calSelTileTitle").textContent = `${layer.name} \u2014 ${label}`;
-      const rng = el("calSelTileOff");
-      const num = el("calSelTileOffNum");
-      rng.disabled = false;
-      num.disabled = false;
-      rng.value = String(Math.max(-0.3, Math.min(0.3, v)));
-      syncNumInput(num, v, 3);
-      el("calSelTileReset").disabled = false;
-      calBox.classList.add("highlight");
-      el("tileInspTitle").textContent = label;
-      el("inspLayerBadge").textContent = `Layer: ${layer.name} (Z${layer.elev})`;
-      el("inspActivateLayerBtn").classList.toggle("hidden", layer.id === activeLayerId);
-      inspBody.classList.remove("hidden");
-      el("inspOffRange").disabled = false;
-      el("inspOffNum").disabled = false;
-      el("inspOffRange").value = String(Math.max(-0.4, Math.min(0.4, v)));
-      syncNumInput(el("inspOffNum"), v, 3);
-      el("inspBlocked").checked = Boolean(tile.blocked);
-      el("inspBlocked").disabled = false;
-    }
-    function syncSpawnsList() {
-      const box = el("spawnsList");
-      box.innerHTML = "";
-      for (const s of stage.spawns) {
-        const resolved = resolveStageTile(stage, s.x, s.y, s.layerId);
-        const effZ = resolved ? resolved.elev : getElev(s.x, s.y);
-        const layerTag = resolved?.layerName ? ` \u2022 ${resolved.layerName}` : "";
-        const row = document.createElement("div");
-        row.className = `spawn-row ${s.team}`;
-        row.innerHTML = `
-        <img src="./assets/portraits/${s.sprite}.png" alt="${escHtml(s.name)}" />
+      `,x.addEventListener("dragstart",B=>{et=p.id,x.classList.add("dragging"),B.dataTransfer&&(B.dataTransfer.effectAllowed="move",B.dataTransfer.setData("text/plain",p.id))}),x.addEventListener("dragend",()=>{et=null,e.querySelectorAll(".layer-item").forEach(B=>{B.classList.remove("dragging","drop-above","drop-below")})}),x.addEventListener("dragover",B=>{if(B.preventDefault(),!et||et===p.id)return;let R=x.getBoundingClientRect(),X=B.clientY<R.top+R.height/2;x.classList.toggle("drop-above",X),x.classList.toggle("drop-below",!X)}),x.addEventListener("dragleave",()=>{x.classList.remove("drop-above","drop-below")}),x.addEventListener("drop",B=>{B.preventDefault();let R=et||B.dataTransfer?.getData("text/plain");if(x.classList.remove("drop-above","drop-below"),!R||R===p.id)return;let X=x.getBoundingClientRect(),Ne=B.clientY<X.top+X.height/2;z();let te=Z(),de=te.findIndex(Le=>Le.id===R),ce=te.findIndex(Le=>Le.id===p.id);if(de<0||ce<0)return;let[Ee]=te.splice(de,1),Ft=te.findIndex(Le=>Le.id===p.id),oe=Ne?Ft+1:Ft;te.splice(oe,0,Ee),rt(i),F=Ee.id,_(),Ce(),le(),Oe(),fe(),$(),j(`"${Ee.name}" movida para o Andar Z${Ee.elev}!`)});let O=x.querySelector(".layer-name-inp");O.onclick=B=>B.stopPropagation(),O.oninput=()=>{p.name=O.value,p.id===F&&(a("activeLayerTitle").textContent=`${p.name} ativa`),$()},x.querySelector(".eye-btn").onclick=B=>{B.stopPropagation(),p.visible=C,_(),$()},x.querySelector(".lock-btn").onclick=B=>{B.stopPropagation(),p.locked=!T,_(),$()},x.querySelector(".del-btn").onclick=B=>{if(B.stopPropagation(),t.length<=1){j("Mantenha pelo menos 1 layer.",!0);return}if(T){W(p.name);return}if(_e!==p.id){_e=p.id,_(),j(`Clique novamente para excluir "${p.name}".`),window.setTimeout(()=>{_e===p.id&&(_e=null,_())},3e3);return}_e=null,z(),i.layers=t.filter(R=>R.id!==p.id);for(let R of Object.keys(i.props))Ke(R)?.layerId===p.id&&delete i.props[R];for(let R of i.spawns)R.layerId===p.id&&(R.layerId=void 0);rt(i),H?.layerId===p.id&&(H=null),F===p.id&&(F=i.layers[0].id),_(),Ce(),le(),Oe(),fe(),$(),j(`Layer "${p.name}" removida \u2014 andares reindexados.`)},x.onclick=()=>{F=p.id,_()},e.appendChild(x)}a("activeLayerTitle").textContent=`${s.name} ativa`;let m=o.querySelector("#entActiveLayerInfo");m&&(m.textContent=ct==="active-layer"?`Colocando exclusivamente em "${s.name}" (Z${s.elev}).`:"Colocando no tile exato sob o mouse (qualquer andar vis\xEDvel)."),ue(a("activeLayerElevNum"),s.elev,0),ue(a("activeLayerZNum"),s.offsetZ??0,3),a("valFloors").textContent=`${t.length} layer${t.length===1?"":"s"}`}function q(){Se(i);let e=i.paintedBackdrop;a("metaName").value=i.name,a("metaSub").value=i.subtitle,a("metaId").value=i.id,a("metaTheme").value=i.theme,a("metaTurnLimit").value=String(i.turnLimit),a("metaMaxDeploy").value=String(i.maxDeploy??3),a("gridSizeInput").value=String(i.gridSize);let t=a("bgThumb");i.skyBackgroundUrl?(t.src=i.skyBackgroundUrl,t.style.visibility="visible"):(t.removeAttribute("src"),t.style.visibility="hidden"),a("bgUrlInp").value=i.skyBackgroundUrl?.startsWith("data:")?"(upload local)":i.skyBackgroundUrl??"";let s=a("floorThumb");e.imageUrl?(s.src=e.imageUrl,s.style.visibility="visible"):(s.removeAttribute("src"),s.style.visibility="hidden"),a("floorUrlInp").value=e.imageUrl?.startsWith("data:")?"(upload local)":e.imageUrl??"",a("floorFit").value=e.fitMode??"cover";let l=e.floorScale??1,c=e.floorOffsetX??0,m=e.floorOffsetY??0,p=e.floorOpacity??1;a("floorScale").value=String(Math.max(.2,Math.min(2.2,l))),ue(a("floorScaleNum"),l*100,1),a("floorOffX").value=String(Math.max(-.5,Math.min(.5,c))),ue(a("floorOffXNum"),c,3),a("floorOffY").value=String(Math.max(-.5,Math.min(.5,m))),ue(a("floorOffYNum"),m,3),a("floorOpacity").value=String(p),ue(a("floorOpacityNum"),p*100,0),d("[data-grid-preset]").forEach(w=>{w.classList.toggle("active",Number(w.dataset.gridPreset)===i.gridSize)}),nt(),_(),Ce(),le(),Oe(),fe(),Mt()}function le(){let e=a("calSelectedTileBox"),t=a("tileInspBody"),s=H?ve(H.layerId):void 0,l=H&&s?s.tiles[`${H.x},${H.y}`]:void 0;if(!H||!s||!l){a("calSelTileTitle").textContent="Nenhum tile selecionado",a("calSelTileOff").disabled=!0,a("calSelTileOffNum").disabled=!0,a("calSelTileReset").disabled=!0,e.classList.remove("highlight"),a("tileInspTitle").textContent='Clique com "\u2316 Selecionar" no mapa',t.classList.add("hidden");return}let c=Q(s,l),m=l.offsetZ??0,p=`(${l.x}, ${l.y}) \u2022 Z${c}`;a("calSelTileTitle").textContent=`${s.name} \u2014 ${p}`;let w=a("calSelTileOff"),I=a("calSelTileOffNum");w.disabled=!1,I.disabled=!1,w.value=String(Math.max(-.3,Math.min(.3,m))),ue(I,m,3),a("calSelTileReset").disabled=!1,e.classList.add("highlight"),a("tileInspTitle").textContent=p,a("inspLayerBadge").textContent=`Layer: ${s.name} (Z${s.elev})`,a("inspActivateLayerBtn").classList.toggle("hidden",s.id===F),t.classList.remove("hidden"),a("inspOffRange").disabled=!1,a("inspOffNum").disabled=!1,a("inspOffRange").value=String(Math.max(-.4,Math.min(.4,m))),ue(a("inspOffNum"),m,3),a("inspBlocked").checked=!!l.blocked,a("inspBlocked").disabled=!1}function Oe(){let e=a("spawnsList");e.innerHTML="";for(let t of i.spawns){let s=ne(i,t.x,t.y,t.layerId),l=s?s.elev:qe(t.x,t.y),c=s?.layerName?` \u2022 ${s.layerName}`:"",m=document.createElement("div");m.className=`spawn-row ${t.team}`,m.innerHTML=`
+        <img src="./assets/portraits/${t.sprite}.png" alt="${It(t.name)}" />
         <div class="sr-meta">
-          <strong>${escHtml(s.name)}${s.isBoss ? " \u{1F451}" : ""}</strong>
-          <span>(${s.x}, ${s.y}) \u2022 Z${effZ}${layerTag} \u2022 Salto ${s.jump} \u2022 ${s.facing}</span>
+          <strong>${It(t.name)}${t.isBoss?" \u{1F451}":""}</strong>
+          <span>(${t.x}, ${t.y}) \u2022 Z${l}${c} \u2022 Salto ${t.jump} \u2022 ${t.facing}</span>
         </div>
         <button type="button" class="sr-del" title="Remover">\u2715</button>
-      `;
-        row.onclick = () => {
-          if (resolved?.layerId) {
-            selectedTile = { layerId: resolved.layerId, x: s.x, y: s.y };
-          }
-          syncSelectedTilePanel();
-        };
-        row.querySelector(".sr-del").onclick = (e) => {
-          e.stopPropagation();
-          pushUndo();
-          stage.spawns = stage.spawns.filter((u) => u.id !== s.id);
-          syncSpawnsList();
-          updateValidationBar();
-          autoSave();
-        };
-        box.appendChild(row);
-      }
-    }
-    function updateValidationBar() {
-      syncElevMapFromLayers(stage);
-      const rep = validateStage(stage);
-      el("valTiles").textContent = `${rep.walkableTiles} tiles`;
-      el("valFloors").textContent = `${getLayers().length} layer${getLayers().length === 1 ? "" : "s"}`;
-      el("valRing").textContent = `${rep.ringoutEdgeTiles} bordas`;
-      el("valHeroes").textContent = `${rep.heroCount} her\xF3is`;
-      el("valEnemies").textContent = `${rep.enemyCount} inimigos`;
-      el("valBarrels").textContent = `${rep.barrelCount} ${rep.barrelCount === 1 ? "barril" : "barris"}`;
-      const msgBox = el("valStatus");
-      const msgs = [...rep.errors.map((e) => `\u26D4 ${e}`), ...rep.warnings.map((w) => `\u26A0 ${w}`)];
-      if (msgs.length === 0) {
-        msgBox.className = "val-pill ok";
-        msgBox.textContent = "\u2713 Mapa v\xE1lido";
-        msgBox.title = "Sem erros ou avisos.";
-      } else {
-        msgBox.className = rep.errors.length > 0 ? "val-pill err" : "val-pill warn";
-        msgBox.textContent = `${rep.errors.length > 0 ? "\u26D4" : "\u26A0"} ${msgs.length} aviso(s)`;
-        msgBox.title = msgs.join("\n");
-      }
-    }
-    function getHandlePositions() {
-      const cfg = stage.paintedBackdrop;
-      const rect = getPaintedRect(cfg, cam, viewW, viewH);
-      const span = view.axisSpan;
-      const o = paintedProject(0, 0, 0, cfg, rect, false, 0);
-      const hx = paintedProject(span, 0, 0, cfg, rect, false, 0);
-      const hy = paintedProject(0, span, 0, cfg, rect, false, 0);
-      const hz = paintedProject(0, 0, 1, cfg, rect, false, 0);
-      return {
-        origin: { x: o.sx, y: o.sy },
-        x: { x: hx.sx, y: hx.sy },
-        y: { x: hy.sx, y: hy.sy },
-        z: { x: hz.sx, y: hz.sy }
-      };
-    }
-    function applySingleCell(x, y, targetLayerId) {
-      const k = `${x},${y}`;
-      const layer = (targetLayerId ? getLayerById(targetLayerId) : void 0) ?? getActiveLayer();
-      if (tool === "tile-add") {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        if (layer.tiles[k]) return false;
-        layer.tiles[k] = { x, y };
-        return true;
-      }
-      if (tool === "tile-erase") {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        if (!layer.tiles[k]) return false;
-        delete layer.tiles[k];
-        deleteLayerProp(stage, x, y, layer.id);
-        if (selectedTile?.layerId === layer.id && selectedTile.x === x && selectedTile.y === y) {
-          selectedTile = null;
-        }
-        return true;
-      }
-      if (tool === "elev-up") {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        const existing = layer.tiles[k];
-        if (!existing) {
-          layer.tiles[k] = { x, y, elev: layer.elev };
-          return true;
-        }
-        const next = Math.min(MAX_FLOOR_LIMIT, getLayerTileElev(layer, existing) + 1);
-        if (next === getLayerTileElev(layer, existing)) return false;
-        existing.elev = next;
-        return true;
-      }
-      if (tool === "elev-down") {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        const existing = layer.tiles[k];
-        if (!existing) return false;
-        const cur = getLayerTileElev(layer, existing);
-        if (cur <= 0) return false;
-        existing.elev = cur - 1;
-        return true;
-      }
-      if (tool === "terr-stone" || tool === "terr-grass" || tool === "terr-sand" || tool === "terr-water") {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        if (!layer.tiles[k]) layer.tiles[k] = { x, y };
-        const t = layer.tiles[k];
-        delete t.bridge;
-        t.terrain = tool === "terr-water" ? "water" : tool === "terr-stone" ? "stone" : tool === "terr-grass" ? "grass" : "sand";
-        return true;
-      }
-      if (tool === "bridge-wood" || tool === "bridge-stone") {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        if (!layer.tiles[k]) layer.tiles[k] = { x, y };
-        layer.tiles[k].bridge = { axis: "y", style: tool === "bridge-wood" ? "wood" : "stone" };
-        return true;
-      }
-      if (tool === "stair") {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        if (!layer.tiles[k]) layer.tiles[k] = { x, y };
-        layer.tiles[k].stair = stairDir;
-        return true;
-      }
-      if (tool === "blocked") {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        if (!layer.tiles[k]) layer.tiles[k] = { x, y };
-        layer.tiles[k].blocked = true;
-        return true;
-      }
-      if (tool === "clear-meta") {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        const t = layer.tiles[k];
-        if (!t) return false;
-        t.blocked = false;
-        delete t.terrain;
-        delete t.bridge;
-        delete t.stair;
-        return true;
-      }
-      if (tool.startsWith("prop-")) {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        if (tool === "prop-erase") {
-          return deleteLayerProp(stage, x, y, layer.id);
-        }
-        if (!layer.tiles[k]) layer.tiles[k] = { x, y };
-        setLayerProp(stage, x, y, layer.id, tool.replace("prop-", ""));
-        return true;
-      }
-      if (tool === "spawn-erase") {
-        const before = stage.spawns.length;
-        stage.spawns = stage.spawns.filter((s) => !spawnOccupiesLayerTile(s, x, y, layer.id));
-        syncSpawnsList();
-        return stage.spawns.length !== before;
-      }
-      if (tool.startsWith("spawn-")) {
-        if (layer.locked) {
-          warnLocked(layer.name);
-          return false;
-        }
-        if (!layer.tiles[k]) layer.tiles[k] = { x, y };
-        placeSpawn(tool, x, y, layer.id);
-        syncSpawnsList();
-        return true;
-      }
-      return false;
-    }
-    function applyFloodFill(sx, sy) {
-      const layer = getActiveLayer();
-      if (layer.locked) {
-        warnLocked(layer.name);
-        return;
-      }
-      if (layer.tiles[`${sx},${sy}`]) return;
-      const size = stage.gridSize;
-      const q = [{ x: sx, y: sy }];
-      const seen = /* @__PURE__ */ new Set([`${sx},${sy}`]);
-      let changed = 0;
-      while (q.length > 0) {
-        const cur = q.shift();
-        const k = `${cur.x},${cur.y}`;
-        if (!layer.tiles[k]) {
-          layer.tiles[k] = { x: cur.x, y: cur.y };
-          changed++;
-        }
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = cur.x + dx;
-          const ny = cur.y + dy;
-          if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
-          const nk = `${nx},${ny}`;
-          if (seen.has(nk) || layer.tiles[nk]) continue;
-          seen.add(nk);
-          q.push({ x: nx, y: ny });
-        }
-      }
-      if (changed > 0) toast(`${changed} tile(s) preenchidos em "${layer.name}".`);
-    }
-    function applyToolAt(cx, cy, px, py) {
-      if (tool === "tile-select") {
-        const top = px !== void 0 && py !== void 0 ? pickRenderedTile(px, py) : null;
-        if (top) selectedTile = top;
-        else {
-          const active = getActiveLayer();
-          selectedTile = active.tiles[`${cx},${cy}`] ? { layerId: active.id, x: cx, y: cy } : null;
-        }
-        syncSelectedTilePanel();
-        return;
-      }
-      if (tool === "tile-fill") {
-        applyFloodFill(cx, cy);
-        renderLayersPanel();
-        updateValidationBar();
-        autoSave();
-        return;
-      }
-      const isEntTool = tool.startsWith("prop-") || tool.startsWith("spawn-");
-      let targetLayerId;
-      if (isEntTool) {
-        if (entPlacementMode === "active-layer") {
-          targetLayerId = getActiveLayer().id;
-        } else if (px !== void 0 && py !== void 0) {
-          const picked = pickEditorRef(px, py);
-          targetLayerId = picked.ref?.layerId ?? getActiveLayer().id;
-          if (picked.ref) {
-            cx = picked.ref.x;
-            cy = picked.ref.y;
-          }
-        }
-      }
-      const usesBrush = tool === "tile-add" || tool === "tile-erase" || tool === "elev-up" || tool === "elev-down" || tool.startsWith("terr-") || tool.startsWith("bridge-") || tool === "blocked" || tool === "clear-meta";
-      const cells = usesBrush ? getBrushCells(cx, cy) : [{ x: cx, y: cy }];
-      let changed = false;
-      for (const c of cells) {
-        if (applySingleCell(c.x, c.y, targetLayerId)) changed = true;
-      }
-      if (changed) {
-        syncElevMapFromLayers(stage);
-        renderLayersPanel();
-        syncSelectedTilePanel();
-        updateValidationBar();
-        const targetLayer = targetLayerId ? getLayerById(targetLayerId) : getActiveLayer();
-        const lt = targetLayer?.tiles[`${cx},${cy}`];
-        const hv = lt && targetLayer ? getLayerTileElev(targetLayer, lt) : getElev(cx, cy);
-        el("cursorCoord").textContent = `(${cx}, ${cy}) \u2022 ${hv < 0 ? "Vazio" : `Z${hv}`}`;
-        autoSave();
-      }
-    }
-    function spawnOccupiesLayerTile(s, x, y, layerId) {
-      if (s.x !== x || s.y !== y) return false;
-      if (!layerId) return true;
-      const resolved = resolveStageTile(stage, s.x, s.y, s.layerId)?.layerId ?? s.layerId;
-      return resolved === layerId;
-    }
-    function placeSpawn(toolId, x, y, layerId) {
-      const heroDefs = {
-        "spawn-h1": {
-          id: "h1",
-          name: "Cavaleiro Sagrado",
-          lvl: 1,
-          team: "hero",
-          role: "Guardi\xE3o \u2022 Luz",
-          emblem: "\u{1F6E1}",
-          emblemBg: "#0369a1",
-          sprite: "knight",
-          x,
-          y,
-          facing: spawnFacing,
-          maxHp: 145,
-          maxPa: 3,
-          maxPm: 4,
-          spd: 13,
-          jump: Math.max(1, spawnJump),
-          flying: false,
-          layerId,
-          skills: ["estocada", "impacto", "investida_solar", "bastiao"],
-          passiveId: "baluarte_juno",
-          ultimateId: "egide_aurora"
-        },
-        "spawn-h2": {
-          id: "h2",
-          name: "Arqueiro Real",
-          lvl: 1,
-          team: "hero",
-          role: "Atirador \u2022 Vento",
-          emblem: "\u{1F3F9}",
-          emblemBg: "#15803d",
-          sprite: "archer",
-          x,
-          y,
-          facing: spawnFacing,
-          maxHp: 105,
-          maxPa: 3,
-          maxPm: 4,
-          spd: 16,
-          jump: Math.max(1, spawnJump),
-          flying: false,
-          layerId,
-          skills: ["flecha_alta", "tiro_repulsor", "chuva_flechas", "salto_acrobatico"],
-          passiveId: "olho_altitude",
-          ultimateId: "tempestade_plumas"
-        },
-        "spawn-h3": {
-          id: "h3",
-          name: "Sacerdotisa",
-          lvl: 1,
-          team: "hero",
-          role: "Celeste \u2022 Luz",
-          emblem: "\u271A",
-          emblemBg: "#a16207",
-          sprite: "priestess",
-          x,
-          y,
-          facing: spawnFacing,
-          maxHp: 100,
-          maxPa: 3,
-          maxPm: 4,
-          spd: 14,
-          jump: Math.max(1, spawnJump),
-          flying: false,
-          layerId,
-          skills: ["onda_solar", "luz_curativa", "julgamento_juno", "bencao_celeste"],
-          passiveId: "aura_celestial",
-          ultimateId: "halito_sol"
-        }
-      };
-      if (heroDefs[toolId]) {
-        stage.spawns = stage.spawns.filter(
-          (s) => s.id !== heroDefs[toolId].id && !spawnOccupiesLayerTile(s, x, y, layerId)
-        );
-        stage.spawns.push(heroDefs[toolId]);
-        return;
-      }
-      const enemyMap = {
-        "spawn-harpy-wind": { name: "Harpia Vento", sprite: "harpy-wind", role: "Voador \u2022 Vento", hp: 82, bg: "#7e22ce", spd: 12, skills: ["garras", "rajada_vento"] },
-        "spawn-harpy-claw": { name: "Harpia Garra", sprite: "harpy-claw", role: "Voador \u2022 Fera", hp: 88, bg: "#9a3412", spd: 15, skills: ["garras", "rajada_vento"] },
-        "spawn-harpy-storm": { name: "Harpia Tempestade", sprite: "harpy-storm", role: "Elite \u2022 Raio", hp: 112, bg: "#1d4ed8", spd: 16, skills: ["raio_borrasca", "garras"] },
-        "spawn-harpy-queen": { name: "Harpia Rainha", sprite: "harpy-queen", role: "Mini-Boss \u2022 Voador", hp: 138, bg: "#991b1b", spd: 10, skills: ["rajada_real", "garras"], boss: true }
-      };
-      const e = enemyMap[toolId];
-      if (!e) return;
-      stage.spawns = stage.spawns.filter((s) => !spawnOccupiesLayerTile(s, x, y, layerId));
-      let n = 1;
-      while (stage.spawns.some((s) => s.id === `e${n}`)) n++;
-      stage.spawns.push({
-        id: `e${n}`,
-        name: e.name,
-        lvl: spawnLvl,
-        team: "enemy",
-        role: e.role,
-        emblem: spawnBoss || e.boss ? "\u{1F451}" : "\u{1FAB6}",
-        emblemBg: e.bg,
-        sprite: e.sprite,
-        x,
-        y,
-        facing: spawnFacing,
-        maxHp: e.hp,
-        maxPa: 2,
-        maxPm: 3,
-        spd: e.spd,
-        jump: Math.max(1, spawnJump),
-        flying: true,
-        isBoss: spawnBoss || e.boss,
-        layerId,
-        skills: [...e.skills]
-      });
-    }
-    function resizeGrid(nextSize) {
-      const size = Math.max(4, Math.min(24, Math.floor(nextSize)));
-      if (size === stage.gridSize) return;
-      pushUndo();
-      const inBounds = (c) => c.x >= 0 && c.y >= 0 && c.x < size && c.y < size;
-      stage.gridSize = size;
-      for (const l of getLayers()) {
-        const nextTiles = {};
-        for (const [k, t] of Object.entries(l.tiles)) {
-          if (inBounds(t)) nextTiles[k] = t;
-        }
-        l.tiles = nextTiles;
-      }
-      stage.waterTiles = stage.waterTiles.filter(inBounds);
-      stage.stoneTiles = (stage.stoneTiles ?? []).filter(inBounds);
-      stage.grassTiles = (stage.grassTiles ?? []).filter(inBounds);
-      stage.sandTiles = (stage.sandTiles ?? []).filter(inBounds);
-      stage.stairs = stage.stairs.filter(inBounds);
-      stage.bridges = stage.bridges.filter(inBounds);
-      stage.walls = stage.walls.filter(inBounds);
-      stage.vines = stage.vines.filter(inBounds);
-      stage.waterfallEdges = stage.waterfallEdges.filter(inBounds);
-      stage.blockedTiles = (stage.blockedTiles ?? []).filter(inBounds);
-      stage.spawns = stage.spawns.filter((s) => inBounds(s));
-      const nextProps = {};
-      for (const [k, v] of Object.entries(stage.props)) {
-        const parsed = parsePropKey(k);
-        if (parsed && parsed.x >= 0 && parsed.y >= 0 && parsed.x < size && parsed.y < size) {
-          nextProps[k] = v;
-        }
-      }
-      stage.props = nextProps;
-      syncElevMapFromLayers(stage);
-      syncFormsFromStage();
-      autoSave();
-      toast(`Malha redimensionada para ${size}\xD7${size}.`);
-    }
-    async function saveCurrentStage() {
-      syncElevMapFromLayers(stage);
-      stage.name = stage.name.trim() || "Fase Customizada";
-      stage.id = stage.id.toLowerCase().trim().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || `fase-${Date.now().toString(36)}`;
-      const res = await saveStageToProject(stage);
-      if (!res.ok) {
-        toast(res.error ?? "Erro ao salvar fase.", true);
-        return;
-      }
-      if (res.savedTo === "disk") {
-        diskAvailable = true;
-        updateDiskBadge();
-        const idx = projectStages.findIndex((s) => s.id === stage.id);
-        if (idx >= 0) projectStages[idx] = cloneStage(stage);
-        else projectStages.push(cloneStage(stage));
-        currentStageRef = `project:${stage.id}`;
-        saveSelectedStageRef(currentStageRef);
-        populateStagePicker();
-        toast(`\u{1F4BE} Salvo em assets/stages/${res.fileName}!`);
-      } else {
-        currentStageRef = `custom:${stage.id}`;
-        saveSelectedStageRef(currentStageRef);
-        populateStagePicker();
-        toast('\u{1F4BE} Salvo no navegador (rode "npm run dev" para gravar em assets/stages/).');
-      }
-      autoSave();
-    }
-    function render() {
-      const cfg = stage.paintedBackdrop;
-      ctx.clearRect(0, 0, viewW, viewH);
-      const sz = 20;
-      for (let y = 0; y < viewH; y += sz) {
-        for (let x = 0; x < viewW; x += sz) {
-          ctx.fillStyle = (x / sz + y / sz) % 2 === 0 ? "#182132" : "#202b40";
-          ctx.fillRect(x, y, sz, sz);
-        }
-      }
-      if (view.showBg && stage.skyBackgroundUrl) {
-        const bgImg = bank.stageBgs[stage.skyBackgroundUrl] ?? bank.bg;
-        if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-          const sc = Math.max(viewW / bgImg.naturalWidth, viewH / bgImg.naturalHeight) * 1.06;
-          const dw = bgImg.naturalWidth * sc;
-          const dh = bgImg.naturalHeight * sc;
-          ctx.drawImage(bgImg, (viewW - dw) / 2 + cam.panX * 0.08, (viewH - dh) / 2 + cam.panY * 0.06, dw, dh);
-        }
-      }
-      const rect = getPaintedRect(cfg, cam, viewW, viewH);
-      const floorImg = cfg.imageUrl ? bank.stageBgs[cfg.imageUrl] : null;
-      if (floorImg && floorImg.complete && floorImg.naturalWidth > 0) {
-        ctx.save();
-        ctx.globalAlpha = cfg.floorOpacity ?? 1;
-        ctx.drawImage(floorImg, rect.x, rect.y, rect.w, rect.h);
-        ctx.restore();
-      }
-      const size = stage.gridSize;
-      const layers = getLayers();
-      const active = getActiveLayer();
-      const brushPreviewSet = /* @__PURE__ */ new Set();
-      if (hoverTile && tool !== "pan" && tool !== "tile-select" && tool !== "tile-fill" && !tool.startsWith("prop-") && !tool.startsWith("spawn-")) {
-        for (const c of getBrushCells(hoverTile.x, hoverTile.y)) brushPreviewSet.add(`${c.x},${c.y}`);
-      }
-      if (activeTab === "tiles" && view.ghostGrid) {
-        const planeOff = active.offsetZ ?? 0;
-        ctx.save();
-        for (let y = 0; y < size; y++) {
-          for (let x = 0; x < size; x++) {
-            const k = `${x},${y}`;
-            if (active.tiles[k]) continue;
-            const q = paintedTileCorners(x, y, active.elev, cfg, rect, planeOff);
-            ctx.beginPath();
-            ctx.moveTo(q[0].x, q[0].y);
-            ctx.lineTo(q[1].x, q[1].y);
-            ctx.lineTo(q[2].x, q[2].y);
-            ctx.lineTo(q[3].x, q[3].y);
-            ctx.closePath();
-            if (brushPreviewSet.has(k)) {
-              ctx.fillStyle = rgbCss(getLayerColor(active), 0.28);
-              ctx.fill();
-              ctx.strokeStyle = active.locked ? "#fca5a5" : "#fef08a";
-              ctx.lineWidth = 1.6;
-              ctx.stroke();
-            } else {
-              ctx.strokeStyle = "rgba(220, 232, 248, 0.20)";
-              ctx.lineWidth = 0.85;
-              ctx.stroke();
-            }
-          }
-        }
-        ctx.restore();
-      }
-      const buckets = /* @__PURE__ */ new Map();
-      layers.forEach((layer, layerIdx) => {
-        if (!isLayerVisible(layer)) return;
-        for (const tile of Object.values(layer.tiles)) {
-          const s = tile.x + tile.y;
-          if (!buckets.has(s)) buckets.set(s, []);
-          buckets.get(s).push({ layer, tile, layerIdx, score: getVisualScore(layer, tile, layerIdx) });
-        }
-      });
-      for (let sum = 0; sum <= (size - 1) * 2; sum++) {
-        const slice = buckets.get(sum);
-        if (slice) {
-          slice.sort((a, b) => a.score - b.score);
-          for (const item of slice) {
-            const { layer, tile } = item;
-            const { x, y } = tile;
-            const k = `${x},${y}`;
-            const elev = getLayerTileElev(layer, tile);
-            const offZ = getLayerTileOffsetZ(layer, tile);
-            const q = paintedTileCorners(x, y, elev, cfg, rect, offZ);
-            const c = paintedProject(x, y, elev, cfg, rect, false, offZ);
-            const rgb = getLayerColor(layer);
-            const isLocked = Boolean(layer.locked);
-            const isDimmed = activeTab === "tiles" && view.dimInactive && layer.id !== active.id && !view.soloFloor;
-            const opMult = isDimmed ? 0.36 : 1;
-            const isBlocked = tile.blocked === true;
-            const isSelected = selectedTile?.layerId === layer.id && selectedTile.x === x && selectedTile.y === y;
-            const tileTerr = tile.terrain;
-            const isWater = tileTerr === "water";
-            const isBridge = Boolean(tile.bridge);
-            const isStair = Boolean(tile.stair);
-            if (view.skirts3D && (elev > 0 || Math.abs(offZ) > 0.01)) {
-              const sh = Math.min(26, 12 * cam.zoom);
-              const drawSk = (a, b, col) => {
-                ctx.beginPath();
-                ctx.moveTo(a.x, a.y);
-                ctx.lineTo(b.x, b.y);
-                ctx.lineTo(b.x, b.y + sh);
-                ctx.lineTo(a.x, a.y + sh);
-                ctx.closePath();
-                ctx.fillStyle = col;
-                ctx.fill();
-              };
-              drawSk(q[3], q[2], `rgba(${Math.round(rgb[0] * 0.58)}, ${Math.round(rgb[1] * 0.58)}, ${Math.round(rgb[2] * 0.58)}, ${0.42 * view.gridOpacity * opMult})`);
-              drawSk(q[2], q[1], `rgba(${Math.round(rgb[0] * 0.34)}, ${Math.round(rgb[1] * 0.34)}, ${Math.round(rgb[2] * 0.34)}, ${0.5 * view.gridOpacity * opMult})`);
-            }
-            traceRoundedQuad(ctx, q, 0.14);
-            if (view.elevColors) {
-              let fillA = 0.32 * view.gridOpacity * opMult;
-              let r = rgb[0], g = rgb[1], b = rgb[2];
-              if (activeTab === "terrain") {
-                if (tileTerr === "stone") {
-                  r = 203;
-                  g = 213;
-                  b = 225;
-                  fillA = 0.42 * view.gridOpacity;
-                }
-                if (tileTerr === "grass") {
-                  r = 132;
-                  g = 204;
-                  b = 22;
-                  fillA = 0.42 * view.gridOpacity;
-                }
-                if (tileTerr === "sand") {
-                  r = 234;
-                  g = 197;
-                  b = 132;
-                  fillA = 0.42 * view.gridOpacity;
-                }
-              }
-              if (isWater && !isBridge) {
-                r = 56;
-                g = 189;
-                b = 248;
-                fillA = 0.44 * view.gridOpacity * opMult;
-              }
-              if (isBridge) {
-                r = 217;
-                g = 152;
-                b = 78;
-                fillA = 0.44 * view.gridOpacity * opMult;
-              }
-              if (isBlocked) {
-                r = 239;
-                g = 68;
-                b = 68;
-                fillA = 0.48 * view.gridOpacity * opMult;
-              }
-              ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${fillA})`;
-              ctx.fill();
-            }
-            if (view.wireframe) {
-              ctx.save();
-              if (isLocked && activeTab === "tiles") ctx.setLineDash([4, 3]);
-              ctx.strokeStyle = isSelected ? "#fef08a" : isBlocked ? `rgba(254, 150, 150, ${0.9 * view.gridOpacity * opMult})` : isLocked && activeTab === "tiles" ? `rgba(248, 250, 252, ${0.58 * view.gridOpacity})` : `rgba(255, 250, 224, ${0.8 * view.gridOpacity * opMult})`;
-              ctx.lineWidth = isSelected ? 2.9 : 1.15;
-              ctx.stroke();
-              ctx.restore();
-            }
-            const isExactHoverRef = hoverRef?.layerId === layer.id && hoverRef.x === x && hoverRef.y === y;
-            if (brushPreviewSet.has(k) && layer.id === active.id) {
-              ctx.fillStyle = isLocked ? "rgba(239, 68, 68, 0.34)" : "rgba(255, 250, 200, 0.30)";
-              ctx.fill();
-              ctx.strokeStyle = isLocked ? "#fca5a5" : "#ffffff";
-              ctx.lineWidth = 2;
-              ctx.stroke();
-            } else if (isExactHoverRef || hoverTile?.x === x && hoverTile?.y === y && activeTab === "tiles" && layer.id === active.id) {
-              const isEnt = activeTab === "entities";
-              ctx.fillStyle = isEnt ? "rgba(52, 211, 153, 0.34)" : "rgba(255, 255, 220, 0.24)";
-              ctx.fill();
-              ctx.strokeStyle = isEnt ? "#6ee7b7" : "#fef08a";
-              ctx.lineWidth = 2.6;
-              ctx.stroke();
-            }
-            if (view.gridOpacity > 0.3 && c.tw > 38) {
-              ctx.font = "700 9.5px Inter, sans-serif";
-              ctx.textAlign = "center";
-              const tag = isLocked && activeTab === "tiles" ? `\u{1F512}${elev}` : isBlocked ? "BLK" : isStair ? `\u2195${elev}` : Math.abs(tile.offsetZ ?? 0) > 5e-4 || tile.elev !== void 0 ? `${elev}*` : `${elev}`;
-              ctx.fillStyle = `rgba(10, 14, 24, ${0.76 * opMult})`;
-              ctx.fillText(tag, c.sx + 0.7, c.sy + 3.7);
-              ctx.fillStyle = isBlocked ? "#fecaca" : `rgba(255, 253, 244, ${opMult})`;
-              ctx.fillText(tag, c.sx, c.sy + 3);
-            }
-          }
-        }
-        if (view.showEntities) {
-          if (slice) {
-            for (const item of slice) {
-              const { layer, tile } = item;
-              const propMatch = getLayerProp(stage.props, stage, tile.x, tile.y, layer.id);
-              if (!propMatch || !bank.props[propMatch.prop]) continue;
-              const elev = getLayerTileElev(layer, tile);
-              const offZ = getLayerTileOffsetZ(layer, tile);
-              const pImg = bank.props[propMatch.prop];
-              const c = paintedProject(tile.x, tile.y, elev, cfg, rect, false, offZ);
-              const s = c.tw * (propMatch.prop === "pillar" ? 1 : propMatch.prop === "pillar-broken" ? 0.9 : 0.72);
-              const isDimmed = activeTab === "tiles" && view.dimInactive && layer.id !== active.id && !view.soloFloor;
-              ctx.save();
-              if (isDimmed) ctx.globalAlpha = 0.42;
-              ctx.drawImage(pImg, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.14, s, s);
-              ctx.restore();
-            }
-          }
-          const sliceSpawns = [];
-          for (const u of stage.spawns) {
-            if (u.x + u.y !== sum) continue;
-            const resolved = resolveStageTile(stage, u.x, u.y, u.layerId);
-            const uLayer = resolved?.layerId ? getLayerById(resolved.layerId) : void 0;
-            if (uLayer && !isLayerVisible(uLayer)) continue;
-            const c = resolved ? paintedProject(u.x, u.y, resolved.elev, cfg, rect, false, resolved.offsetZ) : paintedProject(u.x, u.y, Math.max(0, getElev(u.x, u.y)), cfg, rect, true);
-            sliceSpawns.push({ u, c, layer: uLayer });
-          }
-          sliceSpawns.sort((a, b) => a.c.sy - b.c.sy);
-          for (const { u, c, layer: uLayer } of sliceSpawns) {
-            const spr = bank.sprites[u.sprite];
-            if (!spr) continue;
-            const s = c.tw * (u.isBoss ? 1.15 : u.flying ? 1.06 : 0.95);
-            const isDimmed = uLayer && activeTab === "tiles" && view.dimInactive && uLayer.id !== active.id && !view.soloFloor;
-            ctx.save();
-            if (isDimmed) ctx.globalAlpha = 0.42;
-            ctx.fillStyle = "rgba(16, 22, 36, 0.32)";
-            ctx.beginPath();
-            ctx.ellipse(c.sx, c.sy + 2, c.tw * 0.25, c.th * 0.2, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.drawImage(spr, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.12 - (u.flying ? 8 * cam.zoom : 0), s, s);
-            ctx.restore();
-          }
-        }
-      }
-      if (activeTab === "entities" && hoverRef && (tool.startsWith("prop-") || tool.startsWith("spawn-")) && tool !== "prop-erase" && tool !== "spawn-erase") {
-        const hLayer = getLayerById(hoverRef.layerId);
-        const hTile = hLayer?.tiles[`${hoverRef.x},${hoverRef.y}`];
-        if (hLayer && hTile) {
-          const he = getLayerTileElev(hLayer, hTile);
-          const ho = getLayerTileOffsetZ(hLayer, hTile);
-          const c = paintedProject(hTile.x, hTile.y, he, cfg, rect, false, ho);
-          ctx.save();
-          ctx.globalAlpha = 0.62;
-          if (tool.startsWith("prop-")) {
-            const pName = tool.replace("prop-", "");
-            const pImg = bank.props[pName];
-            if (pImg) {
-              const s = c.tw * (pName === "pillar" ? 1 : pName === "pillar-broken" ? 0.9 : 0.72);
-              ctx.drawImage(pImg, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.14, s, s);
-            }
-          } else {
-            const spriteKey = {
-              "spawn-h1": "knight",
-              "spawn-h2": "archer",
-              "spawn-h3": "priestess",
-              "spawn-harpy-wind": "harpy-wind",
-              "spawn-harpy-claw": "harpy-claw",
-              "spawn-harpy-storm": "harpy-storm",
-              "spawn-harpy-queen": "harpy-queen"
-            };
-            const spr = bank.sprites[spriteKey[tool]];
-            if (spr) {
-              const s = c.tw * 1;
-              ctx.drawImage(spr, c.sx - s / 2, c.sy - s * 0.88 + c.th * 0.12, s, s);
-            }
-          }
-          ctx.restore();
-        }
-      }
-      if (view.showHandles) {
-        const handles = getHandlePositions();
-        const lines = [
-          [handles.origin, handles.x, "#f87171"],
-          [handles.origin, handles.y, "#60a5fa"],
-          [handles.origin, handles.z, "#4ade80"]
-        ];
-        ctx.save();
-        for (const [a, b, col] of lines) {
-          ctx.strokeStyle = col;
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.stroke();
-        }
-        const defs = [
-          ["origin", "#facc15", "O"],
-          ["x", "#ef4444", "X"],
-          ["y", "#3b82f6", "Y"],
-          ["z", "#22c55e", "Z"]
-        ];
-        for (const [id, col, lbl] of defs) {
-          const pt = handles[id];
-          ctx.fillStyle = col;
-          ctx.strokeStyle = "#0f172a";
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 11.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.font = "800 11px Inter, sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillStyle = "#0f172a";
-          ctx.fillText(lbl, pt.x, pt.y + 4);
-        }
-        ctx.restore();
-      }
-      requestAnimationFrame(render);
-    }
-    function setActiveTool(t) {
-      tool = t;
-      document.querySelectorAll(".tool-btn").forEach((x) => {
-        x.classList.toggle("active", x.dataset.tool === t);
-      });
-      const defaultJump = {
-        "spawn-h1": 1,
-        "spawn-h2": 2,
-        "spawn-h3": 1,
-        "spawn-harpy-wind": 2,
-        "spawn-harpy-claw": 2,
-        "spawn-harpy-storm": 2,
-        "spawn-harpy-queen": 2
-      };
-      if (defaultJump[t] !== void 0) {
-        spawnJump = defaultJump[t];
-        const ji = document.getElementById("spawnJump");
-        if (ji) ji.value = String(spawnJump);
-      }
-    }
-    function setBrushSize(sz) {
-      brushSize = sz;
-      document.querySelectorAll("[data-brush-size]").forEach((b) => {
-        b.classList.toggle("active", Number(b.dataset.brushSize) === sz);
-      });
-      const txt = `${sz}\xD7${sz}${sz >= 3 && brushShape === "diamond" ? " \u25C6" : ""}`;
-      el("brushBadge").textContent = txt;
-      el("terrainBrushBadge").textContent = txt;
-    }
-    function setTab(t) {
-      activeTab = t;
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `panel-${t}`));
-      view.showHandles = t === "calibrate";
-      el("togHandles").checked = view.showHandles;
-      el("canvasModeBadge").textContent = TAB_LABELS[t];
-      const defaultTool = DEFAULT_TOOL_BY_TAB[t];
-      if (defaultTool) setActiveTool(defaultTool);
-      if (t === "calibrate") {
-        syncCalControls();
-        renderElevOffsetsList();
-      }
-      if (t === "tiles") renderLayersPanel();
-    }
-    document.querySelectorAll(".tab-btn").forEach((b) => {
-      b.onclick = () => setTab(b.dataset.tab);
-    });
-    document.querySelectorAll(".tool-btn").forEach((b) => {
-      b.onclick = () => setActiveTool(b.dataset.tool);
-    });
-    document.querySelectorAll("[data-brush-size]").forEach((b) => {
-      b.onclick = () => setBrushSize(Number(b.dataset.brushSize));
-    });
-    document.querySelectorAll("[data-brush-shape]").forEach((b) => {
-      b.onclick = () => {
-        brushShape = b.dataset.brushShape;
-        document.querySelectorAll("[data-brush-shape]").forEach((x) => x.classList.toggle("active", x === b));
-        setBrushSize(brushSize);
-      };
-    });
-    el("stagePicker").onchange = async (e) => {
-      const val = e.target.value;
-      pushUndo();
-      if (val === "draft") stage = cloneStage(loadDraftStage() ?? STAGES[0]);
-      else if (val.startsWith("project:")) {
-        const id = val.slice("project:".length);
-        const found = projectStages.find((s) => s.id === id);
-        if (found) stage = cloneStage(found);
-      } else if (val.startsWith("builtin:")) {
-        stage = cloneStage(STAGES[Number(val.slice("builtin:".length))]);
-      } else if (val.startsWith("custom:")) {
-        const id = val.slice("custom:".length);
-        const found = loadCustomStages().find((s) => s.id === id);
-        if (found) stage = cloneStage(found);
-      }
-      currentStageRef = val;
-      saveSelectedStageRef(val);
-      selectedTile = null;
-      defaultBackdropForStage(stage);
-      activeLayerId = stage.layers[stage.layers.length - 1]?.id ?? stage.layers[0].id;
-      await refreshStageImages();
-      syncFormsFromStage();
-      autoSave();
-      toast(`Carregado: ${stage.name}`);
-    };
-    el("newStageBtn").onclick = async () => {
-      pushUndo();
-      stage = createBlankStage(10);
-      defaultBackdropForStage(stage);
-      currentStageRef = "draft";
-      saveSelectedStageRef("draft");
-      selectedTile = null;
-      activeLayerId = stage.layers[0].id;
-      await refreshStageImages();
-      syncFormsFromStage();
-      autoSave();
-      toast("Nova fase em branco criada!");
-    };
-    el("saveStageBtn").onclick = () => {
-      void saveCurrentStage();
-    };
-    el("delStageBtn").onclick = async () => {
-      if (!currentStageRef.startsWith("project:") && !currentStageRef.startsWith("custom:")) return;
-      const id = currentStageRef.slice(currentStageRef.indexOf(":") + 1);
-      if (!deleteStageArmed) {
-        deleteStageArmed = true;
-        toast(`Clique novamente na lixeira para excluir "${stage.name}".`);
-        window.setTimeout(() => {
-          deleteStageArmed = false;
-        }, 3e3);
-        return;
-      }
-      deleteStageArmed = false;
-      await deleteStageFromProject(id);
-      projectStages = projectStages.filter((s) => s.id !== id);
-      const remaining = loadCustomStages().filter((s) => s.id !== id);
-      localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(remaining));
-      stage = cloneStage(STAGES[0]);
-      defaultBackdropForStage(stage);
-      currentStageRef = "builtin:0";
-      saveSelectedStageRef(currentStageRef);
-      activeLayerId = stage.layers[0].id;
-      await refreshStageImages();
-      syncFormsFromStage();
-      toast("Fase salva removida.");
-    };
-    const doUndo = () => {
-      const prev = undoStack.pop();
-      if (!prev) return;
-      redoStack.push(JSON.stringify(stage));
-      stage = JSON.parse(prev);
-      defaultBackdropForStage(stage);
-      syncFormsFromStage();
-      autoSave();
-    };
-    const doRedo = () => {
-      const next = redoStack.pop();
-      if (!next) return;
-      undoStack.push(JSON.stringify(stage));
-      stage = JSON.parse(next);
-      defaultBackdropForStage(stage);
-      syncFormsFromStage();
-      autoSave();
-    };
-    el("undoBtn").onclick = doUndo;
-    el("redoBtn").onclick = doRedo;
-    el("exportJsonBtn").onclick = () => {
-      syncElevMapFromLayers(stage);
-      downloadStageJson(cleanStageForOutput(stage));
-      toast(`JSON exportado: ${stage.id}.json`);
-    };
-    el("copyTsBtn").onclick = async () => {
-      syncElevMapFromLayers(stage);
-      try {
-        await navigator.clipboard.writeText(serializeStageToTS(cleanStageForOutput(stage)));
-        toast("TypeScript copiado!");
-      } catch {
-        toast("N\xE3o foi poss\xEDvel copiar \u2014 use Exportar.", true);
-      }
-    };
-    el("importJsonBtn").onclick = () => {
-      const inp = el("importJsonInput");
-      inp.value = "";
-      inp.click();
-    };
-    el("importJsonInput").onchange = async (e) => {
-      const inp = e.target;
-      const file = inp.files?.[0];
-      inp.value = "";
-      if (!file) return;
-      const res = parseStageJson(await file.text());
-      if (!res.stage) {
-        toast(res.error ?? "JSON inv\xE1lido.", true);
-        return;
-      }
-      pushUndo();
-      stage = res.stage;
-      defaultBackdropForStage(stage);
-      activeLayerId = stage.layers[0].id;
-      currentStageRef = "draft";
-      saveSelectedStageRef("draft");
-      await refreshStageImages();
-      syncFormsFromStage();
-      autoSave();
-      toast(`Fase importada: ${stage.name}`);
-    };
-    const launchDraftTest = (withFury) => {
-      syncElevMapFromLayers(stage);
-      const cleaned = cleanStageForOutput(stage);
-      const res = saveDraftStage(cleaned);
-      upsertCustomStage(cleaned);
-      if (!res.ok) {
-        toast(res.error ?? "Erro ao salvar rascunho.", true);
-        return;
-      }
-      window.location.href = withFury ? "./index.html?stage=draft&fury=100" : "./index.html?stage=draft";
-    };
-    el("saveAndTestBtn").onclick = () => launchDraftTest(false);
-    el("saveAndTestFuryBtn").onclick = () => launchDraftTest(true);
-    el("bgUploadBtn").onclick = () => el("bgFileInput").click();
-    el("bgFileInput").onchange = async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const { dataUrl } = await readFileAsResizedDataUrl(file, 1600, false);
-      pushUndo();
-      stage.skyBackgroundUrl = dataUrl;
-      await refreshStageImages();
-      syncFormsFromStage();
-      autoSave();
-      toast("Fundo em tela inteira carregado!");
-    };
-    el("bgPresetBtn").onclick = async () => {
-      pushUndo();
-      const presets = [
-        "./assets/bg/sky-clouds-juno.jpg",
-        "./assets/bg/sky-breezy-juno.jpg",
-        "./assets/bg/sky-sunset-juno.jpg"
-      ];
-      const curIdx = presets.indexOf(stage.skyBackgroundUrl ?? "");
-      const nextUrl = presets[(curIdx + 1) % presets.length];
-      stage.skyBackgroundUrl = nextUrl;
-      await refreshStageImages();
-      syncFormsFromStage();
-      autoSave();
-      toast(["C\xE9u: Manh\xE3 Solar", "C\xE9u: Ventos Nublados", "C\xE9u: P\xF4r do Sol"][(curIdx + 1) % presets.length]);
-    };
-    el("bgUrlInp").onchange = async (e) => {
-      const v = e.target.value.trim();
-      if (v === "(upload local)") return;
-      pushUndo();
-      stage.skyBackgroundUrl = v;
-      await refreshStageImages();
-      const bt = el("bgThumb");
-      if (v) {
-        bt.src = v;
-        bt.style.visibility = "visible";
-      } else {
-        bt.removeAttribute("src");
-        bt.style.visibility = "hidden";
-      }
-      autoSave();
-    };
-    el("floorUploadBtn").onclick = () => el("floorFileInput").click();
-    el("floorFileInput").onchange = async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const { dataUrl, aspect } = await readFileAsResizedDataUrl(file, 1500, true);
-      pushUndo();
-      stage.paintedBackdrop.imageUrl = dataUrl;
-      stage.paintedBackdrop.imageAspect = aspect;
-      stage.paintedBackdrop.fitMode = "contain";
-      await refreshStageImages();
-      syncFormsFromStage();
-      autoSave();
-      toast("PNG / Imagem do ch\xE3o carregada!");
-    };
-    el("floorPresetBtn").onclick = async () => {
-      pushUndo();
-      const floors = [
-        { url: "./assets/bg/stage1-penhasco-clean.jpg", label: "Fase 1: Penhasco das Harpias" },
-        { url: "./assets/bg/stage2-ponte-clean.jpg", label: "Fase 2: Ponte dos Ventos" },
-        { url: "./assets/bg/stage3-altar-clean.jpg", label: "Fase 3: Altar do C\xE9u Partido" }
-      ];
-      const cur = floors.findIndex((f) => f.url === stage.paintedBackdrop.imageUrl);
-      const next = floors[(cur + 1) % floors.length];
-      stage.paintedBackdrop.imageUrl = next.url;
-      stage.paintedBackdrop.imageAspect = 16 / 9;
-      stage.paintedBackdrop.fitMode = "cover";
-      await refreshStageImages();
-      syncFormsFromStage();
-      autoSave();
-      toast(next.label);
-    };
-    el("floorClearBtn").onclick = () => {
-      pushUndo();
-      stage.paintedBackdrop.imageUrl = "";
-      syncFormsFromStage();
-      autoSave();
-      toast("Imagem do ch\xE3o removida (modo grade pura).");
-    };
-    el("floorUrlInp").onchange = async (e) => {
-      const v = e.target.value.trim();
-      if (v === "(upload local)") return;
-      pushUndo();
-      stage.paintedBackdrop.imageUrl = v;
-      await refreshStageImages();
-      const loaded = v ? bank.stageBgs[v] : null;
-      if (loaded && loaded.naturalWidth > 0 && loaded.naturalHeight > 0) {
-        stage.paintedBackdrop.imageAspect = loaded.naturalWidth / loaded.naturalHeight;
-      }
-      const ft = el("floorThumb");
-      if (v) {
-        ft.src = v;
-        ft.style.visibility = "visible";
-      } else {
-        ft.removeAttribute("src");
-        ft.style.visibility = "hidden";
-      }
-      updateScaleReadout();
-      autoSave();
-    };
-    el("floorFit").onchange = (e) => {
-      stage.paintedBackdrop.fitMode = e.target.value;
-      updateScaleReadout();
-      autoSave();
-    };
-    const bindPairedFloor = (rangeId, numId, key, mult, digits) => {
-      const r = el(rangeId);
-      const n = el(numId);
-      const minV = Number(r.min);
-      const maxV = Number(r.max);
-      r.oninput = () => {
-        const v = Number(r.value);
-        stage.paintedBackdrop[key] = v;
-        syncNumInput(n, v * mult, digits);
-        updateScaleReadout();
-        autoSave();
-      };
-      n.oninput = () => {
-        const raw = Number(n.value);
-        if (!Number.isFinite(raw)) return;
-        const clamped = Math.max(minV, Math.min(maxV, raw / mult));
-        stage.paintedBackdrop[key] = clamped;
-        r.value = String(clamped);
-        updateScaleReadout();
-        autoSave();
-      };
-    };
-    bindPairedFloor("floorScale", "floorScaleNum", "floorScale", 100, 1);
-    bindPairedFloor("floorOffX", "floorOffXNum", "floorOffsetX", 1, 3);
-    bindPairedFloor("floorOffY", "floorOffYNum", "floorOffsetY", 1, 3);
-    bindPairedFloor("floorOpacity", "floorOpacityNum", "floorOpacity", 100, 0);
-    el("metaName").oninput = (e) => {
-      stage.name = e.target.value;
-      autoSave();
-    };
-    el("metaSub").oninput = (e) => {
-      stage.subtitle = e.target.value;
-      autoSave();
-    };
-    el("metaId").oninput = (e) => {
-      stage.id = e.target.value.trim() || "custom-stage";
-      autoSave();
-    };
-    el("metaTheme").onchange = (e) => {
-      stage.theme = e.target.value;
-      autoSave();
-    };
-    el("metaTurnLimit").onchange = (e) => {
-      stage.turnLimit = Math.max(5, Number(e.target.value) || 15);
-      autoSave();
-    };
-    el("axisSpanSel").onchange = (e) => {
-      view.axisSpan = Number(e.target.value) || 4;
-    };
-    el("calStepSel").onchange = (e) => {
-      calStep = Number(e.target.value) || 1e-3;
-    };
-    el("snapIsoBtn").onclick = () => {
-      pushUndo();
-      const cfg = stage.paintedBackdrop;
-      const mag = Math.max(0.015, Math.abs(cfg.vxU));
-      cfg.vxU = mag;
-      cfg.vxV = mag * 0.5;
-      cfg.vyU = -mag;
-      cfg.vyV = mag * 0.5;
-      syncCalControls();
-      autoSave();
-      toast("Eixos alinhados em propor\xE7\xE3o isom\xE9trica 2:1 exata!");
-    };
-    el("copyCalBtn").onclick = async () => {
-      const cfg = stage.paintedBackdrop;
-      const payload = JSON.stringify({
-        originU: cfg.originU,
-        originV: cfg.originV,
-        vxU: cfg.vxU,
-        vxV: cfg.vxV,
-        vyU: cfg.vyU,
-        vyV: cfg.vyV,
-        dzV: cfg.dzV,
-        imageAspect: cfg.imageAspect,
-        floorScale: cfg.floorScale,
-        floorOffsetX: cfg.floorOffsetX,
-        floorOffsetY: cfg.floorOffsetY
-      }, null, 2);
-      clipboardCal = payload;
-      try {
-        await navigator.clipboard.writeText(payload);
-      } catch {
-      }
-      toast("Calibra\xE7\xE3o copiada!");
-    };
-    el("pasteCalBtn").onclick = async () => {
-      let raw = clipboardCal;
-      try {
-        raw = await navigator.clipboard.readText() || raw;
-      } catch {
-      }
-      if (!raw) {
-        toast("Nenhuma calibra\xE7\xE3o copiada.", true);
-        return;
-      }
-      try {
-        const obj = JSON.parse(raw);
-        pushUndo();
-        for (const spec of CAL_SPECS) {
-          if (typeof obj[spec.key] === "number") stage.paintedBackdrop[spec.key] = obj[spec.key];
-        }
-        syncFormsFromStage();
-        autoSave();
-        toast("Calibra\xE7\xE3o colada!");
-      } catch {
-        toast("Formato inv\xE1lido.", true);
-      }
-    };
-    el("resetCalBtn").onclick = () => {
-      pushUndo();
-      Object.assign(stage.paintedBackdrop, {
-        originU: 0.5,
-        originV: 0.25,
-        vxU: 0.04,
-        vxV: 0.028,
-        vyU: -0.04,
-        vyV: 0.028,
-        dzV: -0.075
-      });
-      syncFormsFromStage();
-      autoSave();
-    };
-    el("resetAllElevOffBtn").onclick = () => {
-      pushUndo();
-      for (const l of getLayers()) l.offsetZ = 0;
-      renderElevOffsetsList();
-      renderLayersPanel();
-      autoSave();
-    };
-    const setSelectedTileOffset = (v) => {
-      if (!selectedTile || !Number.isFinite(v)) return;
-      const layer = getLayerById(selectedTile.layerId);
-      const tile = layer?.tiles[`${selectedTile.x},${selectedTile.y}`];
-      if (!layer || !tile) return;
-      if (layer.locked) {
-        warnLocked(layer.name);
-        return;
-      }
-      if (Math.abs(v) < 4e-4) delete tile.offsetZ;
-      else tile.offsetZ = v;
-      syncElevMapFromLayers(stage);
-      syncSelectedTilePanel();
-      autoSave();
-    };
-    el("calSelTileOff").oninput = (e) => setSelectedTileOffset(Number(e.target.value));
-    el("calSelTileOffNum").oninput = (e) => setSelectedTileOffset(Number(e.target.value));
-    el("inspOffRange").oninput = (e) => setSelectedTileOffset(Number(e.target.value));
-    el("inspOffNum").oninput = (e) => setSelectedTileOffset(Number(e.target.value));
-    el("calSelTileReset").onclick = () => setSelectedTileOffset(0);
-    el("inspResetOff").onclick = () => setSelectedTileOffset(0);
-    el("clearAllTileOffBtn").onclick = () => {
-      pushUndo();
-      for (const l of getLayers()) {
-        for (const t of Object.values(l.tiles)) delete t.offsetZ;
-      }
-      syncElevMapFromLayers(stage);
-      syncSelectedTilePanel();
-      autoSave();
-      toast("Offsets individuais zerados.");
-    };
-    el("inspActivateLayerBtn").onclick = () => {
-      if (!selectedTile) return;
-      activeLayerId = selectedTile.layerId;
-      renderLayersPanel();
-      syncSelectedTilePanel();
-    };
-    el("inspElevUp").onclick = () => {
-      if (!selectedTile) return;
-      const layer = getLayerById(selectedTile.layerId);
-      const tile = layer?.tiles[`${selectedTile.x},${selectedTile.y}`];
-      if (!layer || !tile) return;
-      if (layer.locked) {
-        warnLocked(layer.name);
-        return;
-      }
-      pushUndo();
-      tile.elev = Math.min(MAX_FLOOR_LIMIT, getLayerTileElev(layer, tile) + 1);
-      syncElevMapFromLayers(stage);
-      renderLayersPanel();
-      syncSelectedTilePanel();
-      updateValidationBar();
-      autoSave();
-    };
-    el("inspElevDown").onclick = () => {
-      if (!selectedTile) return;
-      const layer = getLayerById(selectedTile.layerId);
-      const tile = layer?.tiles[`${selectedTile.x},${selectedTile.y}`];
-      if (!layer || !tile) return;
-      if (layer.locked) {
-        warnLocked(layer.name);
-        return;
-      }
-      pushUndo();
-      tile.elev = Math.max(0, getLayerTileElev(layer, tile) - 1);
-      syncElevMapFromLayers(stage);
-      renderLayersPanel();
-      syncSelectedTilePanel();
-      updateValidationBar();
-      autoSave();
-    };
-    el("inspAbyss").onclick = () => {
-      if (!selectedTile) return;
-      const layer = getLayerById(selectedTile.layerId);
-      if (!layer) return;
-      if (layer.locked) {
-        warnLocked(layer.name);
-        return;
-      }
-      pushUndo();
-      delete layer.tiles[`${selectedTile.x},${selectedTile.y}`];
-      deleteLayerProp(stage, selectedTile.x, selectedTile.y, layer.id);
-      selectedTile = null;
-      syncElevMapFromLayers(stage);
-      renderLayersPanel();
-      syncSelectedTilePanel();
-      updateValidationBar();
-      autoSave();
-    };
-    el("inspBlocked").onchange = (e) => {
-      if (!selectedTile) return;
-      const layer = getLayerById(selectedTile.layerId);
-      const tile = layer?.tiles[`${selectedTile.x},${selectedTile.y}`];
-      if (!layer || !tile) return;
-      if (layer.locked) {
-        warnLocked(layer.name);
-        return;
-      }
-      const chk = e.target.checked;
-      pushUndo();
-      tile.blocked = chk;
-      syncElevMapFromLayers(stage);
-      updateValidationBar();
-      autoSave();
-    };
-    el("applyGridSizeBtn").onclick = () => resizeGrid(Number(el("gridSizeInput").value) || 10);
-    document.querySelectorAll("[data-grid-preset]").forEach((b) => {
-      b.onclick = () => resizeGrid(Number(b.dataset.gridPreset));
-    });
-    el("makeIslandBtn").onclick = () => {
-      const active = getActiveLayer();
-      if (active.locked) {
-        warnLocked(active.name);
-        return;
-      }
-      pushUndo();
-      active.tiles = {};
-      const s = stage.gridSize;
-      for (let y = 0; y < s; y++) {
-        for (let x = 0; x < s; x++) {
-          const edge = x === 0 || y === 0 || x === s - 1 || y === s - 1;
-          if (!edge) active.tiles[`${x},${y}`] = { x, y };
-        }
-      }
-      syncElevMapFromLayers(stage);
-      syncFormsFromStage();
-      autoSave();
-      toast(`Ilha base gerada em "${active.name}"!`);
-    };
-    el("clearAllTilesBtn").onclick = () => {
-      pushUndo();
-      for (const l of getLayers()) {
-        if (!l.locked) {
-          l.tiles = {};
-          for (const k of Object.keys(stage.props)) {
-            if (parsePropKey(k)?.layerId === l.id) delete stage.props[k];
-          }
-        }
-      }
-      selectedTile = null;
-      syncElevMapFromLayers(stage);
-      syncFormsFromStage();
-      autoSave();
-      toast("Tiles das layers destravadas limpos.");
-    };
-    el("addFloorBtn").onclick = () => {
-      const layers = getLayers();
-      if (layers.length > MAX_FLOOR_LIMIT) {
-        toast(`Limite m\xE1ximo de ${MAX_FLOOR_LIMIT + 1} andares.`, true);
-        return;
-      }
-      pushUndo();
-      const nextIdx = layers.length;
-      const nl = createLayer(nextIdx, layers, `Andar ${nextIdx}`);
-      layers.push(nl);
-      reindexLayersAsFloors(stage);
-      activeLayerId = nl.id;
-      renderLayersPanel();
-      renderElevOffsetsList();
-      updateValidationBar();
-      autoSave();
-      toast(`Nova layer "${nl.name}" criada no Andar Z${nl.elev}!`);
-    };
-    el("showAllFloorsBtn").onclick = () => {
-      for (const l of getLayers()) l.visible = true;
-      view.soloFloor = false;
-      el("togSoloFloor").checked = false;
-      renderLayersPanel();
-    };
-    el("unlockAllFloorsBtn").onclick = () => {
-      for (const l of getLayers()) l.locked = false;
-      renderLayersPanel();
-    };
-    el("togSoloFloor").onchange = (e) => {
-      view.soloFloor = e.target.checked;
-      renderLayersPanel();
-    };
-    el("togDimInactive").onchange = (e) => {
-      view.dimInactive = e.target.checked;
-    };
-    el("togGhostGrid").onchange = (e) => {
-      view.ghostGrid = e.target.checked;
-    };
-    el("activeLayerElevNum").onchange = (e) => {
-      const layers = getLayers();
-      const active = getActiveLayer();
-      const targetIdx = Math.max(0, Math.min(layers.length - 1, Math.floor(Number(e.target.value) || 0)));
-      const curIdx = layers.indexOf(active);
-      if (curIdx === targetIdx || curIdx < 0) return;
-      pushUndo();
-      const [moved] = layers.splice(curIdx, 1);
-      layers.splice(targetIdx, 0, moved);
-      reindexLayersAsFloors(stage);
-      activeLayerId = moved.id;
-      renderLayersPanel();
-      renderElevOffsetsList();
-      syncSpawnsList();
-      updateValidationBar();
-      autoSave();
-      toast(`"${moved.name}" movida para o Andar Z${moved.elev}!`);
-    };
-    el("activeLayerZNum").oninput = (e) => {
-      const v = Number(e.target.value);
-      if (!Number.isFinite(v)) return;
-      getActiveLayer().offsetZ = v;
-      syncElevMapFromLayers(stage);
-      renderElevOffsetsList();
-      autoSave();
-    };
-    el("fillActiveFloorBtn").onclick = () => {
-      const active = getActiveLayer();
-      if (active.locked) {
-        warnLocked(active.name);
-        return;
-      }
-      pushUndo();
-      for (let y = 0; y < stage.gridSize; y++) {
-        for (let x = 0; x < stage.gridSize; x++) active.tiles[`${x},${y}`] = { x, y };
-      }
-      syncElevMapFromLayers(stage);
-      syncFormsFromStage();
-      autoSave();
-      toast(`Malha preenchida em "${active.name}".`);
-    };
-    el("clearActiveFloorBtn").onclick = () => {
-      const active = getActiveLayer();
-      if (active.locked) {
-        warnLocked(active.name);
-        return;
-      }
-      pushUndo();
-      const count = Object.keys(active.tiles).length;
-      active.tiles = {};
-      for (const k of Object.keys(stage.props)) {
-        if (parsePropKey(k)?.layerId === active.id) delete stage.props[k];
-      }
-      if (selectedTile?.layerId === active.id) selectedTile = null;
-      syncElevMapFromLayers(stage);
-      syncFormsFromStage();
-      autoSave();
-      toast(`${count} tile(s) removidos de "${active.name}".`);
-    };
-    el("stairDir").onchange = (e) => {
-      stairDir = e.target.value;
-    };
-    el("spawnFacing").onchange = (e) => {
-      spawnFacing = e.target.value;
-    };
-    el("spawnLvl").onchange = (e) => {
-      spawnLvl = Math.max(1, Number(e.target.value) || 1);
-    };
-    el("spawnJump").onchange = (e) => {
-      spawnJump = Math.max(1, Math.min(6, Number(e.target.value) || 1));
-    };
-    el("spawnBoss").onchange = (e) => {
-      spawnBoss = e.target.checked;
-    };
-    el("entPlacementMode").onchange = (e) => {
-      entPlacementMode = e.target.value;
-      renderLayersPanel();
-    };
-    el("togWire").onchange = (e) => {
-      view.wireframe = e.target.checked;
-    };
-    el("togColors").onchange = (e) => {
-      view.elevColors = e.target.checked;
-    };
-    el("togSkirts").onchange = (e) => {
-      view.skirts3D = e.target.checked;
-    };
-    el("togBg").onchange = (e) => {
-      view.showBg = e.target.checked;
-    };
-    el("togEnt").onchange = (e) => {
-      view.showEntities = e.target.checked;
-    };
-    el("togHandles").onchange = (e) => {
-      view.showHandles = e.target.checked;
-    };
-    el("gridOpacity").oninput = (e) => {
-      view.gridOpacity = Number(e.target.value);
-    };
-    el("resetCamBtn").onclick = () => {
-      cam.zoom = 1;
-      cam.panX = 0;
-      cam.panY = 0;
-      updateScaleReadout();
-    };
-    let draggingHandle = null;
-    let panning = false;
-    let painting = false;
-    let lastPaintedKey = "";
-    let lastX = 0;
-    let lastY = 0;
-    let spaceHeld = false;
-    const getLocal = (e) => {
-      const r = canvas.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
-    };
-    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-    canvas.addEventListener("pointerdown", (e) => {
-      const pt = getLocal(e);
-      lastX = pt.x;
-      lastY = pt.y;
-      if (e.button === 1 || e.button === 2 || spaceHeld || tool === "pan") {
-        panning = true;
-        return;
-      }
-      if (view.showHandles) {
-        const handles = getHandlePositions();
-        for (const id of ["origin", "x", "y", "z"]) {
-          if (Math.hypot(pt.x - handles[id].x, pt.y - handles[id].y) <= 15) {
-            pushUndo();
-            draggingHandle = id;
-            return;
-          }
-        }
-      }
-      const picked = pickEditorRef(pt.x, pt.y);
-      if (!picked.coord) {
-        if (tool === "tile-select") {
-          selectedTile = null;
-          syncSelectedTilePanel();
-        }
-        return;
-      }
-      if (tool !== "tile-select") pushUndo();
-      painting = tool !== "tile-fill" && tool !== "tile-select";
-      lastPaintedKey = tileKey(picked.coord.x, picked.coord.y, picked.ref?.layerId ?? getActiveLayer().id);
-      applyToolAt(picked.coord.x, picked.coord.y, pt.x, pt.y);
-    });
-    canvas.addEventListener("pointermove", (e) => {
-      const pt = getLocal(e);
-      const cfg = stage.paintedBackdrop;
-      const rect = getPaintedRect(cfg, cam, viewW, viewH);
-      if (panning) {
-        cam.panX += pt.x - lastX;
-        cam.panY += pt.y - lastY;
-        lastX = pt.x;
-        lastY = pt.y;
-        return;
-      }
-      if (draggingHandle) {
-        const u = (pt.x - rect.x) / rect.w;
-        const v = (pt.y - rect.y) / rect.h;
-        const span = view.axisSpan;
-        if (draggingHandle === "origin") {
-          cfg.originU = u;
-          cfg.originV = v;
-        } else if (draggingHandle === "x") {
-          cfg.vxU = (u - cfg.originU) / span;
-          cfg.vxV = (v - cfg.originV) / span;
-        } else if (draggingHandle === "y") {
-          cfg.vyU = (u - cfg.originU) / span;
-          cfg.vyV = (v - cfg.originV) / span;
-        } else if (draggingHandle === "z") {
-          cfg.dzV = Math.min(-5e-3, v - cfg.originV);
-        }
-        syncCalControls();
-        autoSave();
-        return;
-      }
-      const picked = pickEditorRef(pt.x, pt.y);
-      hoverTile = picked.coord;
-      hoverRef = picked.ref;
-      if (hoverRef) {
-        const hl = getLayerById(hoverRef.layerId);
-        const ht = hl?.tiles[`${hoverRef.x},${hoverRef.y}`];
-        const hz = hl && ht ? getLayerTileElev(hl, ht) : getElev(hoverRef.x, hoverRef.y);
-        el("cursorCoord").textContent = `(${hoverRef.x}, ${hoverRef.y}) \u2022 Z${hz} \u2022 ${hl?.name ?? ""}`;
-      } else if (hoverTile) {
-        const topZ = getElev(hoverTile.x, hoverTile.y);
-        el("cursorCoord").textContent = `(${hoverTile.x}, ${hoverTile.y}) \u2022 ${topZ < 0 ? "Vazio" : `Z${topZ}`}`;
-      } else {
-        el("cursorCoord").textContent = "\u2014";
-      }
-      if (painting && hoverTile && !tool.startsWith("spawn-") && tool !== "elev-up" && tool !== "elev-down") {
-        const k = tileKey(hoverTile.x, hoverTile.y, hoverRef?.layerId ?? getActiveLayer().id);
-        if (k !== lastPaintedKey) {
-          lastPaintedKey = k;
-          applyToolAt(hoverTile.x, hoverTile.y, pt.x, pt.y);
-        }
-      }
-    });
-    window.addEventListener("pointerup", () => {
-      panning = false;
-      draggingHandle = null;
-      painting = false;
-      lastPaintedKey = "";
-    });
-    canvas.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      cam.zoom = Math.max(0.45, Math.min(2.8, cam.zoom - e.deltaY * 1e-3));
-      updateScaleReadout();
-    }, { passive: false });
-    window.addEventListener("keydown", (e) => {
-      const k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && k === "s") {
-        e.preventDefault();
-        void saveCurrentStage();
-        return;
-      }
-      const tag = e.target?.tagName;
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-      if (e.code === "Space") {
-        spaceHeld = true;
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && k === "z") {
-        e.preventDefault();
-        doUndo();
-      } else if ((e.ctrlKey || e.metaKey) && k === "y") {
-        e.preventDefault();
-        doRedo();
-      } else if (k === "b") {
-        if (activeTab !== "tiles") setTab("tiles");
-        setActiveTool("tile-add");
-      } else if (k === "e") {
-        if (activeTab !== "tiles") setTab("tiles");
-        setActiveTool("tile-erase");
-      } else if (k === "g") {
-        if (activeTab !== "tiles") setTab("tiles");
-        setActiveTool("tile-fill");
-      } else if (k === "s") {
-        setActiveTool("tile-select");
-      } else if (k === "v") {
-        setActiveTool("pan");
-      } else if (e.key === "[") {
-        const sizes = [1, 2, 3, 5];
-        setBrushSize(sizes[Math.max(0, sizes.indexOf(brushSize) - 1)]);
-      } else if (e.key === "]") {
-        const sizes = [1, 2, 3, 5];
-        setBrushSize(sizes[Math.min(sizes.length - 1, sizes.indexOf(brushSize) + 1)]);
-      }
-    });
-    window.addEventListener("keyup", (e) => {
-      if (e.code === "Space") spaceHeld = false;
-    });
-    window.addEventListener("resize", () => {
-      resize();
-      updateScaleReadout();
-    });
-    buildCalControls();
-    await refreshStageImages();
-    resize();
-    syncFormsFromStage();
-    setTab("images");
-    requestAnimationFrame(render);
-  }
-  window.addEventListener("DOMContentLoaded", () => {
-    void runEditor();
-  });
-})();
+      `,m.onclick=()=>{s?.layerId&&(H={layerId:s.layerId,x:t.x,y:t.y}),le()},m.querySelector(".sr-del").onclick=p=>{p.stopPropagation(),z(),i.spawns=i.spawns.filter(w=>w.id!==t.id),Oe(),fe(),$()},e.appendChild(m)}}function fe(){V(i);let e=La(i);a("valTiles").textContent=`${e.walkableTiles} tiles`,a("valFloors").textContent=`${Z().length} layer${Z().length===1?"":"s"}`,a("valRing").textContent=`${e.ringoutEdgeTiles} bordas`,a("valHeroes").textContent=`${e.heroCount} her\xF3is`,a("valEnemies").textContent=`${e.enemyCount} inimigos`,a("valBarrels").textContent=`${e.barrelCount} ${e.barrelCount===1?"barril":"barris"}`;let t=a("valStatus"),s=[...e.errors.map(l=>`\u26D4 ${l}`),...e.warnings.map(l=>`\u26A0 ${l}`)];s.length===0?(t.className="val-pill ok",t.textContent="\u2713 Mapa v\xE1lido",t.title="Sem erros ou avisos."):(t.className=e.errors.length>0?"val-pill err":"val-pill warn",t.textContent=`${e.errors.length>0?"\u26D4":"\u26A0"} ${s.length} aviso(s)`,t.title=s.join(`
+`))}function oa(){let e=i.paintedBackdrop,t=Ae(e,G,re,se),s=P.axisSpan,l=we(0,0,0,e,t,!1,0),c=we(s,0,0,e,t,!1,0),m=we(0,s,0,e,t,!1,0),p=we(0,0,1,e,t,!1,0);return{origin:{x:l.sx,y:l.sy},x:{x:c.sx,y:c.sy},y:{x:m.sx,y:m.sy},z:{x:p.sx,y:p.sy}}}function Ja(e,t,s){let l=`${e},${t}`,c=(s?ve(s):void 0)??Y();if(k==="tile-add")return c.locked?(W(c.name),!1):c.tiles[l]?!1:(c.tiles[l]={x:e,y:t},!0);if(k==="tile-erase")return c.locked?(W(c.name),!1):c.tiles[l]?(delete c.tiles[l],xt(i,e,t,c.id),H?.layerId===c.id&&H.x===e&&H.y===t&&(H=null),!0):!1;if(k==="elev-up"){if(c.locked)return W(c.name),!1;let m=c.tiles[l];if(!m)return c.tiles[l]={x:e,y:t,elev:c.elev},!0;let p=Math.min(Tt,Q(c,m)+1);return p===Q(c,m)?!1:(m.elev=p,!0)}if(k==="elev-down"){if(c.locked)return W(c.name),!1;let m=c.tiles[l];if(!m)return!1;let p=Q(c,m);return p<=0?!1:(m.elev=p-1,!0)}if(k==="terr-stone"||k==="terr-grass"||k==="terr-sand"||k==="terr-water"){if(c.locked)return W(c.name),!1;c.tiles[l]||(c.tiles[l]={x:e,y:t});let m=c.tiles[l];return delete m.bridge,m.terrain=k==="terr-water"?"water":k==="terr-stone"?"stone":k==="terr-grass"?"grass":"sand",!0}if(k==="bridge-wood"||k==="bridge-stone")return c.locked?(W(c.name),!1):(c.tiles[l]||(c.tiles[l]={x:e,y:t}),c.tiles[l].bridge={axis:"y",style:k==="bridge-wood"?"wood":"stone"},!0);if(k==="stair")return c.locked?(W(c.name),!1):(c.tiles[l]||(c.tiles[l]={x:e,y:t}),c.tiles[l].stair=Xt,!0);if(k==="blocked")return c.locked?(W(c.name),!1):(c.tiles[l]||(c.tiles[l]={x:e,y:t}),c.tiles[l].blocked=!0,!0);if(k==="clear-meta"){if(c.locked)return W(c.name),!1;let m=c.tiles[l];return m?(m.blocked=!1,delete m.terrain,delete m.bridge,delete m.stair,!0):!1}if(k.startsWith("prop-"))return c.locked?(W(c.name),!1):k==="prop-erase"?xt(i,e,t,c.id):(c.tiles[l]||(c.tiles[l]={x:e,y:t}),Ta(i,e,t,c.id,k.replace("prop-","")),!0);if(k==="deploy-tile"||k==="deploy-erase"){if(!c.tiles[l]){if(k==="deploy-erase")return!1;c.tiles[l]={x:e,y:t}}i.deployTiles||(i.deployTiles=[]);let m=i.deployTiles.findIndex(p=>p.x===e&&p.y===t&&(!p.layerId||p.layerId===c.id));return k==="deploy-erase"?m<0?!1:(i.deployTiles.splice(m,1),!0):m>=0?!1:(i.deployTiles.push({x:e,y:t,layerId:c.id}),!0)}if(k==="spawn-erase"){let m=i.spawns.length;return i.spawns=i.spawns.filter(p=>!Ht(p,e,t,c.id)),Oe(),i.spawns.length!==m}return k.startsWith("spawn-")?c.locked?(W(c.name),!1):(c.tiles[l]||(c.tiles[l]={x:e,y:t}),Qa(k,e,t,c.id),Oe(),!0):!1}function Xa(e,t){let s=Y();if(s.locked){W(s.name);return}if(s.tiles[`${e},${t}`])return;let l=i.gridSize,c=[{x:e,y:t}],m=new Set([`${e},${t}`]),p=0;for(;c.length>0;){let w=c.shift(),I=`${w.x},${w.y}`;s.tiles[I]||(s.tiles[I]={x:w.x,y:w.y},p++);for(let[h,E]of[[1,0],[-1,0],[0,1],[0,-1]]){let C=w.x+h,T=w.y+E;if(C<0||T<0||C>=l||T>=l)continue;let x=`${C},${T}`;m.has(x)||s.tiles[x]||(m.add(x),c.push({x:C,y:T}))}}p>0&&j(`${p} tile(s) preenchidos em "${s.name}".`)}function ra(e,t,s,l){if(k==="tile-select"){let h=s!==void 0&&l!==void 0?at(s,l):null;if(h)H=h;else{let E=Y();H=E.tiles[`${e},${t}`]?{layerId:E.id,x:e,y:t}:null}le();return}if(k==="tile-fill"){Xa(e,t),_(),fe(),$();return}let c=k.startsWith("prop-")||k.startsWith("spawn-")||k.startsWith("deploy-"),m;if(c){if(ct==="active-layer")m=Y().id;else if(s!==void 0&&l!==void 0){let h=Bt(s,l);m=h.ref?.layerId??Y().id,h.ref&&(e=h.ref.x,t=h.ref.y)}}let w=k==="tile-add"||k==="tile-erase"||k==="elev-up"||k==="elev-down"||k.startsWith("terr-")||k.startsWith("bridge-")||k==="blocked"||k==="clear-meta"?na(e,t):[{x:e,y:t}],I=!1;for(let h of w)Ja(h.x,h.y,m)&&(I=!0);if(I){V(i),_(),le(),fe();let h=m?ve(m):Y(),E=h?.tiles[`${e},${t}`],C=E&&h?Q(h,E):qe(e,t);a("cursorCoord").textContent=`(${e}, ${t}) \u2022 ${C<0?"Vazio":`Z${C}`}`,$()}}function Ht(e,t,s,l){return e.x!==t||e.y!==s?!1:l?(ne(i,e.x,e.y,e.layerId)?.layerId??e.layerId)===l:!0}function Qa(e,t,s,l){let c={"spawn-h1":{id:"h1",name:"Cavaleiro Sagrado",lvl:1,team:"hero",role:"Guardi\xE3o \u2022 Luz",emblem:"\u{1F6E1}",emblemBg:"#0369a1",sprite:"knight",x:t,y:s,facing:je,maxHp:145,maxPa:3,maxPm:4,spd:13,jump:Math.max(1,Te),flying:!1,layerId:l,skills:["estocada","impacto","investida_solar","bastiao"],passiveId:"baluarte_juno",ultimateId:"egide_aurora"},"spawn-h2":{id:"h2",name:"Arqueiro Real",lvl:1,team:"hero",role:"Atirador \u2022 Vento",emblem:"\u{1F3F9}",emblemBg:"#15803d",sprite:"archer",x:t,y:s,facing:je,maxHp:105,maxPa:3,maxPm:4,spd:16,jump:Math.max(1,Te),flying:!1,layerId:l,skills:["flecha_alta","tiro_repulsor","chuva_flechas","salto_acrobatico"],passiveId:"olho_altitude",ultimateId:"tempestade_plumas"},"spawn-h3":{id:"h3",name:"Sacerdotisa",lvl:1,team:"hero",role:"Celeste \u2022 Luz",emblem:"\u271A",emblemBg:"#a16207",sprite:"priestess",x:t,y:s,facing:je,maxHp:100,maxPa:3,maxPm:4,spd:14,jump:Math.max(1,Te),flying:!1,layerId:l,skills:["onda_solar","luz_curativa","julgamento_juno","bencao_celeste"],passiveId:"aura_celestial",ultimateId:"halito_sol"},"spawn-h4":{id:"h4",name:"Gatuno",lvl:1,team:"hero",role:"Recruta \u2022 Emboscada",emblem:"\u{1F5E1}",emblemBg:"#0f766e",sprite:"thief",x:t,y:s,facing:je,maxHp:112,maxPa:3,maxPm:5,spd:18,jump:Math.max(2,Te),flying:!1,layerId:l,skills:["golpe_sombra","lanca_adaga","passo_fantasma"],passiveId:"instinto_ladino"},"spawn-h5":{id:"h5",name:"Mago",lvl:1,team:"hero",role:"Recruta \u2022 Arcano",emblem:"\u{1F52E}",emblemBg:"#3730a3",sprite:"mage",x:t,y:s,facing:je,maxHp:96,maxPa:3,maxPm:4,spd:13,jump:Math.max(1,Te),flying:!1,layerId:l,skills:["seta_ignea","rajada_arcana","escudo_runico"],passiveId:"manto_arcano"}};if(c[e]){i.spawns=i.spawns.filter(I=>I.id!==c[e].id&&!Ht(I,t,s,l)),i.spawns.push(c[e]);return}let p={"spawn-harpy-wind":{name:"Harpia Vento",sprite:"harpy-wind",role:"Voador \u2022 Vento",hp:82,bg:"#7e22ce",spd:12,skills:["garras","rajada_vento"],flying:!0,emblem:"\u{1FAB6}"},"spawn-harpy-claw":{name:"Harpia Garra",sprite:"harpy-claw",role:"Voador \u2022 Fera",hp:88,bg:"#9a3412",spd:15,skills:["garras","rajada_vento"],flying:!0,emblem:"\u{1FAB6}"},"spawn-harpy-storm":{name:"Harpia Tempestade",sprite:"harpy-storm",role:"Elite \u2022 Raio",hp:112,bg:"#1d4ed8",spd:16,skills:["raio_borrasca","garras"],flying:!0,emblem:"\u{1FAB6}"},"spawn-harpy-queen":{name:"Harpia Rainha",sprite:"harpy-queen",role:"Mini-Boss \u2022 Voador",hp:138,bg:"#991b1b",spd:10,skills:["rajada_real","garras"],flying:!0,emblem:"\u{1F451}",boss:!0},"spawn-stone-golem":{name:"Golem de Pedra",sprite:"stone-golem",role:"Terrestre \u2022 Tanque",hp:175,bg:"#475569",spd:8,skills:["esmagamento_sismico"],flying:!1,emblem:"\u{1FAA8}",atk:24,def:16,mdef:8,kbResist:1},"spawn-cloud-mage":{name:"Mago das Nuvens",sprite:"cloud-mage",role:"Flutuante \u2022 Raio",hp:96,bg:"#0284c7",spd:14,skills:["relampago_nuvem","rajada_vento"],flying:!0,emblem:"\u26A1",matk:26,def:7,mdef:14},"spawn-shield-warden":{name:"Sentinela Blindado",sprite:"shield-warden",role:"Elite \u2022 Escudo",hp:148,bg:"#991b1b",spd:10,skills:["investida_escudo","garras"],flying:!1,emblem:"\u{1F6E1}",atk:22,def:15,mdef:10,kbResist:1}}[e];if(!p)return;i.spawns=i.spawns.filter(I=>!Ht(I,t,s,l));let w=1;for(;i.spawns.some(I=>I.id===`e${w}`);)w++;i.spawns.push({id:`e${w}`,name:p.name,lvl:Qt,team:"enemy",role:p.role,emblem:Et||p.boss?"\u{1F451}":p.emblem??"\u{1FAB6}",emblemBg:p.bg,sprite:p.sprite,x:t,y:s,facing:je,maxHp:p.hp,maxPa:2,maxPm:p.sprite==="stone-golem"?2:3,spd:p.spd,jump:p.flying?Math.max(2,Te):Math.max(1,Te),flying:p.flying??!1,atk:p.atk,matk:p.matk,def:p.def,mdef:p.mdef,kbResist:p.kbResist,isBoss:Et||p.boss,layerId:l,skills:[...p.skills]})}function sa(e){let t=Math.max(4,Math.min(24,Math.floor(e)));if(t===i.gridSize)return;z();let s=c=>c.x>=0&&c.y>=0&&c.x<t&&c.y<t;i.gridSize=t;for(let c of Z()){let m={};for(let[p,w]of Object.entries(c.tiles))s(w)&&(m[p]=w);c.tiles=m}i.waterTiles=i.waterTiles.filter(s),i.stoneTiles=(i.stoneTiles??[]).filter(s),i.grassTiles=(i.grassTiles??[]).filter(s),i.sandTiles=(i.sandTiles??[]).filter(s),i.stairs=i.stairs.filter(s),i.bridges=i.bridges.filter(s),i.walls=i.walls.filter(s),i.vines=i.vines.filter(s),i.waterfallEdges=i.waterfallEdges.filter(s),i.blockedTiles=(i.blockedTiles??[]).filter(s),i.deployTiles=(i.deployTiles??[]).filter(s),i.spawns=i.spawns.filter(c=>s(c));let l={};for(let[c,m]of Object.entries(i.props)){let p=Ke(c);p&&p.x>=0&&p.y>=0&&p.x<t&&p.y<t&&(l[c]=m)}i.props=l,V(i),q(),$(),j(`Malha redimensionada para ${t}\xD7${t}.`)}async function Ct(){V(i),i.name=i.name.trim()||"Fase Customizada",i.id=i.id.toLowerCase().trim().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"")||`fase-${Date.now().toString(36)}`;let e=await Ha(i);if(!e.ok)return j(e.error??"Erro ao salvar fase.",!0),!1;if(e.savedTo==="disk"){N=!0,K();let t=A.findIndex(s=>s.id===i.id);t>=0?A[t]=U(i):A.push(U(i)),M=`project:${i.id}`,He(M),Mt(),j(`\u{1F4BE} Salvo em assets/stages/${e.fileName}!`)}else M=`custom:${i.id}`,He(M),Mt(),j('\u{1F4BE} Salvo no navegador (rode "npm run dev" para gravar em assets/stages/).');return $(),b=!1,n?.onStageSaved?.(U(i),e.savedTo==="disk"),!0}function Pt(){let e=i.paintedBackdrop;f.clearRect(0,0,re,se);let t=20;for(let h=0;h<se;h+=t)for(let E=0;E<re;E+=t)f.fillStyle=(E/t+h/t)%2===0?"#182132":"#202b40",f.fillRect(E,h,t,t);if(P.showBg&&i.skyBackgroundUrl){let h=L.stageBgs[i.skyBackgroundUrl]??L.bg;if(h&&h.complete&&h.naturalWidth>0){let E=Math.max(re/h.naturalWidth,se/h.naturalHeight)*1.06,C=h.naturalWidth*E,T=h.naturalHeight*E;f.drawImage(h,(re-C)/2+G.panX*.08,(se-T)/2+G.panY*.06,C,T)}}let s=Ae(e,G,re,se),l=e.imageUrl?L.stageBgs[e.imageUrl]:null;l&&l.complete&&l.naturalWidth>0&&(f.save(),f.globalAlpha=e.floorOpacity??1,f.drawImage(l,s.x,s.y,s.w,s.h),f.restore());let c=i.gridSize,m=Z(),p=Y(),w=new Set;if(ee&&k!=="pan"&&k!=="tile-select"&&k!=="tile-fill"&&!k.startsWith("prop-")&&!k.startsWith("spawn-"))for(let h of na(ee.x,ee.y))w.add(`${h.x},${h.y}`);if(D==="tiles"&&P.ghostGrid){let h=p.offsetZ??0;f.save();for(let E=0;E<c;E++)for(let C=0;C<c;C++){let T=`${C},${E}`;if(p.tiles[T])continue;let x=Xe(C,E,p.elev,e,s,h);f.beginPath(),f.moveTo(x[0].x,x[0].y),f.lineTo(x[1].x,x[1].y),f.lineTo(x[2].x,x[2].y),f.lineTo(x[3].x,x[3].y),f.closePath(),w.has(T)?(f.fillStyle=Zt(ut(p),.28),f.fill(),f.strokeStyle=p.locked?"#fca5a5":"#fef08a",f.lineWidth=1.6,f.stroke()):(f.strokeStyle="rgba(220, 232, 248, 0.20)",f.lineWidth=.85,f.stroke())}f.restore()}let I=new Map;m.forEach((h,E)=>{if($t(h))for(let C of Object.values(h.tiles)){let T=C.x+C.y;I.has(T)||I.set(T,[]),I.get(T).push({layer:h,tile:C,layerIdx:E,score:aa(h,C,E)})}});for(let h=0;h<=(c-1)*2;h++){let E=I.get(h);if(E){E.sort((C,T)=>C.score-T.score);for(let C of E){let{layer:T,tile:x}=C,{x:O,y:B}=x,R=`${O},${B}`,X=Q(T,x),Ne=Be(T,x),te=Xe(O,B,X,e,s,Ne),de=we(O,B,X,e,s,!1,Ne),ce=ut(T),Ee=!!T.locked,oe=D==="tiles"&&P.dimInactive&&T.id!==p.id&&!P.soloFloor?.36:1,Le=x.blocked===!0,va=H?.layerId===T.id&&H.x===O&&H.y===B,yt=x.terrain,tn=yt==="water",xa=!!x.bridge,an=!!x.stair;if(P.skirts3D&&(X>0||Math.abs(Ne)>.01)){let ae=Math.min(26,12*G.zoom),Me=(me,ge,wa)=>{f.beginPath(),f.moveTo(me.x,me.y),f.lineTo(ge.x,ge.y),f.lineTo(ge.x,ge.y+ae),f.lineTo(me.x,me.y+ae),f.closePath(),f.fillStyle=wa,f.fill()};Me(te[3],te[2],`rgba(${Math.round(ce[0]*.58)}, ${Math.round(ce[1]*.58)}, ${Math.round(ce[2]*.58)}, ${.42*P.gridOpacity*oe})`),Me(te[2],te[1],`rgba(${Math.round(ce[0]*.34)}, ${Math.round(ce[1]*.34)}, ${Math.round(ce[2]*.34)}, ${.5*P.gridOpacity*oe})`)}if(vn(f,te,.14),P.elevColors){let ae=.32*P.gridOpacity*oe,Me=ce[0],me=ce[1],ge=ce[2];D==="terrain"&&(yt==="stone"&&(Me=203,me=213,ge=225,ae=.42*P.gridOpacity),yt==="grass"&&(Me=132,me=204,ge=22,ae=.42*P.gridOpacity),yt==="sand"&&(Me=234,me=197,ge=132,ae=.42*P.gridOpacity)),tn&&!xa&&(Me=56,me=189,ge=248,ae=.44*P.gridOpacity*oe),xa&&(Me=217,me=152,ge=78,ae=.44*P.gridOpacity*oe),Le&&(Me=239,me=68,ge=68,ae=.48*P.gridOpacity*oe),f.fillStyle=`rgba(${Me}, ${me}, ${ge}, ${ae})`,f.fill(),(i.deployTiles??[]).some(ht=>ht.x===O&&ht.y===B&&(!ht.layerId||ht.layerId===T.id))&&(f.fillStyle=`rgba(56, 189, 248, ${.42*P.gridOpacity*oe})`,f.fill(),f.strokeStyle=`rgba(125, 211, 252, ${.95*oe})`,f.lineWidth=2,f.stroke())}P.wireframe&&(f.save(),Ee&&D==="tiles"&&f.setLineDash([4,3]),f.strokeStyle=va?"#fef08a":Le?`rgba(254, 150, 150, ${.9*P.gridOpacity*oe})`:Ee&&D==="tiles"?`rgba(248, 250, 252, ${.58*P.gridOpacity})`:`rgba(255, 250, 224, ${.8*P.gridOpacity*oe})`,f.lineWidth=va?2.9:1.15,f.stroke(),f.restore());let nn=J?.layerId===T.id&&J.x===O&&J.y===B;if(w.has(R)&&T.id===p.id)f.fillStyle=Ee?"rgba(239, 68, 68, 0.34)":"rgba(255, 250, 200, 0.30)",f.fill(),f.strokeStyle=Ee?"#fca5a5":"#ffffff",f.lineWidth=2,f.stroke();else if(nn||ee?.x===O&&ee?.y===B&&D==="tiles"&&T.id===p.id){let ae=D==="entities";f.fillStyle=ae?"rgba(52, 211, 153, 0.34)":"rgba(255, 255, 220, 0.24)",f.fill(),f.strokeStyle=ae?"#6ee7b7":"#fef08a",f.lineWidth=2.6,f.stroke()}if(P.gridOpacity>.3&&de.tw>38){f.font="700 9.5px Inter, sans-serif",f.textAlign="center";let ae=Ee&&D==="tiles"?`\u{1F512}${X}`:Le?"BLK":an?`\u2195${X}`:Math.abs(x.offsetZ??0)>5e-4||x.elev!==void 0?`${X}*`:`${X}`;f.fillStyle=`rgba(10, 14, 24, ${.76*oe})`,f.fillText(ae,de.sx+.7,de.sy+3.7),f.fillStyle=Le?"#fecaca":`rgba(255, 253, 244, ${oe})`,f.fillText(ae,de.sx,de.sy+3)}}}if(P.showEntities){if(E)for(let T of E){let{layer:x,tile:O}=T,B=Ut(i.props,i,O.x,O.y,x.id);if(!B||!L.props[B.prop])continue;let R=Q(x,O),X=Be(x,O),Ne=L.props[B.prop],te=we(O.x,O.y,R,e,s,!1,X),de=te.tw*(B.prop==="pillar"?1:B.prop==="pillar-broken"?.9:.72),ce=D==="tiles"&&P.dimInactive&&x.id!==p.id&&!P.soloFloor;f.save(),ce&&(f.globalAlpha=.42),f.drawImage(Ne,te.sx-de/2,te.sy-de*.88+te.th*.14,de,de),f.restore()}let C=[];for(let T of i.spawns){if(T.x+T.y!==h)continue;let x=ne(i,T.x,T.y,T.layerId),O=x?.layerId?ve(x.layerId):void 0;if(O&&!$t(O))continue;let B=x?we(T.x,T.y,x.elev,e,s,!1,x.offsetZ):we(T.x,T.y,Math.max(0,qe(T.x,T.y)),e,s,!0);C.push({u:T,c:B,layer:O})}C.sort((T,x)=>T.c.sy-x.c.sy);for(let{u:T,c:x,layer:O}of C){let B=L.sprites[T.sprite];if(!B)continue;let R=x.tw*(T.isBoss?1.15:T.flying?1.06:.95),X=O&&D==="tiles"&&P.dimInactive&&O.id!==p.id&&!P.soloFloor;f.save(),X&&(f.globalAlpha=.42),f.fillStyle="rgba(16, 22, 36, 0.32)",f.beginPath(),f.ellipse(x.sx,x.sy+2,x.tw*.25,x.th*.2,0,0,Math.PI*2),f.fill(),f.drawImage(B,x.sx-R/2,x.sy-R*.88+x.th*.12-(T.flying?8*G.zoom:0),R,R),f.restore()}}}if(D==="entities"&&J&&(k.startsWith("prop-")||k.startsWith("spawn-"))&&k!=="prop-erase"&&k!=="spawn-erase"){let h=ve(J.layerId),E=h?.tiles[`${J.x},${J.y}`];if(h&&E){let C=Q(h,E),T=Be(h,E),x=we(E.x,E.y,C,e,s,!1,T);if(f.save(),f.globalAlpha=.62,k.startsWith("prop-")){let O=k.replace("prop-",""),B=L.props[O];if(B){let R=x.tw*(O==="pillar"?1:O==="pillar-broken"?.9:.72);f.drawImage(B,x.sx-R/2,x.sy-R*.88+x.th*.14,R,R)}}else{let O={"spawn-h1":"knight","spawn-h2":"archer","spawn-h3":"priestess","spawn-h4":"thief","spawn-h5":"mage","spawn-harpy-wind":"harpy-wind","spawn-harpy-claw":"harpy-claw","spawn-harpy-storm":"harpy-storm","spawn-harpy-queen":"harpy-queen","spawn-stone-golem":"stone-golem","spawn-cloud-mage":"cloud-mage","spawn-shield-warden":"shield-warden"},B=L.sprites[O[k]];if(B){let R=x.tw*1;f.drawImage(B,x.sx-R/2,x.sy-R*.88+x.th*.12,R,R)}}f.restore()}}if(P.showHandles){let h=oa(),E=[[h.origin,h.x,"#f87171"],[h.origin,h.y,"#60a5fa"],[h.origin,h.z,"#4ade80"]];f.save();for(let[T,x,O]of E)f.strokeStyle=O,f.lineWidth=2.6,f.beginPath(),f.moveTo(T.x,T.y),f.lineTo(x.x,x.y),f.stroke();let C=[["origin","#facc15","O"],["x","#ef4444","X"],["y","#3b82f6","Y"],["z","#22c55e","Z"]];for(let[T,x,O]of C){let B=h[T];f.fillStyle=x,f.strokeStyle="#0f172a",f.lineWidth=2.5,f.beginPath(),f.arc(B.x,B.y,11.5,0,Math.PI*2),f.fill(),f.stroke(),f.font="800 11px Inter, sans-serif",f.textAlign="center",f.fillStyle="#0f172a",f.fillText(O,B.x,B.y+4)}f.restore()}g&&!u&&(y=requestAnimationFrame(Pt))}function ze(e){k=e,d(".tool-btn").forEach(s=>{s.classList.toggle("active",s.dataset.tool===e)});let t={"spawn-h1":1,"spawn-h2":2,"spawn-h3":1,"spawn-h4":2,"spawn-h5":1,"spawn-harpy-wind":2,"spawn-harpy-claw":2,"spawn-harpy-storm":2,"spawn-harpy-queen":2,"spawn-stone-golem":1,"spawn-cloud-mage":2,"spawn-shield-warden":1};if(t[e]!==void 0){Te=t[e];let s=o.querySelector("#spawnJump");s&&(s.value=String(Te))}}function ft(e){he=e,d("[data-brush-size]").forEach(s=>{s.classList.toggle("active",Number(s.dataset.brushSize)===e)});let t=`${e}\xD7${e}${e>=3&&ke==="diamond"?" \u25C6":""}`;a("brushBadge").textContent=t,a("terrainBrushBadge").textContent=t}function ot(e){D=e,d(".tab-btn").forEach(s=>s.classList.toggle("active",s.dataset.tab===e)),d(".tab-panel").forEach(s=>s.classList.toggle("hidden",s.id!==`panel-${e}`)),P.showHandles=e==="calibrate",a("togHandles").checked=P.showHandles,a("canvasModeBadge").textContent=xn[e];let t=wn[e];t&&ze(t),e==="calibrate"&&(nt(),Ce()),e==="tiles"&&_()}d(".tab-btn").forEach(e=>{e.onclick=()=>ot(e.dataset.tab)}),d(".tool-btn").forEach(e=>{e.onclick=()=>ze(e.dataset.tool)}),d("[data-brush-size]").forEach(e=>{e.onclick=()=>ft(Number(e.dataset.brushSize))}),d("[data-brush-shape]").forEach(e=>{e.onclick=()=>{ke=e.dataset.brushShape,d("[data-brush-shape]").forEach(t=>t.classList.toggle("active",t===e)),ft(he)}}),a("stagePicker").onchange=async e=>{let t=e.target.value;if(z(),t==="draft")i=U(St()??xe[0]);else if(t.startsWith("project:")){let s=t.slice(8),l=A.find(c=>c.id===s);l&&(i=U(l))}else if(t.startsWith("builtin:"))i=U(xe[Number(t.slice(8))]);else if(t.startsWith("custom:")){let s=t.slice(7),l=Ue().find(c=>c.id===s);l&&(i=U(l))}M=t,He(t),H=null,Se(i),F=i.layers[i.layers.length-1]?.id??i.layers[0].id,await ie(),q(),$(),b=!1,j(`Carregado: ${i.name}`)},a("newStageBtn").onclick=async()=>{z(),i=wt(10),Se(i),M="draft",He("draft"),H=null,F=i.layers[0].id,await ie(),q(),$(),j("Nova fase em branco criada!")},a("saveStageBtn").onclick=()=>{Ct()},a("delStageBtn").onclick=async()=>{if(!M.startsWith("project:")&&!M.startsWith("custom:"))return;let e=M.slice(M.indexOf(":")+1);if(!pt){pt=!0,j(`Clique novamente na lixeira para excluir "${i.name}".`),window.setTimeout(()=>{pt=!1},3e3);return}pt=!1,await Ca(e),A=A.filter(s=>s.id!==e);let t=Ue().filter(s=>s.id!==e);localStorage.setItem(vt,JSON.stringify(t)),n?.onStageDeleted?.(e),A.length>0?(i=U(A[0]),M=`project:${A[0].id}`):(i=U(xe[0]),M="builtin:0"),Se(i),He(M),F=i.layers[i.layers.length-1]?.id??i.layers[0].id,await ie(),q(),b=!1,j("Fase salva removida.")};let ia=()=>{let e=Ve.pop();e&&(ye.push(JSON.stringify(i)),i=JSON.parse(e),Se(i),q(),$())},la=()=>{let e=ye.pop();e&&(Ve.push(JSON.stringify(i)),i=JSON.parse(e),Se(i),q(),$())};a("undoBtn").onclick=ia,a("redoBtn").onclick=la,a("exportJsonBtn").onclick=()=>{V(i),$a(Yt(i)),j(`JSON exportado: ${i.id}.json`)},a("copyTsBtn").onclick=async()=>{V(i);try{await navigator.clipboard.writeText(Ma(Yt(i))),j("TypeScript copiado!")}catch{j("N\xE3o foi poss\xEDvel copiar \u2014 use Exportar.",!0)}},a("importJsonBtn").onclick=()=>{let e=a("importJsonInput");e.value="",e.click()},a("importJsonInput").onchange=async e=>{let t=e.target,s=t.files?.[0];if(t.value="",!s)return;let l=Fe(await s.text());if(!l.stage){j(l.error??"JSON inv\xE1lido.",!0);return}z(),i=l.stage,Se(i),F=i.layers[0].id,M="draft",He("draft"),await ie(),q(),$(),j(`Fase importada: ${i.name}`)};let da=e=>{V(i);let t=Yt(i),s=Vt(t);if(st(t),!s.ok){j(s.error??"Erro ao salvar rascunho.",!0);return}if(n?.onTestStage){n.onTestStage(t,e);return}window.location.href=e?"./index.html?stage=draft&fury=100":"./index.html?stage=draft"};a("saveAndTestBtn").onclick=()=>da(!1),a("saveAndTestFuryBtn").onclick=()=>da(!0);let ca=o.querySelector("#editorBackBtn");ca&&(ca.onclick=()=>{n?.onBack?.()});let pa=o.querySelector("#sendToFlowBtn");pa&&(pa.onclick=async()=>{if(b){if(!await Ct())return}else V(i);n?.onOpenCampaignFlow?.(U(i))}),a("clearDeployTilesBtn").onclick=()=>{z(),i.deployTiles=[],$(),j("Tiles azuis de respawn limpos.")},a("bgUploadBtn").onclick=()=>a("bgFileInput").click(),a("bgFileInput").onchange=async e=>{let t=e.target.files?.[0];if(!t)return;let{dataUrl:s}=await Za(t,1600,!1);z(),i.skyBackgroundUrl=s,await ie(),q(),$(),j("Fundo em tela inteira carregado!")},a("bgPresetBtn").onclick=async()=>{z();let e=["./assets/bg/sky-clouds-juno.jpg","./assets/bg/sky-breezy-juno.jpg","./assets/bg/sky-sunset-juno.jpg"],t=e.indexOf(i.skyBackgroundUrl??""),s=e[(t+1)%e.length];i.skyBackgroundUrl=s,await ie(),q(),$(),j(["C\xE9u: Manh\xE3 Solar","C\xE9u: Ventos Nublados","C\xE9u: P\xF4r do Sol"][(t+1)%e.length])},a("bgUrlInp").onchange=async e=>{let t=e.target.value.trim();if(t==="(upload local)")return;z(),i.skyBackgroundUrl=t,await ie();let s=a("bgThumb");t?(s.src=t,s.style.visibility="visible"):(s.removeAttribute("src"),s.style.visibility="hidden"),$()},a("floorUploadBtn").onclick=()=>a("floorFileInput").click(),a("floorFileInput").onchange=async e=>{let t=e.target.files?.[0];if(!t)return;let{dataUrl:s,aspect:l}=await Za(t,1500,!0);z(),i.paintedBackdrop.imageUrl=s,i.paintedBackdrop.imageAspect=l,i.paintedBackdrop.fitMode="contain",await ie(),q(),$(),j("PNG / Imagem do ch\xE3o carregada!")},a("floorPresetBtn").onclick=async()=>{z();let e=[{url:"./assets/bg/stage1-penhasco-clean.jpg",label:"Fase 1: Penhasco das Harpias"},{url:"./assets/bg/stage2-ponte-clean.jpg",label:"Fase 2: Ponte dos Ventos"},{url:"./assets/bg/stage3-altar-clean.jpg",label:"Fase 3: Altar do C\xE9u Partido"}],t=e.findIndex(l=>l.url===i.paintedBackdrop.imageUrl),s=e[(t+1)%e.length];i.paintedBackdrop.imageUrl=s.url,i.paintedBackdrop.imageAspect=16/9,i.paintedBackdrop.fitMode="cover",await ie(),q(),$(),j(s.label)},a("floorClearBtn").onclick=()=>{z(),i.paintedBackdrop.imageUrl="",q(),$(),j("Imagem do ch\xE3o removida (modo grade pura).")},a("floorUrlInp").onchange=async e=>{let t=e.target.value.trim();if(t==="(upload local)")return;z(),i.paintedBackdrop.imageUrl=t,await ie();let s=t?L.stageBgs[t]:null;s&&s.naturalWidth>0&&s.naturalHeight>0&&(i.paintedBackdrop.imageAspect=s.naturalWidth/s.naturalHeight);let l=a("floorThumb");t?(l.src=t,l.style.visibility="visible"):(l.removeAttribute("src"),l.style.visibility="hidden"),Ie(),$()},a("floorFit").onchange=e=>{i.paintedBackdrop.fitMode=e.target.value,Ie(),$()};let mt=(e,t,s,l,c)=>{let m=a(e),p=a(t),w=Number(m.min),I=Number(m.max);m.oninput=()=>{let h=Number(m.value);i.paintedBackdrop[s]=h,ue(p,h*l,c),Ie(),$()},p.oninput=()=>{let h=Number(p.value);if(!Number.isFinite(h))return;let E=Math.max(w,Math.min(I,h/l));i.paintedBackdrop[s]=E,m.value=String(E),Ie(),$()}};mt("floorScale","floorScaleNum","floorScale",100,1),mt("floorOffX","floorOffXNum","floorOffsetX",1,3),mt("floorOffY","floorOffYNum","floorOffsetY",1,3),mt("floorOpacity","floorOpacityNum","floorOpacity",100,0),a("metaName").oninput=e=>{i.name=e.target.value,$()},a("metaSub").oninput=e=>{i.subtitle=e.target.value,$()},a("metaId").oninput=e=>{i.id=e.target.value.trim()||"custom-stage",$()},a("metaTheme").onchange=e=>{i.theme=e.target.value,$()},a("metaTurnLimit").onchange=e=>{i.turnLimit=Math.max(5,Number(e.target.value)||15),$()},a("metaMaxDeploy").onchange=e=>{i.maxDeploy=Math.max(1,Math.min(6,Number(e.target.value)||3)),$()},a("axisSpanSel").onchange=e=>{P.axisSpan=Number(e.target.value)||4},a("calStepSel").onchange=e=>{Qe=Number(e.target.value)||.001},a("snapIsoBtn").onclick=()=>{z();let e=i.paintedBackdrop,t=Math.max(.015,Math.abs(e.vxU));e.vxU=t,e.vxV=t*.5,e.vyU=-t,e.vyV=t*.5,nt(),$(),j("Eixos alinhados em propor\xE7\xE3o isom\xE9trica 2:1 exata!")},a("copyCalBtn").onclick=async()=>{let e=i.paintedBackdrop,t=JSON.stringify({originU:e.originU,originV:e.originV,vxU:e.vxU,vxV:e.vxV,vyU:e.vyU,vyV:e.vyV,dzV:e.dzV,imageAspect:e.imageAspect,floorScale:e.floorScale,floorOffsetX:e.floorOffsetX,floorOffsetY:e.floorOffsetY},null,2);ta=t;try{await navigator.clipboard.writeText(t)}catch{}j("Calibra\xE7\xE3o copiada!")},a("pasteCalBtn").onclick=async()=>{let e=ta;try{e=await navigator.clipboard.readText()||e}catch{}if(!e){j("Nenhuma calibra\xE7\xE3o copiada.",!0);return}try{let t=JSON.parse(e);z();for(let s of Kt)typeof t[s.key]=="number"&&(i.paintedBackdrop[s.key]=t[s.key]);q(),$(),j("Calibra\xE7\xE3o colada!")}catch{j("Formato inv\xE1lido.",!0)}},a("resetCalBtn").onclick=()=>{z(),Object.assign(i.paintedBackdrop,{originU:.5,originV:.25,vxU:.04,vxV:.028,vyU:-.04,vyV:.028,dzV:-.075}),q(),$()},a("resetAllElevOffBtn").onclick=()=>{z();for(let e of Z())e.offsetZ=0;Ce(),_(),$()};let Ge=e=>{if(!H||!Number.isFinite(e))return;let t=ve(H.layerId),s=t?.tiles[`${H.x},${H.y}`];if(!(!t||!s)){if(t.locked){W(t.name);return}Math.abs(e)<4e-4?delete s.offsetZ:s.offsetZ=e,V(i),le(),$()}};a("calSelTileOff").oninput=e=>Ge(Number(e.target.value)),a("calSelTileOffNum").oninput=e=>Ge(Number(e.target.value)),a("inspOffRange").oninput=e=>Ge(Number(e.target.value)),a("inspOffNum").oninput=e=>Ge(Number(e.target.value)),a("calSelTileReset").onclick=()=>Ge(0),a("inspResetOff").onclick=()=>Ge(0),a("clearAllTileOffBtn").onclick=()=>{z();for(let e of Z())for(let t of Object.values(e.tiles))delete t.offsetZ;V(i),le(),$(),j("Offsets individuais zerados.")},a("inspActivateLayerBtn").onclick=()=>{H&&(F=H.layerId,_(),le())},a("inspElevUp").onclick=()=>{if(!H)return;let e=ve(H.layerId),t=e?.tiles[`${H.x},${H.y}`];if(!(!e||!t)){if(e.locked){W(e.name);return}z(),t.elev=Math.min(Tt,Q(e,t)+1),V(i),_(),le(),fe(),$()}},a("inspElevDown").onclick=()=>{if(!H)return;let e=ve(H.layerId),t=e?.tiles[`${H.x},${H.y}`];if(!(!e||!t)){if(e.locked){W(e.name);return}z(),t.elev=Math.max(0,Q(e,t)-1),V(i),_(),le(),fe(),$()}},a("inspAbyss").onclick=()=>{if(!H)return;let e=ve(H.layerId);if(e){if(e.locked){W(e.name);return}z(),delete e.tiles[`${H.x},${H.y}`],xt(i,H.x,H.y,e.id),H=null,V(i),_(),le(),fe(),$()}},a("inspBlocked").onchange=e=>{if(!H)return;let t=ve(H.layerId),s=t?.tiles[`${H.x},${H.y}`];if(!t||!s)return;if(t.locked){W(t.name);return}let l=e.target.checked;z(),s.blocked=l,V(i),fe(),$()},a("applyGridSizeBtn").onclick=()=>sa(Number(a("gridSizeInput").value)||10),d("[data-grid-preset]").forEach(e=>{e.onclick=()=>sa(Number(e.dataset.gridPreset))}),a("makeIslandBtn").onclick=()=>{let e=Y();if(e.locked){W(e.name);return}z(),e.tiles={};let t=i.gridSize;for(let s=0;s<t;s++)for(let l=0;l<t;l++)l===0||s===0||l===t-1||s===t-1||(e.tiles[`${l},${s}`]={x:l,y:s});V(i),q(),$(),j(`Ilha base gerada em "${e.name}"!`)},a("clearAllTilesBtn").onclick=()=>{z();for(let e of Z())if(!e.locked){e.tiles={};for(let t of Object.keys(i.props))Ke(t)?.layerId===e.id&&delete i.props[t]}H=null,V(i),q(),$(),j("Tiles das layers destravadas limpos.")},a("addFloorBtn").onclick=()=>{let e=Z();if(e.length>Tt){j(`Limite m\xE1ximo de ${Tt+1} andares.`,!0);return}z();let t=e.length,s=Ea(t,e,`Andar ${t}`);e.push(s),rt(i),F=s.id,_(),Ce(),fe(),$(),j(`Nova layer "${s.name}" criada no Andar Z${s.elev}!`)},a("showAllFloorsBtn").onclick=()=>{for(let e of Z())e.visible=!0;P.soloFloor=!1,a("togSoloFloor").checked=!1,_()},a("unlockAllFloorsBtn").onclick=()=>{for(let e of Z())e.locked=!1;_()},a("togSoloFloor").onchange=e=>{P.soloFloor=e.target.checked,_()},a("togDimInactive").onchange=e=>{P.dimInactive=e.target.checked},a("togGhostGrid").onchange=e=>{P.ghostGrid=e.target.checked},a("activeLayerElevNum").onchange=e=>{let t=Z(),s=Y(),l=Math.max(0,Math.min(t.length-1,Math.floor(Number(e.target.value)||0))),c=t.indexOf(s);if(c===l||c<0)return;z();let[m]=t.splice(c,1);t.splice(l,0,m),rt(i),F=m.id,_(),Ce(),Oe(),fe(),$(),j(`"${m.name}" movida para o Andar Z${m.elev}!`)},a("activeLayerZNum").oninput=e=>{let t=Number(e.target.value);Number.isFinite(t)&&(Y().offsetZ=t,V(i),Ce(),$())},a("fillActiveFloorBtn").onclick=()=>{let e=Y();if(e.locked){W(e.name);return}z();for(let t=0;t<i.gridSize;t++)for(let s=0;s<i.gridSize;s++)e.tiles[`${s},${t}`]={x:s,y:t};V(i),q(),$(),j(`Malha preenchida em "${e.name}".`)},a("clearActiveFloorBtn").onclick=()=>{let e=Y();if(e.locked){W(e.name);return}z();let t=Object.keys(e.tiles).length;e.tiles={};for(let s of Object.keys(i.props))Ke(s)?.layerId===e.id&&delete i.props[s];H?.layerId===e.id&&(H=null),V(i),q(),$(),j(`${t} tile(s) removidos de "${e.name}".`)},a("stairDir").onchange=e=>{Xt=e.target.value},a("spawnFacing").onchange=e=>{je=e.target.value},a("spawnLvl").onchange=e=>{Qt=Math.max(1,Number(e.target.value)||1)},a("spawnJump").onchange=e=>{Te=Math.max(1,Math.min(6,Number(e.target.value)||1))},a("spawnBoss").onchange=e=>{Et=e.target.checked},a("entPlacementMode").onchange=e=>{ct=e.target.value,_()};let Pe="all",At="",ua=e=>e.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");function gt(){let e=ua(At.trim()),t=0;d("#entToolGrid .tool-btn").forEach(s=>{if(s.dataset.spawnKeep==="1"){s.classList.remove("hidden");return}let l=Pe==="all"||Pe==="hero"&&s.dataset.spawnTeam==="hero"||Pe==="enemy"&&s.dataset.spawnTeam==="enemy"||Pe==="ground"&&s.dataset.spawnMove==="ground"||Pe==="flying"&&s.dataset.spawnMove==="flying"||Pe==="boss"&&(s.dataset.spawnBoss==="boss"||s.dataset.spawnBoss==="elite"),c=ua(`${s.textContent??""} ${s.dataset.spawnKeywords??""}`),m=l&&(!e||c.includes(e));s.classList.toggle("hidden",!m),m&&t++}),a("entFilterEmpty").classList.toggle("hidden",t>0)}let jt=a("entSearchInp");jt.oninput=()=>{At=jt.value,gt()},a("entSearchClear").onclick=()=>{At="",jt.value="",Pe="all",d("[data-ent-filter]").forEach(e=>{e.classList.toggle("active",e.dataset.entFilter==="all")}),gt()},d("[data-ent-filter]").forEach(e=>{e.onclick=()=>{Pe=e.dataset.entFilter||"all",d("[data-ent-filter]").forEach(t=>{t.classList.toggle("active",t===e)}),gt()}}),gt(),a("togWire").onchange=e=>{P.wireframe=e.target.checked},a("togColors").onchange=e=>{P.elevColors=e.target.checked},a("togSkirts").onchange=e=>{P.skirts3D=e.target.checked},a("togBg").onchange=e=>{P.showBg=e.target.checked},a("togEnt").onchange=e=>{P.showEntities=e.target.checked},a("togHandles").onchange=e=>{P.showHandles=e.target.checked},a("gridOpacity").oninput=e=>{P.gridOpacity=Number(e.target.value)},a("resetCamBtn").onclick=()=>{G.zoom=1,G.panX=0,G.panY=0,Ie()};let Re=null,Ot=!1,zt=!1,bt="",Rt=0,Nt=0,Dt=!1,fa=e=>{let t=S.getBoundingClientRect();return{x:e.clientX-t.left,y:e.clientY-t.top}};S.addEventListener("contextmenu",e=>e.preventDefault()),S.addEventListener("pointerdown",e=>{let t=fa(e);if(Rt=t.x,Nt=t.y,e.button===1||e.button===2||Dt||k==="pan"){Ot=!0;return}if(P.showHandles){let l=oa();for(let c of["origin","x","y","z"])if(Math.hypot(t.x-l[c].x,t.y-l[c].y)<=15){z(),Re=c;return}}let s=Bt(t.x,t.y);if(!s.coord){k==="tile-select"&&(H=null,le());return}k!=="tile-select"&&z(),zt=k!=="tile-fill"&&k!=="tile-select",bt=pe(s.coord.x,s.coord.y,s.ref?.layerId??Y().id),ra(s.coord.x,s.coord.y,t.x,t.y)}),S.addEventListener("pointermove",e=>{let t=fa(e),s=i.paintedBackdrop,l=Ae(s,G,re,se);if(Ot){G.panX+=t.x-Rt,G.panY+=t.y-Nt,Rt=t.x,Nt=t.y;return}if(Re){let m=(t.x-l.x)/l.w,p=(t.y-l.y)/l.h,w=P.axisSpan;Re==="origin"?(s.originU=m,s.originV=p):Re==="x"?(s.vxU=(m-s.originU)/w,s.vxV=(p-s.originV)/w):Re==="y"?(s.vyU=(m-s.originU)/w,s.vyV=(p-s.originV)/w):Re==="z"&&(s.dzV=Math.min(-.005,p-s.originV)),nt(),$();return}let c=Bt(t.x,t.y);if(ee=c.coord,J=c.ref,J){let m=ve(J.layerId),p=m?.tiles[`${J.x},${J.y}`],w=m&&p?Q(m,p):qe(J.x,J.y);a("cursorCoord").textContent=`(${J.x}, ${J.y}) \u2022 Z${w} \u2022 ${m?.name??""}`}else if(ee){let m=qe(ee.x,ee.y);a("cursorCoord").textContent=`(${ee.x}, ${ee.y}) \u2022 ${m<0?"Vazio":`Z${m}`}`}else a("cursorCoord").textContent="\u2014";if(zt&&ee&&!k.startsWith("spawn-")&&k!=="elev-up"&&k!=="elev-down"){let m=pe(ee.x,ee.y,J?.layerId??Y().id);m!==bt&&(bt=m,ra(ee.x,ee.y,t.x,t.y))}});let ma=()=>{Ot=!1,Re=null,zt=!1,bt=""};window.addEventListener("pointerup",ma),S.addEventListener("wheel",e=>{e.preventDefault(),G.zoom=Math.max(.45,Math.min(2.8,G.zoom-e.deltaY*.001)),Ie()},{passive:!1});let ga=e=>{if(!g||u)return;let t=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&t==="s"){e.preventDefault(),Ct();return}let s=e.target?.tagName;if(!(s==="INPUT"||s==="SELECT"||s==="TEXTAREA")){if(e.code==="Space"){Dt=!0;return}if((e.ctrlKey||e.metaKey)&&t==="z")e.preventDefault(),ia();else if((e.ctrlKey||e.metaKey)&&t==="y")e.preventDefault(),la();else if(t==="b")D!=="tiles"&&ot("tiles"),ze("tile-add");else if(t==="e")D!=="tiles"&&ot("tiles"),ze("tile-erase");else if(t==="g")D!=="tiles"&&ot("tiles"),ze("tile-fill");else if(t==="s")ze("tile-select");else if(t==="v")ze("pan");else if(e.key==="["){let l=[1,2,3,5];ft(l[Math.max(0,l.indexOf(he)-1)])}else if(e.key==="]"){let l=[1,2,3,5];ft(l[Math.min(l.length-1,l.indexOf(he)+1)])}}},ba=e=>{e.code==="Space"&&(Dt=!1)},ya=()=>{g&&!u&&(We(),Ie())};window.addEventListener("keydown",ga),window.addEventListener("keyup",ba),window.addEventListener("resize",ya);async function ha(e){let t=await Wt();A=t.stages,N=t.diskAvailable,K();let s=A.find(m=>m.id===e),l=Ue().find(m=>m.id===e),c=xe.findIndex(m=>m.id===e);if(s)i=U(s),M=`project:${s.id}`;else if(c>=0)i=U(xe[c]),M=`builtin:${c}`;else if(l)i=U(l),M=`custom:${l.id}`;else return;He(M),H=null,Se(i),F=i.layers[i.layers.length-1]?.id??i.layers[0].id,await ie(),q(),b=!1,We()}async function en(){i=wt(10),Se(i),M="draft",He("draft"),H=null,F=i.layers[0].id,await ie(),q(),$(),We(),j("Nova fase em branco criada!")}return n?.startBlank?(i=wt(10),Se(i),M="draft",F=i.layers[0].id):n?.initialStageId&&await ha(n.initialStageId),Ka(),await ie(),We(),q(),ot("images"),b=!!n?.startBlank,y=requestAnimationFrame(Pt),{loadStageById:ha,createBlankStageNow:en,setVisible(e){g=e,e&&!u?(We(),cancelAnimationFrame(y),y=requestAnimationFrame(Pt)):cancelAnimationFrame(y)},resizeCanvas(){We(),Ie()},dispose(){u=!0,cancelAnimationFrame(y),window.removeEventListener("pointerup",ma),window.removeEventListener("keydown",ga),window.removeEventListener("keyup",ba),window.removeEventListener("resize",ya)}}}typeof document<"u"&&!document.getElementById("gameCanvas")&&window.addEventListener("DOMContentLoaded",()=>{document.body.id=document.body.id||"junoStandaloneEditorRoot",Sn({root:document.body,hostId:document.body.id})});})();

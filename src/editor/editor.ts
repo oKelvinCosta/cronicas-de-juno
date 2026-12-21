@@ -52,6 +52,12 @@ import {
   paintedScreenToTile,
   paintedTileCorners,
 } from '../render/iso.ts';
+import {
+  ensureStageEditorStyles,
+  renderStageEditorMarkup,
+  type StageEditorController,
+  type StageEditorMountOptions,
+} from './stageEditorShell.ts';
 
 type EditorTab = 'images' | 'calibrate' | 'tiles' | 'terrain' | 'entities';
 
@@ -67,9 +73,12 @@ type PaintTool =
   | 'bridge-wood' | 'bridge-stone' | 'stair' | 'blocked' | 'clear-meta'
   | 'prop-crate' | 'prop-barrel' | 'prop-barrel-explosive' | 'prop-shrine'
   | 'prop-pillar' | 'prop-pillar-broken' | 'prop-boulder' | 'prop-grass-tuft' | 'prop-erase'
-  | 'spawn-h1' | 'spawn-h2' | 'spawn-h3'
+  | 'spawn-h1' | 'spawn-h2' | 'spawn-h3' | 'spawn-h4' | 'spawn-h5'
   | 'spawn-harpy-wind' | 'spawn-harpy-claw' | 'spawn-harpy-storm' | 'spawn-harpy-queen'
-  | 'spawn-erase';
+  | 'spawn-stone-golem' | 'spawn-cloud-mage' | 'spawn-shield-warden'
+  | 'spawn-erase'
+  | 'deploy-tile'
+  | 'deploy-erase';
 
 type HandleId = 'origin' | 'x' | 'y' | 'z';
 type BrushShape = 'square' | 'diamond';
@@ -267,7 +276,25 @@ const DEFAULT_TOOL_BY_TAB: Partial<Record<EditorTab, PaintTool>> = {
   entities: 'prop-crate',
 };
 
-async function runEditor(): Promise<void> {
+export async function mountStageEditor(
+  options?: StageEditorMountOptions
+): Promise<StageEditorController> {
+  const rootEl = options?.root ?? document.body;
+  const hostId = options?.hostId || rootEl.id || 'junoStageEditorRoot';
+  if (!rootEl.id) rootEl.id = hostId;
+  ensureStageEditorStyles(hostId);
+  rootEl.innerHTML = renderStageEditorMarkup(Boolean(options?.onBack));
+
+  const el = <T extends HTMLElement = HTMLElement>(id: string): T =>
+    (rootEl.querySelector(`#${id}`) ?? document.getElementById(id)) as T;
+  const qsa = <T extends Element = HTMLElement>(selector: string): NodeListOf<T> =>
+    rootEl.querySelectorAll<T>(selector);
+
+  let isVisible = true;
+  let disposed = false;
+  let isDirty = false;
+  let rafId = 0;
+
   const canvas = el<HTMLCanvasElement>('editorCanvas');
   const ctx = canvas.getContext('2d')!;
   const bank: AssetBank = await loadAssetBank();
@@ -443,6 +470,7 @@ async function runEditor(): Promise<void> {
   }
 
   function autoSave(): void {
+    isDirty = true;
     syncElevMapFromLayers(stage);
     const res = saveDraftStage(stage);
     el('autosaveStatus').textContent = res.ok ? 'Rascunho salvo' : '⚠ Exporte ou salve em disco';
@@ -600,7 +628,9 @@ async function runEditor(): Promise<void> {
   }
 
   function pickEditorRef(px: number, py: number): { coord: Coord | null; ref: SelectedTileRef | null } {
-    const isEntityTool = activeTab === 'entities' && (tool.startsWith('prop-') || tool.startsWith('spawn-'));
+    const isEntityTool =
+      activeTab === 'entities' &&
+      (tool.startsWith('prop-') || tool.startsWith('spawn-') || tool.startsWith('deploy-'));
     if (isEntityTool) {
       if (entPlacementMode === 'active-layer') {
         const ref = pickRenderedTile(px, py, getActiveLayer().id);
@@ -671,8 +701,8 @@ async function runEditor(): Promise<void> {
   function syncCalControls(): void {
     const cfg = stage.paintedBackdrop!;
     for (const spec of CAL_SPECS) {
-      const r = document.getElementById(`calR_${spec.key}`) as HTMLInputElement | null;
-      const n = document.getElementById(`calN_${spec.key}`) as HTMLInputElement | null;
+      const r = rootEl.querySelector(`#calR_${spec.key}`) as HTMLInputElement | null;
+      const n = rootEl.querySelector(`#calN_${spec.key}`) as HTMLInputElement | null;
       if (r) r.value = String(Math.max(spec.min, Math.min(spec.max, cfg[spec.key])));
       if (n) syncNumInput(n, cfg[spec.key], spec.digits);
     }
@@ -887,7 +917,7 @@ async function runEditor(): Promise<void> {
     }
 
     el('activeLayerTitle').textContent = `${active.name} ativa`;
-    const entInfo = document.getElementById('entActiveLayerInfo');
+    const entInfo = rootEl.querySelector('#entActiveLayerInfo');
     if (entInfo) {
       entInfo.textContent = entPlacementMode === 'active-layer'
         ? `Colocando exclusivamente em "${active.name}" (Z${active.elev}).`
@@ -907,6 +937,7 @@ async function runEditor(): Promise<void> {
     el<HTMLInputElement>('metaId').value = stage.id;
     el<HTMLSelectElement>('metaTheme').value = stage.theme;
     el<HTMLInputElement>('metaTurnLimit').value = String(stage.turnLimit);
+    el<HTMLInputElement>('metaMaxDeploy').value = String(stage.maxDeploy ?? 3);
     el<HTMLInputElement>('gridSizeInput').value = String(stage.gridSize);
 
     const bgThumb = el<HTMLImageElement>('bgThumb');
@@ -942,7 +973,7 @@ async function runEditor(): Promise<void> {
     el<HTMLInputElement>('floorOpacity').value = String(op);
     syncNumInput(el<HTMLInputElement>('floorOpacityNum'), op * 100, 0);
 
-    document.querySelectorAll<HTMLButtonElement>('[data-grid-preset]').forEach((b) => {
+    qsa<HTMLButtonElement>('[data-grid-preset]').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.gridPreset) === stage.gridSize);
     });
 
@@ -1172,6 +1203,25 @@ async function runEditor(): Promise<void> {
       return true;
     }
 
+    if (tool === 'deploy-tile' || tool === 'deploy-erase') {
+      if (!layer.tiles[k]) {
+        if (tool === 'deploy-erase') return false;
+        layer.tiles[k] = { x, y };
+      }
+      if (!stage.deployTiles) stage.deployTiles = [];
+      const idx = stage.deployTiles.findIndex(
+        (dt) => dt.x === x && dt.y === y && (!dt.layerId || dt.layerId === layer.id)
+      );
+      if (tool === 'deploy-erase') {
+        if (idx < 0) return false;
+        stage.deployTiles.splice(idx, 1);
+        return true;
+      }
+      if (idx >= 0) return false;
+      stage.deployTiles.push({ x, y, layerId: layer.id });
+      return true;
+    }
+
     if (tool === 'spawn-erase') {
       const before = stage.spawns.length;
       stage.spawns = stage.spawns.filter((s) => !spawnOccupiesLayerTile(s, x, y, layer.id));
@@ -1236,7 +1286,7 @@ async function runEditor(): Promise<void> {
       autoSave();
       return;
     }
-    const isEntTool = tool.startsWith('prop-') || tool.startsWith('spawn-');
+    const isEntTool = tool.startsWith('prop-') || tool.startsWith('spawn-') || tool.startsWith('deploy-');
     let targetLayerId: string | undefined;
     if (isEntTool) {
       if (entPlacementMode === 'active-layer') {
@@ -1302,6 +1352,18 @@ async function runEditor(): Promise<void> {
         maxHp: 100, maxPa: 3, maxPm: 4, spd: 14, jump: Math.max(1, spawnJump), flying: false, layerId,
         skills: ['onda_solar', 'luz_curativa', 'julgamento_juno', 'bencao_celeste'], passiveId: 'aura_celestial', ultimateId: 'halito_sol',
       },
+      'spawn-h4': {
+        id: 'h4', name: 'Gatuno', lvl: 1, team: 'hero', role: 'Recruta • Emboscada',
+        emblem: '🗡', emblemBg: '#0f766e', sprite: 'thief', x, y, facing: spawnFacing,
+        maxHp: 112, maxPa: 3, maxPm: 5, spd: 18, jump: Math.max(2, spawnJump), flying: false, layerId,
+        skills: ['golpe_sombra', 'lanca_adaga', 'passo_fantasma'], passiveId: 'instinto_ladino',
+      },
+      'spawn-h5': {
+        id: 'h5', name: 'Mago', lvl: 1, team: 'hero', role: 'Recruta • Arcano',
+        emblem: '🔮', emblemBg: '#3730a3', sprite: 'mage', x, y, facing: spawnFacing,
+        maxHp: 96, maxPa: 3, maxPm: 4, spd: 13, jump: Math.max(1, spawnJump), flying: false, layerId,
+        skills: ['seta_ignea', 'rajada_arcana', 'escudo_runico'], passiveId: 'manto_arcano',
+      },
     };
     if (heroDefs[toolId]) {
       stage.spawns = stage.spawns.filter(
@@ -1311,11 +1373,30 @@ async function runEditor(): Promise<void> {
       return;
     }
 
-    const enemyMap: Record<string, { name: string; sprite: SpriteId; role: string; hp: number; bg: string; spd: number; skills: string[]; boss?: boolean }> = {
-      'spawn-harpy-wind': { name: 'Harpia Vento', sprite: 'harpy-wind', role: 'Voador • Vento', hp: 82, bg: '#7e22ce', spd: 12, skills: ['garras', 'rajada_vento'] },
-      'spawn-harpy-claw': { name: 'Harpia Garra', sprite: 'harpy-claw', role: 'Voador • Fera', hp: 88, bg: '#9a3412', spd: 15, skills: ['garras', 'rajada_vento'] },
-      'spawn-harpy-storm': { name: 'Harpia Tempestade', sprite: 'harpy-storm', role: 'Elite • Raio', hp: 112, bg: '#1d4ed8', spd: 16, skills: ['raio_borrasca', 'garras'] },
-      'spawn-harpy-queen': { name: 'Harpia Rainha', sprite: 'harpy-queen', role: 'Mini-Boss • Voador', hp: 138, bg: '#991b1b', spd: 10, skills: ['rajada_real', 'garras'], boss: true },
+    const enemyMap: Record<string, {
+      name: string;
+      sprite: SpriteId;
+      role: string;
+      hp: number;
+      bg: string;
+      spd: number;
+      skills: string[];
+      flying?: boolean;
+      emblem?: string;
+      atk?: number;
+      matk?: number;
+      def?: number;
+      mdef?: number;
+      kbResist?: number;
+      boss?: boolean;
+    }> = {
+      'spawn-harpy-wind': { name: 'Harpia Vento', sprite: 'harpy-wind', role: 'Voador • Vento', hp: 82, bg: '#7e22ce', spd: 12, skills: ['garras', 'rajada_vento'], flying: true, emblem: '🪶' },
+      'spawn-harpy-claw': { name: 'Harpia Garra', sprite: 'harpy-claw', role: 'Voador • Fera', hp: 88, bg: '#9a3412', spd: 15, skills: ['garras', 'rajada_vento'], flying: true, emblem: '🪶' },
+      'spawn-harpy-storm': { name: 'Harpia Tempestade', sprite: 'harpy-storm', role: 'Elite • Raio', hp: 112, bg: '#1d4ed8', spd: 16, skills: ['raio_borrasca', 'garras'], flying: true, emblem: '🪶' },
+      'spawn-harpy-queen': { name: 'Harpia Rainha', sprite: 'harpy-queen', role: 'Mini-Boss • Voador', hp: 138, bg: '#991b1b', spd: 10, skills: ['rajada_real', 'garras'], flying: true, emblem: '👑', boss: true },
+      'spawn-stone-golem': { name: 'Golem de Pedra', sprite: 'stone-golem', role: 'Terrestre • Tanque', hp: 175, bg: '#475569', spd: 8, skills: ['esmagamento_sismico'], flying: false, emblem: '🪨', atk: 24, def: 16, mdef: 8, kbResist: 1 },
+      'spawn-cloud-mage': { name: 'Mago das Nuvens', sprite: 'cloud-mage', role: 'Flutuante • Raio', hp: 96, bg: '#0284c7', spd: 14, skills: ['relampago_nuvem', 'rajada_vento'], flying: true, emblem: '⚡', matk: 26, def: 7, mdef: 14 },
+      'spawn-shield-warden': { name: 'Sentinela Blindado', sprite: 'shield-warden', role: 'Elite • Escudo', hp: 148, bg: '#991b1b', spd: 10, skills: ['investida_escudo', 'garras'], flying: false, emblem: '🛡', atk: 22, def: 15, mdef: 10, kbResist: 1 },
     };
     const e = enemyMap[toolId];
     if (!e) return;
@@ -1323,10 +1404,31 @@ async function runEditor(): Promise<void> {
     let n = 1;
     while (stage.spawns.some((s) => s.id === `e${n}`)) n++;
     stage.spawns.push({
-      id: `e${n}`, name: e.name, lvl: spawnLvl, team: 'enemy', role: e.role,
-      emblem: spawnBoss || e.boss ? '👑' : '🪶', emblemBg: e.bg, sprite: e.sprite,
-      x, y, facing: spawnFacing, maxHp: e.hp, maxPa: 2, maxPm: 3, spd: e.spd,
-      jump: Math.max(1, spawnJump), flying: true, isBoss: spawnBoss || e.boss, layerId, skills: [...e.skills],
+      id: `e${n}`,
+      name: e.name,
+      lvl: spawnLvl,
+      team: 'enemy',
+      role: e.role,
+      emblem: spawnBoss || e.boss ? '👑' : (e.emblem ?? '🪶'),
+      emblemBg: e.bg,
+      sprite: e.sprite,
+      x,
+      y,
+      facing: spawnFacing,
+      maxHp: e.hp,
+      maxPa: 2,
+      maxPm: e.sprite === 'stone-golem' ? 2 : 3,
+      spd: e.spd,
+      jump: e.flying ? Math.max(2, spawnJump) : Math.max(1, spawnJump),
+      flying: e.flying ?? false,
+      atk: e.atk,
+      matk: e.matk,
+      def: e.def,
+      mdef: e.mdef,
+      kbResist: e.kbResist,
+      isBoss: spawnBoss || e.boss,
+      layerId,
+      skills: [...e.skills],
     });
   }
 
@@ -1353,6 +1455,7 @@ async function runEditor(): Promise<void> {
     stage.vines = stage.vines.filter(inBounds);
     stage.waterfallEdges = stage.waterfallEdges.filter(inBounds);
     stage.blockedTiles = (stage.blockedTiles ?? []).filter(inBounds);
+    stage.deployTiles = (stage.deployTiles ?? []).filter(inBounds);
     stage.spawns = stage.spawns.filter((s) => inBounds(s));
 
     const nextProps: Record<string, PropType> = {};
@@ -1370,14 +1473,14 @@ async function runEditor(): Promise<void> {
   }
 
   // ── SAVE / DELETE STAGE ─────────────────────────────────────────────
-  async function saveCurrentStage(): Promise<void> {
+  async function saveCurrentStage(): Promise<boolean> {
     syncElevMapFromLayers(stage);
     stage.name = stage.name.trim() || 'Fase Customizada';
     stage.id = stage.id.toLowerCase().trim().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || `fase-${Date.now().toString(36)}`;
     const res = await saveStageToProject(stage);
     if (!res.ok) {
       toast(res.error ?? 'Erro ao salvar fase.', true);
-      return;
+      return false;
     }
     if (res.savedTo === 'disk') {
       diskAvailable = true;
@@ -1396,6 +1499,9 @@ async function runEditor(): Promise<void> {
       toast('💾 Salvo no navegador (rode "npm run dev" para gravar em assets/stages/).');
     }
     autoSave();
+    isDirty = false;
+    options?.onStageSaved?.(cloneStage(stage), res.savedTo === 'disk');
+    return true;
   }
 
   // ── RENDER LOOP (TRUE INDEPENDENT OVERLAPPING LAYERS) ───────────────
@@ -1536,6 +1642,16 @@ async function runEditor(): Promise<void> {
             if (isBlocked) { r = 239; g = 68; b = 68; fillA = 0.48 * view.gridOpacity * opMult; }
             ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${fillA})`;
             ctx.fill();
+            const isDeployTile = (stage.deployTiles ?? []).some(
+              (dt) => dt.x === x && dt.y === y && (!dt.layerId || dt.layerId === layer.id)
+            );
+            if (isDeployTile) {
+              ctx.fillStyle = `rgba(56, 189, 248, ${0.42 * view.gridOpacity * opMult})`;
+              ctx.fill();
+              ctx.strokeStyle = `rgba(125, 211, 252, ${0.95 * opMult})`;
+              ctx.lineWidth = 2.0;
+              ctx.stroke();
+            }
           }
 
           if (view.wireframe) {
@@ -1658,8 +1774,11 @@ async function runEditor(): Promise<void> {
         } else {
           const spriteKey: Record<string, SpriteId> = {
             'spawn-h1': 'knight', 'spawn-h2': 'archer', 'spawn-h3': 'priestess',
+            'spawn-h4': 'thief', 'spawn-h5': 'mage',
             'spawn-harpy-wind': 'harpy-wind', 'spawn-harpy-claw': 'harpy-claw',
             'spawn-harpy-storm': 'harpy-storm', 'spawn-harpy-queen': 'harpy-queen',
+            'spawn-stone-golem': 'stone-golem', 'spawn-cloud-mage': 'cloud-mage',
+            'spawn-shield-warden': 'shield-warden',
           };
           const spr = bank.sprites[spriteKey[tool]];
           if (spr) {
@@ -1710,13 +1829,15 @@ async function runEditor(): Promise<void> {
       ctx.restore();
     }
 
-    requestAnimationFrame(render);
+    if (isVisible && !disposed) {
+      rafId = requestAnimationFrame(render);
+    }
   }
 
   // ── UI WIRING ────────────────────────────────────────────────────────
   function setActiveTool(t: PaintTool): void {
     tool = t;
-    document.querySelectorAll<HTMLButtonElement>('.tool-btn').forEach((x) => {
+    qsa<HTMLButtonElement>('.tool-btn').forEach((x) => {
       x.classList.toggle('active', x.dataset.tool === t);
     });
     // Preset sensible jump attribute when switching hero/enemy spawn tool
@@ -1724,21 +1845,26 @@ async function runEditor(): Promise<void> {
       'spawn-h1': 1,
       'spawn-h2': 2,
       'spawn-h3': 1,
+      'spawn-h4': 2,
+      'spawn-h5': 1,
       'spawn-harpy-wind': 2,
       'spawn-harpy-claw': 2,
       'spawn-harpy-storm': 2,
       'spawn-harpy-queen': 2,
+      'spawn-stone-golem': 1,
+      'spawn-cloud-mage': 2,
+      'spawn-shield-warden': 1,
     };
     if (defaultJump[t] !== undefined) {
       spawnJump = defaultJump[t];
-      const ji = document.getElementById('spawnJump') as HTMLInputElement | null;
+      const ji = rootEl.querySelector('#spawnJump') as HTMLInputElement | null;
       if (ji) ji.value = String(spawnJump);
     }
   }
 
   function setBrushSize(sz: number): void {
     brushSize = sz;
-    document.querySelectorAll<HTMLButtonElement>('[data-brush-size]').forEach((b) => {
+    qsa<HTMLButtonElement>('[data-brush-size]').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.brushSize) === sz);
     });
     const txt = `${sz}×${sz}${sz >= 3 && brushShape === 'diamond' ? ' ◆' : ''}`;
@@ -1748,8 +1874,8 @@ async function runEditor(): Promise<void> {
 
   function setTab(t: EditorTab): void {
     activeTab = t;
-    document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
-    document.querySelectorAll<HTMLElement>('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `panel-${t}`));
+    qsa<HTMLButtonElement>('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
+    qsa<HTMLElement>('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `panel-${t}`));
     view.showHandles = t === 'calibrate';
     el<HTMLInputElement>('togHandles').checked = view.showHandles;
     el('canvasModeBadge').textContent = TAB_LABELS[t];
@@ -1759,19 +1885,19 @@ async function runEditor(): Promise<void> {
     if (t === 'tiles') renderLayersPanel();
   }
 
-  document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((b) => {
+  qsa<HTMLButtonElement>('.tab-btn').forEach((b) => {
     b.onclick = () => setTab(b.dataset.tab as EditorTab);
   });
-  document.querySelectorAll<HTMLButtonElement>('.tool-btn').forEach((b) => {
+  qsa<HTMLButtonElement>('.tool-btn').forEach((b) => {
     b.onclick = () => setActiveTool(b.dataset.tool as PaintTool);
   });
-  document.querySelectorAll<HTMLButtonElement>('[data-brush-size]').forEach((b) => {
+  qsa<HTMLButtonElement>('[data-brush-size]').forEach((b) => {
     b.onclick = () => setBrushSize(Number(b.dataset.brushSize));
   });
-  document.querySelectorAll<HTMLButtonElement>('[data-brush-shape]').forEach((b) => {
+  qsa<HTMLButtonElement>('[data-brush-shape]').forEach((b) => {
     b.onclick = () => {
       brushShape = b.dataset.brushShape as BrushShape;
-      document.querySelectorAll<HTMLButtonElement>('[data-brush-shape]').forEach((x) => x.classList.toggle('active', x === b));
+      qsa<HTMLButtonElement>('[data-brush-shape]').forEach((x) => x.classList.toggle('active', x === b));
       setBrushSize(brushSize);
     };
   });
@@ -1800,6 +1926,7 @@ async function runEditor(): Promise<void> {
     await refreshStageImages();
     syncFormsFromStage();
     autoSave();
+    isDirty = false;
     toast(`Carregado: ${stage.name}`);
   };
 
@@ -1833,13 +1960,20 @@ async function runEditor(): Promise<void> {
     projectStages = projectStages.filter((s) => s.id !== id);
     const remaining = loadCustomStages().filter((s) => s.id !== id);
     localStorage.setItem(CUSTOM_STAGES_KEY, JSON.stringify(remaining));
-    stage = cloneStage(STAGES[0]);
+    options?.onStageDeleted?.(id);
+    if (projectStages.length > 0) {
+      stage = cloneStage(projectStages[0]);
+      currentStageRef = `project:${projectStages[0].id}`;
+    } else {
+      stage = cloneStage(STAGES[0]);
+      currentStageRef = 'builtin:0';
+    }
     defaultBackdropForStage(stage);
-    currentStageRef = 'builtin:0';
     saveSelectedStageRef(currentStageRef);
-    activeLayerId = stage.layers![0].id;
+    activeLayerId = stage.layers![stage.layers!.length - 1]?.id ?? stage.layers![0].id;
     await refreshStageImages();
     syncFormsFromStage();
+    isDirty = false;
     toast('Fase salva removida.');
   };
 
@@ -1910,10 +2044,39 @@ async function runEditor(): Promise<void> {
     const res = saveDraftStage(cleaned);
     upsertCustomStage(cleaned);
     if (!res.ok) { toast(res.error ?? 'Erro ao salvar rascunho.', true); return; }
+    if (options?.onTestStage) {
+      options.onTestStage(cleaned, withFury);
+      return;
+    }
     window.location.href = withFury ? './index.html?stage=draft&fury=100' : './index.html?stage=draft';
   };
   el('saveAndTestBtn').onclick = () => launchDraftTest(false);
   el('saveAndTestFuryBtn').onclick = () => launchDraftTest(true);
+
+  const backBtn = rootEl.querySelector<HTMLButtonElement>('#editorBackBtn');
+  if (backBtn) {
+    backBtn.onclick = () => {
+      options?.onBack?.();
+    };
+  }
+  const flowBtn = rootEl.querySelector<HTMLButtonElement>('#sendToFlowBtn');
+  if (flowBtn) {
+    flowBtn.onclick = async () => {
+      if (isDirty) {
+        const ok = await saveCurrentStage();
+        if (!ok) return;
+      } else {
+        syncElevMapFromLayers(stage);
+      }
+      options?.onOpenCampaignFlow?.(cloneStage(stage));
+    };
+  }
+  el('clearDeployTilesBtn').onclick = () => {
+    pushUndo();
+    stage.deployTiles = [];
+    autoSave();
+    toast('Tiles azuis de respawn limpos.');
+  };
 
   // Image Layer 1 & 2 controls
   el('bgUploadBtn').onclick = () => el<HTMLInputElement>('bgFileInput').click();
@@ -2059,6 +2222,7 @@ async function runEditor(): Promise<void> {
   el<HTMLInputElement>('metaId').oninput = (e) => { stage.id = (e.target as HTMLInputElement).value.trim() || 'custom-stage'; autoSave(); };
   el<HTMLSelectElement>('metaTheme').onchange = (e) => { stage.theme = (e.target as HTMLSelectElement).value as StageTheme; autoSave(); };
   el<HTMLInputElement>('metaTurnLimit').onchange = (e) => { stage.turnLimit = Math.max(5, Number((e.target as HTMLInputElement).value) || 15); autoSave(); };
+  el<HTMLInputElement>('metaMaxDeploy').onchange = (e) => { stage.maxDeploy = Math.max(1, Math.min(6, Number((e.target as HTMLInputElement).value) || 3)); autoSave(); };
 
   // Calibration extra actions
   el<HTMLSelectElement>('axisSpanSel').onchange = (e) => { view.axisSpan = Number((e.target as HTMLSelectElement).value) || 4; };
@@ -2194,7 +2358,7 @@ async function runEditor(): Promise<void> {
 
   // Grid & Independent Layer controls
   el('applyGridSizeBtn').onclick = () => resizeGrid(Number(el<HTMLInputElement>('gridSizeInput').value) || 10);
-  document.querySelectorAll<HTMLButtonElement>('[data-grid-preset]').forEach((b) => {
+  qsa<HTMLButtonElement>('[data-grid-preset]').forEach((b) => {
     b.onclick = () => resizeGrid(Number(b.dataset.gridPreset));
   });
   el('makeIslandBtn').onclick = () => {
@@ -2319,6 +2483,59 @@ async function runEditor(): Promise<void> {
     renderLayersPanel();
   };
 
+  let entityFilter: 'all' | 'hero' | 'enemy' | 'ground' | 'flying' | 'boss' = 'all';
+  let entitySearchQuery = '';
+  const normalizeFilterText = (txt: string): string =>
+    txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  function applyEntityFilters(): void {
+    const q = normalizeFilterText(entitySearchQuery.trim());
+    let shown = 0;
+    qsa<HTMLButtonElement>('#entToolGrid .tool-btn').forEach((btn) => {
+      if (btn.dataset.spawnKeep === '1') {
+        btn.classList.remove('hidden');
+        return;
+      }
+      const matchesCat =
+        entityFilter === 'all' ||
+        (entityFilter === 'hero' && btn.dataset.spawnTeam === 'hero') ||
+        (entityFilter === 'enemy' && btn.dataset.spawnTeam === 'enemy') ||
+        (entityFilter === 'ground' && btn.dataset.spawnMove === 'ground') ||
+        (entityFilter === 'flying' && btn.dataset.spawnMove === 'flying') ||
+        (entityFilter === 'boss' && (btn.dataset.spawnBoss === 'boss' || btn.dataset.spawnBoss === 'elite'));
+      const hay = normalizeFilterText(`${btn.textContent ?? ''} ${btn.dataset.spawnKeywords ?? ''}`);
+      const visible = matchesCat && (!q || hay.includes(q));
+      btn.classList.toggle('hidden', !visible);
+      if (visible) shown++;
+    });
+    el('entFilterEmpty').classList.toggle('hidden', shown > 0);
+  }
+
+  const entSearchInp = el<HTMLInputElement>('entSearchInp');
+  entSearchInp.oninput = () => {
+    entitySearchQuery = entSearchInp.value;
+    applyEntityFilters();
+  };
+  el('entSearchClear').onclick = () => {
+    entitySearchQuery = '';
+    entSearchInp.value = '';
+    entityFilter = 'all';
+    qsa<HTMLButtonElement>('[data-ent-filter]').forEach((c) => {
+      c.classList.toggle('active', c.dataset.entFilter === 'all');
+    });
+    applyEntityFilters();
+  };
+  qsa<HTMLButtonElement>('[data-ent-filter]').forEach((chip) => {
+    chip.onclick = () => {
+      entityFilter = (chip.dataset.entFilter as typeof entityFilter) || 'all';
+      qsa<HTMLButtonElement>('[data-ent-filter]').forEach((c) => {
+        c.classList.toggle('active', c === chip);
+      });
+      applyEntityFilters();
+    };
+  });
+  applyEntityFilters();
+
   // View bar
   el<HTMLInputElement>('togWire').onchange = (e) => { view.wireframe = (e.target as HTMLInputElement).checked; };
   el<HTMLInputElement>('togColors').onchange = (e) => { view.elevColors = (e.target as HTMLInputElement).checked; };
@@ -2416,9 +2633,10 @@ async function runEditor(): Promise<void> {
     }
   });
 
-  window.addEventListener('pointerup', () => {
+  const onWinPointerUp = () => {
     panning = false; draggingHandle = null; painting = false; lastPaintedKey = '';
-  });
+  };
+  window.addEventListener('pointerup', onWinPointerUp);
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -2426,7 +2644,8 @@ async function runEditor(): Promise<void> {
     updateScaleReadout();
   }, { passive: false });
 
-  window.addEventListener('keydown', (e) => {
+  const onWinKeyDown = (e: KeyboardEvent) => {
+    if (!isVisible || disposed) return;
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); void saveCurrentStage(); return; }
     const tag = (e.target as HTMLElement)?.tagName;
@@ -2446,18 +2665,107 @@ async function runEditor(): Promise<void> {
       const sizes = [1, 2, 3, 5];
       setBrushSize(sizes[Math.min(sizes.length - 1, sizes.indexOf(brushSize) + 1)]);
     }
-  });
-  window.addEventListener('keyup', (e) => { if (e.code === 'Space') spaceHeld = false; });
-  window.addEventListener('resize', () => { resize(); updateScaleReadout(); });
+  };
+  const onWinKeyUp = (e: KeyboardEvent) => { if (e.code === 'Space') spaceHeld = false; };
+  const onWinResize = () => { if (isVisible && !disposed) { resize(); updateScaleReadout(); } };
+
+  window.addEventListener('keydown', onWinKeyDown);
+  window.addEventListener('keyup', onWinKeyUp);
+  window.addEventListener('resize', onWinResize);
+
+  async function loadStageById(stageId: string): Promise<void> {
+    const freshProj = await loadProjectStages();
+    projectStages = freshProj.stages;
+    diskAvailable = freshProj.diskAvailable;
+    updateDiskBadge();
+
+    const p = projectStages.find((s) => s.id === stageId);
+    const c = loadCustomStages().find((s) => s.id === stageId);
+    const bIdx = STAGES.findIndex((s) => s.id === stageId);
+    if (p) {
+      stage = cloneStage(p);
+      currentStageRef = `project:${p.id}`;
+    } else if (bIdx >= 0) {
+      stage = cloneStage(STAGES[bIdx]);
+      currentStageRef = `builtin:${bIdx}`;
+    } else if (c) {
+      stage = cloneStage(c);
+      currentStageRef = `custom:${c.id}`;
+    } else {
+      return;
+    }
+    saveSelectedStageRef(currentStageRef);
+    selectedTile = null;
+    defaultBackdropForStage(stage);
+    activeLayerId = stage.layers![stage.layers!.length - 1]?.id ?? stage.layers![0].id;
+    await refreshStageImages();
+    syncFormsFromStage();
+    isDirty = false;
+    resize();
+  }
+
+  async function createBlankStageNow(): Promise<void> {
+    stage = createBlankStage(10);
+    defaultBackdropForStage(stage);
+    currentStageRef = 'draft';
+    saveSelectedStageRef('draft');
+    selectedTile = null;
+    activeLayerId = stage.layers![0].id;
+    await refreshStageImages();
+    syncFormsFromStage();
+    autoSave();
+    resize();
+    toast('Nova fase em branco criada!');
+  }
+
+  if (options?.startBlank) {
+    stage = createBlankStage(10);
+    defaultBackdropForStage(stage);
+    currentStageRef = 'draft';
+    activeLayerId = stage.layers![0].id;
+  } else if (options?.initialStageId) {
+    await loadStageById(options.initialStageId);
+  }
 
   buildCalControls();
   await refreshStageImages();
   resize();
   syncFormsFromStage();
   setTab('images');
-  requestAnimationFrame(render);
+  isDirty = Boolean(options?.startBlank);
+  rafId = requestAnimationFrame(render);
+
+  return {
+    loadStageById,
+    createBlankStageNow,
+    setVisible(v: boolean): void {
+      isVisible = v;
+      if (v && !disposed) {
+        resize();
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(render);
+      } else {
+        cancelAnimationFrame(rafId);
+      }
+    },
+    resizeCanvas(): void {
+      resize();
+      updateScaleReadout();
+    },
+    dispose(): void {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('pointerup', onWinPointerUp);
+      window.removeEventListener('keydown', onWinKeyDown);
+      window.removeEventListener('keyup', onWinKeyUp);
+      window.removeEventListener('resize', onWinResize);
+    },
+  };
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  void runEditor();
-});
+if (typeof document !== 'undefined' && !document.getElementById('gameCanvas')) {
+  window.addEventListener('DOMContentLoaded', () => {
+    document.body.id = document.body.id || 'junoStandaloneEditorRoot';
+    void mountStageEditor({ root: document.body, hostId: document.body.id });
+  });
+}

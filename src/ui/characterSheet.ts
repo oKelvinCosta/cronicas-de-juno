@@ -19,7 +19,6 @@ import type {
   EquipSlot,
   EquipmentDef,
   HeroAIRole,
-  HeroClassId,
   HeroProgress,
   HeroStatBonuses,
   ItemKind,
@@ -27,6 +26,7 @@ import type {
   RoAttrKey,
   RoStats,
   SkillDef,
+  SkillLevelSpec,
 } from '../core/types.ts';
 import { CARDS, CARD_IDS } from '../data/cards.ts';
 import {
@@ -48,8 +48,9 @@ import {
 } from '../data/equipment.ts';
 import { SKILLS } from '../data/skills.ts';
 import { PORTRAIT_URLS, SPRITE_URLS } from '../render/assets.ts';
+import { ensureSharedUiStyles, escapeHtml } from './sharedStyles.ts';
 import { SkillTilePreviewWidget } from './skillTilePreview.ts';
-import { attachSkillHoverTooltip, hideSkillTooltip } from './skillTooltip.ts';
+import { attachSkillHoverTooltip, hideSkillTooltip, type SkillTooltipData } from './skillTooltip.ts';
 
 export interface CharacterSheetCallbacks {
   onBackToSquad: () => void;
@@ -64,12 +65,12 @@ type EquipSlotFilter = 'all' | EquipSlot;
 const STYLE_ID = 'juno-charsheet-css';
 const OVERLAY_ID = 'junoCharacterSheetOverlay';
 
-const TAB_DEFS: Array<{ id: CenterTab; icon: string; label: string; short: string }> = [
-  { id: 'overview', icon: '👤', label: 'Visão Geral / Retrato', short: 'Retrato' },
-  { id: 'equipment', icon: '⚔', label: 'Inventário (Equipamentos)', short: 'Equipamentos' },
-  { id: 'cards', icon: '🃏', label: 'Cartas (3 Slots)', short: 'Cartas' },
-  { id: 'skills', icon: '✦', label: 'Skills & Evoluções', short: 'Skills & Evo' },
-  { id: 'preview', icon: '👁', label: 'Preview de Tiles', short: 'Preview Tiles' },
+const TAB_DEFS: Array<{ id: CenterTab; icon: string; short: string; label: string }> = [
+  { id: 'overview', icon: '👤', short: 'Retrato', label: 'Visão Geral' },
+  { id: 'equipment', icon: '⚔', short: 'Itens', label: 'Itens & Equipamentos' },
+  { id: 'cards', icon: '🃏', short: 'Cartas', label: 'Cartas (3 Slots)' },
+  { id: 'skills', icon: '✦', short: 'Skills', label: 'Skills & Evoluções' },
+  { id: 'preview', icon: '👁', short: 'Tiles', label: 'Preview de Tiles' },
 ];
 
 const EQUIP_SLOTS: EquipSlot[] = ['mainHand', 'offHand', 'armor'];
@@ -105,8 +106,6 @@ interface BonusMeta {
   key: keyof HeroStatBonuses;
   label: string;
   suffix?: string;
-  isSpecial?: boolean;
-  prefixSign?: boolean;
   format?: (v: number) => string;
 }
 
@@ -122,86 +121,18 @@ const BONUS_META: BonusMeta[] = [
   { key: 'jump', label: 'Salto' },
   { key: 'critPct', label: 'CRIT', suffix: '%' },
   { key: 'evasionPct', label: 'ESQ', suffix: '%' },
-  {
-    key: 'vsFlyingBonusPct',
-    label: 'Luz vs Voador',
-    suffix: '%',
-    isSpecial: true,
-    format: (v) => `+${v}% Luz vs Voador`,
-  },
-  {
-    key: 'turn1BonusPm',
-    label: 'PM Turno 1',
-    isSpecial: true,
-    format: (v) => `+${v} PM Turno 1`,
-  },
-  {
-    key: 'regenPerTurn',
-    label: 'Regen',
-    isSpecial: true,
-    format: (v) => `Regen +${v} HP/t`,
-  },
-  {
-    key: 'startShield',
-    label: 'Escudo Inicial',
-    isSpecial: true,
-    format: (v) => `Escudo Inicial +${v}`,
-  },
-  {
-    key: 'collisionBonusPct',
-    label: 'Colisão',
-    suffix: '%',
-    isSpecial: true,
-    format: (v) => `+${v}% Dano Colisão`,
-  },
-  {
-    key: 'collisionDmgRedPct',
-    label: 'Res. Colisão',
-    suffix: '%',
-    isSpecial: true,
-    format: (v) => `-${v}% Dano Colisão`,
-  },
-  {
-    key: 'kbBonus',
-    label: 'Empurrão',
-    isSpecial: true,
-    format: (v) => `+${v} KB Corpo-a-Corpo`,
-  },
-  {
-    key: 'backstabBonusPct',
-    label: 'Costas',
-    suffix: '%',
-    isSpecial: true,
-    format: (v) => `+${v}% Dano Costas`,
-  },
-  {
-    key: 'highGroundBonusPct',
-    label: 'Terreno Alto',
-    suffix: '%',
-    isSpecial: true,
-    format: (v) => `+${v}% Terreno Alto`,
-  },
-  {
-    key: 'healBonusPct',
-    label: 'Cura',
-    suffix: '%',
-    isSpecial: true,
-    format: (v) => `+${v}% Cura`,
-  },
-  {
-    key: 'elemDmgPct',
-    label: 'Elemental',
-    suffix: '%',
-    isSpecial: true,
-    format: (v) => `+${v}% Dano Elemental`,
-  },
-  {
-    key: 'furyGainPct',
-    label: 'Fúria',
-    suffix: '%',
-    isSpecial: true,
-    format: (v) => `+${v}% Ganho de Fúria`,
-  },
+  { key: 'vsFlyingBonusPct', label: 'Luz vs Voador', format: (v) => `+${v}% Luz vs Voador` },
+  { key: 'turn1BonusPm', label: 'PM Turno 1', format: (v) => `+${v} PM Turno 1` },
+  { key: 'regenPerTurn', label: 'Regen', format: (v) => `Regen +${v} HP/t` },
+  { key: 'startShield', label: 'Escudo Inicial', format: (v) => `Escudo Inicial +${v}` },
+  { key: 'collisionBonusPct', label: 'Colisão', format: (v) => `+${v}% Colisão` },
+  { key: 'collisionDmgRedPct', label: 'Res. Colisão', format: (v) => `-${v}% Dano Colisão` },
+  { key: 'kbBonus', label: 'Empurrão', format: (v) => `+${v} KB Melee` },
+  { key: 'backstabBonusPct', label: 'Costas', format: (v) => `+${v}% Costas` },
+  { key: 'highGroundBonusPct', label: 'Terreno Alto', format: (v) => `+${v}% Terreno Alto` },
+  { key: 'healBonusPct', label: 'Cura', format: (v) => `+${v}% Cura` },
+  { key: 'elemDmgPct', label: 'Elemental', format: (v) => `+${v}% Elemental` },
+  { key: 'furyGainPct', label: 'Fúria', format: (v) => `+${v}% Fúria` },
 ];
 
 const DERIVED_DISPLAY_META: Array<{ key: keyof DerivedHeroStats; label: string; suffix?: string }> = [
@@ -242,15 +173,6 @@ const DELTA_STAT_META: Array<{ key: keyof DerivedHeroStats; label: string; suffi
   { key: 'turn1BonusPm', label: 'PM T1' },
 ];
 
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
-
 function cloneRoStats(ro: RoStats): RoStats {
   return {
     str: ro.str,
@@ -268,7 +190,7 @@ function roStatsEqual(a: RoStats, b: RoStats): boolean {
 
 function getHeroRosterIds(engine: TacticalEngine): string[] {
   const keys = Object.keys(engine.save.heroes);
-  const preferred = ['h1', 'h2', 'h3'];
+  const preferred = ['h1', 'h2', 'h3', 'h4', 'h5'];
   return [
     ...preferred.filter((k) => keys.includes(k)),
     ...keys.filter((k) => !preferred.includes(k)),
@@ -297,51 +219,16 @@ function formatBonusChips(bonuses: HeroStatBonuses, limit = 6): string[] {
   return chips;
 }
 
-function collectActiveEquipmentAndCardPerks(engine: TacticalEngine, heroId: string): Array<{ text: string; kind: 'special' | 'base' }> {
-  const prog = engine.save.heroes[heroId];
-  if (!prog) return [];
-
-  const totals: Partial<Record<keyof HeroStatBonuses, number>> = {};
-  const addFrom = (bonuses: HeroStatBonuses, offenseScale = 1) => {
-    for (const [k, raw] of Object.entries(bonuses) as Array<[keyof HeroStatBonuses, number | undefined]>) {
-      if (typeof raw !== 'number' || raw === 0) continue;
-      const isOffense = k === 'atk' || k === 'matk' || k === 'rangedAtk';
-      const scaled = isOffense ? Math.round(raw * offenseScale) : raw;
-      totals[k] = (totals[k] ?? 0) + scaled;
-    }
-  };
-
-  const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, engine.save.ownedEquipment);
-  const offRef = resolveOwnedEquipmentRef(prog.equipped?.offHand, engine.save.ownedEquipment);
-  const armorRef = resolveOwnedEquipmentRef(prog.equipped?.armor, engine.save.ownedEquipment);
-  const isDualWield = mainRef?.def.kind === 'weapon1h' && offRef?.def.kind === 'weapon1h';
-
-  if (mainRef) addFrom(resolveEquipmentStats(mainRef.def.id, mainRef.rarity), 1);
-  if (offRef) addFrom(resolveEquipmentStats(offRef.def.id, offRef.rarity), isDualWield ? 0.5 : 1);
-  if (armorRef) addFrom(resolveEquipmentStats(armorRef.def.id, armorRef.rarity), 1);
-
-  for (const cid of (prog.equippedCards ?? []).slice(0, 3)) {
-    if (!cid) continue;
-    const def = CARDS[cid];
-    if (def) addFrom(def.effects, 1);
-  }
-
-  const specials: Array<{ text: string; kind: 'special' | 'base' }> = [];
-  const basics: Array<{ text: string; kind: 'special' | 'base' }> = [];
-
-  for (const meta of BONUS_META) {
-    const val = totals[meta.key];
-    if (typeof val !== 'number' || val === 0) continue;
-    if (meta.isSpecial) {
-      const txt = meta.format ? meta.format(val) : `+${val}${meta.suffix ?? ''} ${meta.label}`;
-      specials.push({ text: txt, kind: 'special' });
-    } else {
-      const sign = val > 0 ? '+' : '';
-      basics.push({ text: `${sign}${val}${meta.suffix ?? ''} ${meta.label}`, kind: 'base' });
-    }
-  }
-
-  return [...specials, ...basics];
+function formatCompactSkillSpec(def: SkillDef, spec: SkillLevelSpec): string {
+  if (def.isPassive) return '◈ Passiva (0 PA)';
+  const rangeStr =
+    def.selfCastOnly && spec.maxRange === 0
+      ? 'Próprio'
+      : spec.minRange === spec.maxRange
+      ? `Alc ${spec.minRange}`
+      : `Alc ${spec.minRange}–${spec.maxRange}`;
+  const costStr = def.isUltimate ? '100% Fúria' : `${spec.pa} PA`;
+  return `◆ ${costStr} • ${rangeStr}`;
 }
 
 function simulateEquipmentComparison(
@@ -392,7 +279,10 @@ function simulateEquipmentComparison(
   return deltas;
 }
 
-function getCompleteHeroSkillIds(engine: TacticalEngine, heroId: string): Array<{ id: string; source: 'tier1' | 'tier2' | 'learned' }> {
+function getCompleteHeroSkillIds(
+  engine: TacticalEngine,
+  heroId: string
+): Array<{ id: string; source: 'tier1' | 'tier2' | 'learned' }> {
   const prog = engine.save.heroes[heroId];
   if (!prog) return [];
   const baseId = HERO_BASE_CLASS[heroId] ?? 'swordsman';
@@ -433,12 +323,12 @@ const CHARSHEET_CSS = `
   align-items: stretch;
   justify-content: center;
   background:
-    radial-gradient(ellipse at 50% 10%, rgba(72, 108, 168, 0.28) 0%, rgba(11, 17, 30, 0.94) 68%),
-    linear-gradient(180deg, rgba(14, 21, 36, 0.98), rgba(8, 13, 24, 0.99));
+    radial-gradient(ellipse at 50% 8%, rgba(68, 104, 164, 0.28) 0%, rgba(10, 16, 28, 0.95) 68%),
+    linear-gradient(180deg, rgba(13, 20, 35, 0.98), rgba(8, 13, 23, 0.99));
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  color: #f6f0df;
-  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  color: var(--juno-text, #f8f5ec);
+  font-family: var(--juno-font-sans, "Segoe UI", "Inter", system-ui, -apple-system, sans-serif);
   overflow: hidden;
 }
 
@@ -446,62 +336,41 @@ const CHARSHEET_CSS = `
   display: none !important;
 }
 
-#${OVERLAY_ID} * {
+#${OVERLAY_ID} *,
+#${OVERLAY_ID} *::before,
+#${OVERLAY_ID} *::after {
   box-sizing: border-box;
 }
 
 #${OVERLAY_ID} :where(button, [tabindex]):focus-visible {
-  outline: 2px solid #fde047;
+  outline: 2px solid var(--juno-gold-vivid, #fde047);
   outline-offset: 2px;
 }
 
 .jcs-font-title {
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
 }
 
 .jcs-shell {
   width: min(1480px, 100%);
   height: 100dvh;
   margin: 0 auto;
-  padding: 10px 14px 9px;
+  padding: 8px 14px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 8px;
   position: relative;
 }
 
-/* Custom themed scrollbars */
 .jcs-scroll {
-  --scrollbar-thumb: rgba(223, 195, 125, 0.56);
-  --scrollbar-track: rgba(11, 17, 30, 0.65);
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-}
-
-@supports not (scrollbar-color: auto) {
-  .jcs-scroll {
-    scrollbar-width: auto;
-  }
-  .jcs-scroll::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  .jcs-scroll::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-    border-radius: 999px;
-  }
-  .jcs-scroll::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 999px;
-  }
 }
 
 .jcs-card {
-  background: linear-gradient(155deg, rgba(25, 37, 58, 0.94), rgba(13, 20, 34, 0.97));
-  border: 1px solid rgba(223, 195, 125, 0.42);
+  background: var(--juno-panel, linear-gradient(155deg, rgba(22, 33, 54, 0.96), rgba(11, 17, 30, 0.98)));
+  border: 1px solid rgba(223, 195, 125, 0.44);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 245, 214, 0.1);
   border-radius: 12px;
 }
@@ -512,8 +381,8 @@ const CHARSHEET_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 7px 12px;
-  background: linear-gradient(90deg, rgba(30, 44, 70, 0.95) 0%, rgba(19, 29, 48, 0.96) 55%, rgba(28, 40, 62, 0.95) 100%);
+  padding: 6px 12px;
+  background: linear-gradient(90deg, rgba(29, 43, 68, 0.95) 0%, rgba(18, 28, 46, 0.97) 55%, rgba(27, 39, 61, 0.95) 100%);
   border: 1px solid rgba(229, 201, 132, 0.58);
   border-radius: 12px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 244, 210, 0.14);
@@ -527,23 +396,22 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-sprite-pedestal {
-  width: 54px;
-  height: 54px;
+  width: 48px;
+  height: 48px;
   border-radius: 10px;
   background: radial-gradient(circle at 50% 62%, rgba(250, 227, 162, 0.24), rgba(12, 18, 32, 0.92) 72%);
   border: 1.5px solid rgba(229, 201, 132, 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
   flex-shrink: 0;
   overflow: hidden;
 }
 
 .jcs-sprite-pedestal img {
   display: block;
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.75));
 }
@@ -624,7 +492,7 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-xp-track {
-  width: 116px;
+  width: 112px;
   height: 7px;
   border-radius: 999px;
   background: rgba(8, 12, 22, 0.92);
@@ -649,19 +517,18 @@ const CHARSHEET_CSS = `
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-shrink: 0;
 }
 
 .jcs-stat-chip {
-  padding: 4px 9px;
+  padding: 4px 10px;
   border-radius: 8px;
-  background: rgba(11, 17, 30, 0.8);
-  border: 1px solid rgba(223, 195, 125, 0.34);
+  background: rgba(11, 17, 30, 0.82);
+  border: 1px solid rgba(223, 195, 125, 0.36);
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 50px;
+  min-width: 54px;
   line-height: 1.1;
 }
 
@@ -697,53 +564,32 @@ const CHARSHEET_CSS = `
   font-weight: 800;
   color: #fde68a;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .jcs-back-btn {
-  min-height: 36px;
-  padding: 0 15px;
-  border-radius: 9px;
-  border: 1px solid rgba(250, 227, 162, 0.78);
-  background: linear-gradient(145deg, rgba(44, 62, 92, 0.96), rgba(24, 35, 56, 0.98));
-  color: #fff6dc;
+  min-height: 34px;
+  padding: 0 14px;
   font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
   white-space: nowrap;
-  transition: filter 0.14s, transform 0.12s;
 }
 
-.jcs-back-btn:hover {
-  filter: brightness(1.16);
-  transform: translateY(-1px);
-}
-
-/* ── MAIN 4-AREA BODY ───────────────────────────────────────────────────── */
+/* ── MAIN 3-STRIP BODY (COMPACT RAIL + WIDE CENTER + CLEAN RIGHT STATS) ── */
 .jcs-body {
   display: grid;
-  grid-template-columns: 162px minmax(262px, 292px) minmax(0, 1fr) minmax(286px, 316px);
+  grid-template-columns: 100px minmax(0, 1fr) 296px;
   gap: 10px;
   min-height: 0;
   min-width: 0;
 }
 
-/* 1. LEFT VERTICAL TAB RAIL */
+/* 1. COMPACT LEFT VERTICAL TAB RAIL */
 .jcs-rail {
-  padding: 8px;
+  padding: 8px 6px;
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-height: 0;
-}
-
-.jcs-rail-title {
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: #dfc37d;
-  padding: 3px 6px 6px;
-  border-bottom: 1px solid rgba(223, 195, 125, 0.24);
 }
 
 .jcs-tablist {
@@ -755,19 +601,21 @@ const CHARSHEET_CSS = `
 .jcs-tab-btn {
   position: relative;
   width: 100%;
-  min-height: 46px;
-  padding: 8px 10px 8px 12px;
-  border-radius: 9px;
+  min-height: 62px;
+  padding: 8px 5px;
+  border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(12, 18, 32, 0.78);
-  color: #d6deeb;
-  font-size: 12px;
+  background: rgba(12, 18, 32, 0.8);
+  color: #cfd9e8;
+  font-size: 11px;
   font-weight: 700;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 4px;
   transition: background 0.14s, border-color 0.14s, color 0.14s;
 }
 
@@ -778,65 +626,58 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-tab-btn[aria-selected="true"] {
-  background: linear-gradient(90deg, rgba(164, 114, 24, 0.45), rgba(34, 50, 78, 0.94));
+  background: linear-gradient(160deg, rgba(164, 114, 24, 0.42), rgba(30, 45, 72, 0.95));
   border-color: #fae3a2;
   color: #fffbeb;
 }
 
-/* Shape indicator (WCAG 1.4.1 non-color selection cue without layout shift) */
 .jcs-tab-btn[aria-selected="true"]::before {
   content: "";
   position: absolute;
-  inset-block: 6px;
+  inset-block: 8px;
   inset-inline-start: 3px;
   border-inline-start: 3px solid #fde047;
   border-radius: 2px;
 }
 
 .jcs-tab-ico {
-  font-size: 15px;
-  width: 20px;
-  text-align: center;
-  flex-shrink: 0;
+  font-size: 18px;
+  line-height: 1;
 }
 
 .jcs-tab-lbl {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.2;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
 }
 
-.jcs-tab-badge {
-  font-size: 9.5px;
+.jcs-rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 8.5px;
   font-weight: 800;
+  line-height: 1;
   padding: 2px 5px;
   border-radius: 999px;
-  background: #f59e0b;
-  color: #17141d;
-  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(158, 176, 201, 0.35);
+  color: #9eb0c9;
+  font-variant-numeric: tabular-nums;
 }
 
-.jcs-tab-badge.evo {
+.jcs-rail-badge.pts {
+  background: #f59e0b;
+  border-color: #fef08a;
+  color: #17141d;
+}
+
+.jcs-rail-badge.evo {
   background: #10b981;
+  border-color: #6ee7b7;
   color: #052e16;
 }
 
-.jcs-rail-foot {
-  margin-top: auto;
-  padding: 8px 9px;
-  border-radius: 9px;
-  background: rgba(10, 16, 28, 0.72);
-  border: 1px solid rgba(223, 195, 125, 0.2);
-  font-size: 10.5px;
-  line-height: 1.35;
-  color: #a9b8ce;
-}
-
-.jcs-rail-foot strong {
-  color: #fae3a2;
-}
-
-/* SHARED COLUMN CONTAINERS */
+/* SHARED PANEL STRUCTURE */
 .jcs-col {
   display: flex;
   flex-direction: column;
@@ -845,21 +686,12 @@ const CHARSHEET_CSS = `
   overflow: hidden;
 }
 
-.jcs-col-inner {
-  flex: 1;
-  min-height: 0;
-  padding: 6px 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
 .jcs-sec-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding-bottom: 3px;
+  gap: 8px;
+  padding-bottom: 4px;
   border-bottom: 1px solid rgba(223, 195, 125, 0.26);
 }
 
@@ -873,38 +705,324 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-sec-meta {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
   color: #93c5fd;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 2. LEFT COLUMN: EQUIP + CARDS + PERKS */
-.jcs-slot-list {
+/* 2. WIDE CENTER PANEL */
+.jcs-center-head {
+  padding: 8px 14px 7px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: rgba(14, 22, 38, 0.55);
+  flex-shrink: 0;
+}
+
+.jcs-center-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #fce29d;
+}
+
+.jcs-center-sub {
+  font-size: 11px;
+  color: #9eb0c9;
+}
+
+.jcs-center-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Action & Pill Buttons */
+.jcs-pill-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.36);
+  background: rgba(13, 20, 34, 0.86);
+  color: #d6deeb;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+
+.jcs-pill-btn:hover {
+  border-color: #fde68a;
+  color: #fff;
+}
+
+.jcs-pill-btn.active {
+  background: linear-gradient(135deg, rgba(196, 134, 24, 0.88), rgba(124, 74, 16, 0.94));
+  border-color: #fef08a;
+  color: #fffbeb;
+}
+
+.jcs-action-btn {
+  min-height: 30px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(223, 195, 125, 0.58);
+  background: linear-gradient(160deg, rgba(34, 50, 78, 0.94), rgba(16, 26, 44, 0.98));
+  color: #fae8be;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: filter 0.12s, border-color 0.12s, transform 0.1s;
+}
+
+.jcs-action-btn:hover:not(:disabled) {
+  filter: brightness(1.16);
+  border-color: #fef08a;
+}
+
+.jcs-action-btn.primary {
+  background: linear-gradient(180deg, #fae094, #cf9122);
+  border-color: #fef3c7;
+  color: #17141d;
+  font-weight: 800;
+}
+
+.jcs-action-btn.emerald {
+  background: linear-gradient(180deg, #34d399, #059669);
+  border-color: #6ee7b7;
+  color: #052e16;
+  font-weight: 800;
+}
+
+.jcs-action-btn.danger {
+  background: rgba(127, 29, 29, 0.56);
+  border-color: rgba(248, 113, 113, 0.56);
+  color: #fecaca;
+}
+
+.jcs-action-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.jcs-link-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jcs-link-btn:hover {
+  color: #fef08a;
+  background: rgba(223, 195, 125, 0.12);
+}
+
+.jcs-clear-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  background: rgba(127, 29, 29, 0.34);
+  color: #fecaca;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.jcs-clear-btn:hover {
+  background: rgba(185, 28, 28, 0.72);
+  border-color: #fca5a5;
+}
+
+.jcs-mini-icon-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(24, 36, 58, 0.88);
+  color: #dbeafe;
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.jcs-mini-icon-btn:hover {
+  border-color: #fde047;
+  color: #fffbeb;
+}
+
+/* ── OVERVIEW TAB ───────────────────────────────────────────────────────── */
+.jcs-ov-hero {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 22% 30%, rgba(250, 227, 162, 0.14), transparent 58%),
+    rgba(10, 16, 28, 0.76);
+  border: 1px solid rgba(223, 195, 125, 0.36);
+}
+
+.jcs-portrait-frame {
+  position: relative;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 2px solid rgba(235, 208, 138, 0.76);
+  background: #10192b;
+  aspect-ratio: 3 / 4;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52);
+}
+
+.jcs-portrait-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.jcs-portrait-emblem {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(11, 17, 30, 0.9);
+  border: 1px solid rgba(235, 208, 138, 0.65);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.jcs-ov-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.jcs-ov-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.jcs-style-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(223, 195, 125, 0.36);
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.jcs-parchment-note {
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: linear-gradient(145deg, rgba(244, 232, 198, 0.1), rgba(223, 195, 125, 0.04));
+  border-left: 3px solid #dfc37d;
+  font-size: 12px;
+  line-height: 1.42;
+  color: #f3ebd3;
+}
+
+.jcs-role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.jcs-ov-dashboard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.jcs-ov-box {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: rgba(10, 16, 28, 0.72);
+  border: 1px solid rgba(223, 195, 125, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+/* ── SHARED SLOT CARDS (OVERVIEW + ITEMS + CARDS) ───────────────────────── */
+.jcs-slots-stack {
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-.jcs-equip-slot {
+.jcs-slots-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.jcs-slot-card {
   position: relative;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 6px;
+  padding: 5px 7px;
   border-radius: 9px;
-  background: rgba(11, 17, 30, 0.84);
+  background: rgba(12, 19, 33, 0.9);
   border: 1px solid rgba(223, 195, 125, 0.28);
-  padding: 5px 6px;
+  min-width: 0;
   transition: border-color 0.14s, background 0.14s;
 }
 
-.jcs-equip-slot.focused {
-  border-color: #fde047;
-  background: rgba(34, 50, 78, 0.86);
+.jcs-slot-card:hover {
+  border-color: rgba(250, 227, 162, 0.62);
 }
 
-.jcs-equip-slot.locked-2h {
+.jcs-slot-card.focused {
+  border-color: #fde047;
+  background: linear-gradient(155deg, rgba(44, 60, 90, 0.72), rgba(14, 22, 38, 0.95));
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.16);
+}
+
+.jcs-slot-card.locked-2h {
   border-style: dashed;
-  border-color: rgba(148, 163, 184, 0.34);
+  border-color: rgba(148, 163, 184, 0.36);
   background: rgba(12, 18, 30, 0.56);
 }
 
@@ -923,8 +1041,8 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-slot-ico {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 7px;
   background: rgba(20, 30, 48, 0.96);
   border: 1px solid rgba(223, 195, 125, 0.45);
@@ -949,14 +1067,15 @@ const CHARSHEET_CSS = `
   display: flex;
   align-items: center;
   gap: 5px;
+  flex-wrap: wrap;
 }
 
 .jcs-rarity-tag {
   font-size: 8.5px;
   font-weight: 800;
-  padding: 1px 4px;
+  padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   border: 1px solid currentColor;
 }
 
@@ -979,53 +1098,50 @@ const CHARSHEET_CSS = `
   margin-top: 1px;
 }
 
-.jcs-clear-btn {
-  width: 24px;
-  min-height: 24px;
-  align-self: center;
-  border-radius: 6px;
-  border: 1px solid rgba(248, 113, 113, 0.4);
-  background: rgba(127, 29, 29, 0.34);
-  color: #fecaca;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: background 0.12s, border-color 0.12s;
+/* Loadout Rows in Overview */
+.jcs-loadout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
-.jcs-clear-btn:hover {
-  background: rgba(185, 28, 28, 0.72);
-  border-color: #fca5a5;
-}
-
-.jcs-slot-hint {
-  font-size: 9.5px;
-  color: #93c5fd;
-  padding: 0 2px;
-  line-height: 1.25;
-}
-
-/* Cards in Left Column */
-.jcs-card-slot {
+.jcs-loadout-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
+  gap: 5px;
+  min-height: 31px;
+  padding: 3px 7px;
   border-radius: 8px;
-  background: rgba(11, 17, 30, 0.84);
+  background: rgba(12, 19, 33, 0.9);
   border: 1px solid rgba(223, 195, 125, 0.28);
+  font-size: 11px;
+  transition: border-color 0.12s;
 }
 
-.jcs-card-slot.focused {
-  border-color: #fde047;
-  background: rgba(34, 50, 78, 0.86);
+.jcs-loadout-row:hover {
+  border-color: rgba(250, 227, 162, 0.62);
 }
 
-.jcs-card-slot-btn {
+.jcs-loadout-row.empty {
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #7e8fa8;
+}
+
+.jcs-loadout-row.ult {
+  margin-top: 2px;
+  background: linear-gradient(90deg, rgba(164, 102, 18, 0.32), rgba(14, 22, 38, 0.94));
+  border-color: rgba(250, 204, 21, 0.62);
+}
+
+.jcs-loadout-row.ult.locked {
+  background: rgba(12, 18, 30, 0.62);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+}
+
+.jcs-loadout-main {
   flex: 1;
   min-width: 0;
   border: none;
@@ -1036,253 +1152,39 @@ const CHARSHEET_CSS = `
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
-.jcs-card-ico {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  background: rgba(20, 30, 48, 0.96);
-  border: 1px solid rgba(223, 195, 125, 0.42);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
+.jcs-slot-idx {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #dfc37d;
+  width: 20px;
   flex-shrink: 0;
 }
 
-/* Perks Summary */
-.jcs-perks-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.jcs-perk-pill {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(223, 195, 125, 0.34);
-  color: #e2e8f0;
-}
-
-.jcs-perk-pill.special {
-  background: rgba(202, 138, 4, 0.16);
-  border-color: rgba(250, 204, 21, 0.56);
-  color: #fef08a;
-}
-
-/* 3. CENTER COLUMN (CONTEXTUAL) */
-.jcs-center-head {
-  padding: 9px 12px 7px;
-  border-bottom: 1px solid rgba(223, 195, 125, 0.28);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  background: rgba(14, 22, 38, 0.55);
-}
-
-.jcs-center-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: #fce29d;
-}
-
-.jcs-center-scroll {
-  flex: 1;
-  min-height: 0;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* Overview Portrait View */
-.jcs-portrait-stage {
-  display: grid;
-  grid-template-columns: minmax(175px, 215px) minmax(0, 1fr);
-  gap: 12px;
-  align-items: stretch;
-  padding: 10px;
-  border-radius: 12px;
-  background:
-    radial-gradient(circle at 25% 30%, rgba(250, 227, 162, 0.14), transparent 58%),
-    rgba(10, 16, 28, 0.72);
-  border: 1px solid rgba(223, 195, 125, 0.35);
-}
-
-.jcs-portrait-frame {
-  position: relative;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 2px solid rgba(235, 208, 138, 0.76);
-  background: #10192b;
-  aspect-ratio: 3 / 4;
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
-}
-
-.jcs-portrait-frame img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.jcs-portrait-emblem {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: rgba(11, 17, 30, 0.88);
-  border: 1px solid rgba(235, 208, 138, 0.65);
+/* ── EQUIPMENT & CARDS PANELS ───────────────────────────────────────────── */
+.jcs-rule-banner {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(125, 211, 252, 0.36);
   font-size: 11px;
-  font-weight: 800;
+  color: #dbeafe;
+  line-height: 1.35;
+}
+
+.jcs-rule-banner.warn {
+  background: rgba(180, 83, 9, 0.22);
+  border-color: rgba(251, 191, 36, 0.55);
   color: #fde68a;
 }
 
-.jcs-overview-info {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  min-width: 0;
-}
-
-.jcs-parchment-note {
-  padding: 9px 11px;
-  border-radius: 9px;
-  background: linear-gradient(145deg, rgba(244, 232, 198, 0.1), rgba(223, 195, 125, 0.04));
-  border-left: 3px solid #dfc37d;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #f3ebd3;
-}
-
-.jcs-overview-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.jcs-mini-box {
-  padding: 7px 9px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.78);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  font-size: 11px;
-}
-
-.jcs-mini-box span {
-  display: block;
-  font-size: 9.5px;
-  color: #9eb0c9;
-  text-transform: uppercase;
-  font-weight: 800;
-}
-
-.jcs-mini-box strong {
-  display: block;
-  margin-top: 2px;
-  color: #fff8e7;
-  font-size: 12px;
-}
-
-.jcs-role-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.jcs-pill-btn {
-  min-height: 28px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(223, 195, 125, 0.36);
-  background: rgba(13, 20, 34, 0.86);
-  color: #d6deeb;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
-}
-
-.jcs-pill-btn:hover {
-  border-color: #fde68a;
-  color: #fff;
-}
-
-.jcs-pill-btn.active {
-  background: linear-gradient(135deg, rgba(196, 134, 24, 0.85), rgba(124, 74, 16, 0.92));
-  border-color: #fef08a;
-  color: #fffbeb;
-}
-
-.jcs-quick-links {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-  margin-top: auto;
-}
-
-.jcs-action-btn {
-  min-height: 32px;
-  padding: 5px 11px;
-  border-radius: 8px;
-  border: 1px solid rgba(223, 195, 125, 0.62);
-  background: linear-gradient(160deg, rgba(36, 52, 80, 0.94), rgba(18, 28, 46, 0.98));
-  color: #fae8be;
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  transition: filter 0.12s, transform 0.1s;
-}
-
-.jcs-action-btn:hover:not(:disabled) {
-  filter: brightness(1.16);
-  border-color: #fef08a;
-}
-
-.jcs-action-btn.primary {
-  background: linear-gradient(180deg, #fae094, #cf9122);
-  border-color: #fef3c7;
-  color: #17141d;
-  font-weight: 800;
-}
-
-.jcs-action-btn.emerald {
-  background: linear-gradient(180deg, #34d399, #059669);
-  border-color: #6ee7b7;
-  color: #052e16;
-  font-weight: 800;
-}
-
-.jcs-action-btn.danger {
-  background: rgba(127, 29, 29, 0.55);
-  border-color: rgba(248, 113, 113, 0.55);
-  color: #fecaca;
-}
-
-.jcs-action-btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-}
-
-/* Equipment & Card Selectors */
 .jcs-filter-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 7px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -1293,25 +1195,22 @@ const CHARSHEET_CSS = `
   flex-wrap: wrap;
 }
 
-.jcs-banner-warn {
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: rgba(180, 83, 9, 0.22);
-  border: 1px solid rgba(251, 191, 36, 0.55);
-  font-size: 11px;
-  color: #fde68a;
-}
-
 .jcs-item-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
+}
+
+.jcs-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .jcs-item-row {
-  padding: 8px 10px;
+  padding: 9px 11px;
   border-radius: 10px;
-  background: rgba(12, 19, 34, 0.88);
+  background: rgba(12, 19, 34, 0.9);
   border: 1px solid rgba(148, 163, 184, 0.28);
   display: flex;
   flex-direction: column;
@@ -1331,7 +1230,7 @@ const CHARSHEET_CSS = `
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 9px;
+  gap: 10px;
 }
 
 .jcs-item-ident {
@@ -1365,16 +1264,16 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-item-desc {
-  font-size: 10.5px;
+  font-size: 11px;
   color: #cbd5e1;
   margin-top: 2px;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .jcs-chips-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
 }
 
 .jcs-stat-pill {
@@ -1388,14 +1287,14 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-delta-pos {
-  background: rgba(22, 101, 52, 0.42);
-  border-color: rgba(74, 222, 128, 0.62);
+  background: rgba(22, 101, 52, 0.44);
+  border-color: rgba(74, 222, 128, 0.65);
   color: #86efac;
 }
 
 .jcs-delta-neg {
-  background: rgba(127, 29, 29, 0.44);
-  border-color: rgba(248, 113, 113, 0.62);
+  background: rgba(127, 29, 29, 0.46);
+  border-color: rgba(248, 113, 113, 0.65);
   color: #fca5a5;
 }
 
@@ -1412,21 +1311,22 @@ const CHARSHEET_CSS = `
   gap: 4px;
 }
 
-/* Skills & Evolutions */
+/* ── SKILLS & EVOLUTIONS ────────────────────────────────────────────────── */
 .jcs-evo-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .jcs-evo-card {
-  padding: 9px;
+  padding: 10px 11px;
   border-radius: 10px;
-  background: rgba(12, 19, 34, 0.88);
-  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  background: rgba(12, 19, 34, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.32);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
+  min-width: 0;
 }
 
 .jcs-evo-card.current {
@@ -1441,17 +1341,42 @@ const CHARSHEET_CSS = `
 .jcs-evo-top {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .jcs-evo-top img {
   display: block;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
   object-fit: cover;
   border: 1.5px solid var(--evo-accent, #dfc37d);
   flex-shrink: 0;
+}
+
+.jcs-evo-tagline {
+  font-size: 11px;
+  color: #dce6f5;
+  line-height: 1.4;
+}
+.jcs-syn-banner {
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 10px;
+  line-height: 1.38;
+  color: #bae6fd;
+  background: rgba(14, 72, 112, 0.28);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+}
+.jcs-ro-star {
+  margin-left: 4px;
+  padding: 0.5px 5px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #fef08a;
+  background: rgba(180, 120, 20, 0.34);
+  border: 1px solid rgba(250, 204, 21, 0.58);
 }
 
 .jcs-evo-skills-box {
@@ -1461,9 +1386,9 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-evo-skill-chip {
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 5px;
   background: rgba(20, 30, 50, 0.94);
   border: 1px solid rgba(223, 195, 125, 0.36);
@@ -1477,20 +1402,45 @@ const CHARSHEET_CSS = `
   color: #fef08a;
 }
 
+.jcs-skill-bar-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.jcs-skill-bar-slot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: rgba(11, 17, 30, 0.85);
+  border: 1px solid rgba(223, 195, 125, 0.35);
+  font-size: 10px;
+  min-width: 0;
+}
+
+.jcs-skill-bar-slot.empty {
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.26);
+  color: #7e8fa8;
+}
+
 .jcs-skill-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 9px;
 }
 
 .jcs-skill-card {
-  padding: 9px;
+  padding: 9px 10px;
   border-radius: 10px;
-  background: rgba(13, 20, 35, 0.9);
+  background: rgba(13, 20, 35, 0.92);
   border: 1px solid rgba(148, 163, 184, 0.28);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
+  min-width: 0;
 }
 
 .jcs-skill-card.unlocked {
@@ -1499,7 +1449,7 @@ const CHARSHEET_CSS = `
 
 .jcs-skill-card.equipped {
   border-color: #fde047;
-  background: linear-gradient(155deg, rgba(44, 60, 88, 0.68), rgba(14, 22, 36, 0.94));
+  background: linear-gradient(155deg, rgba(44, 60, 88, 0.68), rgba(14, 22, 36, 0.95));
 }
 
 .jcs-skill-card.passive {
@@ -1518,16 +1468,28 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-sk-ico {
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
   background: rgba(10, 16, 28, 0.95);
   border: 1px solid rgba(223, 195, 125, 0.58);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 17px;
   flex-shrink: 0;
+}
+
+.jcs-sk-meta-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #cbd5e1;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(9, 14, 26, 0.62);
 }
 
 .jcs-pips {
@@ -1567,20 +1529,20 @@ const CHARSHEET_CSS = `
   gap: 5px;
   flex-wrap: wrap;
   margin-top: auto;
-  padding-top: 3px;
 }
 
 .jcs-sk-actions .jcs-action-btn {
   min-height: 27px;
   padding: 3px 8px;
   font-size: 10.5px;
+  flex: 1;
 }
 
 /* Preview Tab */
 .jcs-preview-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
 }
 
 .jcs-preview-stage {
@@ -1595,103 +1557,57 @@ const CHARSHEET_CSS = `
 
 .jcs-preview-widget-host {
   width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-/* 4. RIGHT COLUMN: LOADOUT + DERIVED + RO STATS */
-.jcs-loadout-list {
+/* 3. CLEAN RIGHT COLUMN (DERIVED + RO STATS ONLY — FITS 1280×720 WITHOUT SCROLL) */
+.jcs-right-inner {
+  flex: 1;
+  min-height: 0;
+  padding: 9px 11px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-}
-
-.jcs-loadout-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 23px;
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: rgba(11, 17, 30, 0.84);
-  border: 1px solid rgba(223, 195, 125, 0.28);
-  font-size: 10.5px;
-}
-
-.jcs-loadout-row.empty {
-  border-style: dashed;
-  border-color: rgba(148, 163, 184, 0.26);
-  color: #7e8fa8;
-}
-
-.jcs-loadout-row.ult {
-  margin-top: 2px;
-  background: linear-gradient(90deg, rgba(164, 102, 18, 0.3), rgba(14, 22, 38, 0.92));
-  border-color: rgba(250, 204, 21, 0.62);
-}
-
-.jcs-loadout-row.ult.locked {
-  background: rgba(12, 18, 30, 0.62);
-  border-style: dashed;
-  border-color: rgba(148, 163, 184, 0.35);
-  color: #94a3b8;
-}
-
-.jcs-loadout-main {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  padding: 0;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.jcs-slot-idx {
-  font-size: 9.5px;
-  font-weight: 800;
-  color: #dfc37d;
-  width: 18px;
-  flex-shrink: 0;
+  gap: 7px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .jcs-derived-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
+  gap: 5px;
 }
 
 .jcs-derived-cell {
-  padding: 3px 5px;
-  border-radius: 6px;
-  background: rgba(11, 17, 30, 0.84);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: rgba(11, 17, 30, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.24);
   display: flex;
   flex-direction: column;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 .jcs-derived-lbl {
   font-size: 9px;
   font-weight: 800;
   color: #9eb0c9;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .jcs-derived-val {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 800;
   color: #fff8e7;
   font-variant-numeric: tabular-nums;
   display: flex;
   align-items: baseline;
   gap: 4px;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .jcs-d-pos { color: #4ade80; font-size: 10px; font-weight: 800; }
@@ -1701,18 +1617,18 @@ const CHARSHEET_CSS = `
 .jcs-ro-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .jcs-ro-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: rgba(11, 17, 30, 0.84);
-  border: 1px solid rgba(223, 195, 125, 0.22);
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(11, 17, 30, 0.86);
+  border: 1px solid rgba(223, 195, 125, 0.24);
 }
 
 .jcs-ro-meta {
@@ -1732,7 +1648,7 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-ro-name {
-  font-size: 10.5px;
+  font-size: 11px;
   color: #cbd5e1;
   white-space: nowrap;
   overflow: hidden;
@@ -1747,9 +1663,9 @@ const CHARSHEET_CSS = `
 }
 
 .jcs-ro-val {
-  min-width: 36px;
+  min-width: 44px;
   text-align: center;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 800;
   color: #fff8e7;
   font-variant-numeric: tabular-nums;
@@ -1763,14 +1679,19 @@ const CHARSHEET_CSS = `
   color: #fca5a5;
 }
 
+.jcs-ro-diff {
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
 .jcs-step-btn {
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  border: 1px solid rgba(223, 195, 125, 0.52);
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid rgba(223, 195, 125, 0.54);
   background: rgba(24, 35, 56, 0.94);
   color: #fef3c7;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
   display: inline-flex;
@@ -1791,23 +1712,24 @@ const CHARSHEET_CSS = `
 
 .jcs-ro-actions {
   display: flex;
-  gap: 6px;
-  margin-top: 2px;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 4px;
 }
 
 .jcs-ro-actions .jcs-action-btn {
   flex: 1;
-  min-height: 30px;
-  font-size: 11px;
+  min-height: 34px;
+  font-size: 11.5px;
 }
 
-/* 5. FOOTER CAROUSEL */
+/* 4. FOOTER CAROUSEL */
 .jcs-footer {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(22, 33, 52, 0.94), rgba(12, 18, 30, 0.98));
   border: 1px solid rgba(223, 195, 125, 0.45);
@@ -1865,13 +1787,13 @@ const CHARSHEET_CSS = `
   border-color: #fef08a;
   background: linear-gradient(135deg, rgba(164, 114, 24, 0.42), rgba(28, 42, 68, 0.95));
   box-shadow: 0 0 16px rgba(250, 204, 21, 0.36);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .jcs-roster-chip img {
   display: block;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
   border-radius: 6px;
   background: rgba(16, 24, 40, 0.9);
@@ -1912,53 +1834,91 @@ const CHARSHEET_CSS = `
   font-weight: 800;
 }
 
-/* INTERNAL TOAST */
+/* INTERNAL TOAST (TOP CENTER — NO COLLISION WITH CAROUSEL OR COLUMNS) */
 .jcs-toast {
   position: absolute;
-  bottom: 66px;
+  top: 68px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 25;
-  padding: 7px 15px;
+  z-index: 30;
+  padding: 7px 16px;
   border-radius: 999px;
   background: linear-gradient(145deg, rgba(28, 40, 62, 0.97), rgba(14, 21, 34, 0.99));
-  border: 1px solid rgba(250, 227, 162, 0.82);
+  border: 1px solid rgba(250, 227, 162, 0.85);
   color: #fff6dc;
   font-size: 12px;
   font-weight: 700;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
   pointer-events: none;
+  max-width: min(560px, calc(100vw - 32px));
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .jcs-toast.hidden {
   display: none;
 }
 
-@media (max-width: 1140px) {
+@media (prefers-reduced-motion: reduce) {
+  .jcs-xp-fill,
+  .jcs-tab-btn,
+  .jcs-action-btn,
+  .jcs-roster-chip,
+  .jcs-slot-card {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .jcs-tab-btn[aria-selected="true"] {
+    outline: 2px solid Highlight;
+  }
+  .jcs-tab-btn[aria-selected="true"]::before {
+    border-inline-start-color: Highlight;
+  }
+}
+
+@media (max-width: 1080px) {
   .jcs-shell {
     overflow-y: auto;
   }
   .jcs-body {
-    grid-template-columns: 148px minmax(250px, 1fr) minmax(260px, 1fr);
+    grid-template-columns: 96px minmax(0, 1fr);
     grid-template-rows: auto auto;
     overflow: visible;
   }
   .jcs-col-center {
-    grid-column: 2 / -1;
-    min-height: 440px;
+    min-height: 420px;
+  }
+  .jcs-right-col {
+    grid-column: 1 / -1;
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 780px) {
   .jcs-body {
     grid-template-columns: 1fr;
   }
-  .jcs-col-center {
-    grid-column: auto;
+  .jcs-tablist {
+    flex-direction: row;
+    overflow-x: auto;
   }
-  .jcs-portrait-stage,
-  .jcs-evo-grid {
+  .jcs-tab-btn {
+    min-width: 74px;
+    min-height: 52px;
+  }
+  .jcs-tab-btn[aria-selected="true"]::before {
+    inset: auto 8px 3px;
+    border-inline-start: none;
+    border-block-end: 3px solid #fde047;
+  }
+  .jcs-ov-hero,
+  .jcs-ov-dashboard,
+  .jcs-slots-grid-3,
+  .jcs-cards-grid,
+  .jcs-evo-grid,
+  .jcs-skill-bar-strip {
     grid-template-columns: 1fr;
   }
 }
@@ -2061,6 +2021,7 @@ export class CharacterSheetUI {
   }
 
   private ensureStyles(): void {
+    ensureSharedUiStyles();
     if (document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
     style.id = STYLE_ID;
@@ -2115,11 +2076,17 @@ export class CharacterSheetUI {
     this.tooltipDisposers = [];
   }
 
-  private registerTooltip(
-    el: HTMLElement,
-    getData: Parameters<typeof attachSkillHoverTooltip>[1]
-  ): void {
-    this.tooltipDisposers.push(attachSkillHoverTooltip(el, getData, 1000));
+  private registerTooltip(el: HTMLElement, getData: () => SkillTooltipData | null): void {
+    this.tooltipDisposers.push(
+      attachSkillHoverTooltip(
+        el,
+        () => {
+          const data = getData();
+          return data ? { ...data, context: 'sheet' } : null;
+        },
+        1000
+      )
+    );
   }
 
   private syncDraftFromSaved(): void {
@@ -2189,9 +2156,12 @@ export class CharacterSheetUI {
     const prog = engine.save.heroes[heroId];
     if (!prog) return;
 
-    const prevLeftScroll = preserveScroll ? this.root.querySelector<HTMLElement>('.jcs-left-scroll')?.scrollTop ?? 0 : 0;
-    const prevCenterScroll = preserveScroll ? this.root.querySelector<HTMLElement>('.jcs-center-scroll')?.scrollTop ?? 0 : 0;
-    const prevRightScroll = preserveScroll ? this.root.querySelector<HTMLElement>('.jcs-right-scroll')?.scrollTop ?? 0 : 0;
+    const prevCenterScroll = preserveScroll
+      ? (this.root.querySelector<HTMLElement>('.jcs-center-scroll')?.scrollTop ?? 0)
+      : 0;
+    const prevRightScroll = preserveScroll
+      ? (this.root.querySelector<HTMLElement>('.jcs-right-inner')?.scrollTop ?? 0)
+      : 0;
 
     this.disposeTooltips();
     hideSkillTooltip();
@@ -2206,7 +2176,6 @@ export class CharacterSheetUI {
     const body = document.createElement('div');
     body.className = 'jcs-body';
     body.appendChild(this.buildTabRail(engine, heroId, prog));
-    body.appendChild(this.buildLeftColumn(engine, heroId, prog));
     body.appendChild(this.buildCenterColumn(engine, heroId, prog));
     body.appendChild(this.buildRightColumn(engine, heroId, prog));
     shell.appendChild(body);
@@ -2217,10 +2186,8 @@ export class CharacterSheetUI {
     this.root.appendChild(shell);
 
     if (preserveScroll) {
-      const leftEl = this.root.querySelector<HTMLElement>('.jcs-left-scroll');
       const centerEl = this.root.querySelector<HTMLElement>('.jcs-center-scroll');
-      const rightEl = this.root.querySelector<HTMLElement>('.jcs-right-scroll');
-      if (leftEl) leftEl.scrollTop = prevLeftScroll;
+      const rightEl = this.root.querySelector<HTMLElement>('.jcs-right-inner');
       if (centerEl) centerEl.scrollTop = prevCenterScroll;
       if (rightEl) rightEl.scrollTop = prevRightScroll;
     }
@@ -2232,8 +2199,7 @@ export class CharacterSheetUI {
     const numLabel = getHeroNumberLabel(roster, heroId);
     const needXp = xpForNextLevel(prog.level);
     const xpPct = Math.min(100, Math.round((prog.xp / Math.max(1, needXp)) * 100));
-    const preview = engine.previewHeroRoStats(heroId, this.draftRoStats);
-    const stats = preview?.next ?? engine.getHeroDerivedStats(heroId);
+    const stats = engine.getHeroDerivedStats(heroId);
     const pa = DEFAULT_HERO_SPAWN_BASE[heroId]?.maxPa ?? 3;
 
     const header = document.createElement('header');
@@ -2253,24 +2219,24 @@ export class CharacterSheetUI {
             <span style="color:${cls.accent};font-weight:700">${escapeHtml(cls.role)}</span>
             <span class="jcs-lvl-pill">Nvl ${prog.level}</span>
             <div class="jcs-xp-wrap" title="Experiência para o próximo nível">
-              <div class="jcs-xp-track"><div class="jcs-xp-fill" style="width:${xpPct}%"></div></div>
+              <div class="jcs-xp-track" role="progressbar" aria-label="Experiência do nível" aria-valuenow="${prog.xp}" aria-valuemin="0" aria-valuemax="${needXp}">
+                <div class="jcs-xp-fill" style="width:${xpPct}%"></div>
+              </div>
               <span class="jcs-xp-txt">${prog.xp}/${needXp} XP</span>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="jcs-head-stats" aria-label="Resumo de atributos principais">
-        <div class="jcs-stat-chip"><span>HP</span><strong>${stats?.maxHp ?? 0}</strong></div>
+      <div class="jcs-head-stats" aria-label="Resumo tático de ação e movimento">
         <div class="jcs-stat-chip"><span>PA</span><strong>${pa}</strong></div>
         <div class="jcs-stat-chip"><span>PM</span><strong>${stats?.maxPm ?? 4}</strong></div>
         <div class="jcs-stat-chip"><span>Salto</span><strong>${stats?.jump ?? 1}</strong></div>
-        <div class="jcs-stat-chip"><span>Vel</span><strong>${stats?.spd ?? 10}</strong></div>
       </div>
 
       <div class="jcs-head-right">
         <div class="jcs-gold-pill" title="Tesouro do esquadrão">🪙 ${engine.save.gold} Ouro</div>
-        <button id="jcsBackBtn" type="button" class="jcs-back-btn">← Voltar à Equipe</button>
+        <button id="jcsBackBtn" type="button" class="juno-btn-glass jcs-back-btn">← Voltar à Equipe</button>
       </div>
     `;
 
@@ -2286,19 +2252,15 @@ export class CharacterSheetUI {
     aside.className = 'jcs-card jcs-rail';
     aside.setAttribute('aria-label', 'Navegação da ficha');
 
-    const title = document.createElement('div');
-    title.className = 'jcs-rail-title';
-    title.textContent = 'Seções da Ficha';
-    aside.appendChild(title);
-
     const tablist = document.createElement('div');
     tablist.className = 'jcs-tablist';
     tablist.setAttribute('role', 'tablist');
     tablist.setAttribute('aria-orientation', 'vertical');
-    tablist.setAttribute('aria-label', 'Abas do painel central');
+    tablist.setAttribute('aria-label', 'Seções da ficha');
 
     const canEvo = engine.canEvolve(heroId);
-    const tabButtons: HTMLButtonElement[] = [];
+    const eqCount = EQUIP_SLOTS.filter((s) => Boolean(prog.equipped?.[s])).length;
+    const cardCount = (prog.equippedCards ?? []).filter(Boolean).length;
 
     TAB_DEFS.forEach((t, idx) => {
       const btn = document.createElement('button');
@@ -2312,23 +2274,26 @@ export class CharacterSheetUI {
 
       let badgeHtml = '';
       if (t.id === 'skills') {
-        if (canEvo) badgeHtml = '<span class="jcs-tab-badge evo">EVO!</span>';
-        else if (prog.skillPoints > 0) badgeHtml = `<span class="jcs-tab-badge">${prog.skillPoints}</span>`;
+        if (canEvo) badgeHtml = '<span class="jcs-rail-badge evo" title="Evolução Tier 2 disponível">EVO</span>';
+        else if (prog.skillPoints > 0) {
+          badgeHtml = `<span class="jcs-rail-badge pts" title="${prog.skillPoints} ponto(s) de skill">${prog.skillPoints}</span>`;
+        }
       } else if (t.id === 'cards') {
-        const used = (prog.equippedCards ?? []).filter(Boolean).length;
-        badgeHtml = `<span style="font-size:10px;color:#9eb0c9">${used}/3</span>`;
+        badgeHtml = `<span class="jcs-rail-badge">${cardCount}/3</span>`;
+      } else if (t.id === 'equipment') {
+        badgeHtml = `<span class="jcs-rail-badge">${eqCount}/3</span>`;
       }
 
       btn.innerHTML = `
-        <span class="jcs-tab-ico">${t.icon}</span>
-        <span class="jcs-tab-lbl">${escapeHtml(t.label)}</span>
         ${badgeHtml}
+        <span class="jcs-tab-ico" aria-hidden="true">${t.icon}</span>
+        <span class="jcs-tab-lbl">${escapeHtml(t.short)}</span>
       `;
       btn.onclick = () => this.switchTab(t.id);
       btn.onkeydown = (e) => {
         let nextIdx = -1;
-        if (e.key === 'ArrowDown') nextIdx = (idx + 1) % TAB_DEFS.length;
-        else if (e.key === 'ArrowUp') nextIdx = (idx - 1 + TAB_DEFS.length) % TAB_DEFS.length;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') nextIdx = (idx + 1) % TAB_DEFS.length;
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') nextIdx = (idx - 1 + TAB_DEFS.length) % TAB_DEFS.length;
         else if (e.key === 'Home') nextIdx = 0;
         else if (e.key === 'End') nextIdx = TAB_DEFS.length - 1;
         if (nextIdx >= 0) {
@@ -2338,241 +2303,11 @@ export class CharacterSheetUI {
           this.root.querySelector<HTMLButtonElement>(`#jcs-tab-${nextTab.id}`)?.focus();
         }
       };
-      tabButtons.push(btn);
       tablist.appendChild(btn);
     });
 
     aside.appendChild(tablist);
-
-    const foot = document.createElement('div');
-    foot.className = 'jcs-rail-foot';
-    foot.innerHTML = `
-      <div><strong>Dica Tática:</strong></div>
-      <div>Passe o mouse <strong>1s</strong> sobre qualquer skill para detalhes completos, ou clique em <strong>👁 Tiles</strong> para testar no grid 7×7.</div>
-    `;
-    aside.appendChild(foot);
-
     return aside;
-  }
-
-  private buildLeftColumn(engine: TacticalEngine, heroId: string, prog: HeroProgress): HTMLElement {
-    const col = document.createElement('section');
-    col.className = 'jcs-card jcs-col';
-    col.setAttribute('aria-label', 'Equipamentos, Cartas e Bônus Ativos');
-
-    const inner = document.createElement('div');
-    inner.className = 'jcs-col-inner jcs-scroll jcs-left-scroll';
-
-    const cls = engine.getHeroClass(heroId);
-    const dualWield = canClassDualWield(cls.id);
-    const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, engine.save.ownedEquipment);
-    const mainIs2H = mainRef?.def.kind === 'weapon2h';
-
-    // ── EQUIPAMENTOS (3 SLOTS)
-    const eqHead = document.createElement('div');
-    eqHead.className = 'jcs-sec-head';
-    eqHead.innerHTML = `
-      <h2 class="jcs-sec-title">Equipamentos</h2>
-      <span class="jcs-sec-meta">${dualWield ? 'Dual Wield ⚔' : 'Arma + Escudo'}</span>
-    `;
-    inner.appendChild(eqHead);
-
-    const eqList = document.createElement('div');
-    eqList.className = 'jcs-slot-list';
-
-    for (const slot of EQUIP_SLOTS) {
-      const slotId = prog.equipped?.[slot] ?? null;
-      const ref = resolveOwnedEquipmentRef(slotId, engine.save.ownedEquipment);
-      const lockedBy2H = slot === 'offHand' && mainIs2H;
-      const isFocused = this.activeTab === 'equipment' && this.equipSlotFilter === slot;
-
-      const row = document.createElement('div');
-      row.className = `jcs-equip-slot ${isFocused ? 'focused' : ''} ${lockedBy2H ? 'locked-2h' : ''}`;
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'jcs-slot-main-btn';
-
-      if (lockedBy2H) {
-        btn.innerHTML = `
-          <span class="jcs-slot-ico">🔒</span>
-          <span class="jcs-slot-body">
-            <span class="jcs-slot-kicker">${SLOT_LABELS[slot]}</span>
-            <span class="jcs-slot-name" style="color:#94a3b8">🔒 Ocupado por Arma 2M</span>
-            <span class="jcs-slot-sub">${escapeHtml(mainRef!.def.name)}</span>
-          </span>
-        `;
-      } else if (ref) {
-        const stats = resolveEquipmentStats(ref.def.id, ref.rarity);
-        const chips = formatBonusChips(stats, 3).join(' • ');
-        const rColor = EQUIP_RARITY_COLOR[ref.rarity];
-        const rLabel = EQUIP_RARITY_LABEL[ref.rarity];
-        btn.innerHTML = `
-          <span class="jcs-slot-ico">${ref.def.icon}</span>
-          <span class="jcs-slot-body">
-            <span class="jcs-slot-kicker">
-              <span>${SLOT_LABELS[slot]}</span>
-              <span class="jcs-rarity-tag" style="color:${rColor}">${rLabel}</span>
-            </span>
-            <span class="jcs-slot-name" style="color:${rColor}">${escapeHtml(ref.def.name)}</span>
-            <span class="jcs-slot-sub">${escapeHtml(chips || ref.def.desc)}</span>
-          </span>
-        `;
-      } else {
-        btn.innerHTML = `
-          <span class="jcs-slot-ico" style="opacity:0.45">+</span>
-          <span class="jcs-slot-body">
-            <span class="jcs-slot-kicker">${SLOT_LABELS[slot]}</span>
-            <span class="jcs-slot-name" style="color:#94a3b8">— Vazio —</span>
-            <span class="jcs-slot-sub">Clique para equipar</span>
-          </span>
-        `;
-      }
-
-      btn.onclick = () => {
-        this.cb.onPlaySfx?.('click');
-        this.activeTab = 'equipment';
-        this.equipSlotFilter = slot;
-        this.render(false);
-      };
-      row.appendChild(btn);
-
-      if (ref && !lockedBy2H) {
-        const clearBtn = document.createElement('button');
-        clearBtn.type = 'button';
-        clearBtn.className = 'jcs-clear-btn';
-        clearBtn.textContent = '×';
-        clearBtn.setAttribute('aria-label', `Desequipar ${SLOT_LABELS[slot]}`);
-        clearBtn.title = `Remover ${ref.def.name}`;
-        clearBtn.onclick = (e) => {
-          e.stopPropagation();
-          if (engine.unequipHeroSlot(heroId, slot)) {
-            this.cb.onPlaySfx?.('undo');
-            this.notifyToast(`${ref.def.name} removido de ${SLOT_LABELS[slot]}.`);
-            this.cb.onDataChanged();
-            this.render(true);
-          }
-        };
-        row.appendChild(clearBtn);
-      }
-
-      eqList.appendChild(row);
-    }
-
-    const offHint = document.createElement('div');
-    offHint.className = 'jcs-slot-hint';
-    offHint.textContent = dualWield
-      ? 'Mão Secundária: Aceita Escudo ou 2ª Arma 1M (50% ATK)'
-      : 'Mão Secundária: Aceita Escudo ou Vazio';
-    eqList.appendChild(offHint);
-    inner.appendChild(eqList);
-
-    // ── CARTAS NO PERSONAGEM (3 SLOTS)
-    const cardHead = document.createElement('div');
-    cardHead.className = 'jcs-sec-head';
-    const equippedCardsCount = (prog.equippedCards ?? []).filter(Boolean).length;
-    cardHead.innerHTML = `
-      <h2 class="jcs-sec-title">Cartas no Personagem</h2>
-      <span class="jcs-sec-meta">${equippedCardsCount}/3</span>
-    `;
-    inner.appendChild(cardHead);
-
-    const cardList = document.createElement('div');
-    cardList.className = 'jcs-slot-list';
-
-    ([0, 1, 2] as const).forEach((slotIdx) => {
-      const cardId = prog.equippedCards?.[slotIdx] ?? null;
-      const cardDef = cardId ? CARDS[cardId] : undefined;
-      const isFocused = this.activeTab === 'cards' && this.selectedCardSlot === slotIdx;
-
-      const row = document.createElement('div');
-      row.className = `jcs-card-slot ${isFocused ? 'focused' : ''}`;
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'jcs-card-slot-btn';
-
-      if (cardDef) {
-        const owned = engine.save.ownedCards?.[cardDef.id] ?? 0;
-        const usedTotal = getCardEquippedCount(engine.save, cardDef.id);
-        const rColor = EQUIP_RARITY_COLOR[cardDef.rarity];
-        const summary = formatBonusChips(cardDef.effects, 2).join(' • ');
-        btn.innerHTML = `
-          <span class="jcs-card-ico" style="border-color:${rColor}">${cardDef.icon}</span>
-          <span class="jcs-slot-body">
-            <span class="jcs-slot-kicker">
-              <span>Slot ${slotIdx + 1}</span>
-              <span style="color:#fde68a">(${usedTotal}/${owned} uso)</span>
-            </span>
-            <span class="jcs-slot-name" style="color:${rColor}">${escapeHtml(cardDef.name)}</span>
-            <span class="jcs-slot-sub">${escapeHtml(summary)}</span>
-          </span>
-        `;
-      } else {
-        btn.innerHTML = `
-          <span class="jcs-card-ico" style="opacity:0.45">🃏</span>
-          <span class="jcs-slot-body">
-            <span class="jcs-slot-kicker">Slot ${slotIdx + 1}</span>
-            <span class="jcs-slot-name" style="color:#94a3b8">— Vazio —</span>
-            <span class="jcs-slot-sub">Clique para escolher carta</span>
-          </span>
-        `;
-      }
-
-      btn.onclick = () => {
-        this.cb.onPlaySfx?.('click');
-        this.activeTab = 'cards';
-        this.selectedCardSlot = slotIdx;
-        this.render(false);
-      };
-      row.appendChild(btn);
-
-      if (cardDef) {
-        const clearBtn = document.createElement('button');
-        clearBtn.type = 'button';
-        clearBtn.className = 'jcs-clear-btn';
-        clearBtn.textContent = '×';
-        clearBtn.setAttribute('aria-label', `Remover carta do Slot ${slotIdx + 1}`);
-        clearBtn.title = `Remover ${cardDef.name}`;
-        clearBtn.onclick = (e) => {
-          e.stopPropagation();
-          if (engine.unequipHeroCard(heroId, slotIdx)) {
-            this.cb.onPlaySfx?.('undo');
-            this.notifyToast(`${cardDef.name} removida do Slot ${slotIdx + 1}.`);
-            this.cb.onDataChanged();
-            this.render(true);
-          }
-        };
-        row.appendChild(clearBtn);
-      }
-
-      cardList.appendChild(row);
-    });
-    inner.appendChild(cardList);
-
-    // ── RESUMO DE BÔNUS ATIVOS
-    const perksHead = document.createElement('div');
-    perksHead.className = 'jcs-sec-head';
-    perksHead.innerHTML = `<h2 class="jcs-sec-title">Resumo de Bônus Ativos</h2>`;
-    inner.appendChild(perksHead);
-
-    const perks = collectActiveEquipmentAndCardPerks(engine, heroId);
-    const perksBox = document.createElement('div');
-    perksBox.className = 'jcs-perks-wrap';
-    if (perks.length === 0) {
-      perksBox.innerHTML = `<span style="font-size:10.5px;color:#94a3b8">Nenhum bônus especial ativo de equipamentos ou cartas.</span>`;
-    } else {
-      for (const p of perks) {
-        const pill = document.createElement('span');
-        pill.className = `jcs-perk-pill ${p.kind === 'special' ? 'special' : ''}`;
-        pill.textContent = p.text;
-        perksBox.appendChild(pill);
-      }
-    }
-    inner.appendChild(perksBox);
-
-    col.appendChild(inner);
-    return col;
   }
 
   private buildCenterColumn(engine: TacticalEngine, heroId: string, prog: HeroProgress): HTMLElement {
@@ -2582,17 +2317,18 @@ export class CharacterSheetUI {
     col.setAttribute('aria-labelledby', `jcs-tab-${this.activeTab}`);
 
     const tabMeta = TAB_DEFS.find((t) => t.id === this.activeTab) ?? TAB_DEFS[0];
+    const cls = engine.getHeroClass(heroId);
 
     const head = document.createElement('div');
     head.className = 'jcs-center-head';
     head.innerHTML = `
       <h2 class="jcs-font-title jcs-center-title">${tabMeta.icon} ${escapeHtml(tabMeta.label)}</h2>
-      <span style="font-size:11px;color:#9eb0c9">${escapeHtml(engine.getHeroClass(heroId).name)}</span>
+      <span class="jcs-center-sub">${escapeHtml(cls.name)} • Passe o mouse 1s sobre skills para detalhes completos</span>
     `;
     col.appendChild(head);
 
     const scroll = document.createElement('div');
-    scroll.className = 'jcs-center-scroll jcs-scroll';
+    scroll.className = 'jcs-center-scroll jcs-scroll juno-scroll';
 
     switch (this.activeTab) {
       case 'overview':
@@ -2616,6 +2352,195 @@ export class CharacterSheetUI {
     return col;
   }
 
+  private buildEquipSlotsContainer(
+    engine: TacticalEngine,
+    heroId: string,
+    prog: HeroProgress,
+    mode: 'overview' | 'panel'
+  ): HTMLElement {
+    const cls = engine.getHeroClass(heroId);
+    const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, engine.save.ownedEquipment);
+    const mainIs2H = mainRef?.def.kind === 'weapon2h';
+
+    const wrap = document.createElement('div');
+    wrap.className = mode === 'overview' ? 'jcs-slots-stack' : 'jcs-slots-grid-3';
+
+    for (const slot of EQUIP_SLOTS) {
+      const slotId = prog.equipped?.[slot] ?? null;
+      const ref = resolveOwnedEquipmentRef(slotId, engine.save.ownedEquipment);
+      const lockedBy2H = slot === 'offHand' && mainIs2H;
+      const isFocused = mode === 'panel' && this.equipSlotFilter === slot;
+
+      const row = document.createElement('div');
+      row.className = `jcs-slot-card ${isFocused ? 'focused' : ''} ${lockedBy2H ? 'locked-2h' : ''}`;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'jcs-slot-main-btn';
+
+      if (lockedBy2H) {
+        btn.innerHTML = `
+          <span class="jcs-slot-ico" aria-hidden="true">🔒</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">${SLOT_LABELS[slot]}</span>
+            <span class="jcs-slot-name" style="color:#94a3b8">Travado por Arma 2M</span>
+            <span class="jcs-slot-sub">${escapeHtml(mainRef!.def.name)}</span>
+          </span>
+        `;
+      } else if (ref) {
+        const stats = resolveEquipmentStats(ref.def.id, ref.rarity);
+        const chips = formatBonusChips(stats, 3).join(' • ');
+        const rColor = EQUIP_RARITY_COLOR[ref.rarity];
+        const rLabel = EQUIP_RARITY_LABEL[ref.rarity];
+        btn.innerHTML = `
+          <span class="jcs-slot-ico" style="border-color:${rColor}">${ref.def.icon}</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">
+              <span>${SLOT_LABELS[slot]}</span>
+              <span class="jcs-rarity-tag" style="color:${rColor}">${rLabel}</span>
+            </span>
+            <span class="jcs-slot-name" style="color:${rColor}">${escapeHtml(ref.def.name)}</span>
+            <span class="jcs-slot-sub">${escapeHtml(chips || ref.def.desc)}</span>
+          </span>
+        `;
+      } else {
+        const emptySub =
+          slot === 'offHand'
+            ? canClassDualWield(cls.id)
+              ? 'Escudo ou 2ª Arma 1M'
+              : 'Escudo ou Vazio'
+            : 'Clique para equipar';
+        btn.innerHTML = `
+          <span class="jcs-slot-ico" style="opacity:0.45">+</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">${SLOT_LABELS[slot]}</span>
+            <span class="jcs-slot-name" style="color:#94a3b8">— Vazio —</span>
+            <span class="jcs-slot-sub">${emptySub}</span>
+          </span>
+        `;
+      }
+
+      btn.onclick = () => {
+        this.cb.onPlaySfx?.('click');
+        this.equipSlotFilter = slot;
+        if (this.activeTab !== 'equipment') {
+          this.activeTab = 'equipment';
+        }
+        this.render(false);
+      };
+      row.appendChild(btn);
+
+      if (ref && !lockedBy2H) {
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'jcs-clear-btn';
+        clearBtn.textContent = '×';
+        clearBtn.setAttribute('aria-label', `Desequipar ${SLOT_LABELS[slot]}`);
+        clearBtn.title = `Remover ${ref.def.name}`;
+        clearBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (engine.unequipHeroSlot(heroId, slot)) {
+            this.cb.onPlaySfx?.('undo');
+            this.notifyToast(`${ref.def.name} removido de ${SLOT_LABELS[slot]}.`);
+            this.cb.onDataChanged();
+            this.render(true);
+          }
+        };
+        row.appendChild(clearBtn);
+      }
+
+      wrap.appendChild(row);
+    }
+
+    return wrap;
+  }
+
+  private buildCardSlotsContainer(
+    engine: TacticalEngine,
+    heroId: string,
+    prog: HeroProgress,
+    mode: 'overview' | 'panel'
+  ): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.className = mode === 'overview' ? 'jcs-slots-stack' : 'jcs-slots-grid-3';
+
+    ([0, 1, 2] as const).forEach((slotIdx) => {
+      const cardId = prog.equippedCards?.[slotIdx] ?? null;
+      const cardDef = cardId ? CARDS[cardId] : undefined;
+      const isFocused = mode === 'panel' && this.selectedCardSlot === slotIdx;
+
+      const row = document.createElement('div');
+      row.className = `jcs-slot-card ${isFocused ? 'focused' : ''}`;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'jcs-slot-main-btn';
+      if (mode === 'panel') {
+        btn.setAttribute('aria-pressed', String(isFocused));
+      }
+
+      if (cardDef) {
+        const owned = engine.save.ownedCards?.[cardDef.id] ?? 0;
+        const usedTotal = getCardEquippedCount(engine.save, cardDef.id);
+        const rColor = EQUIP_RARITY_COLOR[cardDef.rarity];
+        const summary = formatBonusChips(cardDef.effects, 3).join(' • ');
+        btn.innerHTML = `
+          <span class="jcs-slot-ico" style="border-color:${rColor}">${cardDef.icon}</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">
+              <span>Slot ${slotIdx + 1}</span>
+              <span style="color:#fde68a">(${usedTotal}/${owned} uso)</span>
+            </span>
+            <span class="jcs-slot-name" style="color:${rColor}">${escapeHtml(cardDef.name)}</span>
+            <span class="jcs-slot-sub">${escapeHtml(summary)}</span>
+          </span>
+        `;
+      } else {
+        btn.innerHTML = `
+          <span class="jcs-slot-ico" style="opacity:0.45">🃏</span>
+          <span class="jcs-slot-body">
+            <span class="jcs-slot-kicker">Slot ${slotIdx + 1}</span>
+            <span class="jcs-slot-name" style="color:#94a3b8">— Vazio —</span>
+            <span class="jcs-slot-sub">Clique para escolher carta</span>
+          </span>
+        `;
+      }
+
+      btn.onclick = () => {
+        this.cb.onPlaySfx?.('click');
+        this.selectedCardSlot = slotIdx;
+        if (this.activeTab !== 'cards') {
+          this.activeTab = 'cards';
+        }
+        this.render(false);
+      };
+      row.appendChild(btn);
+
+      if (cardDef) {
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'jcs-clear-btn';
+        clearBtn.textContent = '×';
+        clearBtn.setAttribute('aria-label', `Remover carta do Slot ${slotIdx + 1}`);
+        clearBtn.title = `Remover ${cardDef.name}`;
+        clearBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (engine.unequipHeroCard(heroId, slotIdx)) {
+            this.cb.onPlaySfx?.('undo');
+            this.notifyToast(`${cardDef.name} removida do Slot ${slotIdx + 1}.`);
+            this.cb.onDataChanged();
+            this.render(true);
+          }
+        };
+        row.appendChild(clearBtn);
+      }
+
+      wrap.appendChild(row);
+    });
+
+    return wrap;
+  }
+
   private renderOverviewPanel(container: HTMLElement, engine: TacticalEngine, heroId: string, prog: HeroProgress): void {
     const cls = engine.getHeroClass(heroId);
     const dualWield = canClassDualWield(cls.id);
@@ -2623,46 +2548,31 @@ export class CharacterSheetUI {
     const cardCount = (prog.equippedCards ?? []).filter(Boolean).length;
     const canEvo = engine.canEvolve(heroId);
 
-    const stage = document.createElement('div');
-    stage.className = 'jcs-portrait-stage';
-    stage.innerHTML = `
+    // ── 1. CLEAN PORTRAIT + IDENTITY / BIO / AI ROLE
+    const heroBox = document.createElement('div');
+    heroBox.className = 'jcs-ov-hero';
+    heroBox.innerHTML = `
       <div class="jcs-portrait-frame">
         <img src="${PORTRAIT_URLS[cls.portrait]}" alt="Retrato de ${escapeHtml(cls.name)}" />
         <span class="jcs-portrait-emblem">${escapeHtml(cls.emblem)} Tier ${cls.tier}</span>
       </div>
-      <div class="jcs-overview-info">
-        <div>
-          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:${cls.accent}">
-            ${escapeHtml(cls.role)}
+      <div class="jcs-ov-identity">
+        <div class="jcs-ov-head-row">
+          <div>
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:${cls.accent}">
+              ${escapeHtml(cls.role)}
+            </div>
+            <h3 class="jcs-font-title" style="margin:2px 0 0;font-size:20px;font-weight:700;color:#fff8e7">
+              ${escapeHtml(cls.name)}
+            </h3>
           </div>
-          <div class="jcs-font-title" style="font-size:21px;font-weight:700;color:#fff8e7;margin-top:2px">
-            ${escapeHtml(cls.name)}
-          </div>
+          <span class="jcs-style-badge">${dualWield ? '⚔ Dual Wield (1M + 1M)' : '🛡 Arma + Escudo'}</span>
         </div>
 
         <div class="jcs-parchment-note">${escapeHtml(cls.tagline)}</div>
 
-        <div class="jcs-overview-grid">
-          <div class="jcs-mini-box">
-            <span>Estilo de Armas</span>
-            <strong>${dualWield ? '⚔ Dual Wield (1M + 1M)' : '🛡 Arma + Escudo'}</strong>
-          </div>
-          <div class="jcs-mini-box">
-            <span>Equipamento / Cartas</span>
-            <strong>${eqCount}/3 Itens • ${cardCount}/3 Cartas</strong>
-          </div>
-          <div class="jcs-mini-box">
-            <span>Loadout de Skills</span>
-            <strong>${prog.equippedSkills.length}/${MAX_EQUIPPED_SKILLS} Slots • ${prog.skillPoints} pts livre(s)</strong>
-          </div>
-          <div class="jcs-mini-box">
-            <span>Arte Suprema</span>
-            <strong>${cls.ultimateId ? escapeHtml((engine.getSkillDef(cls.ultimateId) ?? SKILLS[cls.ultimateId])?.name ?? 'Desbloqueada') : `🔒 Tier 2 (Nvl ${DEMO_EVOLUTION_LEVEL})`}</strong>
-          </div>
-        </div>
-
         <div>
-          <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#dfc37d;margin-bottom:4px">
+          <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#dfc37d;margin-bottom:5px">
             Postura no Modo Automático
           </div>
           <div class="jcs-role-pills" id="jcsOverviewRoles"></div>
@@ -2673,17 +2583,10 @@ export class CharacterSheetUI {
             ★ Evolução Tier 2 Disponível! Abrir Skills &amp; Evoluções →
           </button>
         ` : ''}
-
-        <div class="jcs-quick-links">
-          <button type="button" class="jcs-action-btn" data-jump-tab="equipment">⚔ Gerenciar Equipamentos</button>
-          <button type="button" class="jcs-action-btn" data-jump-tab="cards">🃏 Equipar Cartas</button>
-          <button type="button" class="jcs-action-btn" data-jump-tab="skills">✦ Skills &amp; Loadout</button>
-          <button type="button" class="jcs-action-btn" data-jump-tab="preview">👁 Testar Tiles 7×7</button>
-        </div>
       </div>
     `;
 
-    const rolesWrap = stage.querySelector<HTMLElement>('#jcsOverviewRoles')!;
+    const rolesWrap = heroBox.querySelector<HTMLElement>('#jcsOverviewRoles')!;
     const currentRole: HeroAIRole = prog.aiRole ?? 'tactical';
     for (const r of ['guardian', 'tactical', 'aggressive', 'support'] as HeroAIRole[]) {
       const btn = document.createElement('button');
@@ -2700,24 +2603,195 @@ export class CharacterSheetUI {
       rolesWrap.appendChild(btn);
     }
 
-    const evoCta = stage.querySelector<HTMLButtonElement>('#jcsOverviewEvoCta');
+    const evoCta = heroBox.querySelector<HTMLButtonElement>('#jcsOverviewEvoCta');
     if (evoCta) evoCta.onclick = () => this.switchTab('skills');
 
-    stage.querySelectorAll<HTMLButtonElement>('[data-jump-tab]').forEach((b) => {
+    container.appendChild(heroBox);
+
+    // ── 2. CLICKABLE EQUIPMENT & CARDS + QUICK BATTLE LOADOUT
+    const dash = document.createElement('div');
+    dash.className = 'jcs-ov-dashboard';
+
+    // Left: Equipamentos & Cartas
+    const gearBox = document.createElement('div');
+    gearBox.className = 'jcs-ov-box';
+
+    const eqHead = document.createElement('div');
+    eqHead.className = 'jcs-sec-head';
+    eqHead.innerHTML = `
+      <h3 class="jcs-sec-title">⚔ Equipamentos (${eqCount}/3)</h3>
+      <button type="button" class="jcs-link-btn" data-ov-jump="equipment">Gerenciar →</button>
+    `;
+    gearBox.appendChild(eqHead);
+    gearBox.appendChild(this.buildEquipSlotsContainer(engine, heroId, prog, 'overview'));
+
+    const cardHead = document.createElement('div');
+    cardHead.className = 'jcs-sec-head';
+    cardHead.style.marginTop = '4px';
+    cardHead.innerHTML = `
+      <h3 class="jcs-sec-title">🃏 Cartas (${cardCount}/3)</h3>
+      <button type="button" class="jcs-link-btn" data-ov-jump="cards">Gerenciar →</button>
+    `;
+    gearBox.appendChild(cardHead);
+    gearBox.appendChild(this.buildCardSlotsContainer(engine, heroId, prog, 'overview'));
+
+    // Right: Loadout Rápido de Batalha
+    const loadBox = document.createElement('div');
+    loadBox.className = 'jcs-ov-box';
+
+    const loadHead = document.createElement('div');
+    loadHead.className = 'jcs-sec-head';
+    loadHead.innerHTML = `
+      <h3 class="jcs-sec-title">✦ Loadout de Batalha (${prog.equippedSkills.length}/${MAX_EQUIPPED_SKILLS})</h3>
+      <button type="button" class="jcs-link-btn" data-ov-jump="skills">Editar Skills →</button>
+    `;
+    loadBox.appendChild(loadHead);
+
+    const loadList = document.createElement('div');
+    loadList.className = 'jcs-loadout-list';
+
+    for (let i = 0; i < MAX_EQUIPPED_SKILLS; i++) {
+      const sid = prog.equippedSkills[i];
+      const def = sid ? (engine.getSkillDef(sid) ?? SKILLS[sid]) : null;
+      const row = document.createElement('div');
+      row.className = `jcs-loadout-row ${def ? '' : 'empty'}`;
+
+      if (def) {
+        const lvl = prog.skills[def.id] ?? 1;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'jcs-loadout-main';
+        btn.innerHTML = `
+          <span class="jcs-slot-idx">[${i + 1}]</span>
+          <span>${def.icon}</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#fff8e7">${escapeHtml(def.name)}</span>
+          <span class="jcs-tag ${def.isPassive ? 'pas' : 'act'}">${def.isPassive ? 'Pas' : 'Atv'}</span>
+          <span style="font-size:10px;color:#fde68a;font-weight:800">Lv${lvl}</span>
+        `;
+        btn.onclick = () => this.switchTab('skills');
+        this.registerTooltip(btn, () => ({ skill: def, level: lvl, equipped: true }));
+        row.appendChild(btn);
+
+        const pvBtn = document.createElement('button');
+        pvBtn.type = 'button';
+        pvBtn.className = 'jcs-mini-icon-btn';
+        pvBtn.textContent = '👁';
+        pvBtn.setAttribute('aria-label', `Pré-visualizar tiles de ${def.name}`);
+        pvBtn.title = 'Pré-visualizar Tiles 7×7';
+        pvBtn.onclick = (e) => {
+          e.stopPropagation();
+          this.cb.onPlaySfx?.('click');
+          this.selectedPreviewSkillId = def.id;
+          this.activeTab = 'preview';
+          this.render(false);
+        };
+        row.appendChild(pvBtn);
+
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'jcs-clear-btn';
+        rmBtn.textContent = '×';
+        rmBtn.setAttribute('aria-label', `Desequipar ${def.name} do slot ${i + 1}`);
+        rmBtn.title = `Desequipar ${def.name}`;
+        rmBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (engine.unequipHeroSkill(heroId, def.id)) {
+            this.cb.onPlaySfx?.('undo');
+            this.notifyToast(`${def.name} removida do loadout.`);
+            this.cb.onDataChanged();
+            this.render(true);
+          }
+        };
+        row.appendChild(rmBtn);
+      } else {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'jcs-loadout-main';
+        btn.innerHTML = `
+          <span class="jcs-slot-idx">[${i + 1}]</span>
+          <span>Slot livre — clique para escolher skill</span>
+        `;
+        btn.onclick = () => this.switchTab('skills');
+        row.appendChild(btn);
+      }
+      loadList.appendChild(row);
+    }
+
+    const ultDef = cls.ultimateId ? (engine.getSkillDef(cls.ultimateId) ?? SKILLS[cls.ultimateId]) : null;
+    const ultRow = document.createElement('div');
+    ultRow.className = `jcs-loadout-row ult ${ultDef ? '' : 'locked'}`;
+    if (ultDef) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'jcs-loadout-main';
+      btn.innerHTML = `
+        <span>${ultDef.icon}</span>
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:#fef08a">${escapeHtml(ultDef.name)}</span>
+        <span class="jcs-tag ult">Suprema</span>
+      `;
+      btn.onclick = () => this.switchTab('skills');
+      this.registerTooltip(btn, () => ({ skill: ultDef, level: 1, equipped: true }));
+      ultRow.appendChild(btn);
+
+      const pvBtn = document.createElement('button');
+      pvBtn.type = 'button';
+      pvBtn.className = 'jcs-mini-icon-btn';
+      pvBtn.textContent = '👁';
+      pvBtn.setAttribute('aria-label', `Pré-visualizar tiles de ${ultDef.name}`);
+      pvBtn.title = 'Pré-visualizar Tiles 7×7';
+      pvBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.cb.onPlaySfx?.('click');
+        this.selectedPreviewSkillId = ultDef.id;
+        this.activeTab = 'preview';
+        this.render(false);
+      };
+      ultRow.appendChild(pvBtn);
+    } else {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'jcs-loadout-main';
+      btn.innerHTML = `<span>🔒 Arte Suprema • Tier 2 (Nvl ${DEMO_EVOLUTION_LEVEL})</span>`;
+      btn.onclick = () => this.switchTab('skills');
+      ultRow.appendChild(btn);
+    }
+    loadList.appendChild(ultRow);
+    loadBox.appendChild(loadList);
+
+    dash.appendChild(gearBox);
+    dash.appendChild(loadBox);
+
+    dash.querySelectorAll<HTMLButtonElement>('[data-ov-jump]').forEach((b) => {
       b.onclick = () => {
-        const next = b.dataset.jumpTab as CenterTab;
+        const next = b.dataset.ovJump as CenterTab;
         if (next) this.switchTab(next);
       };
     });
 
-    container.appendChild(stage);
+    container.appendChild(dash);
   }
 
   private renderEquipmentPanel(container: HTMLElement, engine: TacticalEngine, heroId: string, prog: HeroProgress): void {
     const cls = engine.getHeroClass(heroId);
     const dualWield = canClassDualWield(cls.id);
     const owned = engine.save.ownedEquipment ?? [];
+    const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, engine.save.ownedEquipment);
+    const mainIs2H = mainRef?.def.kind === 'weapon2h';
 
+    // ── 1. TOP 3 EQUIPPED SLOTS
+    container.appendChild(this.buildEquipSlotsContainer(engine, heroId, prog, 'panel'));
+
+    // ── 2. CLEAR HAND RULE BANNER
+    const ruleBanner = document.createElement('div');
+    ruleBanner.className = `jcs-rule-banner ${mainIs2H ? 'warn' : ''}`;
+    ruleBanner.textContent = mainIs2H
+      ? `🔒 Arma 2M ativa ("${mainRef!.def.name}") trava a Mão Secundária. Equipar um Escudo ou Arma 1M na Mão Secundária substituirá a arma de 2 Mãos.`
+      : dualWield
+      ? `⚔ Dual Wield (${cls.shortName}): Mão Secundária aceita Escudo, 2ª Arma 1M (50% ATK/MATK/DIST; bônus especiais 100%) ou pode ficar Vazia.`
+      : `🛡 Postura Padrão (${cls.shortName}): Mão Secundária aceita Escudo ou pode ficar Vazia.`;
+    container.appendChild(ruleBanner);
+
+    // ── 3. FILTER BAR
     const bar = document.createElement('div');
     bar.className = 'jcs-filter-bar';
 
@@ -2743,6 +2817,9 @@ export class CharacterSheetUI {
     }
     bar.appendChild(slotFilters);
 
+    const rightBar = document.createElement('div');
+    rightBar.className = 'jcs-filter-group';
+
     const compatBtn = document.createElement('button');
     compatBtn.type = 'button';
     compatBtn.className = `jcs-pill-btn ${this.equipCompatOnly ? 'active' : ''}`;
@@ -2752,20 +2829,10 @@ export class CharacterSheetUI {
       this.equipCompatOnly = !this.equipCompatOnly;
       this.render(false);
     };
-    bar.appendChild(compatBtn);
-    container.appendChild(bar);
+    rightBar.appendChild(compatBtn);
 
-    const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, engine.save.ownedEquipment);
-    if (this.equipSlotFilter === 'offHand') {
-      const note = document.createElement('div');
-      note.className = 'jcs-banner-warn';
-      note.textContent = mainRef?.def.kind === 'weapon2h'
-        ? `🔒 Mão Principal usa "${mainRef.def.name}" (2 Mãos). Equipar um item aqui removerá a arma de 2 Mãos.`
-        : dualWield
-        ? '⚔ Dual Wield ativo: aceita Escudos ou 2ª Arma 1M (ofensiva da 2ª arma aplica 50%).'
-        : '🛡 Esta classe aceita Escudos na Mão Secundária (ou pode ficar vazia).';
-      container.appendChild(note);
-    }
+    bar.appendChild(rightBar);
+    container.appendChild(bar);
 
     const resolveTargetSlotForItem = (def: EquipmentDef): EquipSlot => {
       if (def.kind === 'armor') return 'armor';
@@ -2802,13 +2869,19 @@ export class CharacterSheetUI {
         return a.def.name.localeCompare(b.def.name, 'pt-BR');
       });
 
+    const countSpan = document.createElement('span');
+    countSpan.className = 'jcs-sec-meta';
+    countSpan.textContent = `${entries.length} ite(m)`;
+    rightBar.appendChild(countSpan);
+
+    // ── 4. FILTERED CHEST LIST
     const list = document.createElement('div');
     list.className = 'jcs-item-list';
 
     if (entries.length === 0) {
       const empty = document.createElement('div');
-      empty.className = 'jcs-mini-box';
-      empty.innerHTML = '<span>Inventário</span><strong>Nenhum equipamento encontrado para este filtro.</strong>';
+      empty.className = 'jcs-rule-banner';
+      empty.textContent = 'Nenhum equipamento encontrado no baú para este filtro.';
       list.appendChild(empty);
       container.appendChild(list);
       return;
@@ -2892,13 +2965,14 @@ export class CharacterSheetUI {
         const eqBtn = document.createElement('button');
         eqBtn.type = 'button';
         eqBtn.className = `jcs-action-btn ${owner && owner.heroId !== heroId ? '' : 'primary'}`;
-        eqBtn.textContent = owner && owner.heroId !== heroId
-          ? 'Transferir & Equipar'
-          : owner && owner.heroId === heroId && owner.slot !== targetSlot
-          ? `Mover p/ ${targetSlot === 'offHand' ? 'Mão 2' : 'Mão 1'}`
-          : this.equipSlotFilter === 'all' && def.kind === 'weapon1h'
-          ? 'Equipar Mão 1'
-          : 'Equipar';
+        eqBtn.textContent =
+          owner && owner.heroId !== heroId
+            ? 'Transferir & Equipar'
+            : owner && owner.heroId === heroId && owner.slot !== targetSlot
+            ? `Mover p/ ${targetSlot === 'offHand' ? 'Mão 2' : 'Mão 1'}`
+            : this.equipSlotFilter === 'all' && def.kind === 'weapon1h'
+            ? 'Equipar Mão 1'
+            : 'Equipar';
         eqBtn.onclick = () => {
           const res = engine.equipHeroItem(heroId, item.instanceId, targetSlot);
           if (res.ok) {
@@ -2912,12 +2986,17 @@ export class CharacterSheetUI {
         };
         actionsEl.appendChild(eqBtn);
 
-        if (this.equipSlotFilter === 'all' && def.kind === 'weapon1h' && dualWield && !(owner?.heroId === heroId && owner.slot === 'offHand')) {
+        if (
+          this.equipSlotFilter === 'all' &&
+          def.kind === 'weapon1h' &&
+          dualWield &&
+          !(owner?.heroId === heroId && owner.slot === 'offHand')
+        ) {
           const offBtn = document.createElement('button');
           offBtn.type = 'button';
           offBtn.className = 'jcs-action-btn';
           offBtn.textContent = 'Mão 2 (50%)';
-          offBtn.title = 'Equipar como 2ª Arma na Mão Secundária (50% ATK/MATK/Dist)';
+          offBtn.title = 'Equipar como 2ª Arma na Mão Secundária (50% ATK/MATK/DIST)';
           offBtn.onclick = () => {
             const res = engine.equipHeroItem(heroId, item.instanceId, 'offHand');
             if (res.ok) {
@@ -2940,67 +3019,33 @@ export class CharacterSheetUI {
   }
 
   private renderCardsPanel(container: HTMLElement, engine: TacticalEngine, heroId: string, prog: HeroProgress): void {
-    const topBar = document.createElement('div');
-    topBar.className = 'jcs-filter-bar';
-
-    const slotGroup = document.createElement('div');
-    slotGroup.className = 'jcs-filter-group';
-    ([0, 1, 2] as const).forEach((idx) => {
-      const cid = prog.equippedCards?.[idx] ?? null;
-      const cdef = cid ? CARDS[cid] : undefined;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `jcs-pill-btn ${this.selectedCardSlot === idx ? 'active' : ''}`;
-      btn.textContent = cdef ? `Slot ${idx + 1}: ${cdef.icon} ${cdef.name.replace('Carta ', '')}` : `Slot ${idx + 1}: Vazio`;
-      btn.onclick = () => {
-        this.cb.onPlaySfx?.('click');
-        this.selectedCardSlot = idx;
-        this.render(false);
-      };
-      slotGroup.appendChild(btn);
-    });
-    topBar.appendChild(slotGroup);
-
-    const curCardId = prog.equippedCards?.[this.selectedCardSlot] ?? null;
-    if (curCardId) {
-      const remBtn = document.createElement('button');
-      remBtn.type = 'button';
-      remBtn.className = 'jcs-action-btn danger';
-      remBtn.style.minHeight = '28px';
-      remBtn.textContent = `Limpar Slot ${this.selectedCardSlot + 1}`;
-      remBtn.onclick = () => {
-        if (engine.unequipHeroCard(heroId, this.selectedCardSlot)) {
-          this.cb.onPlaySfx?.('undo');
-          this.notifyToast(`Slot ${this.selectedCardSlot + 1} limpo.`);
-          this.cb.onDataChanged();
-          this.render(true);
-        }
-      };
-      topBar.appendChild(remBtn);
-    }
-    container.appendChild(topBar);
+    // ── 1. TOP 3 CARD SLOTS OF HERO
+    container.appendChild(this.buildCardSlotsContainer(engine, heroId, prog, 'panel'));
 
     const tip = document.createElement('div');
-    tip.className = 'jcs-parchment-note';
-    tip.style.fontSize = '11px';
-    tip.textContent = 'Cada herói possui 3 slots diretos de cartas. É permitido repetir a mesma carta se você possuir cópias suficientes no grimório!';
+    tip.className = 'jcs-rule-banner';
+    tip.innerHTML = `Editando <strong>Slot ${this.selectedCardSlot + 1}</strong> — clique em um dos 3 slots acima para trocar o alvo. Cartas repetidas podem ser empilhadas se houver cópias livres!`;
     container.appendChild(tip);
 
-    const list = document.createElement('div');
-    list.className = 'jcs-item-list';
+    // ── 2. 5 CARDS IN WIDE 2-COLUMN GRID
+    const curCardId = prog.equippedCards?.[this.selectedCardSlot] ?? null;
+    const grid = document.createElement('div');
+    grid.className = 'jcs-cards-grid';
 
     for (const cardId of CARD_IDS) {
       const card = CARDS[cardId];
       if (!card) continue;
       const owned = engine.save.ownedCards?.[cardId] ?? 0;
       const usedTotal = getCardEquippedCount(engine.save, cardId);
-      const usedExcludingTarget = getCardEquippedCount(engine.save, cardId, { heroId, slotIndex: this.selectedCardSlot });
+      const usedExcludingTarget = getCardEquippedCount(engine.save, cardId, {
+        heroId,
+        slotIndex: this.selectedCardSlot,
+      });
       const availableForSlot = Math.max(0, owned - usedExcludingTarget);
       const isInThisSlot = curCardId === cardId;
       const rColor = EQUIP_RARITY_COLOR[card.rarity];
       const rLabel = EQUIP_RARITY_LABEL[card.rarity];
 
-      // Find holders across roster for clear UX and transfer button
       const holders: Array<{ hid: string; name: string; count: number }> = [];
       for (const hid of getHeroRosterIds(engine)) {
         const hp = engine.save.heroes[hid];
@@ -3021,14 +3066,16 @@ export class CharacterSheetUI {
               <div class="jcs-item-title">
                 <span style="color:${rColor}">${escapeHtml(card.name)}</span>
                 <span class="jcs-rarity-tag" style="color:${rColor}">${rLabel}</span>
-                <span class="jcs-stat-pill" style="color:#fde68a">Estoque: ${owned} • Em uso: ${usedTotal} • Livres: ${Math.max(0, owned - usedTotal)}</span>
               </div>
-              <div class="jcs-item-desc">${escapeHtml(card.subtitle)} — ${escapeHtml(card.desc)}</div>
+              <div style="font-size:10px;color:#fde68a;font-weight:700;margin-top:2px">
+                Estoque: ${owned} • Em uso: ${usedTotal} • Livres: ${Math.max(0, owned - usedTotal)}
+              </div>
             </div>
           </div>
           <div class="jcs-filter-group" style="flex-shrink:0"></div>
         </div>
-        <div class="jcs-chips-row">
+        <div class="jcs-item-desc">${escapeHtml(card.subtitle)} — ${escapeHtml(card.desc)}</div>
+        <div class="jcs-chips-row" style="margin-top:auto">
           ${formatBonusChips(card.effects, 6).map((c) => `<span class="jcs-stat-pill">${escapeHtml(c)}</span>`).join('')}
           ${holders.map((h) => `<span class="jcs-owner-warn">Em ${escapeHtml(h.name)} ×${h.count}</span>`).join('')}
         </div>
@@ -3077,7 +3124,7 @@ export class CharacterSheetUI {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'jcs-action-btn';
-        btn.textContent = `Transferir de ${otherHolder.name}`;
+        btn.textContent = `Transferir (${otherHolder.name})`;
         btn.onclick = () => {
           const res = engine.equipHeroCard(heroId, this.selectedCardSlot, cardId, true);
           if (res.ok) {
@@ -3095,14 +3142,14 @@ export class CharacterSheetUI {
         btn.type = 'button';
         btn.className = 'jcs-action-btn';
         btn.disabled = true;
-        btn.textContent = 'Todas neste herói';
+        btn.textContent = 'Em uso aqui';
         actBox.appendChild(btn);
       }
 
-      list.appendChild(row);
+      grid.appendChild(row);
     }
 
-    container.appendChild(list);
+    container.appendChild(grid);
   }
 
   private renderSkillsPanel(container: HTMLElement, engine: TacticalEngine, heroId: string, prog: HeroProgress): void {
@@ -3110,7 +3157,7 @@ export class CharacterSheetUI {
     const choices = getClassChoicesForHero(heroId);
     const unlockedEvo = prog.level >= DEMO_EVOLUTION_LEVEL;
 
-    // ── EVOLUÇÕES DE CLASSE (TIER 1 -> TIER 2)
+    // ── 1. EVOLUÇÕES TIER 2 (2 CARDS AMPLOS SEM TRUNCAMENTO)
     const evoHead = document.createElement('div');
     evoHead.className = 'jcs-sec-head';
     evoHead.innerHTML = `
@@ -3121,21 +3168,63 @@ export class CharacterSheetUI {
 
     const evoGrid = document.createElement('div');
     evoGrid.className = 'jcs-evo-grid';
-
     for (const ch of choices) {
       evoGrid.appendChild(this.buildEvolutionCard(engine, heroId, prog, cls, ch, unlockedEvo));
     }
     container.appendChild(evoGrid);
 
-    // ── ÁRVORE DE SKILLS & LOADOUT LIVRE DE 5 SLOTS
-    const treeHead = document.createElement('div');
-    treeHead.className = 'jcs-sec-head';
-    treeHead.innerHTML = `
-      <h3 class="jcs-sec-title">✦ Árvore Completa &amp; Loadout Livre (Ativas + Passivas)</h3>
-      <span class="jcs-sec-meta">Pontos de Skill: <strong style="color:#fde047">${prog.skillPoints}</strong> • Loadout: <strong>${prog.equippedSkills.length}/${MAX_EQUIPPED_SKILLS}</strong></span>
+    // ── 2. LOADOUT ATIVO (5 SLOTS COMPACTOS)
+    const loadoutHead = document.createElement('div');
+    loadoutHead.className = 'jcs-sec-head';
+    loadoutHead.innerHTML = `
+      <h3 class="jcs-sec-title">✦ Loadout de Batalha (${prog.equippedSkills.length}/${MAX_EQUIPPED_SKILLS} Slots Livres)</h3>
+      <span class="jcs-sec-meta">Pontos de Skill: <strong style="color:#fde047">${prog.skillPoints}</strong></span>
     `;
-    container.appendChild(treeHead);
+    container.appendChild(loadoutHead);
 
+    const loadoutBar = document.createElement('div');
+    loadoutBar.className = 'jcs-skill-bar-strip';
+    for (let i = 0; i < MAX_EQUIPPED_SKILLS; i++) {
+      const sid = prog.equippedSkills[i];
+      const def = sid ? (engine.getSkillDef(sid) ?? SKILLS[sid]) : null;
+      const cell = document.createElement('div');
+      cell.className = `jcs-skill-bar-slot ${def ? '' : 'empty'}`;
+
+      if (def) {
+        const lvl = prog.skills[def.id] ?? 1;
+        cell.innerHTML = `
+          <span style="color:#dfc37d;font-weight:800">[${i + 1}]</span>
+          <span>${def.icon}</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff8e7;font-weight:700">${escapeHtml(def.name)}</span>
+        `;
+        this.registerTooltip(cell, () => ({ skill: def, level: lvl, equipped: true }));
+
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'jcs-clear-btn';
+        rmBtn.style.width = '20px';
+        rmBtn.style.height = '20px';
+        rmBtn.style.minWidth = '20px';
+        rmBtn.style.minHeight = '20px';
+        rmBtn.textContent = '×';
+        rmBtn.setAttribute('aria-label', `Desequipar ${def.name}`);
+        rmBtn.onclick = () => {
+          if (engine.unequipHeroSkill(heroId, def.id)) {
+            this.cb.onPlaySfx?.('undo');
+            this.notifyToast(`${def.name} removida do loadout.`);
+            this.cb.onDataChanged();
+            this.render(true);
+          }
+        };
+        cell.appendChild(rmBtn);
+      } else {
+        cell.innerHTML = `<span style="color:#dfc37d;font-weight:800">[${i + 1}]</span><span>Livre</span>`;
+      }
+      loadoutBar.appendChild(cell);
+    }
+    container.appendChild(loadoutBar);
+
+    // ── 3. GRADE LIMPA DE SKILLS (2-3 COLUNAS, SEM PAREDE DE TEXTO)
     const grid = document.createElement('div');
     grid.className = 'jcs-skill-grid';
 
@@ -3179,12 +3268,13 @@ export class CharacterSheetUI {
       <div class="jcs-evo-top">
         <img src="${PORTRAIT_URLS[choice.portrait]}" alt="${escapeHtml(choice.name)}" />
         <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:800;color:#fff8e7">${escapeHtml(choice.emblem)} ${escapeHtml(choice.name)}</div>
-          <div style="font-size:10px;font-weight:700;color:${choice.accent}">${escapeHtml(choice.role)}</div>
-          <div style="font-size:9.5px;color:#fde68a;font-weight:700;margin-top:1px">${escapeHtml(bonuses.join(' • '))}</div>
+          <div style="font-size:14px;font-weight:800;color:#fff8e7">${escapeHtml(choice.emblem)} ${escapeHtml(choice.name)}</div>
+          <div style="font-size:10.5px;font-weight:700;color:${choice.accent}">${escapeHtml(choice.role)}</div>
+          <div style="font-size:10px;color:#fde68a;font-weight:700;margin-top:2px">${escapeHtml(bonuses.join(' • '))}</div>
         </div>
       </div>
-      <div style="font-size:10.5px;color:#cbd5e1;line-height:1.3">${escapeHtml(choice.tagline)}</div>
+      <div class="jcs-evo-tagline">${escapeHtml(choice.tagline)}</div>
+      ${choice.statSynergyNote ? `<div class="jcs-syn-banner">✦ ${escapeHtml(choice.statSynergyNote)}</div>` : ''}
       <div style="font-size:9.5px;font-weight:800;color:#9eb0c9;text-transform:uppercase;letter-spacing:0.04em">Desbloqueia:</div>
       <div class="jcs-evo-skills-box"></div>
       <button type="button" class="jcs-action-btn ${!isCurrent && unlockedEvo ? 'emerald' : ''}" ${!unlockedEvo || isCurrent ? 'disabled' : ''}>
@@ -3199,14 +3289,11 @@ export class CharacterSheetUI {
       const chip = document.createElement('span');
       chip.className = 'jcs-evo-skill-chip';
       chip.textContent = `${def.icon} ${def.name}`;
-      this.registerTooltip(
-        chip,
-        () => ({
-          skill: def,
-          level: prog.skills[sid] ?? 0,
-          equipped: prog.equippedSkills.includes(sid),
-        })
-      );
+      this.registerTooltip(chip, () => ({
+        skill: def,
+        level: prog.skills[sid] ?? 0,
+        equipped: prog.equippedSkills.includes(sid),
+      }));
       chipsBox.appendChild(chip);
     }
 
@@ -3216,14 +3303,11 @@ export class CharacterSheetUI {
         const uChip = document.createElement('span');
         uChip.className = 'jcs-evo-skill-chip ult';
         uChip.textContent = `☀ Suprema: ${ultDef.name}`;
-        this.registerTooltip(
-          uChip,
-          () => ({
-            skill: ultDef,
-            level: 1,
-            equipped: curCls.id === choice.id,
-          })
-        );
+        this.registerTooltip(uChip, () => ({
+          skill: ultDef,
+          level: 1,
+          equipped: curCls.id === choice.id,
+        }));
         chipsBox.appendChild(uChip);
       }
     }
@@ -3254,14 +3338,12 @@ export class CharacterSheetUI {
     const isEquipped = slotIndex !== -1;
     const canUpgrade = prog.skillPoints > 0 && !maxed;
     const loadoutFull = prog.equippedSkills.length >= MAX_EQUIPPED_SKILLS;
+    const activeSpec: SkillLevelSpec = def.levels[Math.max(0, lvl - 1)];
 
     let pipsHtml = '';
     for (let i = 0; i < MAX_SKILL_LEVEL; i++) {
       pipsHtml += `<span class="jcs-pip ${i < lvl ? 'on' : ''}"></span>`;
     }
-
-    const curText = lvl > 0 ? def.levels[lvl - 1].summary : 'Bloqueada — invista 1 pt para aprender';
-    const nextText = !maxed ? `Próx Lv ${lvl + 1}: ${def.levels[lvl].summary}` : 'Nível Máximo (Lv 3)';
 
     const card = document.createElement('div');
     card.className = `jcs-skill-card ${lvl > 0 ? 'unlocked' : ''} ${isEquipped ? 'equipped' : ''} ${def.isPassive ? 'passive' : ''}`;
@@ -3269,33 +3351,29 @@ export class CharacterSheetUI {
       <div class="jcs-sk-head">
         <div class="jcs-sk-ico">${def.icon}</div>
         <div style="flex:1;min-width:0">
-          <div style="font-size:12px;font-weight:800;color:#fff8e7;line-height:1.15">${escapeHtml(def.name)}</div>
+          <div style="font-size:12.5px;font-weight:800;color:#fff8e7;line-height:1.18">${escapeHtml(def.name)}</div>
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:3px">
             <span class="jcs-tag ${def.isPassive ? 'pas' : 'act'}">${def.isPassive ? 'Passiva' : 'Ativa'}</span>
             <span class="jcs-tag tier">${source === 'tier1' ? 'Tier 1' : source === 'tier2' ? 'Tier 2' : 'Extra'}</span>
             <span class="jcs-pips">${pipsHtml}</span>
-            <span style="font-size:9.5px;color:#fde68a;font-weight:700">Lv ${lvl}/3</span>
+            <span style="font-size:9.5px;color:#fde68a;font-weight:800">Lv ${lvl}/3</span>
           </div>
         </div>
       </div>
-      <div style="font-size:10.5px;color:#cbd5e1;line-height:1.3">${escapeHtml(def.desc)}</div>
-      <div style="font-size:10px;font-weight:700;color:#f8f5ec;padding:4px 6px;border-radius:6px;background:rgba(9,14,26,0.6)">
-        ${escapeHtml(curText)}
-      </div>
-      <div style="font-size:9.5px;font-weight:700;color:${maxed ? '#6ee7b7' : '#fde68a'}">
-        ${escapeHtml(nextText)}
+      <div class="jcs-sk-meta-line">
+        <span>${escapeHtml(formatCompactSkillSpec(def, activeSpec))}</span>
+        <span style="color:${isEquipped ? '#86efac' : lvl === 0 ? '#94a3b8' : '#fde68a'};font-weight:800">
+          ${isEquipped ? `✓ Slot #${slotIndex + 1}` : lvl === 0 ? 'Bloqueada' : 'Disponível'}
+        </span>
       </div>
       <div class="jcs-sk-actions"></div>
     `;
 
-    this.registerTooltip(
-      card,
-      () => ({
-        skill: def,
-        level: lvl,
-        equipped: isEquipped,
-      })
-    );
+    this.registerTooltip(card, () => ({
+      skill: def,
+      level: lvl,
+      equipped: isEquipped,
+    }));
 
     const actions = card.querySelector<HTMLElement>('.jcs-sk-actions')!;
 
@@ -3303,7 +3381,7 @@ export class CharacterSheetUI {
     upBtn.type = 'button';
     upBtn.className = `jcs-action-btn ${canUpgrade ? 'primary' : ''}`;
     upBtn.disabled = !canUpgrade;
-    upBtn.textContent = maxed ? 'MAX' : lvl === 0 ? 'Desbloquear (1 pt)' : '+ Evoluir (1 pt)';
+    upBtn.textContent = maxed ? 'MAX' : lvl === 0 ? 'Desbloquear' : '+ Evoluir';
     upBtn.onclick = () => {
       if (engine.upgradeSkill(heroId, def.id)) {
         this.cb.onPlaySfx?.('levelup');
@@ -3322,7 +3400,7 @@ export class CharacterSheetUI {
       eqBtn.textContent = 'Bloqueada';
     } else if (isEquipped) {
       eqBtn.className = 'jcs-action-btn danger';
-      eqBtn.textContent = `Desequipar [#${slotIndex + 1}]`;
+      eqBtn.textContent = `Remover #${slotIndex + 1}`;
       eqBtn.onclick = () => {
         if (engine.unequipHeroSkill(heroId, def.id)) {
           this.cb.onPlaySfx?.('undo');
@@ -3334,7 +3412,7 @@ export class CharacterSheetUI {
     } else {
       eqBtn.className = `jcs-action-btn ${!loadoutFull ? 'emerald' : ''}`;
       eqBtn.disabled = loadoutFull;
-      eqBtn.textContent = loadoutFull ? 'Loadout 5/5' : 'Equipar';
+      eqBtn.textContent = loadoutFull ? 'Cheio (5/5)' : 'Equipar';
       eqBtn.onclick = () => {
         const res = engine.equipHeroSkill(heroId, def.id);
         if (res.ok) {
@@ -3352,6 +3430,7 @@ export class CharacterSheetUI {
     const tileBtn = document.createElement('button');
     tileBtn.type = 'button';
     tileBtn.className = 'jcs-action-btn';
+    tileBtn.style.flex = '0 0 auto';
     tileBtn.setAttribute('aria-label', `Pré-visualizar tiles de ${def.name}`);
     tileBtn.textContent = '👁 Tiles';
     tileBtn.onclick = () => {
@@ -3373,16 +3452,16 @@ export class CharacterSheetUI {
       <div class="jcs-sk-head">
         <div class="jcs-sk-ico" style="border-color:#fde047">${def.icon}</div>
         <div style="flex:1;min-width:0">
-          <div style="font-size:12px;font-weight:800;color:#fef08a">${escapeHtml(def.name)}</div>
+          <div style="font-size:12.5px;font-weight:800;color:#fef08a">${escapeHtml(def.name)}</div>
           <div style="display:flex;align-items:center;gap:4px;margin-top:3px">
             <span class="jcs-tag ult">Arte Suprema</span>
             <span class="jcs-tag tier">100% Fúria</span>
           </div>
         </div>
       </div>
-      <div style="font-size:10.5px;color:#f3ebd3;line-height:1.3">${escapeHtml(def.desc)}</div>
-      <div style="font-size:10px;font-weight:700;color:#fef08a;padding:4px 6px;border-radius:6px;background:rgba(9,14,26,0.6)">
-        ${escapeHtml(spec.summary)}
+      <div class="jcs-sk-meta-line">
+        <span>${escapeHtml(formatCompactSkillSpec(def, spec))}</span>
+        <span style="color:#fef08a;font-weight:800">Fixa</span>
       </div>
       <div class="jcs-sk-actions">
         <button type="button" class="jcs-action-btn" data-preview-ult="1">👁 Tiles</button>
@@ -3402,6 +3481,7 @@ export class CharacterSheetUI {
 
   private renderPreviewPanel(container: HTMLElement, engine: TacticalEngine, heroId: string, prog: HeroProgress): void {
     this.ensureValidPreviewSkill();
+    const cls = engine.getHeroClass(heroId);
     const skillIds = this.getPreviewableSkillIds(heroId);
 
     const pillsWrap = document.createElement('div');
@@ -3426,7 +3506,7 @@ export class CharacterSheetUI {
         this.selectedPreviewSkillId = sid;
         pillButtons.forEach((b, id) => b.classList.toggle('active', id === sid));
         if (this.previewWidget) {
-          this.previewWidget.setSkill(def, resolveLearnedLevel(def));
+          this.previewWidget.setSkill(def, resolveLearnedLevel(def), cls.sprite);
           this.previewWidget.playPulse();
         } else {
           this.render(false);
@@ -3438,12 +3518,13 @@ export class CharacterSheetUI {
     container.appendChild(pillsWrap);
 
     const activeDef =
-      (this.selectedPreviewSkillId && (engine.getSkillDef(this.selectedPreviewSkillId) ?? SKILLS[this.selectedPreviewSkillId])) ||
+      (this.selectedPreviewSkillId &&
+        (engine.getSkillDef(this.selectedPreviewSkillId) ?? SKILLS[this.selectedPreviewSkillId])) ||
       null;
 
     if (!activeDef) {
       const empty = document.createElement('div');
-      empty.className = 'jcs-mini-box';
+      empty.className = 'jcs-rule-banner';
       empty.textContent = 'Nenhuma habilidade disponível para pré-visualização.';
       container.appendChild(empty);
       return;
@@ -3458,207 +3539,105 @@ export class CharacterSheetUI {
     container.appendChild(stage);
 
     this.previewWidget = new SkillTilePreviewWidget(host);
-    this.previewWidget.setSkill(activeDef, resolveLearnedLevel(activeDef));
+    this.previewWidget.setSkill(activeDef, resolveLearnedLevel(activeDef), cls.sprite);
     this.previewWidget.playPulse();
   }
 
   private buildRightColumn(engine: TacticalEngine, heroId: string, prog: HeroProgress): HTMLElement {
-    const col = document.createElement('section');
-    col.className = 'jcs-card jcs-col';
-    col.setAttribute('aria-label', 'Loadout de Skills e Atributos');
+    const col = document.createElement('aside');
+    col.className = 'jcs-card jcs-col jcs-right-col';
+    col.setAttribute('aria-label', 'Atributos derivados e distribuição RO');
 
     const inner = document.createElement('div');
-    inner.className = 'jcs-col-inner jcs-scroll jcs-right-scroll';
+    inner.className = 'jcs-right-inner juno-scroll';
 
-    const cls = engine.getHeroClass(heroId);
     const baseRo = getBaseRoStatsForHero(heroId);
-    const savedRo = prog.roStats ?? baseRo;
-    const roPreview = engine.previewHeroRoStats(heroId, this.draftRoStats);
-    const derived = roPreview?.next ?? engine.getHeroDerivedStats(heroId);
-    const deltas = roPreview?.deltas;
 
-    // ── 1. LOADOUT ATUAL (5 SLOTS LIVRES + SUPREMA)
-    const loadHead = document.createElement('div');
-    loadHead.className = 'jcs-sec-head';
-    loadHead.innerHTML = `
-      <h2 class="jcs-sec-title">Loadout Atual</h2>
-      <span class="jcs-sec-meta">${prog.equippedSkills.length}/${MAX_EQUIPPED_SKILLS} Slots</span>
-    `;
-    inner.appendChild(loadHead);
-
-    const loadList = document.createElement('div');
-    loadList.className = 'jcs-loadout-list';
-
-    for (let i = 0; i < MAX_EQUIPPED_SKILLS; i++) {
-      const sid = prog.equippedSkills[i];
-      const def = sid ? (engine.getSkillDef(sid) ?? SKILLS[sid]) : null;
-
-      const row = document.createElement('div');
-      row.className = `jcs-loadout-row ${def ? '' : 'empty'}`;
-
-      if (def) {
-        const lvl = prog.skills[def.id] ?? 1;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'jcs-loadout-main';
-        btn.innerHTML = `
-          <span class="jcs-slot-idx">[${i + 1}]</span>
-          <span>${def.icon}</span>
-          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#fff8e7">${escapeHtml(def.name)}</span>
-          <span class="jcs-tag ${def.isPassive ? 'pas' : 'act'}">${def.isPassive ? 'Pas' : 'Atv'}</span>
-          <span style="font-size:10px;color:#fde68a;font-weight:800">Lv${lvl}</span>
-        `;
-        btn.onclick = () => {
-          this.cb.onPlaySfx?.('click');
-          this.selectedPreviewSkillId = def.id;
-          this.activeTab = 'preview';
-          this.render(false);
-        };
-        this.registerTooltip(btn, () => ({ skill: def, level: lvl, equipped: true }));
-        row.appendChild(btn);
-
-        const rmBtn = document.createElement('button');
-        rmBtn.type = 'button';
-        rmBtn.className = 'jcs-clear-btn';
-        rmBtn.style.width = '20px';
-        rmBtn.style.height = '20px';
-        rmBtn.style.minHeight = '20px';
-        rmBtn.textContent = '×';
-        rmBtn.setAttribute('aria-label', `Desequipar ${def.name} do slot ${i + 1}`);
-        rmBtn.onclick = (e) => {
-          e.stopPropagation();
-          if (engine.unequipHeroSkill(heroId, def.id)) {
-            this.cb.onPlaySfx?.('undo');
-            this.notifyToast(`${def.name} removida do loadout.`);
-            this.cb.onDataChanged();
-            this.render(true);
-          }
-        };
-        row.appendChild(rmBtn);
-      } else {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'jcs-loadout-main';
-        btn.innerHTML = `
-          <span class="jcs-slot-idx">[${i + 1}]</span>
-          <span>Slot livre — clique para escolher</span>
-        `;
-        btn.onclick = () => this.switchTab('skills');
-        row.appendChild(btn);
-      }
-      loadList.appendChild(row);
-    }
-
-    // Arte Suprema slot
-    const ultDef = cls.ultimateId ? (engine.getSkillDef(cls.ultimateId) ?? SKILLS[cls.ultimateId]) : null;
-    const ultRow = document.createElement('div');
-    ultRow.className = `jcs-loadout-row ult ${ultDef ? '' : 'locked'}`;
-    if (ultDef) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'jcs-loadout-main';
-      btn.innerHTML = `
-        <span>${ultDef.icon}</span>
-        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:#fef08a">${escapeHtml(ultDef.name)}</span>
-        <span class="jcs-tag ult">Suprema</span>
-      `;
-      btn.onclick = () => {
-        this.cb.onPlaySfx?.('click');
-        this.selectedPreviewSkillId = ultDef.id;
-        this.activeTab = 'preview';
-        this.render(false);
-      };
-      this.registerTooltip(btn, () => ({ skill: ultDef, level: 1, equipped: true }));
-      ultRow.appendChild(btn);
-    } else {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'jcs-loadout-main';
-      btn.innerHTML = `<span>🔒 Desbloqueia ao evoluir para Tier 2 (Nvl ${DEMO_EVOLUTION_LEVEL})</span>`;
-      btn.onclick = () => this.switchTab('skills');
-      ultRow.appendChild(btn);
-    }
-    loadList.appendChild(ultRow);
-    inner.appendChild(loadList);
-
-    // ── 2. ATRIBUTOS DERIVADOS
+    // ── 1. ATRIBUTOS DERIVADOS (3×3)
     const derHead = document.createElement('div');
     derHead.className = 'jcs-sec-head';
     derHead.innerHTML = `
       <h2 class="jcs-sec-title">Atributos Derivados</h2>
-      ${this.hasUnsavedRoDraft() ? '<span class="jcs-sec-meta" style="color:#4ade80">Prévia RO</span>' : ''}
+      <span class="jcs-sec-meta" data-ro-preview-badge style="color:#4ade80">Prévia RO</span>
     `;
     inner.appendChild(derHead);
 
     const derGrid = document.createElement('div');
     derGrid.className = 'jcs-derived-grid';
     for (const dm of DERIVED_DISPLAY_META) {
-      const val = derived?.[dm.key] ?? 0;
-      const d = deltas?.[dm.key] ?? 0;
-      const deltaHtml = d !== 0
-        ? `<span class="${d > 0 ? 'jcs-d-pos' : 'jcs-d-neg'}">${d > 0 ? '+' : ''}${d}${dm.suffix ?? ''}</span>`
-        : '';
       const cell = document.createElement('div');
       cell.className = 'jcs-derived-cell';
+      cell.setAttribute('data-derived-key', dm.key);
       cell.innerHTML = `
         <span class="jcs-derived-lbl">${dm.label}</span>
-        <span class="jcs-derived-val">${val}${dm.suffix ?? ''}${deltaHtml}</span>
+        <span class="jcs-derived-val">
+          <span data-derived-num>0</span>
+          <span data-derived-delta></span>
+        </span>
       `;
       derGrid.appendChild(cell);
     }
     inner.appendChild(derGrid);
 
-    // ── 3. ATRIBUTOS ESTILO RAGNAROK ONLINE
-    const remPts = roPreview?.remainingPoints ?? prog.statPoints;
+    // ── 2. ATRIBUTOS ESTILO RAGNAROK ONLINE (FOR, AGI, VIT, INT, DES, SOR)
     const roHead = document.createElement('div');
     roHead.className = 'jcs-sec-head';
+    roHead.style.marginTop = '2px';
     roHead.innerHTML = `
       <h2 class="jcs-sec-title">Atributos (RO)</h2>
-      <span class="jcs-sec-meta" style="color:${remPts > 0 ? '#fde047' : '#cbd5e1'}">Pontos Livres: <strong>${remPts}</strong></span>
+      <span class="jcs-sec-meta" data-ro-points>Pontos Livres: <strong>${prog.statPoints}</strong></span>
     `;
     inner.appendChild(roHead);
+
+    const curCls = engine.getHeroClass(heroId);
+    if (curCls.statSynergyNote) {
+      const synNote = document.createElement('div');
+      synNote.className = 'jcs-syn-banner';
+      synNote.textContent = `✦ ${curCls.statSynergyNote}`;
+      inner.appendChild(synNote);
+    }
 
     const roList = document.createElement('div');
     roList.className = 'jcs-ro-list';
 
     for (const key of RO_ATTR_KEYS) {
       const meta = RO_ATTR_META[key];
-      const curDraft = this.draftRoStats[key];
-      const curSaved = savedRo[key];
-      const diff = curDraft - curSaved;
-      const canDec = curDraft > baseRo[key];
-      const canInc = remPts > 0;
-
+      const isMainAttr = curCls.recommendedStats?.includes(key);
       const row = document.createElement('div');
       row.className = 'jcs-ro-row';
       row.title = `${meta.label}: ${meta.desc}`;
       row.innerHTML = `
         <div class="jcs-ro-meta">
           <span class="jcs-ro-short">${meta.short}</span>
-          <span class="jcs-ro-name">${escapeHtml(meta.label)}</span>
+          <span class="jcs-ro-name">${escapeHtml(meta.label)}${isMainAttr ? '<span class="jcs-ro-star" title="Atributo principal desta classe">★ Principal</span>' : ''}</span>
         </div>
         <div class="jcs-ro-ctrl">
-          <button type="button" class="jcs-step-btn" data-ro-dec="${key}" aria-label="Diminuir ${meta.label}" ${canDec ? '' : 'disabled'}>−</button>
-          <span class="jcs-ro-val ${diff > 0 ? 'changed' : diff < 0 ? 'lowered' : ''}">
-            ${curDraft}${diff !== 0 ? `<small style="font-size:9px"> (${diff > 0 ? '+' : ''}${diff})</small>` : ''}
+          <button type="button" class="jcs-step-btn" data-ro-dec="${key}" aria-label="Diminuir ${meta.label}">−</button>
+          <span class="jcs-ro-val" data-ro-val="${key}">
+            <span data-ro-num>0</span><small class="jcs-ro-diff" data-ro-diff></small>
           </span>
-          <button type="button" class="jcs-step-btn" data-ro-inc="${key}" aria-label="Aumentar ${meta.label}" ${canInc ? '' : 'disabled'}>+</button>
+          <button type="button" class="jcs-step-btn" data-ro-inc="${key}" aria-label="Aumentar ${meta.label}">+</button>
         </div>
       `;
 
-      row.querySelector<HTMLButtonElement>(`[data-ro-dec="${key}"]`)!.onclick = () => {
+      const decBtn = row.querySelector<HTMLButtonElement>(`[data-ro-dec="${key}"]`)!;
+      const incBtn = row.querySelector<HTMLButtonElement>(`[data-ro-inc="${key}"]`)!;
+
+      decBtn.onclick = () => {
         if (this.draftRoStats[key] > baseRo[key]) {
           this.draftRoStats = { ...this.draftRoStats, [key]: this.draftRoStats[key] - 1 };
           this.cb.onPlaySfx?.('click');
-          this.render(true);
+          this.updateRoDraftUI(engine);
         }
       };
 
-      row.querySelector<HTMLButtonElement>(`[data-ro-inc="${key}"]`)!.onclick = () => {
-        if (remPts > 0) {
+      incBtn.onclick = () => {
+        const preview = engine.previewHeroRoStats(heroId, this.draftRoStats);
+        const rem = preview?.remainingPoints ?? 0;
+        if (rem > 0) {
           this.draftRoStats = { ...this.draftRoStats, [key]: this.draftRoStats[key] + 1 };
           this.cb.onPlaySfx?.('click');
-          this.render(true);
+          this.updateRoDraftUI(engine);
         }
       };
 
@@ -3666,16 +3645,14 @@ export class CharacterSheetUI {
     }
     inner.appendChild(roList);
 
-    const hasDraft = this.hasUnsavedRoDraft();
-    const hasAllocated = RO_ATTR_KEYS.some((k) => savedRo[k] > baseRo[k]) || hasDraft;
-
+    // ── 3. BOTÕES CONFIRMAR / RESETAR
     const roActions = document.createElement('div');
     roActions.className = 'jcs-ro-actions';
 
     const confirmBtn = document.createElement('button');
     confirmBtn.type = 'button';
-    confirmBtn.className = `jcs-action-btn ${hasDraft && roPreview?.valid ? 'primary' : ''}`;
-    confirmBtn.disabled = !hasDraft || !roPreview?.valid;
+    confirmBtn.className = 'jcs-action-btn';
+    confirmBtn.setAttribute('data-ro-confirm', '1');
     confirmBtn.textContent = 'Confirmar Pontos';
     confirmBtn.onclick = () => {
       const res = engine.applyHeroRoStats(heroId, this.draftRoStats);
@@ -3684,7 +3661,8 @@ export class CharacterSheetUI {
         this.cb.onPlaySfx?.('levelup');
         this.notifyToast('Atributos confirmados!');
         this.cb.onDataChanged();
-        this.render(true);
+        this.updateRoDraftUI(engine);
+        this.updateFooterRosterPoints(engine, heroId);
       } else {
         this.notifyToast(res.reason ?? 'Não foi possível aplicar atributos.');
       }
@@ -3694,7 +3672,7 @@ export class CharacterSheetUI {
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'jcs-action-btn danger';
-    resetBtn.disabled = !hasAllocated;
+    resetBtn.setAttribute('data-ro-reset', '1');
     resetBtn.textContent = 'Resetar';
     resetBtn.onclick = () => {
       if (engine.resetHeroRoStats(heroId)) {
@@ -3702,14 +3680,133 @@ export class CharacterSheetUI {
         this.cb.onPlaySfx?.('undo');
         this.notifyToast('Atributos resetados — pontos devolvidos!');
         this.cb.onDataChanged();
-        this.render(true);
+        this.updateRoDraftUI(engine);
+        this.updateFooterRosterPoints(engine, heroId);
       }
     };
     roActions.appendChild(resetBtn);
 
     inner.appendChild(roActions);
     col.appendChild(inner);
+
+    // Populate initial incremental RO & derived values inside the newly constructed column
+    this.updateRoDraftUI(engine, col);
     return col;
+  }
+
+  /**
+   * Incrementally updates RO draft counters, remaining points, derived stat cells + deltas,
+   * and button states without rebuilding the DOM (preserving scroll positions and preview canvas).
+   */
+  private updateRoDraftUI(engine: TacticalEngine, scope: ParentNode = this.root): void {
+    const heroId = this.selectedHeroId;
+    const prog = engine.save.heroes[heroId];
+    if (!prog) return;
+
+    const baseRo = getBaseRoStatsForHero(heroId);
+    const savedRo = prog.roStats ?? baseRo;
+    const roPreview = engine.previewHeroRoStats(heroId, this.draftRoStats);
+    const derived = roPreview?.next ?? engine.getHeroDerivedStats(heroId);
+    const deltas = roPreview?.deltas;
+    const remPts = roPreview?.remainingPoints ?? prog.statPoints;
+    const hasDraft = this.hasUnsavedRoDraft();
+    const hasAllocated = RO_ATTR_KEYS.some((k) => savedRo[k] > baseRo[k]) || hasDraft;
+
+    const previewBadge = scope.querySelector<HTMLElement>('[data-ro-preview-badge]');
+    if (previewBadge) {
+      previewBadge.style.visibility = hasDraft ? 'visible' : 'hidden';
+    }
+
+    for (const dm of DERIVED_DISPLAY_META) {
+      const cell = scope.querySelector<HTMLElement>(`[data-derived-key="${dm.key}"]`);
+      if (!cell) continue;
+      const numEl = cell.querySelector<HTMLElement>('[data-derived-num]');
+      const deltaEl = cell.querySelector<HTMLElement>('[data-derived-delta]');
+      const val = derived?.[dm.key] ?? 0;
+      const d = deltas?.[dm.key] ?? 0;
+
+      if (numEl) {
+        numEl.textContent = `${val}${dm.suffix ?? ''}`;
+      }
+      if (deltaEl) {
+        if (d !== 0) {
+          deltaEl.textContent = `${d > 0 ? '+' : ''}${d}${dm.suffix ?? ''}`;
+          deltaEl.className = d > 0 ? 'jcs-d-pos' : 'jcs-d-neg';
+        } else {
+          deltaEl.textContent = '';
+          deltaEl.className = '';
+        }
+      }
+    }
+
+    const pointsEl = scope.querySelector<HTMLElement>('[data-ro-points]');
+    if (pointsEl) {
+      pointsEl.style.color = remPts > 0 ? '#fde047' : '#cbd5e1';
+      const strongEl = pointsEl.querySelector('strong');
+      if (strongEl) strongEl.textContent = String(remPts);
+    }
+
+    const confirmBtn = scope.querySelector<HTMLButtonElement>('[data-ro-confirm]');
+    const resetBtn = scope.querySelector<HTMLButtonElement>('[data-ro-reset]');
+
+    for (const key of RO_ATTR_KEYS) {
+      const curDraft = this.draftRoStats[key];
+      const curSaved = savedRo[key];
+      const diff = curDraft - curSaved;
+      const canDec = curDraft > baseRo[key];
+      const canInc = remPts > 0;
+
+      const valEl = scope.querySelector<HTMLElement>(`[data-ro-val="${key}"]`);
+      if (valEl) {
+        valEl.classList.toggle('changed', diff > 0);
+        valEl.classList.toggle('lowered', diff < 0);
+        const numEl = valEl.querySelector<HTMLElement>('[data-ro-num]');
+        const diffEl = valEl.querySelector<HTMLElement>('[data-ro-diff]');
+        if (numEl) numEl.textContent = String(curDraft);
+        if (diffEl) diffEl.textContent = diff !== 0 ? ` (${diff > 0 ? '+' : ''}${diff})` : '';
+      }
+
+      const decBtn = scope.querySelector<HTMLButtonElement>(`[data-ro-dec="${key}"]`);
+      if (decBtn) {
+        const wasFocused = document.activeElement === decBtn && decBtn.matches(':focus-visible');
+        decBtn.disabled = !canDec;
+        if (!canDec && wasFocused) {
+          scope.querySelector<HTMLButtonElement>(`[data-ro-inc="${key}"]`)?.focus();
+        }
+      }
+
+      const incBtn = scope.querySelector<HTMLButtonElement>(`[data-ro-inc="${key}"]`);
+      if (incBtn) {
+        const wasFocused = document.activeElement === incBtn && incBtn.matches(':focus-visible');
+        incBtn.disabled = !canInc;
+        if (!canInc && wasFocused) {
+          if (confirmBtn && hasDraft && roPreview?.valid) confirmBtn.focus();
+          else scope.querySelector<HTMLButtonElement>(`[data-ro-dec="${key}"]`)?.focus();
+        }
+      }
+    }
+
+    if (confirmBtn) {
+      confirmBtn.disabled = !hasDraft || !roPreview?.valid;
+      confirmBtn.classList.toggle('primary', hasDraft && Boolean(roPreview?.valid));
+    }
+    if (resetBtn) {
+      resetBtn.disabled = !hasAllocated;
+    }
+  }
+
+  private updateFooterRosterPoints(engine: TacticalEngine, heroId: string): void {
+    const prog = engine.save.heroes[heroId];
+    const ptsEl = this.root.querySelector<HTMLElement>(`[data-roster-pts="${heroId}"]`);
+    if (!prog || !ptsEl) return;
+    const totalPts = (prog.skillPoints ?? 0) + (prog.statPoints ?? 0);
+    if (totalPts > 0) {
+      ptsEl.textContent = `+${totalPts} pt`;
+      ptsEl.style.display = '';
+    } else {
+      ptsEl.textContent = '';
+      ptsEl.style.display = 'none';
+    }
   }
 
   private buildFooterCarousel(engine: TacticalEngine, heroId: string): HTMLElement {
@@ -3733,7 +3830,7 @@ export class CharacterSheetUI {
     footer.appendChild(prevBtn);
 
     const strip = document.createElement('div');
-    strip.className = 'jcs-roster-strip';
+    strip.className = 'jcs-roster-strip juno-scroll';
 
     roster.forEach((hid, idx) => {
       const cls = engine.getHeroClass(hid);
@@ -3756,7 +3853,7 @@ export class CharacterSheetUI {
           <span class="jcs-roster-sub">
             <span>Nvl ${prog?.level ?? 1}</span>
             ${canEvo ? '<span class="jcs-dot-evo">★ EVO</span>' : ''}
-            ${totalPts > 0 ? `<span class="jcs-dot-pts">+${totalPts} pt</span>` : ''}
+            <span class="jcs-dot-pts" data-roster-pts="${hid}" style="${totalPts > 0 ? '' : 'display:none'}">${totalPts > 0 ? `+${totalPts} pt` : ''}</span>
           </span>
         </div>
       `;

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "stageId": "cliff-of-harpies",
+      "flowX": 70,
+      "flowY": 230,
+      "mapX": 20,
+      "mapY": 62,
+      "nextIds": [
+        "broken-wind-bridge"
+      ],
+      "isStart": true,
+      "region": "Borda Sul • Manhã"
+    },
+    {
+      "stageId": "broken-wind-bridge",
+      "flowX": 360,
+      "flowY": 230,
+      "mapX": 50,
+      "mapY": 31,
+      "nextIds": [
+        "shattered-sky-altar"
+      ],
+      "region": "Desfiladeiro • Vento"
+    },
+    {
+      "stageId": "shattered-sky-altar",
+      "flowX": 650,
+      "flowY": 230,
+      "mapX": 78,
+      "mapY": 40,
+      "nextIds": [
+        "custom-stage-mxxngenl"
+      ],
+      "region": "Cume Solar • Ocaso"
+    },
+    {
+      "stageId": "custom-stage-mxxngenl",
+      "flowX": 950,
+      "flowY": 230,
+      "mapX": 64.3,
+      "mapY": 67.4,
+      "nextIds": []
+    }
+  ]
+}

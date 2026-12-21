@@ -1,4 +1,4 @@
-import type { CombatEvent, DeploymentEntry, StageDef, TileRef } from './core/types.ts';
+import type { CombatEvent, DeploymentEntry, SpriteId, StageDef, TileRef } from './core/types.ts';
 import { createInitialState } from './core/combat.ts';
 import { TacticalEngine } from './core/engine.ts';
 import {
@@ -19,12 +19,27 @@ import {
   validateStage,
 } from './core/customStages.ts';
 import { loadProjectStages } from './core/stageStorage.ts';
+import {
+  addStageToCampaignGraph,
+  cloneCampaignGraph,
+  createDefaultCampaignGraph,
+  getNextCampaignStageIds,
+  getOrderedCampaignNodes,
+  removeStageFromCampaignGraph,
+} from './core/campaignGraph.ts';
+import { loadCampaignGraph, resetCampaignGraphStorage } from './core/campaignStorage.ts';
+import type { CampaignGraph } from './core/types.ts';
 import { SKILLS } from './data/skills.ts';
 import { STAGES } from './data/stages.ts';
 import { STAGE_NARRATIVES, ULTIMATE_QUOTES } from './data/dialogue.ts';
 import { SoundEngine } from './audio/sfx.ts';
 import { MusicEngine, type MusicTrack } from './audio/music.ts';
-import { ensureStageImage, loadAssetBank } from './render/assets.ts';
+import {
+  ensureSpriteImage,
+  ensureStageImage,
+  loadTitleEssentialAssets,
+  preloadRemainingGameAssets,
+} from './render/assets.ts';
 import { HD2DRenderer, type RenderInputState } from './render/renderer.ts';
 import { GameHUD, type HudState } from './ui/hud.ts';
 import { TitleScreenUI } from './ui/titleScreen.ts';
@@ -32,10 +47,12 @@ import { WorldMapUI } from './ui/worldMap.ts';
 import { SquadScreenUI } from './ui/squadScreen.ts';
 import { CharacterSheetUI } from './ui/characterSheet.ts';
 import { StagePreviewUI } from './ui/stagePreview.ts';
+import { CampaignFlowScreenUI } from './ui/campaignFlowScreen.ts';
+import { StageEditorScreenUI } from './ui/stageEditorScreen.ts';
 import { hideSkillTooltip } from './ui/skillTooltip.ts';
 import { CinematicUI } from './ui/cutin.ts';
 
-type ScreenId = 'title' | 'map' | 'squad' | 'sheet' | 'preview' | 'battle';
+type ScreenId = 'title' | 'map' | 'squad' | 'sheet' | 'preview' | 'battle' | 'flow' | 'editor';
 
 function sameTile(a: TileRef, b: TileRef): boolean {
   if (a.x !== b.x || a.y !== b.y) return false;
@@ -72,6 +89,9 @@ async function bootstrap(): Promise<void> {
   let stagesRef: StageDef[] = stageList;
   let draftStageId: string | null = null;
 
+  const campaignLoad = await loadCampaignGraph(stagesRef);
+  let campaignGraph: CampaignGraph = campaignLoad.graph;
+
   const params = new URLSearchParams(window.location.search);
   const wantDraft = params.get('stage') === 'draft';
   const rawFury = Number(params.get('fury'));
@@ -89,8 +109,8 @@ async function bootstrap(): Promise<void> {
   if (stageIdx < 0) stageIdx = 0;
 
   const save = loadSave();
-  const engine = new TacticalEngine(stagesRef[stageIdx], SKILLS, save);
-  const bank = await loadAssetBank();
+  const engine = new TacticalEngine(stagesRef[stageIdx], SKILLS, save, undefined, campaignGraph);
+  const bank = await loadTitleEssentialAssets();
   const renderer = new HD2DRenderer(canvas, bank);
   renderer.resetVisuals(engine);
 
@@ -109,15 +129,15 @@ async function bootstrap(): Promise<void> {
     hoverTile: null,
     stageIndex: stageIdx,
     totalStages: stagesRef.length,
-    treeOpen: false,
-    selectedTreeHero: 'h1',
   };
 
   let currentScreen: ScreenId = 'title';
+  let studioReturnScreen: 'title' | 'map' | 'flow' = 'map';
   let currentBattleDeployment: DeploymentEntry[] = [];
   let aiToken = 0;
   let lastTurnTeam: 'hero' | 'enemy' | null = null;
   let lastHoverKey = '';
+  let last = performance.now();
   const shownIntros = new Set<string>();
 
   function speedMs(base: number): number {
@@ -135,13 +155,27 @@ async function bootstrap(): Promise<void> {
     return Boolean(st && (!builtInIds.has(st.id) || st.id === draftStageId));
   }
 
-  async function preloadStageLayers(stage: StageDef): Promise<void> {
+  async function preloadStageAssets(stage: StageDef): Promise<void> {
     const tasks: Promise<unknown>[] = [];
     if (stage.skyBackgroundUrl) {
       tasks.push(ensureStageImage(bank, stage.skyBackgroundUrl).catch(() => null));
     }
     if (stage.paintedBackdrop?.imageUrl) {
       tasks.push(ensureStageImage(bank, stage.paintedBackdrop.imageUrl).catch(() => null));
+    }
+    const sprites = new Set<SpriteId>();
+    for (const u of engine.state.units) sprites.add(u.sprite);
+    for (const sp of stage.spawns) sprites.add(sp.sprite);
+    for (const hid of Object.keys(engine.save.heroes)) {
+      const cls = engine.getHeroClass(hid);
+      sprites.add(cls.sprite);
+      if (cls.id === 'druid') {
+        sprites.add('druid-wolf');
+        sprites.add('druid-bear');
+      }
+    }
+    for (const sid of sprites) {
+      tasks.push(ensureSpriteImage(bank, sid).catch(() => null));
     }
     await Promise.all(tasks);
   }
@@ -279,7 +313,8 @@ async function bootstrap(): Promise<void> {
       stagesRef,
       stageIdx,
       engine,
-      stagesRef.map((_, i) => isCustomIndex(i))
+      stagesRef.map((_, i) => isCustomIndex(i)),
+      campaignGraph
     );
     hud.updateTitlePointsBadge(engine);
   }
@@ -435,10 +470,13 @@ async function bootstrap(): Promise<void> {
     squadScreen.hide();
     characterSheet.hide();
     stagePreview.hide();
+    campaignFlow.hide();
+    stageEditorScreen.hide();
     hud.hideEndModal();
+    hud.hideTargetHUD();
     hideSkillTooltip();
-    ui.treeOpen = false;
-    hud.renderSkillTree(engine, ui);
+    ui.hoverTile = null;
+    lastHoverKey = '';
   }
 
   function openTitle(): void {
@@ -504,6 +542,32 @@ async function bootstrap(): Promise<void> {
     characterSheet.show(engine, heroId);
   }
 
+  function openCampaignFlow(focusStageId?: string, initialView?: 'flow' | 'map'): void {
+    if (currentScreen !== 'flow' && currentScreen !== 'editor') {
+      studioReturnScreen = currentScreen === 'title' ? 'title' : 'map';
+    }
+    hideAllScreens();
+    hud.showBattleHUD(false);
+    currentScreen = 'flow';
+    campaignFlow.show({
+      stages: stagesRef,
+      graph: campaignGraph,
+      projectStageIds: projectIds,
+      focusStageId: focusStageId ?? stagesRef[stageIdx]?.id,
+      initialView,
+    });
+  }
+
+  function openStageEditor(stageId?: string, startBlank = false): void {
+    if (currentScreen === 'title' || currentScreen === 'map' || currentScreen === 'flow') {
+      studioReturnScreen = currentScreen;
+    }
+    hideAllScreens();
+    hud.showBattleHUD(false);
+    currentScreen = 'editor';
+    void stageEditorScreen.show({ stageId, startBlank });
+  }
+
   function openStagePreview(idx: number): void {
     aiToken++;
     cinematic.dismissAll();
@@ -523,9 +587,10 @@ async function bootstrap(): Promise<void> {
     hideAllScreens();
     hud.showBattleHUD(false);
     currentScreen = 'preview';
-    void preloadStageLayers(stage);
+    last = performance.now();
     stagePreview.show(engine, stage, engine.save.lastDeployment);
     syncPreviewDeploymentToEngine(stage, stagePreview.getDeployment(), true);
+    void preloadStageAssets(stage);
     music.play('title');
   }
 
@@ -558,6 +623,7 @@ async function bootstrap(): Promise<void> {
     ui.hoverTile = null;
     hideAllScreens();
     currentScreen = 'battle';
+    last = performance.now();
 
     const activeDeployment = currentBattleDeployment.length > 0 ? currentBattleDeployment : undefined;
     const events = engine.loadStage(stage, activeDeployment);
@@ -566,7 +632,7 @@ async function bootstrap(): Promise<void> {
     }
     renderer.resetVisuals(engine);
     refreshStageChips();
-    void preloadStageLayers(stage);
+    void preloadStageAssets(stage);
     unlockAudioAndPlay(stage.theme);
     ui.started = true;
     hud.showBattleHUD(true);
@@ -652,8 +718,11 @@ async function bootstrap(): Promise<void> {
     sfx.undo();
     clearCustomStages();
     clearDraftStage();
+    resetCampaignGraphStorage();
     draftStageId = null;
     stagesRef = [...STAGES];
+    campaignGraph = createDefaultCampaignGraph(stagesRef);
+    engine.setCampaignGraph(campaignGraph);
     stageIdx = 0;
     refreshStageChips();
     if (currentScreen === 'preview') {
@@ -793,6 +862,16 @@ async function bootstrap(): Promise<void> {
       sfx.click();
       cinematic.toggleHelpModal();
     },
+    onOpenEditor: () => {
+      sfx.unlock();
+      sfx.click();
+      openStageEditor(stagesRef[stageIdx]?.id);
+    },
+    onOpenCampaignFlow: () => {
+      sfx.unlock();
+      sfx.click();
+      openCampaignFlow();
+    },
     onImportStageJson: importStageJsonFile,
     onClearCustomStages: clearAllCustomStages,
   });
@@ -802,7 +881,7 @@ async function bootstrap(): Promise<void> {
       sfx.unlock();
       sfx.click();
       stageIdx = Math.max(0, Math.min(stagesRef.length - 1, idx));
-      void preloadStageLayers(stagesRef[stageIdx]);
+      void preloadStageAssets(stagesRef[stageIdx]);
     },
     onStartStage: (idx) => {
       sfx.unlock();
@@ -813,6 +892,16 @@ async function bootstrap(): Promise<void> {
       sfx.unlock();
       sfx.click();
       openSquad();
+    },
+    onOpenCampaignFlow: () => {
+      sfx.unlock();
+      sfx.click();
+      openCampaignFlow();
+    },
+    onOpenEditor: (stageId) => {
+      sfx.unlock();
+      sfx.click();
+      openStageEditor(stageId ?? stagesRef[stageIdx]?.id);
     },
     onOpenTitle: () => {
       sfx.unlock();
@@ -831,6 +920,104 @@ async function bootstrap(): Promise<void> {
       sfx.unlock();
       sfx.click();
       openSquad();
+    },
+  });
+
+  const campaignFlow = new CampaignFlowScreenUI({
+    onBack: () => {
+      sfx.unlock();
+      sfx.click();
+      if (studioReturnScreen === 'title') openTitle();
+      else openWorldMap();
+    },
+    onGraphSaved: (nextGraph) => {
+      campaignGraph = cloneCampaignGraph(nextGraph);
+      engine.setCampaignGraph(campaignGraph);
+      refreshWorldMap();
+    },
+    onOpenEditor: (stageId) => {
+      sfx.unlock();
+      sfx.click();
+      openStageEditor(stageId, false);
+    },
+    onCreateNewStage: () => {
+      sfx.unlock();
+      sfx.click();
+      openStageEditor(undefined, true);
+    },
+    onOpenStagePreview: (stageId) => {
+      const idx = stagesRef.findIndex((s) => s.id === stageId);
+      if (idx >= 0) {
+        sfx.unlock();
+        sfx.click();
+        openStagePreview(idx);
+      }
+    },
+    onToast: (msg, ms) => hud.toast(msg, ms),
+    onPlaySfx: (kind) => {
+      sfx.unlock();
+      if (kind === 'click') sfx.click();
+      else if (kind === 'equip') sfx.heal();
+      else if (kind === 'undo') sfx.undo();
+    },
+  });
+
+  const stageEditorScreen = new StageEditorScreenUI({
+    onBack: () => {
+      sfx.unlock();
+      sfx.click();
+      if (studioReturnScreen === 'flow') openCampaignFlow();
+      else if (studioReturnScreen === 'title') openTitle();
+      else openWorldMap();
+    },
+    onStageSaved: (savedStage, savedToDisk) => {
+      if (savedStage.layers?.length) syncElevMapFromLayers(savedStage);
+      if (savedToDisk) projectIds.add(savedStage.id);
+      const existingIdx = stagesRef.findIndex((s) => s.id === savedStage.id);
+      if (existingIdx >= 0) stagesRef[existingIdx] = savedStage;
+      else stagesRef = [...stagesRef, savedStage];
+      stageIdx = Math.max(0, stagesRef.findIndex((s) => s.id === savedStage.id));
+      campaignFlow.updateData({ stages: stagesRef, projectStageIds: projectIds });
+      refreshWorldMap();
+    },
+    onStageDeleted: (stageId) => {
+      projectIds.delete(stageId);
+      stagesRef = stagesRef.filter((s) => s.id !== stageId);
+      if (stagesRef.length === 0) stagesRef = [...STAGES];
+      stageIdx = 0;
+      campaignGraph = removeStageFromCampaignGraph(campaignGraph, stageId);
+      engine.setCampaignGraph(campaignGraph);
+      campaignFlow.updateData({ stages: stagesRef, graph: campaignGraph, projectStageIds: projectIds });
+      refreshWorldMap();
+    },
+    onOpenCampaignFlow: (savedStage) => {
+      if (savedStage.layers?.length) syncElevMapFromLayers(savedStage);
+      const existingIdx = stagesRef.findIndex((s) => s.id === savedStage.id);
+      if (existingIdx >= 0) stagesRef[existingIdx] = savedStage;
+      else stagesRef = [...stagesRef, savedStage];
+      stageIdx = Math.max(0, stagesRef.findIndex((s) => s.id === savedStage.id));
+      if (!campaignGraph.nodes.some((n) => n.stageId === savedStage.id)) {
+        campaignGraph = addStageToCampaignGraph(campaignGraph, savedStage);
+        engine.setCampaignGraph(campaignGraph);
+        hud.toast(`"${savedStage.name}" adicionada ao Fluxograma! Posicione e salve a campanha.`, 3400);
+      }
+      openCampaignFlow(savedStage.id, 'flow');
+    },
+    onTestStage: (cleanedStage, withFury) => {
+      if (cleanedStage.layers?.length) syncElevMapFromLayers(cleanedStage);
+      const existingIdx = stagesRef.findIndex((s) => s.id === cleanedStage.id);
+      if (existingIdx >= 0) stagesRef[existingIdx] = cleanedStage;
+      else stagesRef = [...stagesRef, cleanedStage];
+      stageIdx = Math.max(0, stagesRef.findIndex((s) => s.id === cleanedStage.id));
+      void preloadStageAssets(stagesRef[stageIdx]);
+      if (withFury) {
+        startBattle(stageIdx, [], false);
+        engine.setFury(100);
+        hud.update(engine, ui);
+        hud.toast(`Testando "${cleanedStage.name}" com Fúria 100%!`, 2600);
+      } else {
+        openStagePreview(stageIdx);
+      }
     },
   });
 
@@ -905,12 +1092,6 @@ async function bootstrap(): Promise<void> {
   });
 
   const hud = new GameHUD({
-    onSelectStage: (idx) => {
-      sfx.unlock();
-      sfx.click();
-      openStagePreview(idx);
-    },
-    onStartBattle: () => openStagePreview(stageIdx),
     onResetStage: () => {
       if (engine.state.ended) {
         openStagePreview(stageIdx);
@@ -919,65 +1100,39 @@ async function bootstrap(): Promise<void> {
       }
     },
     onNextStage: () => {
+      const curId = stagesRef[stageIdx]?.id;
+      if (curId) {
+        const nextIds = getNextCampaignStageIds(campaignGraph, curId);
+        const nextTargetId =
+          nextIds.find((id) => stagesRef.some((s) => s.id === id)) ??
+          (() => {
+            const ord = getOrderedCampaignNodes(campaignGraph);
+            const curPos = ord.findIndex((n) => n.stageId === curId);
+            return curPos >= 0 && curPos + 1 < ord.length ? ord[curPos + 1].stageId : undefined;
+          })();
+        if (nextTargetId) {
+          const nextIdx = stagesRef.findIndex((s) => s.id === nextTargetId);
+          if (nextIdx >= 0) {
+            openStagePreview(nextIdx);
+            return;
+          }
+        }
+      }
       if (stageIdx + 1 < stagesRef.length) {
         openStagePreview(stageIdx + 1);
       } else {
         openWorldMap();
       }
     },
-    onOpenSkillTree: () => {
-      sfx.unlock();
-      sfx.click();
-      ui.treeOpen = true;
-      hud.renderSkillTree(engine, ui);
-    },
     onOpenSquadFromEnd: () => {
       sfx.unlock();
       sfx.click();
       openSquad();
     },
-    onCloseSkillTree: () => {
-      sfx.click();
-      ui.treeOpen = false;
-      hud.renderSkillTree(engine, ui);
-      refreshStageChips();
-    },
-    onSelectTreeHero: (heroId) => {
-      sfx.click();
-      ui.selectedTreeHero = heroId;
-      hud.renderSkillTree(engine, ui);
-    },
-    onUpgradeSkill: (heroId, skillId) => {
-      sfx.unlock();
-      if (engine.upgradeSkill(heroId, skillId)) {
-        sfx.heal();
-        hud.renderSkillTree(engine, ui);
-        refreshStageChips();
-      }
-    },
-    onEvolveClass: (heroId, nextClassId) => {
-      sfx.unlock();
-      if (engine.evolveClass(heroId, nextClassId)) {
-        const cls = engine.getHeroClass(heroId);
-        sfx.levelUp();
-        hud.toast(`✦ Evoluiu para ${cls.name}!`, 2600);
-        hud.renderSkillTree(engine, ui);
-        refreshStageChips();
-      }
-    },
     onOpenWorldMap: () => {
       sfx.unlock();
       sfx.click();
       openWorldMap();
-    },
-    onResetSave: () => {
-      sfx.unlock();
-      sfx.undo();
-      engine.replaceSave(resetSave());
-      currentBattleDeployment = [];
-      hud.renderSkillTree(engine, ui);
-      refreshStageChips();
-      hud.toast('Save resetado — 2 pts livres por herói!');
     },
     onToggleAuto: () => {
       sfx.unlock();
@@ -1061,18 +1216,17 @@ async function bootstrap(): Promise<void> {
         beginActiveTurn(engine.endTurn());
       }
     },
-    onImportStageJson: importStageJsonFile,
-    onClearCustomStages: clearAllCustomStages,
   });
 
   if (wantDraft && draftStageId) {
-    await preloadStageLayers(stagesRef[stageIdx]);
+    await preloadStageAssets(stagesRef[stageIdx]);
+    void preloadRemainingGameAssets(bank);
     startBattle(stageIdx, [], false);
     hud.toast(`Testando rascunho: ${stagesRef[stageIdx].name}`, 2600);
   } else {
     refreshStageChips();
-    void preloadStageLayers(stagesRef[stageIdx]);
     openTitle();
+    void preloadRemainingGameAssets(bank);
   }
 
   // Input handling (click-drag map panning intentionally removed for crisp tactical selection)
@@ -1081,19 +1235,32 @@ async function bootstrap(): Promise<void> {
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (currentScreen === 'preview' && stagePreview.isVisible()) {
-      ui.hoverTile = renderer.pickTile(engine, e.clientX, e.clientY);
+    const isPreview = currentScreen === 'preview' && stagePreview.isVisible();
+    const isBattle = currentScreen === 'battle' && ui.started && !engine.state.ended;
+    if (!isPreview && !isBattle) return;
+
+    ui.hoverTile = renderer.pickTile(engine, e.clientX, e.clientY);
+    const hk = ui.hoverTile ? `${ui.hoverTile.x},${ui.hoverTile.y},${ui.hoverTile.layerId ?? ''}` : '';
+    if (hk === lastHoverKey) return;
+    lastHoverKey = hk;
+
+    if (isPreview) {
+      hud.updateTargetHUD(engine, ui, true);
       return;
     }
-    if (ui.started && !engine.state.ended) {
-      ui.hoverTile = renderer.pickTile(engine, e.clientX, e.clientY);
-      const hk = ui.hoverTile ? `${ui.hoverTile.x},${ui.hoverTile.y},${ui.hoverTile.layerId ?? ''}` : '';
-      if (hk && hk !== lastHoverKey) {
-        lastHoverKey = hk;
-        sfx.hoverTick();
-      } else if (!hk) {
-        lastHoverKey = '';
-      }
+
+    if (hk) sfx.hoverTick();
+    hud.updateTargetHUD(engine, ui);
+    hud.updateTileInfo(engine, ui);
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    if (!ui.hoverTile && !lastHoverKey) return;
+    ui.hoverTile = null;
+    lastHoverKey = '';
+    if (currentScreen === 'preview' && stagePreview.isVisible()) {
+      hud.updateTargetHUD(engine, ui, true);
+    } else if (currentScreen === 'battle' && ui.started && !engine.state.ended) {
       hud.updateTargetHUD(engine, ui);
       hud.updateTileInfo(engine, ui);
     }
@@ -1113,7 +1280,6 @@ async function bootstrap(): Promise<void> {
       engine.state.ended ||
       ui.busy ||
       ui.autoMode ||
-      ui.treeOpen ||
       cinematic.isBlocking()
     ) {
       return;
@@ -1184,7 +1350,10 @@ async function bootstrap(): Promise<void> {
   });
 
   canvas.addEventListener('dragleave', () => {
-    if (currentScreen === 'preview') ui.hoverTile = null;
+    if (currentScreen === 'preview') {
+      ui.hoverTile = null;
+      lastHoverKey = '';
+    }
   });
 
   canvas.addEventListener('drop', (e) => {
@@ -1236,7 +1405,7 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    if (currentScreen !== 'battle' || !ui.started || ui.treeOpen) return;
+    if (currentScreen !== 'battle' || !ui.started) return;
     if (e.key === 'h' || e.key === 'H' || e.key === '?') {
       cinematic.toggleHelpModal();
       return;
@@ -1310,24 +1479,25 @@ async function bootstrap(): Promise<void> {
 
   window.addEventListener('resize', () => renderer.resize());
 
-  let last = performance.now();
   function frame(now: number): void {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
-    const isPreview = currentScreen === 'preview' && stagePreview.isVisible();
-    const renderInput: RenderInputState = {
-      started: ui.started,
-      busy: ui.busy,
-      autoMode: ui.autoMode,
-      mode: ui.mode,
-      selectedSkillId: ui.selectedSkillId,
-      hoverTile: ui.hoverTile,
-      deployMode: isPreview,
-      deployTiles: isPreview ? stagePreview.getDeployTiles() : undefined,
-      selectedDeployHeroId: isPreview ? stagePreview.getSelectedHeroId() : null,
-      pendingTargetTile: ui.started ? ui.pendingTargetTile : null,
-    };
-    renderer.render(engine, renderInput, dt, now / 1000);
+    if (currentScreen === 'battle' || currentScreen === 'preview') {
+      const isPreview = currentScreen === 'preview' && stagePreview.isVisible();
+      const renderInput: RenderInputState = {
+        started: ui.started,
+        busy: ui.busy,
+        autoMode: ui.autoMode,
+        mode: ui.mode,
+        selectedSkillId: ui.selectedSkillId,
+        hoverTile: ui.hoverTile,
+        deployMode: isPreview,
+        deployTiles: isPreview ? stagePreview.getDeployTiles() : undefined,
+        selectedDeployHeroId: isPreview ? stagePreview.getSelectedHeroId() : null,
+        pendingTargetTile: ui.started ? ui.pendingTargetTile : null,
+      };
+      renderer.render(engine, renderInput, dt, now / 1000);
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

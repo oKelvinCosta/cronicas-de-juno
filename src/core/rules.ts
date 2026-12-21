@@ -428,9 +428,10 @@ export function getSkillTiles(state: GameState, caster: Unit, sk: ResolvedSkill)
       if (blocked) continue;
     }
 
-    if (sk.kind === 'leap') {
+    if (sk.kind === 'leap' || sk.kind === 'summon') {
       if (getUnitAt(state, x, y, lid) || isPropBlocking(state, x, y, lid)) continue;
-      if (Math.abs(tile.elev - casterElev) > 2) continue;
+      if (sk.kind === 'summon' && getProp(state, x, y, lid)) continue;
+      if (sk.kind === 'leap' && Math.abs(tile.elev - casterElev) > 2) continue;
     }
 
     if (
@@ -500,7 +501,7 @@ export function getCrossNeighbors(state: GameState, c: Coord): Coord[] {
   ].filter((n) => n.x >= 0 && n.y >= 0 && n.x < state.gridSize && n.y < state.gridSize);
 }
 
-function resolveSkillStatType(sk: ResolvedSkill): 'atk' | 'matk' | 'rangedAtk' | 'hybrid' {
+function resolveSkillStatType(sk: ResolvedSkill): 'atk' | 'matk' | 'rangedAtk' | 'hybrid' | 'adaptive' {
   if (sk.statType) return sk.statType;
   if (sk.arcShot && sk.element === 'wind') return 'rangedAtk';
   if (sk.element === 'physical') return 'atk';
@@ -511,14 +512,23 @@ function getOffenseStatForSkill(caster: Unit, sk: ResolvedSkill): number {
   const st = resolveSkillStatType(sk);
   if (st === 'atk') return caster.atk ?? 0;
   if (st === 'rangedAtk') return caster.rangedAtk ?? 0;
-  if (st === 'hybrid') return Math.round((caster.atk ?? 0) * 0.65 + (caster.matk ?? 0) * 0.35);
+  if (st === 'adaptive') {
+    return Math.max(caster.atk ?? 0, caster.matk ?? 0, caster.rangedAtk ?? 0);
+  }
+  if (st === 'hybrid') {
+    const atk = caster.atk ?? 0;
+    const matk = caster.matk ?? 0;
+    return Math.round(Math.max(atk, matk) * 0.7 + Math.min(atk, matk) * 0.3);
+  }
   return caster.matk ?? 0;
 }
 
 function getDefenseStatForSkill(target: Unit, sk: ResolvedSkill): number {
   const st = resolveSkillStatType(sk);
   if (st === 'matk') return target.mdef ?? 0;
-  if (st === 'hybrid') return Math.round(((target.def ?? 0) + (target.mdef ?? 0)) / 2);
+  if (st === 'hybrid' || (st === 'adaptive' && sk.element !== 'physical')) {
+    return Math.round(((target.def ?? 0) + (target.mdef ?? 0)) / 2);
+  }
   return target.def ?? 0;
 }
 
@@ -609,16 +619,18 @@ export function calcSkillDamage(
 }
 
 /**
- * Steps tile-by-tile up to `amount` (supports KB 1 and KB 2 accurately!).
+ * Steps tile-by-tile up to `amount` (supports KB 1, KB 2, pull, and kbResist accurately!).
  */
 export function predictKnockback(
   state: GameState,
   origin: TileRef,
   target: Unit,
   amount: number,
-  caster?: Unit
+  caster?: Unit,
+  isPull = false
 ): KnockbackPreview {
-  const dir = kbVec(origin.x, origin.y, target.x, target.y);
+  const rawDir = kbVec(origin.x, origin.y, target.x, target.y);
+  const dir = isPull ? { x: -rawDir.x, y: -rawDir.y } : rawDir;
   const startTile = getUnitTile(state, target);
   const startLayerId = startTile?.layerId || undefined;
   let curX = target.x;
@@ -626,6 +638,7 @@ export function predictKnockback(
   let curLayerId = startLayerId;
   let curElev = startTile?.elev ?? getElev(state, target.x, target.y);
   const startElev = curElev;
+  const effectiveAmount = Math.max(0, amount - (target.kbResist ?? 0));
   let totalCollPct = caster?.collisionBonusPct ?? 0;
   if (caster) {
     for (const { spec } of getEquippedPassiveSpecs(caster)) {
@@ -636,9 +649,12 @@ export function predictKnockback(
   const collRedPct = Math.min(80, Math.max(0, target.collisionDmgRedPct ?? 0));
   const collDmg = Math.max(4, Math.round(14 * collBonusMult * (1 - collRedPct / 100)));
 
-  for (let step = 1; step <= amount; step++) {
+  for (let step = 1; step <= effectiveAmount; step++) {
     const nx = curX + dir.x;
     const ny = curY + dir.y;
+    if (isPull && nx === origin.x && ny === origin.y) {
+      break;
+    }
     const nextTile = pickStepTile(state, nx, ny, curElev, curLayerId);
 
     if (!nextTile) {
@@ -862,11 +878,15 @@ export function previewSkill(
 
   const knockbacks: KnockbackPreview[] = [];
   const effectiveKb = getEffectiveKnockback(caster, sk);
-  if (effectiveKb > 0) {
+  if (effectiveKb > 0 || (sk.pull && sk.pull > 0)) {
     for (const c of affectedTiles) {
       const u = getUnitAt(state, c.x, c.y, c.layerId);
       if (!u || u.id === caster.id || u.team === caster.team) continue;
-      knockbacks.push(predictKnockback(state, fromCoord, u, effectiveKb, caster));
+      if (effectiveKb > 0) {
+        knockbacks.push(predictKnockback(state, fromCoord, u, effectiveKb, caster, false));
+      } else if (sk.pull && sk.pull > 0) {
+        knockbacks.push(predictKnockback(state, fromCoord, u, sk.pull, caster, true));
+      }
     }
   }
 
@@ -959,6 +979,22 @@ export function previewSkill(
       affectedTiles: [affectedTiles[0] ?? targetCoord],
       heal: sk.heal,
       shield: sk.shield,
+      elevModPct: 0,
+      facingTag: 'frontal',
+      facingModPct: 0,
+      lightBonus: false,
+      knockbacks: [],
+      triggersBarrel: false,
+    };
+  }
+
+  if (sk.kind === 'summon') {
+    const occ = getUnitAt(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
+    const prop = getProp(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
+    return {
+      valid: !occ && !prop,
+      reason: occ || prop ? 'Tile ocupado' : undefined,
+      affectedTiles: [targetCoord],
       elevModPct: 0,
       facingTag: 'frontal',
       facingModPct: 0,

@@ -341,6 +341,24 @@ export function chooseBestAction(
             (role === 'support' && hasAllyTarget);
           if (wantShield && sk.shield) score += w.buffScore + (hasAllyTarget ? 18 : 0);
           else continue;
+        } else if (sk.kind === 'summon') {
+          if (sk.summonProp === 'barrel-explosive') {
+            let nearFoe = 0;
+            let nearAlly = 0;
+            for (const f of foes) {
+              if (distM(tc.x, tc.y, f.x, f.y) <= 1) nearFoe++;
+            }
+            for (const a of [u, ...allies]) {
+              if (distM(tc.x, tc.y, a.x, a.y) <= 1) nearAlly++;
+            }
+            if (nearFoe > 0 && nearAlly === 0) {
+              score += 36 + nearFoe * 24;
+            } else {
+              continue;
+            }
+          } else {
+            continue;
+          }
         } else {
           let hitAnyFoe = false;
           let enemiesHit = 0;

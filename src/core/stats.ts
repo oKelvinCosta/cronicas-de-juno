@@ -27,6 +27,8 @@ export const BASE_HERO_RO_STATS: Record<string, RoStats> = {
   h1: { str: 9, agi: 4, vit: 8, int: 2, dex: 3, luk: 2 },
   h2: { str: 3, agi: 8, vit: 3, int: 3, dex: 9, luk: 2 },
   h3: { str: 2, agi: 4, vit: 6, int: 9, dex: 4, luk: 3 },
+  h4: { str: 6, agi: 9, vit: 3, int: 2, dex: 6, luk: 6 },
+  h5: { str: 2, agi: 4, vit: 4, int: 10, dex: 4, luk: 4 },
 };
 
 export const DEFAULT_HERO_SPAWN_BASE: Record<
@@ -36,6 +38,8 @@ export const DEFAULT_HERO_SPAWN_BASE: Record<
   h1: { maxHp: 145, maxPa: 3, maxPm: 4, spd: 13, jump: 1 },
   h2: { maxHp: 105, maxPa: 3, maxPm: 4, spd: 16, jump: 2 },
   h3: { maxHp: 100, maxPa: 3, maxPm: 4, spd: 14, jump: 1 },
+  h4: { maxHp: 98, maxPa: 3, maxPm: 5, spd: 17, jump: 2 },
+  h5: { maxHp: 94, maxPa: 3, maxPm: 4, spd: 13, jump: 1 },
 };
 
 export function getBaseRoStatsForHero(heroId: string): RoStats {
@@ -164,6 +168,19 @@ export function computeHeroDerivedStats(
     if (!cardId) continue;
     const def = CARDS[cardId];
     if (def) addBonuses(out, def.effects, 1);
+  }
+
+  // 4. Class Stat Synergy Conversions (prevents wasted Tier 1 stats when evolving!)
+  if (classDef.id === 'druid') {
+    const syn = Math.round(out.rangedAtk * 0.75);
+    out.atk += syn;
+    out.matk += syn;
+  } else if (classDef.id === 'monk') {
+    const kiSyn = Math.round(out.matk * 0.75);
+    out.atk += kiSyn;
+  } else if (classDef.id === 'thief' || classDef.id === 'assassin' || classDef.id === 'corsair') {
+    const dexSyn = Math.round(out.rangedAtk * 0.5);
+    out.atk += dexSyn;
   }
 
   out.maxHp = Math.max(1, out.maxHp);

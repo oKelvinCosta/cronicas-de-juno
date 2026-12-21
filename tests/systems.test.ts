@@ -24,8 +24,18 @@ import {
   unequipCard,
   unequipHeroSkill,
   unequipSlot,
+  unlockNextCampaignStage,
   upgradeHeroSkill,
 } from '../src/core/progression.ts';
+import {
+  addStageToCampaignGraph,
+  autoLayoutCampaignFlow,
+  createDefaultCampaignGraph,
+  linkCampaignNodes,
+  removeStageFromCampaignGraph,
+  resolveOrderedCampaignStages,
+  unlinkCampaignNodes,
+} from '../src/core/campaignGraph.ts';
 import {
   BASE_HERO_RO_STATS,
   computeHeroDerivedStats,
@@ -136,8 +146,8 @@ test('equipment hand rules: dual wield restriction, 2H auto-clear, off-hand 50% 
 
   const save = createDefaultSave();
   assert.equal(save.gold, 150);
-  // 7 equipped starter items + 3 chest extras = 10 total owned equipment items
-  assert.equal(save.ownedEquipment.length, 10);
+  // 12 equipped starter items + 3 chest extras = 15 total owned equipment items
+  assert.equal(save.ownedEquipment.length, 15);
   const chestSabre = save.ownedEquipment.find((e) => e.defId === 'sabre_vento' && e.rarity === 'uncommon')!;
   const chestShield = save.ownedEquipment.find((e) => e.defId === 'escudo_calcario')!;
   assert.ok(chestSabre && chestShield);
@@ -435,8 +445,8 @@ test('drops system rolls enemy loot on kill/ring-out, delivers + saves on victor
   engLose.castSkill('impacto', { x: 8, y: 2 });
   assert.ok(engLose.state.pendingLoot.gold > 0, 'Pending loot gathered mid-battle');
 
-  // Now remaining enemy defeats last hero
-  lh1.x = 5; lh1.y = 2; lh1.hp = 5; lh1.statuses.shield = 0;
+  // Now remaining enemy defeats last hero (evasion zeroed for deterministic defeat test)
+  lh1.x = 5; lh1.y = 2; lh1.hp = 5; lh1.statuses.shield = 0; lh1.evasionPct = 0;
   le2.x = 6; le2.y = 2; le2.pa = 3;
   engLose.state.activeIdx = engLose.state.turnOrder.indexOf('e2');
   const loseEvs = engLose.castSkill('garras', { x: 5, y: 2 });
@@ -614,7 +624,9 @@ test('new Tier 2 skills/passives execute properly and loadSave persists + migrat
     assert.ok(migrated.unlockedStages.includes('broken-wind-bridge'));
     assert.ok(migrated.heroes.h1.statPoints >= 5 + 6);
     assert.ok(migrated.heroes.h1.equippedSkills.includes('estocada'));
-    assert.equal(migrated.ownedEquipment.length, 10);
+    assert.equal(migrated.heroes.h4.classId, 'thief');
+    assert.equal(migrated.heroes.h5.classId, 'mage');
+    assert.equal(migrated.ownedEquipment.length, 15);
   } finally {
     (globalThis as { localStorage?: unknown }).localStorage = prevStorage;
   }
@@ -665,4 +677,229 @@ test('all Tier 2 Ultimates produce valid tile-by-tile previews before confirmati
   const pPrev = eng.preview(pUlt.id, { x: eng.getActive()!.x, y: eng.getActive()!.y })!;
   assert.equal(pPrev.valid, true);
   assert.ok(pPrev.affectedTiles.length >= 64);
+});
+
+test('campaignGraph orders stages topologically, blocks cycles, and unlocks branching routes', () => {
+  const customA = { ...makeCleanArena(8), id: 'custom-vale', name: 'Vale das Brumas', number: 99 };
+  const customB = { ...makeCleanArena(8), id: 'custom-cidadela', name: 'Cidadela Antiga', number: 99 };
+  const allStages = [...STAGES, customA, customB];
+
+  // Default graph has the 3 official stages in order
+  let graph = createDefaultCampaignGraph(STAGES);
+  let ordered = resolveOrderedCampaignStages(graph, allStages);
+  assert.deepEqual(
+    ordered.map((e) => e.stage.id),
+    ['cliff-of-harpies', 'broken-wind-bridge', 'shattered-sky-altar']
+  );
+  assert.deepEqual(
+    ordered.map((e) => e.roman),
+    ['I', 'II', 'III']
+  );
+
+  // Branch customA right after cliff-of-harpies, then link customB after broken-wind-bridge
+  graph = addStageToCampaignGraph(graph, customA, { afterStageId: 'cliff-of-harpies', mapX: 38, mapY: 66 });
+  graph = addStageToCampaignGraph(graph, customB, { afterStageId: 'broken-wind-bridge', mapX: 64, mapY: 22 });
+
+  // Cycle back to root must be rejected
+  const cycleTry = linkCampaignNodes(graph, 'custom-cidadela', 'cliff-of-harpies');
+  assert.equal(cycleTry.ok, false);
+
+  // Auto layout positions nodes left-to-right deterministically
+  const laid = autoLayoutCampaignFlow(graph);
+  const startNode = laid.nodes.find((n) => n.stageId === 'cliff-of-harpies')!;
+  const valeNode = laid.nodes.find((n) => n.stageId === 'custom-vale')!;
+  assert.ok(valeNode.flowX > startNode.flowX);
+
+  ordered = resolveOrderedCampaignStages(laid, allStages);
+  assert.equal(ordered.length, 5);
+  assert.equal(ordered[0].stage.id, 'cliff-of-harpies');
+  assert.equal(ordered[4].roman, 'V');
+
+  // Graph-aware progression unlocks both branches upon completing cliff-of-harpies
+  const save = createDefaultSave();
+  assert.equal(isStageUnlocked(save, 'cliff-of-harpies', laid), true);
+  assert.equal(isStageUnlocked(save, 'custom-vale', laid), false);
+
+  const firstUnlocked = unlockNextCampaignStage(save, 'cliff-of-harpies', allStages, laid);
+  assert.equal(firstUnlocked, 'broken-wind-bridge');
+  assert.equal(isStageUnlocked(save, 'broken-wind-bridge', laid), true);
+  assert.equal(isStageUnlocked(save, 'custom-vale', laid), true);
+
+  // Removing customA cleanly strips incoming/outgoing edges
+  const pruned = removeStageFromCampaignGraph(unlinkCampaignNodes(laid, 'cliff-of-harpies', 'custom-vale'), 'custom-vale');
+  assert.equal(pruned.nodes.some((n) => n.stageId === 'custom-vale'), false);
+  assert.equal(
+    pruned.nodes.find((n) => n.stageId === 'cliff-of-harpies')!.nextIds.includes('custom-vale'),
+    false
+  );
+});
+
+test('zero-waste attribute synergy converts DES for Druida and INT for Monge cleanly', () => {
+  const save = createDefaultSave();
+  save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
+  save.heroes.h2.roStats.dex = 34;
+  save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
+  save.heroes.h3.roStats.int = 34;
+
+  const archerDerived = computeHeroDerivedStats('h2', save.heroes.h2, undefined, save.ownedEquipment);
+  assert.equal(evolveHeroClass(save, 'h2', 'druid'), true);
+  const druidDerived = computeHeroDerivedStats('h2', save.heroes.h2, undefined, save.ownedEquipment);
+  assert.ok(druidDerived.atk > archerDerived.atk, 'Druida should convert 75% rangedAtk into ATK');
+  assert.ok(druidDerived.matk > archerDerived.matk, 'Druida should convert 75% rangedAtk into MATK');
+
+  const priestDerived = computeHeroDerivedStats('h3', save.heroes.h3, undefined, save.ownedEquipment);
+  assert.equal(evolveHeroClass(save, 'h3', 'monk'), true);
+  const monkDerived = computeHeroDerivedStats('h3', save.heroes.h3, undefined, save.ownedEquipment);
+  assert.ok(monkDerived.atk > priestDerived.atk, 'Monge should convert 75% MATK into ATK');
+});
+
+test('Gatuno (h4) dual-wield & Corsário pull, Alquimista (h5) barrel summon, and Stone Golem kbResist', () => {
+  const save = createDefaultSave();
+  assert.equal(save.heroes.h4.classId, 'thief');
+  assert.equal(save.heroes.h5.classId, 'mage');
+  assert.equal(canClassDualWield('thief'), true);
+  assert.equal(canClassDualWield('assassin'), true);
+  assert.equal(canClassDualWield('corsair'), true);
+  assert.ok(save.heroes.h4.equipped.mainHand && save.heroes.h4.equipped.offHand);
+
+  const stage = makeCleanArena(10);
+  stage.spawns = [
+    {
+      id: 'h4',
+      name: 'Corsário',
+      lvl: 4,
+      team: 'hero',
+      role: 'Duelista',
+      emblem: '⚓',
+      emblemBg: '#1e3a8a',
+      sprite: 'corsair',
+      x: 1,
+      y: 4,
+      facing: 'E',
+      maxHp: 125,
+      maxPa: 3,
+      maxPm: 4,
+      spd: 17,
+      jump: 2,
+      atk: 30,
+      matk: 12,
+      rangedAtk: 28,
+      skills: ['arpao_tatico'],
+    },
+    {
+      id: 'h5',
+      name: 'Alquimista',
+      lvl: 4,
+      team: 'hero',
+      role: 'Engenheiro',
+      emblem: '⚗',
+      emblemBg: '#065f46',
+      sprite: 'alchemist',
+      x: 1,
+      y: 2,
+      facing: 'E',
+      maxHp: 115,
+      maxPa: 3,
+      maxPm: 4,
+      spd: 14,
+      jump: 1,
+      atk: 10,
+      matk: 34,
+      skills: ['barril_alquimico'],
+    },
+    {
+      id: 'h1',
+      name: 'Cavaleiro',
+      lvl: 4,
+      team: 'hero',
+      role: 'Tanque',
+      emblem: '🛡',
+      emblemBg: '#0369a1',
+      sprite: 'knight',
+      x: 5,
+      y: 6,
+      facing: 'E',
+      maxHp: 160,
+      maxPa: 5,
+      maxPm: 4,
+      spd: 13,
+      jump: 1,
+      atk: 30,
+      skills: ['impacto'],
+    },
+    {
+      id: 'e1',
+      name: 'Mago das Nuvens',
+      lvl: 3,
+      team: 'enemy',
+      role: 'Flutuante',
+      emblem: '⚡',
+      emblemBg: '#0284c7',
+      sprite: 'cloud-mage',
+      x: 4,
+      y: 4,
+      facing: 'W',
+      maxHp: 120,
+      maxPa: 2,
+      maxPm: 3,
+      spd: 10,
+      jump: 2,
+      flying: true,
+      skills: ['relampago_nuvem'],
+    },
+    {
+      id: 'e2',
+      name: 'Golem de Pedra',
+      lvl: 3,
+      team: 'enemy',
+      role: 'Tanque',
+      emblem: '🪨',
+      emblemBg: '#475569',
+      sprite: 'stone-golem',
+      x: 6,
+      y: 6,
+      facing: 'W',
+      maxHp: 180,
+      maxPa: 2,
+      maxPm: 2,
+      spd: 8,
+      jump: 1,
+      def: 16,
+      mdef: 8,
+      kbResist: 1,
+      skills: ['esmagamento_sismico'],
+    },
+  ];
+
+  const state = createInitialState(stage);
+  state.turnOrder = ['h4', 'h5', 'h1', 'e1', 'e2'];
+
+  // 1) Corsário Arpão dos Céus pulls Cloud Mage from (4,4) toward (1,4) -> (2,4)
+  state.activeIdx = 0;
+  startActiveTurn(state);
+  const corsair = state.units.find((u) => u.id === 'h4')!;
+  const evPull = executeSkill(state, corsair, resolveSkill(SKILLS.arpao_tatico, 1), { x: 4, y: 4 });
+  assert.ok(evPull.length > 0);
+  assert.equal(state.units.find((u) => u.id === 'e1')!.x, 2);
+
+  // 2) Alquimista Plantar Barril creates an explosive barrel on empty tile (3,2)
+  state.activeIdx = 1;
+  startActiveTurn(state);
+  const alchemist = state.units.find((u) => u.id === 'h5')!;
+  const evSummon = executeSkill(state, alchemist, resolveSkill(SKILLS.barril_alquimico, 1), { x: 3, y: 2 });
+  assert.ok(evSummon.length > 0);
+  assert.ok(Object.entries(state.props).some(([k, v]) => k.endsWith('3,2') && v === 'barrel-explosive'));
+
+  // 3) Stone Golem kbResist=1 absorbs KB 1 (impacto Lv 1) and reduces KB 2 (impacto Lv 3) to 1 tile
+  state.activeIdx = 2;
+  startActiveTurn(state);
+  const knight = state.units.find((u) => u.id === 'h1')!;
+  const golem = state.units.find((u) => u.id === 'e2')!;
+  const evKb1 = executeSkill(state, knight, resolveSkill(SKILLS.impacto, 1), { x: 6, y: 6 });
+  assert.ok(evKb1.length > 0);
+  assert.equal(golem.x, 6, 'kbResist=1 should cancel KB 1 push');
+
+  const evKb2 = executeSkill(state, knight, resolveSkill(SKILLS.impacto, 3), { x: 6, y: 6 });
+  assert.ok(evKb2.length > 0);
+  assert.equal(golem.x, 7, 'kbResist=1 should reduce KB 2 push to 1 tile');
 });

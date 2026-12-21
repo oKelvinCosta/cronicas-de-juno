@@ -6,7 +6,7 @@
   "theme": "breezy",
   "turnLimit": 20,
   "gridSize": 16,
-  "skyBackgroundUrl": "./assets/bg/sky-breezy-juno.jpg",
+  "skyBackgroundUrl": "./assets/bg/sky-clouds-juno.jpg",
   "paintedBackdrop": {
     "imageUrl": "./assets/bg/stage2-ponte-clean.jpg",
     "imageAspect": 1.7777777777777777,
@@ -80,6 +80,86 @@
       "y": 4
     },
     {
+      "x": 1,
+      "y": 4
+    },
+    {
+      "x": 3,
+      "y": 4
+    },
+    {
+      "x": 4,
+      "y": 4
+    },
+    {
+      "x": 6,
+      "y": 4
+    },
+    {
+      "x": 1,
+      "y": 5
+    },
+    {
+      "x": 3,
+      "y": 5
+    },
+    {
+      "x": 4,
+      "y": 5
+    },
+    {
+      "x": 6,
+      "y": 5
+    },
+    {
+      "x": 1,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 4,
+      "y": 6
+    },
+    {
+      "x": 6,
+      "y": 6
+    },
+    {
+      "x": 1,
+      "y": 7
+    },
+    {
+      "x": 3,
+      "y": 7
+    },
+    {
+      "x": 4,
+      "y": 7
+    },
+    {
+      "x": 6,
+      "y": 7
+    },
+    {
+      "x": 1,
+      "y": 8
+    },
+    {
+      "x": 3,
+      "y": 8
+    },
+    {
+      "x": 4,
+      "y": 8
+    },
+    {
+      "x": 6,
+      "y": 8
+    },
+    {
       "x": 0,
       "y": 9
     },
@@ -142,585 +222,6 @@
     {
       "x": 6,
       "y": 15
-    }
-  ],
-  "elevMap": [
-    [
-      -1,
-      2,
-      2,
-      2,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      0,
-      1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      -1,
-      -1,
-      0,
-      -1,
-      -1,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      -1,
-      -1,
-      0,
-      -1,
-      -1,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      -1,
-      -1,
-      0,
-      -1,
-      -1,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      -1,
-      -1,
-      0,
-      -1,
-      -1,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      -1,
-      -1,
-      -1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      -1,
-      -1,
-      -1,
-      -1,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ],
-    [
-      -1,
-      -1,
-      -1,
-      -1,
-      0,
-      0,
-      0,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1,
-      -1
-    ]
-  ],
-  "waterTiles": [],
-  "bridges": [
-    {
-      "x": 2,
-      "y": 5,
-      "axis": "y",
-      "style": "wood"
-    },
-    {
-      "x": 2,
-      "y": 6,
-      "axis": "y",
-      "style": "wood"
-    },
-    {
-      "x": 2,
-      "y": 7,
-      "axis": "y",
-      "style": "wood"
-    },
-    {
-      "x": 5,
-      "y": 5,
-      "axis": "y",
-      "style": "stone"
-    },
-    {
-      "x": 5,
-      "y": 6,
-      "axis": "y",
-      "style": "stone"
-    },
-    {
-      "x": 5,
-      "y": 7,
-      "axis": "y",
-      "style": "stone"
-    }
-  ],
-  "stairs": [],
-  "walls": [],
-  "vines": [],
-  "waterfallEdges": [],
-  "props": {
-    "layer-0:3,9": "crate",
-    "layer-0:4,9": "shrine",
-    "layer-0:6,3": "barrel-explosive",
-    "layer-0:3,3": "barrel-explosive",
-    "layer-2:3,0": "barrel-explosive",
-    "layer-0:7,9": "grass-tuft",
-    "layer-0:8,3": "grass-tuft",
-    "layer-0:1,11": "grass-tuft"
-  },
-  "spawns": [
-    {
-      "id": "e2",
-      "name": "Harpia Rainha",
-      "lvl": 10,
-      "team": "enemy",
-      "role": "Mini-Boss • Voador",
-      "emblem": "👑",
-      "emblemBg": "#991b1b",
-      "sprite": "harpy-queen",
-      "x": 4,
-      "y": 2,
-      "facing": "W",
-      "maxHp": 138,
-      "maxPa": 2,
-      "maxPm": 3,
-      "spd": 10,
-      "jump": 2,
-      "flying": true,
-      "isBoss": true,
-      "layerId": "layer-0",
-      "skills": [
-        "rajada_real",
-        "garras"
-      ]
-    },
-    {
-      "id": "e1",
-      "name": "Harpia Tempestade",
-      "lvl": 10,
-      "team": "enemy",
-      "role": "Elite • Raio",
-      "emblem": "👑",
-      "emblemBg": "#1d4ed8",
-      "sprite": "harpy-storm",
-      "x": 8,
-      "y": 2,
-      "facing": "W",
-      "maxHp": 112,
-      "maxPa": 2,
-      "maxPm": 3,
-      "spd": 16,
-      "jump": 2,
-      "flying": true,
-      "isBoss": true,
-      "layerId": "layer-0",
-      "skills": [
-        "raio_borrasca",
-        "garras"
-      ]
-    },
-    {
-      "id": "e3",
-      "name": "Harpia Tempestade",
-      "lvl": 10,
-      "team": "enemy",
-      "role": "Elite • Raio",
-      "emblem": "👑",
-      "emblemBg": "#1d4ed8",
-      "sprite": "harpy-storm",
-      "x": 1,
-      "y": 0,
-      "facing": "W",
-      "maxHp": 112,
-      "maxPa": 2,
-      "maxPm": 3,
-      "spd": 16,
-      "jump": 2,
-      "flying": true,
-      "isBoss": true,
-      "layerId": "layer-2",
-      "skills": [
-        "raio_borrasca",
-        "garras"
-      ]
-    },
-    {
-      "id": "e4",
-      "name": "Harpia Garra",
-      "lvl": 10,
-      "team": "enemy",
-      "role": "Voador • Fera",
-      "emblem": "👑",
-      "emblemBg": "#9a3412",
-      "sprite": "harpy-claw",
-      "x": 1,
-      "y": 3,
-      "facing": "W",
-      "maxHp": 88,
-      "maxPa": 2,
-      "maxPm": 3,
-      "spd": 15,
-      "jump": 2,
-      "flying": true,
-      "isBoss": true,
-      "layerId": "layer-0",
-      "skills": [
-        "garras",
-        "rajada_vento"
-      ]
-    },
-    {
-      "id": "e5",
-      "name": "Harpia Vento",
-      "lvl": 10,
-      "team": "enemy",
-      "role": "Voador • Vento",
-      "emblem": "👑",
-      "emblemBg": "#7e22ce",
-      "sprite": "harpy-wind",
-      "x": 5,
-      "y": 1,
-      "facing": "W",
-      "maxHp": 82,
-      "maxPa": 2,
-      "maxPm": 3,
-      "spd": 12,
-      "jump": 2,
-      "flying": true,
-      "isBoss": true,
-      "layerId": "layer-0",
-      "skills": [
-        "garras",
-        "rajada_vento"
-      ]
-    },
-    {
-      "id": "e6",
-      "name": "Harpia Vento",
-      "lvl": 10,
-      "team": "enemy",
-      "role": "Voador • Vento",
-      "emblem": "👑",
-      "emblemBg": "#7e22ce",
-      "sprite": "harpy-wind",
-      "x": 2,
-      "y": 2,
-      "facing": "W",
-      "maxHp": 82,
-      "maxPa": 2,
-      "maxPm": 3,
-      "spd": 12,
-      "jump": 2,
-      "flying": true,
-      "isBoss": true,
-      "layerId": "layer-0",
-      "skills": [
-        "garras",
-        "rajada_vento"
-      ]
-    },
-    {
-      "id": "h1",
-      "name": "Cavaleiro Sagrado",
-      "lvl": 1,
-      "team": "hero",
-      "role": "Guardião • Luz",
-      "emblem": "🛡",
-      "emblemBg": "#0369a1",
-      "sprite": "knight",
-      "x": 5,
-      "y": 9,
-      "facing": "W",
-      "maxHp": 145,
-      "maxPa": 3,
-      "maxPm": 4,
-      "spd": 13,
-      "jump": 1,
-      "flying": false,
-      "layerId": "layer-0",
-      "skills": [
-        "estocada",
-        "impacto",
-        "investida_solar",
-        "bastiao"
-      ],
-      "passiveId": "baluarte_juno",
-      "ultimateId": "egide_aurora"
-    },
-    {
-      "id": "h3",
-      "name": "Sacerdotisa",
-      "lvl": 1,
-      "team": "hero",
-      "role": "Celeste • Luz",
-      "emblem": "✚",
-      "emblemBg": "#a16207",
-      "sprite": "priestess",
-      "x": 4,
-      "y": 10,
-      "facing": "W",
-      "maxHp": 100,
-      "maxPa": 3,
-      "maxPm": 4,
-      "spd": 14,
-      "jump": 1,
-      "flying": false,
-      "layerId": "layer-0",
-      "skills": [
-        "onda_solar",
-        "luz_curativa",
-        "julgamento_juno",
-        "bencao_celeste"
-      ],
-      "passiveId": "aura_celestial",
-      "ultimateId": "halito_sol"
-    },
-    {
-      "id": "h2",
-      "name": "Arqueiro Real",
-      "lvl": 1,
-      "team": "hero",
-      "role": "Atirador • Vento",
-      "emblem": "🏹",
-      "emblemBg": "#15803d",
-      "sprite": "archer",
-      "x": 2,
-      "y": 10,
-      "facing": "W",
-      "maxHp": 105,
-      "maxPa": 3,
-      "maxPm": 4,
-      "spd": 16,
-      "jump": 2,
-      "flying": false,
-      "layerId": "layer-0",
-      "skills": [
-        "flecha_alta",
-        "tiro_repulsor",
-        "chuva_flechas",
-        "salto_acrobatico"
-      ],
-      "passiveId": "olho_altitude",
-      "ultimateId": "tempestade_plumas"
     }
   ],
   "floorNames": {},
@@ -1025,7 +526,8 @@
         },
         "1,4": {
           "x": 1,
-          "y": 4
+          "y": 4,
+          "blocked": true
         },
         "2,4": {
           "x": 2,
@@ -1154,6 +656,109 @@
           "x": 4,
           "y": 0,
           "blocked": true
+        },
+        "9,12": {
+          "x": 9,
+          "y": 12
+        },
+        "3,8": {
+          "x": 3,
+          "y": 8,
+          "blocked": true
+        },
+        "3,7": {
+          "x": 3,
+          "y": 7,
+          "blocked": true
+        },
+        "3,6": {
+          "x": 3,
+          "y": 6,
+          "blocked": true
+        },
+        "3,5": {
+          "x": 3,
+          "y": 5,
+          "blocked": true
+        },
+        "3,4": {
+          "x": 3,
+          "y": 4,
+          "blocked": true
+        },
+        "1,8": {
+          "x": 1,
+          "y": 8,
+          "blocked": true
+        },
+        "1,7": {
+          "x": 1,
+          "y": 7,
+          "blocked": true
+        },
+        "1,6": {
+          "x": 1,
+          "y": 6,
+          "blocked": true
+        },
+        "1,5": {
+          "x": 1,
+          "y": 5,
+          "blocked": true
+        },
+        "6,8": {
+          "x": 6,
+          "y": 8,
+          "blocked": true
+        },
+        "6,7": {
+          "x": 6,
+          "y": 7,
+          "blocked": true
+        },
+        "6,6": {
+          "x": 6,
+          "y": 6,
+          "blocked": true
+        },
+        "6,5": {
+          "x": 6,
+          "y": 5,
+          "blocked": true
+        },
+        "6,4": {
+          "x": 6,
+          "y": 4,
+          "blocked": true
+        },
+        "4,5": {
+          "x": 4,
+          "y": 5,
+          "blocked": true
+        },
+        "4,6": {
+          "x": 4,
+          "y": 6,
+          "blocked": true
+        },
+        "4,7": {
+          "x": 4,
+          "y": 7,
+          "blocked": true
+        },
+        "4,8": {
+          "x": 4,
+          "y": 8,
+          "blocked": true
+        },
+        "5,4": {
+          "x": 5,
+          "y": 4
+        },
+        "4,4": {
+          "x": 4,
+          "y": 4,
+          "blocked": true
         }
       }
     },
@@ -1192,7 +797,586 @@
       }
     }
   ],
+  "elevMap": [
+    [
+      -1,
+      2,
+      2,
+      2,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ]
+  ],
+  "waterTiles": [],
   "stoneTiles": [],
   "grassTiles": [],
-  "sandTiles": []
+  "sandTiles": [],
+  "stairs": [],
+  "bridges": [
+    {
+      "x": 2,
+      "y": 5,
+      "axis": "y",
+      "style": "wood"
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "axis": "y",
+      "style": "wood"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "axis": "y",
+      "style": "wood"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "axis": "y",
+      "style": "stone"
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "axis": "y",
+      "style": "stone"
+    },
+    {
+      "x": 5,
+      "y": 7,
+      "axis": "y",
+      "style": "stone"
+    }
+  ],
+  "walls": [],
+  "vines": [],
+  "waterfallEdges": [],
+  "props": {
+    "layer-0:3,9": "crate",
+    "layer-0:4,9": "shrine",
+    "layer-0:6,3": "barrel-explosive",
+    "layer-0:3,3": "barrel-explosive",
+    "layer-2:3,0": "barrel-explosive",
+    "layer-0:7,9": "grass-tuft",
+    "layer-0:8,3": "grass-tuft",
+    "layer-0:1,11": "grass-tuft"
+  },
+  "spawns": [
+    {
+      "id": "e2",
+      "name": "Harpia Rainha",
+      "lvl": 10,
+      "team": "enemy",
+      "role": "Mini-Boss • Voador",
+      "emblem": "👑",
+      "emblemBg": "#991b1b",
+      "sprite": "harpy-queen",
+      "x": 4,
+      "y": 2,
+      "facing": "W",
+      "maxHp": 138,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 10,
+      "jump": 2,
+      "flying": true,
+      "isBoss": true,
+      "layerId": "layer-0",
+      "skills": [
+        "rajada_real",
+        "garras"
+      ]
+    },
+    {
+      "id": "e1",
+      "name": "Harpia Tempestade",
+      "lvl": 10,
+      "team": "enemy",
+      "role": "Elite • Raio",
+      "emblem": "👑",
+      "emblemBg": "#1d4ed8",
+      "sprite": "harpy-storm",
+      "x": 8,
+      "y": 2,
+      "facing": "W",
+      "maxHp": 112,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 16,
+      "jump": 2,
+      "flying": true,
+      "isBoss": true,
+      "layerId": "layer-0",
+      "skills": [
+        "raio_borrasca",
+        "garras"
+      ]
+    },
+    {
+      "id": "e3",
+      "name": "Harpia Tempestade",
+      "lvl": 10,
+      "team": "enemy",
+      "role": "Elite • Raio",
+      "emblem": "👑",
+      "emblemBg": "#1d4ed8",
+      "sprite": "harpy-storm",
+      "x": 1,
+      "y": 0,
+      "facing": "W",
+      "maxHp": 112,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 16,
+      "jump": 2,
+      "flying": true,
+      "isBoss": true,
+      "layerId": "layer-2",
+      "skills": [
+        "raio_borrasca",
+        "garras"
+      ]
+    },
+    {
+      "id": "e4",
+      "name": "Harpia Garra",
+      "lvl": 10,
+      "team": "enemy",
+      "role": "Voador • Fera",
+      "emblem": "👑",
+      "emblemBg": "#9a3412",
+      "sprite": "harpy-claw",
+      "x": 1,
+      "y": 3,
+      "facing": "W",
+      "maxHp": 88,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 15,
+      "jump": 2,
+      "flying": true,
+      "isBoss": true,
+      "layerId": "layer-0",
+      "skills": [
+        "garras",
+        "rajada_vento"
+      ]
+    },
+    {
+      "id": "e5",
+      "name": "Harpia Vento",
+      "lvl": 10,
+      "team": "enemy",
+      "role": "Voador • Vento",
+      "emblem": "👑",
+      "emblemBg": "#7e22ce",
+      "sprite": "harpy-wind",
+      "x": 5,
+      "y": 1,
+      "facing": "W",
+      "maxHp": 82,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 12,
+      "jump": 2,
+      "flying": true,
+      "isBoss": true,
+      "layerId": "layer-0",
+      "skills": [
+        "garras",
+        "rajada_vento"
+      ]
+    },
+    {
+      "id": "e6",
+      "name": "Harpia Vento",
+      "lvl": 10,
+      "team": "enemy",
+      "role": "Voador • Vento",
+      "emblem": "👑",
+      "emblemBg": "#7e22ce",
+      "sprite": "harpy-wind",
+      "x": 2,
+      "y": 2,
+      "facing": "W",
+      "maxHp": 82,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 12,
+      "jump": 2,
+      "flying": true,
+      "isBoss": true,
+      "layerId": "layer-0",
+      "skills": [
+        "garras",
+        "rajada_vento"
+      ]
+    },
+    {
+      "id": "h1",
+      "name": "Cavaleiro Sagrado",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Guardião • Luz",
+      "emblem": "🛡",
+      "emblemBg": "#0369a1",
+      "sprite": "knight",
+      "x": 5,
+      "y": 9,
+      "facing": "W",
+      "maxHp": 145,
+      "maxPa": 3,
+      "maxPm": 4,
+      "spd": 13,
+      "jump": 1,
+      "flying": false,
+      "layerId": "layer-0",
+      "skills": [
+        "estocada",
+        "impacto",
+        "investida_solar",
+        "bastiao"
+      ],
+      "passiveId": "baluarte_juno",
+      "ultimateId": "egide_aurora"
+    },
+    {
+      "id": "h3",
+      "name": "Sacerdotisa",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Celeste • Luz",
+      "emblem": "✚",
+      "emblemBg": "#a16207",
+      "sprite": "priestess",
+      "x": 4,
+      "y": 10,
+      "facing": "W",
+      "maxHp": 100,
+      "maxPa": 3,
+      "maxPm": 4,
+      "spd": 14,
+      "jump": 1,
+      "flying": false,
+      "layerId": "layer-0",
+      "skills": [
+        "onda_solar",
+        "luz_curativa",
+        "julgamento_juno",
+        "bencao_celeste"
+      ],
+      "passiveId": "aura_celestial",
+      "ultimateId": "halito_sol"
+    },
+    {
+      "id": "h2",
+      "name": "Arqueiro Real",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Atirador • Vento",
+      "emblem": "🏹",
+      "emblemBg": "#15803d",
+      "sprite": "archer",
+      "x": 2,
+      "y": 10,
+      "facing": "W",
+      "maxHp": 105,
+      "maxPa": 3,
+      "maxPm": 4,
+      "spd": 16,
+      "jump": 2,
+      "flying": false,
+      "layerId": "layer-0",
+      "skills": [
+        "flecha_alta",
+        "tiro_repulsor",
+        "chuva_flechas",
+        "salto_acrobatico"
+      ],
+      "passiveId": "olho_altitude",
+      "ultimateId": "tempestade_plumas"
+    }
+  ]
 }

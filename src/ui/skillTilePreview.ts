@@ -4,6 +4,7 @@ import type {
   KnockbackPreview,
   ResolvedSkill,
   SkillDef,
+  SpriteId,
   StageDef,
   TileRef,
   Unit,
@@ -18,6 +19,7 @@ import {
   predictKnockback,
 } from '../core/rules.ts';
 import { resolveSkill } from '../data/skills.ts';
+import { SPRITE_URLS } from '../render/assets.ts';
 import { type CameraState, isoProject, screenToTile } from '../render/iso.ts';
 import { drawMarchingKnockback } from '../render/unitAnimator.ts';
 
@@ -372,13 +374,33 @@ function rangeLabel(sk: ResolvedSkill): string {
   return `${sk.minRange}–${sk.maxRange}`;
 }
 
-function loadOptionalImage(src: string, onLoad: () => void): HTMLImageElement | null {
+const SPRITE_IMAGE_CACHE = new Map<SpriteId, HTMLImageElement>();
+let PILLAR_IMAGE_CACHE: HTMLImageElement | null = null;
+
+function getCachedSpriteImage(spriteId: SpriteId, onLoad: () => void): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
-  const img = new Image();
-  img.onload = onLoad;
-  img.onerror = () => {};
-  img.src = src;
+  let img = SPRITE_IMAGE_CACHE.get(spriteId);
+  if (!img) {
+    img = new Image();
+    img.src = SPRITE_URLS[spriteId] ?? SPRITE_URLS.knight;
+    SPRITE_IMAGE_CACHE.set(spriteId, img);
+  }
+  if (!img.complete) {
+    img.addEventListener('load', onLoad, { once: true });
+  }
   return img;
+}
+
+function getCachedPillarImage(onLoad: () => void): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  if (!PILLAR_IMAGE_CACHE) {
+    PILLAR_IMAGE_CACHE = new Image();
+    PILLAR_IMAGE_CACHE.src = './assets/props/pillar.png';
+  }
+  if (!PILLAR_IMAGE_CACHE.complete) {
+    PILLAR_IMAGE_CACHE.addEventListener('load', onLoad, { once: true });
+  }
+  return PILLAR_IMAGE_CACHE;
 }
 
 export class SkillTilePreviewWidget {
@@ -402,6 +424,7 @@ export class SkillTilePreviewWidget {
 
   private skill: SkillDef | null = null;
   private level: 1 | 2 | 3 = 1;
+  private heroSpriteId: SpriteId = 'knight';
   private resolved: ResolvedSkill | null = null;
   private dummyCoord: Coord = { x: 5, y: 3 };
   private simState: GameState | null = null;
@@ -432,6 +455,9 @@ export class SkillTilePreviewWidget {
   private sparks: SparkParticle[] = [];
   private resizeObserver: ResizeObserver | null = null;
   private onWindowResize = () => this.resizeCanvas();
+  private onAssetReady = () => {
+    if (!this.destroyed) this.drawFrame();
+  };
   private destroyed = false;
 
   private heroImg: HTMLImageElement | null = null;
@@ -442,12 +468,11 @@ export class SkillTilePreviewWidget {
     this.container = container;
     injectStyles();
     this.buildDom();
-    this.heroImg = loadOptionalImage('./assets/sprites/knight.png', () => this.drawFrame());
-    this.harpyImg = loadOptionalImage('./assets/sprites/harpy-wind.png', () => this.drawFrame());
-    this.pillarImg = loadOptionalImage('./assets/props/pillar.png', () => this.drawFrame());
+    this.heroImg = getCachedSpriteImage(this.heroSpriteId, this.onAssetReady);
+    this.harpyImg = getCachedSpriteImage('harpy-wind', this.onAssetReady);
+    this.pillarImg = getCachedPillarImage(this.onAssetReady);
     this.bindEvents();
     this.resizeCanvas();
-    this.startLoop();
   }
 
   private buildDom(): void {
@@ -483,7 +508,6 @@ export class SkillTilePreviewWidget {
           <button type="button" class="jsp-btn" data-level="2" aria-pressed="false">Nvl 2</button>
           <button type="button" class="jsp-btn" data-level="3" aria-pressed="false">Nvl 3</button>
         </div>
-        <span class="jsp-sep" role="separator" aria-orientation="vertical"></span>
         <button type="button" class="jsp-btn jsp-sim-btn">▶ Simular</button>
       </div>
 
@@ -578,11 +602,16 @@ export class SkillTilePreviewWidget {
     const my = e.clientY - rect.top;
     const hit = screenToTile(mx, my, GRID_SIZE, this.cam, this.width, this.height, (x, y) => this.getSimElev(x, y));
 
+    const prev = this.hoverTile;
+    const sameTile = (!prev && !hit) || (prev && hit && prev.x === hit.x && prev.y === hit.y);
+    if (sameTile) return;
+
     if (!hit) {
       this.hoverTile = null;
       this.hoverBlockedLoS = false;
       this.hoverOutOfRange = false;
       this.updateHoverHint();
+      this.drawFrame();
       return;
     }
 
@@ -607,13 +636,16 @@ export class SkillTilePreviewWidget {
     }
 
     this.updateHoverHint();
+    this.drawFrame();
   };
 
   private handlePointerLeave = (): void => {
+    if (this.hoverTile === null && !this.hoverBlockedLoS && !this.hoverOutOfRange) return;
     this.hoverTile = null;
     this.hoverBlockedLoS = false;
     this.hoverOutOfRange = false;
     this.updateHoverHint();
+    this.drawFrame();
   };
 
   private handleCanvasClick = (e: MouseEvent): void => {
@@ -651,15 +683,21 @@ export class SkillTilePreviewWidget {
     this.drawFrame();
   }
 
-  public setSkill(skill: SkillDef, initialLevel: 1 | 2 | 3 | number = 1): void {
+  public setSkill(skill: SkillDef, initialLevel: 1 | 2 | 3 | number = 1, heroSpriteId?: SpriteId): void {
     if (this.destroyed) return;
     this.skill = skill;
     const clamped = Math.max(1, Math.min(3, Math.floor(initialLevel || 1))) as 1 | 2 | 3;
     this.level = clamped;
+    if (heroSpriteId && heroSpriteId !== this.heroSpriteId) {
+      this.heroSpriteId = heroSpriteId;
+      this.heroImg = getCachedSpriteImage(heroSpriteId, this.onAssetReady);
+    }
     this.hoverTile = null;
     this.hoverBlockedLoS = false;
     this.hoverOutOfRange = false;
+    this.pulseRemaining = 0;
     this.sparks = [];
+    this.stopLoop();
     this.rebuildSimulation();
     this.syncUi();
     this.drawFrame();
@@ -701,15 +739,16 @@ export class SkillTilePreviewWidget {
       }
     }
     this.drawFrame();
+    this.ensureLoop();
   }
 
   public destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    this.stopLoop();
+    this.heroImg?.removeEventListener('load', this.onAssetReady);
+    this.harpyImg?.removeEventListener('load', this.onAssetReady);
+    this.pillarImg?.removeEventListener('load', this.onAssetReady);
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
@@ -769,7 +808,7 @@ export class SkillTilePreviewWidget {
       spawns: [],
     };
 
-    const hero = this.makeSimUnit('sim-hero', 'Herói de Juno', 'hero', 'knight', HERO_COORD, 'E', false);
+    const hero = this.makeSimUnit('sim-hero', 'Herói de Juno', 'hero', this.heroSpriteId, HERO_COORD, 'E', false);
     const dummy = this.makeSimUnit('sim-dummy', 'Harpia Alvo', 'enemy', 'harpy-wind', this.dummyCoord, 'W', true);
 
     this.simState = {
@@ -807,7 +846,7 @@ export class SkillTilePreviewWidget {
     id: string,
     name: string,
     team: 'hero' | 'enemy',
-    sprite: 'knight' | 'harpy-wind',
+    sprite: SpriteId,
     at: Coord,
     facing: 'E' | 'W',
     flying: boolean
@@ -854,7 +893,7 @@ export class SkillTilePreviewWidget {
     if (this.resolved.kind === 'heal' || this.resolved.kind === 'buff') {
       if (this.validSet.has(coordKey(HERO_COORD.x, HERO_COORD.y))) return HERO_COORD;
     }
-    if (this.resolved.kind === 'leap') {
+    if (this.resolved.kind === 'leap' || this.resolved.kind === 'summon') {
       if (this.validSet.has(coordKey(2, 3))) return { x: 2, y: 3 };
     }
     if (this.validSet.has(coordKey(this.dummyCoord.x, this.dummyCoord.y))) {
@@ -906,7 +945,8 @@ export class SkillTilePreviewWidget {
     if (!this.resolved || !this.simState || this.resolved.isPassive) return [];
     const hero = this.simState.units[0];
     const effectiveKb = getEffectiveKnockback(hero, this.resolved);
-    if (effectiveKb <= 0) return [];
+    const pullAmt = this.resolved.pull ?? 0;
+    if (effectiveKb <= 0 && pullAmt <= 0) return [];
 
     const fromCoord: TileRef =
       this.resolved.kind === 'dash'
@@ -923,7 +963,11 @@ export class SkillTilePreviewWidget {
       this.resolved.aoe === 'global' && distM(HERO_COORD.x, HERO_COORD.y, dummy.x, dummy.y) <= 2;
 
     if (inAffected || hitByGlobal) {
-      out.push(predictKnockback(this.simState, fromCoord, dummy, effectiveKb, hero));
+      if (effectiveKb > 0) {
+        out.push(predictKnockback(this.simState, fromCoord, dummy, effectiveKb, hero));
+      } else if (pullAmt > 0) {
+        out.push(predictKnockback(this.simState, fromCoord, dummy, pullAmt, hero, true));
+      }
     } else if (
       !this.isSupportSkill(this.resolved) &&
       this.resolved.kind !== 'leap' &&
@@ -951,15 +995,14 @@ export class SkillTilePreviewWidget {
     if (sk.isPassive) {
       badges.push(`<span class="jsp-badge passive">Passiva</span>`);
     } else if (sk.isUltimate) {
-      badges.push(`<span class="jsp-badge ult">Suprema • 0 PA</span>`);
+      badges.push(`<span class="jsp-badge ult">Suprema</span>`);
     } else {
       badges.push(`<span class="jsp-badge cost">${sk.pa} PA</span>`);
     }
-    if (sk.requiresLine) badges.push(`<span class="jsp-badge">Linha Reta</span>`);
-    if (sk.requiresLoS) badges.push(`<span class="jsp-badge">Requer LoS</span>`);
-    if (sk.arcShot) badges.push(`<span class="jsp-badge">Tiro em Arco</span>`);
     if (sk.kind === 'leap') badges.push(`<span class="jsp-badge">Salto (Δ≤2)</span>`);
-    if (sk.selfCastOnly) badges.push(`<span class="jsp-badge">Alvo Próprio</span>`);
+    else if (sk.requiresLine) badges.push(`<span class="jsp-badge">Linha Reta</span>`);
+    else if (sk.arcShot) badges.push(`<span class="jsp-badge">Tiro em Arco</span>`);
+    else if (sk.requiresLoS) badges.push(`<span class="jsp-badge">Requer LoS</span>`);
     this.headerBadgesEl.innerHTML = badges.join('');
 
     this.levelBtns.forEach((btn) => {
@@ -974,19 +1017,24 @@ export class SkillTilePreviewWidget {
     this.legAoeLblEl.textContent = support ? 'Cura / Buff' : 'Impacto / AoE';
 
     const metricParts: string[] = [];
-    metricParts.push(`<span class="jsp-metric">Alcance: <strong>${rangeLabel(sk)}</strong></span>`);
-    metricParts.push(`<span class="jsp-metric">AoE: <strong>${aoeLabel(sk)}</strong></span>`);
-    if (sk.kb && sk.kb > 0) {
+    if (sk.isPassive) {
+      const spec = def.levels[this.level - 1];
+      const hasAura = Boolean(spec?.auraHeal || spec?.auraShield);
+      metricParts.push(`<span class="jsp-metric">Efeito: <strong>${hasAura ? 'Aura (2 tiles)' : 'Pessoal'}</strong></span>`);
+    } else if (sk.selfCastOnly) {
+      metricParts.push(`<span class="jsp-metric">Alvo: <strong>Próprio</strong></span>`);
+      if (sk.aoe && sk.aoe !== 'single') {
+        metricParts.push(`<span class="jsp-metric">AoE: <strong>${aoeLabel(sk)}</strong></span>`);
+      }
+    } else {
+      metricParts.push(`<span class="jsp-metric">Alcance: <strong>${rangeLabel(sk)}</strong></span>`);
+      metricParts.push(`<span class="jsp-metric">AoE: <strong>${aoeLabel(sk)}</strong></span>`);
+    }
+    if (sk.kb && sk.kb > 0 && !sk.summary.includes('KB')) {
       metricParts.push(`<span class="jsp-metric">Empurrão: <strong>KB ${sk.kb}</strong></span>`);
     }
-    if (sk.dmg) {
-      metricParts.push(`<span class="jsp-metric">Base: <strong>${sk.dmg} Dano</strong></span>`);
-    } else if (sk.heal) {
-      metricParts.push(`<span class="jsp-metric">Base: <strong>+${sk.heal} HP</strong></span>`);
-    } else if (sk.shield) {
-      metricParts.push(`<span class="jsp-metric">Barreira: <strong>+${sk.shield} Esc</strong></span>`);
-    }
     this.metricsEl.innerHTML = metricParts.join('');
+    this.metricsEl.style.display = metricParts.length > 0 ? '' : 'none';
     this.summaryEl.textContent = `Nvl ${this.level}: ${sk.summary}`;
 
     this.updateHoverHint();
@@ -1022,33 +1070,59 @@ export class SkillTilePreviewWidget {
       this.hintEl.textContent = `▲ Degrau Elevado (${target.x},${target.y}) • Elev +2 garante bônus de terreno alto!`;
     } else if (this.hoverTile) {
       this.hintEl.textContent = `Alvo em (${target.x},${target.y}) • Clique no tile ou em "▶ Simular" para animar o impacto.`;
+    } else if (this.resolved && !this.resolved.kb && this.resolved.maxRange <= 1) {
+      this.hintEl.textContent = `Alvo adjacente em (${target.x},${target.y}) • Clique em "▶ Simular" para animar o golpe.`;
     } else {
       this.hintEl.textContent = `Alvo padrão: (${target.x},${target.y}) • Passe o mouse em (${PILLAR_COORD.x},${PILLAR_COORD.y - 1}) ou (${ABYSS_COORD.x - 1},${ABYSS_COORD.y}) para testar Colisão/Abismo.`;
     }
   }
 
-  private startLoop(): void {
+  private hasActiveEffects(): boolean {
+    return this.pulseRemaining > 0 || this.sparks.length > 0;
+  }
+
+  private stopLoop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.lastTs = 0;
+  }
+
+  private ensureLoop(): void {
+    if (this.destroyed || this.rafId !== null || !this.hasActiveEffects()) return;
+    this.lastTs = 0;
     const step = (ts: number) => {
-      if (this.destroyed) return;
+      if (this.destroyed) {
+        this.rafId = null;
+        return;
+      }
       const rawDt = this.lastTs ? Math.min(0.05, (ts - this.lastTs) / 1000) : 0.016;
       this.lastTs = ts;
 
+      this.simTime += rawDt;
+      if (this.pulseRemaining > 0) {
+        this.pulseRemaining = Math.max(0, this.pulseRemaining - rawDt);
+      }
+      for (let i = this.sparks.length - 1; i >= 0; i--) {
+        const sp = this.sparks[i];
+        sp.life -= rawDt;
+        sp.x += sp.vx * rawDt;
+        sp.y += sp.vy * rawDt;
+        sp.vy += 68 * rawDt;
+        if (sp.life <= 0) this.sparks.splice(i, 1);
+      }
+
       if (this.width > 0 && this.height > 0 && this.canvas.offsetParent !== null) {
-        this.simTime += rawDt;
-        if (this.pulseRemaining > 0) {
-          this.pulseRemaining = Math.max(0, this.pulseRemaining - rawDt);
-        }
-        for (let i = this.sparks.length - 1; i >= 0; i--) {
-          const sp = this.sparks[i];
-          sp.life -= rawDt;
-          sp.x += sp.vx * rawDt;
-          sp.y += sp.vy * rawDt;
-          sp.vy += 68 * rawDt;
-          if (sp.life <= 0) this.sparks.splice(i, 1);
-        }
         this.drawFrame();
       }
-      this.rafId = requestAnimationFrame(step);
+
+      if (this.hasActiveEffects()) {
+        this.rafId = requestAnimationFrame(step);
+      } else {
+        this.rafId = null;
+        this.lastTs = 0;
+      }
     };
     this.rafId = requestAnimationFrame(step);
   }
@@ -1080,7 +1154,7 @@ export class SkillTilePreviewWidget {
     const hh = th / 2;
 
     if (elev < 0) {
-      // Abyss chasm tile at (6,3)
+      // Abyss chasm tile at (6,3) — gradient drawn beneath cliff walls, crisp outline & label rendered cleanly
       const abyssGrad = ctx.createRadialGradient(sx, sy + 4, 2, sx, sy + 4, tw * 0.62);
       abyssGrad.addColorStop(0, 'rgba(6, 12, 24, 0.94)');
       abyssGrad.addColorStop(0.75, 'rgba(15, 28, 52, 0.72)');
@@ -1089,18 +1163,6 @@ export class SkillTilePreviewWidget {
       ctx.beginPath();
       ctx.ellipse(sx, sy + 4, tw * 0.56, th * 0.56, 0, 0, Math.PI * 2);
       ctx.fill();
-
-      const pulse = 0.5 + Math.sin(this.simTime * 4.5) * 0.5;
-      ctx.save();
-      ctx.setLineDash([4, 3]);
-      this.drawDiamond(sx, sy, tw * 0.88, th * 0.88, 'rgba(15, 23, 42, 0.55)', `rgba(248, 113, 113, ${0.58 + pulse * 0.34})`, 1.4);
-      ctx.setLineDash([]);
-
-      ctx.font = '800 8.5px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(254, 202, 202, 0.9)';
-      ctx.fillText('ABISMO', sx, sy + 3);
-      ctx.restore();
       return;
     }
 
@@ -1312,21 +1374,33 @@ export class SkillTilePreviewWidget {
       ctx.fill();
     }
 
-    // Small target label pill
+    // Small target label pill positioned clearly above/beside the dummy, away from Hero at (3,3)
+    const heroP = isoProject(
+      HERO_COORD.x,
+      HERO_COORD.y,
+      Math.max(0, this.getSimElev(HERO_COORD.x, HERO_COORD.y)),
+      GRID_SIZE,
+      this.cam,
+      this.width,
+      this.height
+    );
     ctx.font = '800 8.5px Inter, sans-serif';
     ctx.textAlign = 'center';
     const lbl = 'Harpia Alvo';
-    const lw = ctx.measureText(lbl).width + 8;
-    const ly = sy - tw * 1.02 - hoverLift + bob;
-    ctx.fillStyle = 'rgba(28, 16, 28, 0.86)';
-    ctx.strokeStyle = 'rgba(253, 164, 175, 0.75)';
+    const lw = ctx.measureText(lbl).width + 10;
+    const lh = 14;
+    const minClearCenterX = heroP.sx + tw * 0.54 + lw / 2;
+    const tagX = Math.min(this.width - lw / 2 - 6, Math.max(p.sx + tw * 0.24, minClearCenterX));
+    const tagTop = Math.max(6, sy - tw * 1.16 - hoverLift + bob - lh);
+    ctx.fillStyle = 'rgba(28, 16, 28, 0.90)';
+    ctx.strokeStyle = 'rgba(253, 164, 175, 0.80)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(p.sx - lw / 2, ly - 10, lw, 13, 4);
+    ctx.roundRect(tagX - lw / 2, tagTop, lw, lh, 4);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#ffe4e6';
-    ctx.fillText(lbl, p.sx, ly - 0.5);
+    ctx.fillText(lbl, tagX, tagTop + 10);
     ctx.restore();
   }
 
@@ -1350,7 +1424,7 @@ export class SkillTilePreviewWidget {
     const kbs = sk ? this.computePreviewKnockbacks(target, affected) : [];
     const pulseWave = Math.sin(this.simTime * 5.2);
 
-    // Pass 0: Abyss chasms drawn beneath cliff walls so adjacent ledges keep crisp 3D rims
+    // Pass 0: Abyss chasms drawn beneath cliff walls
     this.drawTerrainTile(ABYSS_COORD.x, ABYSS_COORD.y, -1);
 
     // Pass 1: 7x7 Isometric tiles + range & AoE highlights (back-to-front)
@@ -1405,6 +1479,32 @@ export class SkillTilePreviewWidget {
           );
         }
       }
+    }
+
+    // Pass 1b: Abyss rim outline + label drawn cleanly after blocks so adjacent walls never occlude it
+    {
+      const ap = isoProject(ABYSS_COORD.x, ABYSS_COORD.y, -1, GRID_SIZE, this.cam, this.width, this.height);
+      const pulse = 0.5 + Math.sin(this.simTime * 4.5) * 0.5;
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      this.drawDiamond(
+        ap.sx,
+        ap.sy,
+        ap.tw * 0.84,
+        ap.th * 0.84,
+        'rgba(15, 23, 42, 0.32)',
+        `rgba(248, 113, 113, ${0.65 + pulse * 0.3})`,
+        1.5
+      );
+      ctx.setLineDash([]);
+      ctx.font = '800 8.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(10, 14, 24, 0.9)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeText('ABISMO', ap.sx, ap.sy + 4);
+      ctx.fillStyle = '#fecaca';
+      ctx.fillText('ABISMO', ap.sx, ap.sy + 4);
+      ctx.restore();
     }
 
     // Impact pulse animation state from playPulse()

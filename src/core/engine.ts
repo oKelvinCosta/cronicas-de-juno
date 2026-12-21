@@ -1,6 +1,7 @@
 import type {
   BattleLoot,
   BattleXpSummary,
+  CampaignGraph,
   CombatEvent,
   DeploymentEntry,
   DerivedHeroStats,
@@ -68,21 +69,29 @@ import { cloneLoot, createEmptyLoot } from './drops.ts';
 export class TacticalEngine {
   public state: GameState;
   public save: SaveData;
+  public campaignGraph?: CampaignGraph;
   private skills: Record<string, SkillDef>;
 
   constructor(
     stage: StageDef,
     skills: Record<string, SkillDef>,
     save?: SaveData,
-    deployment?: DeploymentEntry[]
+    deployment?: DeploymentEntry[],
+    campaignGraph?: CampaignGraph
   ) {
     this.skills = skills;
     this.save = save ?? createDefaultSave();
-    this.state = createInitialState(stage, this.save, deployment);
+    this.campaignGraph = campaignGraph;
+    this.state = createInitialState(stage, this.save, deployment, campaignGraph);
+  }
+
+  setCampaignGraph(graph?: CampaignGraph): void {
+    this.campaignGraph = graph;
+    this.state.campaignGraph = graph;
   }
 
   loadStage(stage: StageDef, deployment?: DeploymentEntry[]): CombatEvent[] {
-    this.state = createInitialState(stage, this.save, deployment);
+    this.state = createInitialState(stage, this.save, deployment, this.campaignGraph);
     return startActiveTurn(this.state, this.save);
   }
 
@@ -157,7 +166,7 @@ export class TacticalEngine {
   }
 
   isStageUnlocked(stageId: string): boolean {
-    return isStageUnlocked(this.save, stageId);
+    return isStageUnlocked(this.save, stageId, this.campaignGraph);
   }
 
   upgradeSkill(heroId: string, skillId: string): boolean {

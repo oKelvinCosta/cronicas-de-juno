@@ -143,6 +143,96 @@ export const ENEMY_DROP_TABLES: Partial<Record<SpriteId, EnemyDropEntry>> = {
     cardId: 'card_harpy_queen',
     cardChance: 0.45,
   },
+  'stone-golem': {
+    goldMin: 28,
+    goldMax: 44,
+    equipChance: 0.55,
+    equipPool: [
+      {
+        defId: 'montante_calcario',
+        rarityWeights: [
+          { rarity: 'uncommon', weight: 60 },
+          { rarity: 'rare', weight: 40 },
+        ],
+      },
+      {
+        defId: 'escudo_calcario',
+        rarityWeights: [
+          { rarity: 'uncommon', weight: 55 },
+          { rarity: 'rare', weight: 45 },
+        ],
+      },
+      {
+        defId: 'brigantina_ferro',
+        rarityWeights: [
+          { rarity: 'uncommon', weight: 65 },
+          { rarity: 'rare', weight: 35 },
+        ],
+      },
+    ],
+    cardId: 'card_stone_sentinel',
+    cardChance: 0.35,
+  },
+  'cloud-mage': {
+    goldMin: 26,
+    goldMax: 40,
+    equipChance: 0.5,
+    equipPool: [
+      {
+        defId: 'orbe_alquimico',
+        rarityWeights: [
+          { rarity: 'uncommon', weight: 60 },
+          { rarity: 'rare', weight: 40 },
+        ],
+      },
+      {
+        defId: 'cajado_brasas',
+        rarityWeights: [
+          { rarity: 'uncommon', weight: 55 },
+          { rarity: 'rare', weight: 45 },
+        ],
+      },
+      {
+        defId: 'veste_oraculo',
+        rarityWeights: [
+          { rarity: 'uncommon', weight: 60 },
+          { rarity: 'rare', weight: 40 },
+        ],
+      },
+    ],
+    cardId: 'card_harpy_storm',
+    cardChance: 0.3,
+  },
+  'shield-warden': {
+    goldMin: 24,
+    goldMax: 38,
+    equipChance: 0.48,
+    equipPool: [
+      {
+        defId: 'adaga_sombra',
+        rarityWeights: [
+          { rarity: 'uncommon', weight: 60 },
+          { rarity: 'rare', weight: 40 },
+        ],
+      },
+      {
+        defId: 'katar_carmesim',
+        rarityWeights: [
+          { rarity: 'uncommon', weight: 55 },
+          { rarity: 'rare', weight: 45 },
+        ],
+      },
+      {
+        defId: 'cota_alvorada',
+        rarityWeights: [
+          { rarity: 'uncommon', weight: 65 },
+          { rarity: 'rare', weight: 35 },
+        ],
+      },
+    ],
+    cardId: 'card_stone_sentinel',
+    cardChance: 0.3,
+  },
 };
 
 export interface StageClearBonusConfig {

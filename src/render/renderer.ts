@@ -7,6 +7,7 @@ import type {
   ResolvedSkill,
   ResolvedTile,
   SkillPreview,
+  StageDef,
   StageTheme,
   TileRef,
   Unit,
@@ -14,6 +15,7 @@ import type {
 } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
 import {
+  type ReachNode,
   calcSkillDamage,
   getBridgeAt,
   getElev,
@@ -226,6 +228,20 @@ export class HD2DRenderer {
   private shakeMag = 0;
   private hitstopT = 0;
 
+  private static readonly EMPTY_TILE_SET = new Set<string>();
+  private cachedStageRef: StageDef | null = null;
+  private cachedElevMapRef: number[][] | null = null;
+  private cachedStageTiles: ResolvedTile[] = [];
+  private cachedStageBuckets = new Map<number, ResolvedTile[]>();
+  private cachedReachSig = '';
+  private cachedReachNodes: ReachNode[] = [];
+  private cachedMoveSet = new Set<string>();
+  private cachedSkillTilesSig = '';
+  private cachedAtkSet = new Set<string>();
+  private lastHoverPreviewKey = '';
+  private cachedHoverPreview: SkillPreview | null = null;
+  private cachedPreviewAffectedKeys = new Set<string>();
+
   setSpeedScale(scale: number): void {
     this.speedScale = Math.max(0.5, Math.min(3, scale));
   }
@@ -317,6 +333,7 @@ export class HD2DRenderer {
     this.hitstopT = 0;
     this.lastCasterId = null;
     this.lastCasterSkillId = null;
+    this.invalidateCaches();
     const isPainted = Boolean(engine.state.stage.paintedBackdrop);
     this.cam.panX = this.getDefaultPanX(isPainted);
     this.cam.panY = this.getDefaultPanY(isPainted);
@@ -352,12 +369,73 @@ export class HD2DRenderer {
     return v;
   }
 
+  private invalidateCaches(): void {
+    this.cachedStageRef = null;
+    this.cachedElevMapRef = null;
+    this.cachedStageTiles = [];
+    this.cachedStageBuckets.clear();
+    this.cachedReachSig = '';
+    this.cachedReachNodes = [];
+    this.cachedMoveSet = new Set();
+    this.cachedSkillTilesSig = '';
+    this.cachedAtkSet = new Set();
+    this.lastHoverPreviewKey = '';
+    this.cachedHoverPreview = null;
+    this.cachedPreviewAffectedKeys = new Set();
+  }
+
+  private getStageTilesCached(engine: TacticalEngine): {
+    tiles: ResolvedTile[];
+    buckets: Map<number, ResolvedTile[]>;
+  } {
+    const { stage, elevMap } = engine.state;
+    if (this.cachedStageRef !== stage || this.cachedElevMapRef !== elevMap) {
+      this.cachedStageRef = stage;
+      this.cachedElevMapRef = elevMap;
+      const tiles = getAllStageTiles(stage, elevMap);
+      this.cachedStageTiles = tiles;
+      const buckets = new Map<number, ResolvedTile[]>();
+      for (const t of tiles) {
+        const s = t.x + t.y;
+        let slice = buckets.get(s);
+        if (!slice) {
+          slice = [];
+          buckets.set(s, slice);
+        }
+        slice.push(t);
+      }
+      for (const slice of buckets.values()) {
+        slice.sort((a, b) => a.score - b.score);
+      }
+      this.cachedStageBuckets = buckets;
+      this.cachedReachSig = '';
+      this.cachedSkillTilesSig = '';
+      this.lastHoverPreviewKey = '';
+    }
+    return { tiles: this.cachedStageTiles, buckets: this.cachedStageBuckets };
+  }
+
+  private buildBattleStateSig(engine: TacticalEngine, act: Unit): string {
+    const st = engine.state;
+    let propsCount = 0;
+    for (const _ in st.props) propsCount++;
+    let unitsSig = '';
+    for (const u of st.units) {
+      if (!u.alive || u.falling) {
+        unitsSig += ';0';
+      } else {
+        unitsSig += `;${u.id}:${u.x},${u.y},${u.layerId ?? ''},${u.facing},${u.hp},${u.statuses.shield},${u.statuses.vulnerable},${u.druidForm ?? ''}`;
+      }
+    }
+    return `${st.stage.id}|${st.turnNumber}|${st.ended ? 1 : 0}|${st.fury}|${act.id}:${act.x},${act.y},${act.layerId ?? ''}:${act.pa}:${act.pm}:${act.jump}:${act.flying ? 1 : 0}:${act.facing}:${act.druidForm ?? ''}|${propsCount}|${unitsSig}`;
+  }
+
   pickTile(engine: TacticalEngine, mx: number, my: number): TileRef | null {
     const cfg = engine.state.stage.paintedBackdrop;
     if (cfg) {
       const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
       if (hasIndependentLayers(engine.state.stage)) {
-        const tiles = getAllStageTiles(engine.state.stage, engine.state.elevMap);
+        const tiles = this.getStageTilesCached(engine).tiles;
         return paintedScreenToLayerTile(mx, my, engine.state.gridSize, cfg, rect, tiles);
       }
       return paintedScreenToTile(mx, my, engine.state.gridSize, cfg, rect, (x, y) => engine.getElev(x, y));
@@ -2109,26 +2187,6 @@ export class HD2DRenderer {
           ctx.restore();
         }
       }
-      if (pv.chainHitTargets && pv.chainHitTargets.length > 0) {
-        for (const ht of pv.chainHitTargets) {
-          const hp = this.projectRef(engine, ht.at);
-          ctx.save();
-          ctx.font = `800 ${Math.round(11 * this.cam.zoom)}px Inter, sans-serif`;
-          ctx.textAlign = 'center';
-          const lbl = `🔥 ~${ht.dmg}`;
-          const tw = ctx.measureText(lbl).width + 10;
-          ctx.fillStyle = 'rgba(28, 14, 10, 0.88)';
-          ctx.strokeStyle = 'rgba(251, 146, 60, 0.92)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.roundRect(hp.sx - tw / 2, hp.sy - hp.tw * 1.44, tw, 16, 5);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#fed7aa';
-          ctx.fillText(lbl, hp.sx, hp.sy - hp.tw * 1.44 + 11.5);
-          ctx.restore();
-        }
-      }
     }
 
     for (const kb of pv.knockbacks) {
@@ -2161,69 +2219,45 @@ export class HD2DRenderer {
       );
     }
 
-    const targetRef = pv.affectedTiles[0];
-    const targetUnit = targetRef ? getUnitAt(engine.state, targetRef.x, targetRef.y, targetRef.layerId) : null;
-    const hasPosTag = Boolean(
-      targetUnit && targetUnit.team !== act.team && (pv.facingTag !== 'frontal' || pv.elevModPct > 0 || pv.lightBonus)
-    );
-    if (hasPosTag && targetUnit) {
-      const tp = this.projectRef(engine, { x: targetUnit.x, y: targetUnit.y, layerId: targetUnit.layerId });
-      const parts: string[] = [];
-      if (pv.facingTag === 'backstab') parts.push('COSTAS +30%');
-      else if (pv.facingTag === 'flank') parts.push('FLANCO +15%');
-      if (pv.elevModPct > 0) parts.push(`ALTURA +${pv.elevModPct}%`);
-      if (pv.lightBonus) parts.push('VANTAGEM');
-
-      ctx.save();
-      ctx.font = `700 ${Math.round(10.5 * this.cam.zoom)}px Inter, sans-serif`;
-      ctx.textAlign = 'center';
-      const label = parts.join(' • ');
-      const lw = ctx.measureText(label).width + 14;
-      ctx.fillStyle = 'rgba(20, 26, 40, 0.9)';
-      ctx.strokeStyle = 'rgba(245, 208, 108, 0.85)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(tp.sx - lw / 2, tp.sy - tp.tw * 1.18, lw, 18, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fef08a';
-      ctx.fillText(label, tp.sx, tp.sy - tp.tw * 1.18 + 12.5);
-      ctx.restore();
+    const chainDmgByUnit = new Map<string, { dmg: number; at: TileRef }>();
+    if (pv.chainHitTargets) {
+      for (const ht of pv.chainHitTargets) {
+        chainDmgByUnit.set(ht.unitId, { dmg: ht.dmg, at: ht.at });
+      }
     }
 
-    // Per-target damage / heal / shield preview pills on affected units
+    const targetRef = pv.affectedTiles[0];
+    const targetUnit = targetRef ? getUnitAt(engine.state, targetRef.x, targetRef.y, targetRef.layerId) : null;
+    const pillRenderedUnits = new Set<string>();
+
+    // Single consolidated preview pill per affected unit (damage/heal/shield + positional modifiers)
     if (pv.valid) {
-      const seenUnits = new Set<string>();
       for (const c of pv.affectedTiles) {
         const u = getUnitAt(engine.state, c.x, c.y, c.layerId);
-        if (!u || seenUnits.has(u.id)) continue;
-        seenUnits.add(u.id);
+        if (!u || pillRenderedUnits.has(u.id)) continue;
         const up = this.projectRef(engine, { x: u.x, y: u.y, layerId: u.layerId });
-        const hasChainOnUnit = Boolean(pv.chainHitTargets?.some((ht) => ht.unitId === u.id));
-        const hasPosOnUnit = Boolean(hasPosTag && targetUnit && targetUnit.id === u.id);
+        const pillLift = up.tw * (u.isBoss ? 1.62 : u.flying ? 1.48 : 1.24);
+        const py = up.sy - pillLift;
 
         if (u.team !== act.team && (sk.kind === 'damage' || sk.kind === 'dash') && sk.dmg) {
-          const dmgVal =
-            targetUnit && u.id === targetUnit.id && pv.dmg !== undefined
-              ? pv.dmg
-              : calcSkillDamage(engine.state, act, u, sk).dmg;
-          const lbl = `⚔ -${dmgVal}`;
-          const liftFactor = hasPosOnUnit && hasChainOnUnit ? 1.66 : hasPosOnUnit || hasChainOnUnit ? 1.44 : 1.14;
-          ctx.save();
-          ctx.font = `800 ${Math.round(10.5 * this.cam.zoom)}px Inter, sans-serif`;
-          ctx.textAlign = 'center';
-          const tw = ctx.measureText(lbl).width + 12;
-          const py = up.sy - up.tw * liftFactor;
-          ctx.fillStyle = 'rgba(26, 14, 18, 0.9)';
-          ctx.strokeStyle = 'rgba(252, 165, 165, 0.92)';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.roundRect(up.sx - tw / 2, py, tw, 17, 6);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#fecaca';
-          ctx.fillText(lbl, up.sx, py + 12);
-          ctx.restore();
+          pillRenderedUnits.add(u.id);
+          const isPrimary = Boolean(targetUnit && u.id === targetUnit.id && pv.dmg !== undefined);
+          const calc = isPrimary ? null : calcSkillDamage(engine.state, act, u, sk);
+          const dmgVal = isPrimary ? pv.dmg! : calc!.dmg;
+          const facingTag = isPrimary ? pv.facingTag : calc!.facingTag;
+          const elevModPct = isPrimary ? pv.elevModPct : calc!.elevModPct;
+          const lightBonus = isPrimary ? pv.lightBonus : calc!.lightBonus;
+
+          const modTags: string[] = [];
+          if (facingTag === 'backstab') modTags.push('★COSTAS');
+          else if (facingTag === 'flank') modTags.push('FLANCO');
+          if (elevModPct > 0) modTags.push('↑ALT');
+          if (lightBonus) modTags.push('✦VOA');
+
+          const chainHit = chainDmgByUnit.get(u.id);
+          const dmgText = chainHit ? `-${dmgVal} 🔥-${chainHit.dmg}` : `-${dmgVal}`;
+          const modText = modTags.join(' ');
+          this.drawConsolidatedDamagePill(up.sx, py, dmgText, modText);
         } else if (
           u.team === act.team &&
           (pv.heal || pv.shield) &&
@@ -2233,27 +2267,111 @@ export class HD2DRenderer {
           if (pv.heal) parts.push(`+${pv.heal} ❤`);
           if (pv.shield) parts.push(`+${pv.shield} 🛡`);
           if (parts.length > 0) {
-            const lbl = parts.join(' ');
-            const py = up.sy - up.tw * 1.16;
-            ctx.save();
-            ctx.font = `800 ${Math.round(10.5 * this.cam.zoom)}px Inter, sans-serif`;
-            ctx.textAlign = 'center';
-            const tw = ctx.measureText(lbl).width + 12;
-            ctx.fillStyle = 'rgba(12, 26, 32, 0.9)';
-            ctx.strokeStyle = pv.heal ? 'rgba(110, 231, 183, 0.92)' : 'rgba(125, 211, 252, 0.92)';
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.roundRect(up.sx - tw / 2, py, tw, 17, 6);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = pv.heal ? '#a7f3d0' : '#bae6fd';
-            ctx.fillText(lbl, up.sx, py + 12);
-            ctx.restore();
+            pillRenderedUnits.add(u.id);
+            this.drawSinglePreviewPill(
+              up.sx,
+              py,
+              parts.join(' '),
+              'rgba(12, 26, 32, 0.90)',
+              pv.heal ? 'rgba(110, 231, 183, 0.92)' : 'rgba(125, 211, 252, 0.92)',
+              pv.heal ? '#a7f3d0' : '#bae6fd',
+              18
+            );
           }
         }
       }
     }
+
+    // Chain barrel hit pill only for units not already badged above
+    for (const [unitId, ht] of chainDmgByUnit) {
+      if (pillRenderedUnits.has(unitId)) continue;
+      const u = getUnitAt(engine.state, ht.at.x, ht.at.y, ht.at.layerId);
+      const hp = this.projectRef(engine, ht.at);
+      const lift = hp.tw * (u?.isBoss ? 1.62 : u?.flying ? 1.48 : 1.24);
+      this.drawSinglePreviewPill(
+        hp.sx,
+        hp.sy - lift,
+        `🔥 -${ht.dmg}`,
+        'rgba(28, 14, 10, 0.90)',
+        'rgba(251, 146, 60, 0.92)',
+        '#fed7aa',
+        17
+      );
+    }
     void kbVec;
+  }
+
+  private drawSinglePreviewPill(
+    cx: number,
+    py: number,
+    label: string,
+    fill: string,
+    stroke: string,
+    textColor: string,
+    baseHeight: number
+  ): void {
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    const pillH = Math.round(baseHeight * z);
+    const padX = 7 * z;
+    const r = Math.round(6 * z);
+    ctx.save();
+    ctx.font = `800 ${Math.round(10.5 * z)}px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(label).width + padX * 2;
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(cx - tw / 2, py, tw, pillH, r);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = textColor;
+    ctx.fillText(label, cx, py + pillH / 2 + 0.5);
+    ctx.restore();
+  }
+
+  private drawConsolidatedDamagePill(cx: number, py: number, dmgText: string, modText: string): void {
+    if (!modText) {
+      this.drawSinglePreviewPill(
+        cx,
+        py,
+        `⚔ ${dmgText}`,
+        'rgba(26, 14, 18, 0.90)',
+        'rgba(252, 165, 165, 0.92)',
+        '#fecaca',
+        18
+      );
+      return;
+    }
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    const pillH = Math.round(18 * z);
+    const padX = 7 * z;
+    const r = Math.round(6 * z);
+    ctx.save();
+    ctx.font = `800 ${Math.round(10.5 * z)}px Inter, sans-serif`;
+    ctx.textBaseline = 'middle';
+    const leftPart = `${dmgText} `;
+    const w1 = ctx.measureText(leftPart).width;
+    const w2 = ctx.measureText(modText).width;
+    const totalTextW = w1 + w2;
+    const tw = totalTextW + padX * 2;
+    const startX = cx - totalTextW / 2;
+    ctx.fillStyle = 'rgba(20, 16, 26, 0.92)';
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.90)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(cx - tw / 2, py, tw, pillH, r);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fecaca';
+    ctx.fillText(leftPart, startX, py + pillH / 2 + 0.5);
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(modText, startX + w1, py + pillH / 2 + 0.5);
+    ctx.restore();
   }
 
   render(engine: TacticalEngine, input: RenderInputState, rawDt: number, time: number): void {
@@ -2341,7 +2459,7 @@ export class HD2DRenderer {
     this.ambientSparkAcc += dtScaled;
     if (this.ambientSparkAcc >= 0.22) {
       this.ambientSparkAcc = 0;
-      const allT = getAllStageTiles(engine.state.stage, engine.state.elevMap);
+      const allT = this.getStageTilesCached(engine).tiles;
       for (const tile of allT) {
         const prop = getProp(engine.state, tile.x, tile.y, tile.layerId || undefined);
         if (prop === 'barrel-explosive' && Math.random() < 0.45) {
@@ -2360,8 +2478,8 @@ export class HD2DRenderer {
     }
 
     const act = engine.getActive();
-    const moveSet = new Set<string>();
-    const atkSet = new Set<string>();
+    let moveSet: Set<string> = HD2DRenderer.EMPTY_TILE_SET;
+    let atkSet: Set<string> = HD2DRenderer.EMPTY_TILE_SET;
     const deploySet = new Set<string>();
     const activeSkill = input.selectedSkillId ? engine.getActiveSkill(input.selectedSkillId) : null;
 
@@ -2382,12 +2500,51 @@ export class HD2DRenderer {
       !input.busy &&
       !input.autoMode;
 
-    if (canControlBattle) {
+    let stateSig = '';
+    if (canControlBattle && act) {
+      stateSig = this.buildBattleStateSig(engine, act);
       if (input.mode === 'move' && act.pm > 0) {
-        engine.getReachableForActive().forEach((t) => moveSet.add(tileKey(t.x, t.y, t.layerId)));
+        if (stateSig !== this.cachedReachSig) {
+          this.cachedReachSig = stateSig;
+          const nodes = engine.getReachableForActive();
+          this.cachedReachNodes = nodes;
+          const nextMove = new Set<string>();
+          for (const t of nodes) nextMove.add(tileKey(t.x, t.y, t.layerId));
+          this.cachedMoveSet = nextMove;
+        }
+        moveSet = this.cachedMoveSet;
       } else if (input.mode === 'skill' && activeSkill) {
-        engine.getSkillTilesForActive(activeSkill.id).forEach((t) => atkSet.add(tileKey(t.x, t.y, t.layerId)));
+        const skillSig = `${stateSig}|${activeSkill.id}:${activeSkill.level}`;
+        if (skillSig !== this.cachedSkillTilesSig) {
+          this.cachedSkillTilesSig = skillSig;
+          const nextAtk = new Set<string>();
+          for (const t of engine.getSkillTilesForActive(activeSkill.id)) {
+            nextAtk.add(tileKey(t.x, t.y, t.layerId));
+          }
+          this.cachedAtkSet = nextAtk;
+        }
+        atkSet = this.cachedAtkSet;
       }
+    }
+
+    const previewCoord =
+      canControlBattle && input.mode === 'skill' && activeSkill
+        ? (input.pendingTargetTile ?? input.hoverTile)
+        : null;
+    let hoverPreview: SkillPreview | null = null;
+    if (canControlBattle && input.mode === 'skill' && activeSkill && previewCoord) {
+      const previewKey = `${stateSig}|${activeSkill.id}:${activeSkill.level}|${previewCoord.x},${previewCoord.y},${previewCoord.layerId ?? ''}`;
+      if (previewKey !== this.lastHoverPreviewKey) {
+        this.lastHoverPreviewKey = previewKey;
+        const pv = engine.preview(activeSkill.id, previewCoord);
+        this.cachedHoverPreview = pv;
+        const affKeys = new Set<string>();
+        if (pv?.valid) {
+          for (const t of pv.affectedTiles) affKeys.add(tileKey(t.x, t.y, t.layerId));
+        }
+        this.cachedPreviewAffectedKeys = affKeys;
+      }
+      hoverPreview = this.cachedHoverPreview;
     }
 
     const size = engine.state.gridSize;
@@ -2402,22 +2559,11 @@ export class HD2DRenderer {
 
     // 2. Back-to-Front Isometric Diorama (or full multi-layer 3D overlay grid on painted stage!)
     if (paintedCfg) {
-      const allTiles = getAllStageTiles(engine.state.stage, engine.state.elevMap);
-      const buckets = new Map<number, ResolvedTile[]>();
-      for (const t of allTiles) {
-        const s = t.x + t.y;
-        let slice = buckets.get(s);
-        if (!slice) {
-          slice = [];
-          buckets.set(s, slice);
-        }
-        slice.push(t);
-      }
+      const { buckets } = this.getStageTilesCached(engine);
 
       for (let sum = 0; sum <= (size - 1) * 2; sum++) {
         const slice = buckets.get(sum);
         if (slice) {
-          slice.sort((a, b) => a.score - b.score);
           for (const tile of slice) {
             const { x: wx, y: wy, elev, offsetZ } = tile;
             const lid = tile.layerId || undefined;
@@ -2452,8 +2598,12 @@ export class HD2DRenderer {
                 false,
                 offsetZ
               );
-              // Positioning bonus floor badges (Costas★ / Altura↑)
-              if (act && (activeSkill.kind === 'damage' || activeSkill.kind === 'dash')) {
+              // Positioning bonus floor badges (Costas★ / Altura↑) on un-previewed targets
+              if (
+                act &&
+                (activeSkill.kind === 'damage' || activeSkill.kind === 'dash') &&
+                !(hoverPreview?.valid && this.cachedPreviewAffectedKeys.has(tk))
+              ) {
                 const foe = getUnitAt(engine.state, wx, wy, lid);
                 if (foe && foe.team !== act.team) {
                   const fac = getFacingTag({ x: act.x, y: act.y }, { x: foe.x, y: foe.y }, foe.facing);
@@ -2635,9 +2785,9 @@ export class HD2DRenderer {
       }
     }
 
-    // 3. Movement path breadcrumbs on hover
-    if (canControlBattle && input.mode === 'move' && input.hoverTile) {
-      const node = engine.getReachableForActive().find(
+    // 3. Movement path breadcrumbs on hover (using cached BFS reachability)
+    if (canControlBattle && input.mode === 'move' && act.pm > 0 && input.hoverTile) {
+      const node = this.cachedReachNodes.find(
         (n) =>
           n.x === input.hoverTile!.x &&
           n.y === input.hoverTile!.y &&
@@ -2653,11 +2803,8 @@ export class HD2DRenderer {
     }
 
     // 3b. Skill preview (supports locked pendingTargetTile for Ultimate confirmation!)
-    const previewCoord =
-      input.mode === 'skill' && activeSkill ? (input.pendingTargetTile ?? input.hoverTile) : null;
-    if (canControlBattle && input.mode === 'skill' && activeSkill && previewCoord) {
-      const pv = engine.preview(activeSkill.id, previewCoord);
-      if (pv) this.drawKnockbackAndPreview(engine, act, activeSkill, pv, time);
+    if (canControlBattle && input.mode === 'skill' && activeSkill && act && previewCoord) {
+      if (hoverPreview) this.drawKnockbackAndPreview(engine, act, activeSkill, hoverPreview, time);
       if (input.pendingTargetTile) {
         this.drawPendingTargetReticle(engine, input.pendingTargetTile, time);
       }

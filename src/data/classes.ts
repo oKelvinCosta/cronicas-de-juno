@@ -1,4 +1,4 @@
-import type { HeroClassId, SpriteId } from '../core/types.ts';
+import type { HeroClassId, RoAttrKey, SpriteId } from '../core/types.ts';
 
 /**
  * Class evolution level tuning:
@@ -10,7 +10,7 @@ export const DEMO_EVOLUTION_LEVEL = 6;
 
 export interface HeroClassDef {
   id: HeroClassId;
-  heroId: 'h1' | 'h2' | 'h3';
+  heroId: 'h1' | 'h2' | 'h3' | 'h4' | 'h5';
   tier: 1 | 2;
   name: string;
   shortName: string;
@@ -29,6 +29,8 @@ export interface HeroClassDef {
   ultimateId?: string;
   evolvesTo?: [HeroClassId, HeroClassId];
   parentClassId?: HeroClassId;
+  recommendedStats: RoAttrKey[];
+  statSynergyNote?: string;
   accent: string;
 }
 
@@ -36,6 +38,8 @@ export const HERO_BASE_CLASS: Record<string, HeroClassId> = {
   h1: 'swordsman',
   h2: 'archer_novice',
   h3: 'acolyte',
+  h4: 'thief',
+  h5: 'mage',
 };
 
 export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
@@ -60,6 +64,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveId: 'baluarte_juno',
     ultimateId: undefined,
     evolvesTo: ['knight', 'templar'],
+    recommendedStats: ['str', 'vit'],
+    statSynergyNote: 'FOR eleva ATK/Colisão; VIT reforça HP e defesa de linha de frente.',
     accent: '#60a5fa',
   },
   knight: {
@@ -82,6 +88,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveId: 'voto_cavaleiro',
     ultimateId: 'egide_aurora',
     parentClassId: 'swordsman',
+    recommendedStats: ['str', 'vit', 'int'],
+    statSynergyNote: 'Golpes híbridos de Luz usam 70% do maior ATK/MATK.',
     accent: '#38bdf8',
   },
   templar: {
@@ -104,6 +112,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveId: 'egide_divina',
     ultimateId: 'juizo_egide',
     parentClassId: 'swordsman',
+    recommendedStats: ['vit', 'str', 'int'],
+    statSynergyNote: 'VIT maximiza HP/DEF; skills solares usam 70% do maior ATK/MATK.',
     accent: '#f59e0b',
   },
 
@@ -128,6 +138,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveId: 'olho_altitude',
     ultimateId: undefined,
     evolvesTo: ['hunter', 'druid'],
+    recommendedStats: ['dex', 'agi', 'luk'],
+    statSynergyNote: 'DES escala DIST e Crítico; se evoluir para Druida, 75% de DIST vira ATK e MATK.',
     accent: '#4ade80',
   },
   hunter: {
@@ -150,6 +162,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveId: 'mira_vento',
     ultimateId: 'tempestade_plumas',
     parentClassId: 'archer_novice',
+    recommendedStats: ['dex', 'agi', 'luk'],
+    statSynergyNote: 'Disparos escalam 100% com DIST (DES) e bônus de terreno alto.',
     accent: '#86efac',
   },
   druid: {
@@ -172,6 +186,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveId: 'instinto_selvagem',
     ultimateId: 'furia_fauna',
     parentClassId: 'archer_novice',
+    recommendedStats: ['dex', 'int', 'str'],
+    statSynergyNote: 'Sintonia Selvagem: converte 75% de DIST (DES/Arco) em ATK e MATK; Feras usam o maior stat!',
     accent: '#34d399',
   },
 
@@ -196,6 +212,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveId: 'aura_celestial',
     ultimateId: undefined,
     evolvesTo: ['priestess', 'monk'],
+    recommendedStats: ['int', 'vit'],
+    statSynergyNote: 'INT amplia curas e Luz; se evoluir para Monge, 75% de MATK converte em ATK.',
     accent: '#7dd3fc',
   },
   priestess: {
@@ -218,6 +236,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveId: 'graca_juno',
     ultimateId: 'halito_sol',
     parentClassId: 'acolyte',
+    recommendedStats: ['int', 'vit', 'luk'],
+    statSynergyNote: 'INT potencializa todas as curas, feixes sagrados e dano elemental.',
     accent: '#fde047',
   },
   monk: {
@@ -240,7 +260,157 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     passiveId: 'punho_zen',
     ultimateId: 'cem_sois',
     parentClassId: 'acolyte',
+    recommendedStats: ['str', 'int', 'agi'],
+    statSynergyNote: 'Ki Devoto: converte 75% de MATK (INT) em ATK; Punhos e Palmas escalam pelo maior stat!',
     accent: '#fb923c',
+  },
+
+  // ── H4: LINHA DAS SOMBRAS (GATUNO → ASSASSINO / CORSÁRIO) ──────────────
+  thief: {
+    id: 'thief',
+    heroId: 'h4',
+    tier: 1,
+    name: 'Gatuno',
+    shortName: 'Gatuno',
+    role: 'Recruta • Emboscada',
+    emblem: '🗡',
+    emblemBg: '#0f766e',
+    sprite: 'thief',
+    portrait: 'thief',
+    tagline: 'Batedor ágil com salto alto, esquiva natural e adagas duplas fatais pelas costas.',
+    bonusHp: 0,
+    bonusPm: 0,
+    bonusSpd: 0,
+    bonusJump: 0,
+    skills: ['golpe_sombra', 'lanca_adaga', 'passo_fantasma'],
+    passiveId: 'instinto_ladino',
+    ultimateId: undefined,
+    evolvesTo: ['assassin', 'corsair'],
+    recommendedStats: ['agi', 'dex', 'str'],
+    statSynergyNote: 'Dual Wield liberado; golpes usam o maior entre ATK/DIST (50% de DIST soma em ATK).',
+    accent: '#2dd4bf',
+  },
+  assassin: {
+    id: 'assassin',
+    heroId: 'h4',
+    tier: 2,
+    name: 'Assassino',
+    shortName: 'Assassino',
+    role: 'Sombra • Crítico & Veneno',
+    emblem: '🥷',
+    emblemBg: '#581c87',
+    sprite: 'assassin',
+    portrait: 'assassin',
+    tagline: 'Executa alvos isolados com lâminas tóxicas, fumaça tática e bônus extremo nas costas.',
+    bonusHp: 16,
+    bonusPm: 1,
+    bonusSpd: 2,
+    bonusJump: 1,
+    skills: ['ataque_duplo', 'laminas_venenosas', 'bomba_fumaca'],
+    passiveId: 'olho_letal',
+    ultimateId: 'execucao_sombria',
+    parentClassId: 'thief',
+    recommendedStats: ['agi', 'str', 'luk'],
+    statSynergyNote: 'Skills Adaptativas aproveitam tanto FOR quanto DES + acertos críticos pelas costas.',
+    accent: '#c084fc',
+  },
+  corsair: {
+    id: 'corsair',
+    heroId: 'h4',
+    tier: 2,
+    name: 'Corsário',
+    shortName: 'Corsário',
+    role: 'Duelista • Arpão & Pólvora',
+    emblem: '⚓',
+    emblemBg: '#1e3a8a',
+    sprite: 'corsair',
+    portrait: 'corsair',
+    tagline: 'Usa Arpão dos Céus para puxar Harpias da borda direto para barris explosivos e abismos!',
+    bonusHp: 28,
+    bonusPm: 0,
+    bonusSpd: 1,
+    bonusJump: 1,
+    skills: ['arpao_tatico', 'tiro_pistol', 'abordagem_audaz'],
+    passiveId: 'lei_corsario',
+    ultimateId: 'salva_canhao',
+    parentClassId: 'thief',
+    recommendedStats: ['str', 'dex', 'agi'],
+    statSynergyNote: 'Combina Puxão (Arpão) e Empurrão com escalamento Adaptativo de ATK/DIST.',
+    accent: '#38bdf8',
+  },
+
+  // ── H5: LINHA ARCANA (MAGO → ARCANISTA / ALQUIMISTA) ──────────────────
+  mage: {
+    id: 'mage',
+    heroId: 'h5',
+    tier: 1,
+    name: 'Mago',
+    shortName: 'Mago',
+    role: 'Recruta • Arcano',
+    emblem: '🔮',
+    emblemBg: '#3730a3',
+    sprite: 'mage',
+    portrait: 'mage',
+    tagline: 'Conjurador elemental de longo alcance com chamas contínuas e rajadas que empurram.',
+    bonusHp: 0,
+    bonusPm: 0,
+    bonusSpd: 0,
+    bonusJump: 0,
+    skills: ['seta_ignea', 'rajada_arcana', 'escudo_runico'],
+    passiveId: 'manto_arcano',
+    ultimateId: undefined,
+    evolvesTo: ['wizard', 'alchemist'],
+    recommendedStats: ['int', 'vit', 'luk'],
+    statSynergyNote: 'Todo arsenal escala 100% com INT (MATK) e Dano Elemental.',
+    accent: '#818cf8',
+  },
+  wizard: {
+    id: 'wizard',
+    heroId: 'h5',
+    tier: 2,
+    name: 'Arcanista',
+    shortName: 'Arcanista',
+    role: 'Grão-Mago • Trovão & Fogo',
+    emblem: '⚡',
+    emblemBg: '#4c1d95',
+    sprite: 'wizard',
+    portrait: 'wizard',
+    tagline: 'Devasta formações inteiras com raios anti-aéreos, meteoros e teleporte arcano.',
+    bonusHp: 16,
+    bonusPm: 0,
+    bonusSpd: 2,
+    bonusJump: 0,
+    skills: ['relampago_cadeia', 'meteoro_cinza', 'teleporte_arcano'],
+    passiveId: 'coracao_arcano',
+    ultimateId: 'cataclismo_juno',
+    parentClassId: 'mage',
+    recommendedStats: ['int', 'luk', 'vit'],
+    statSynergyNote: 'INT potencializa dano em área, Crítico mágico com SOR e bônus elemental.',
+    accent: '#a78bfa',
+  },
+  alchemist: {
+    id: 'alchemist',
+    heroId: 'h5',
+    tier: 2,
+    name: 'Alquimista',
+    shortName: 'Alquimista',
+    role: 'Engenheiro • Barris & Elixires',
+    emblem: '⚗',
+    emblemBg: '#065f46',
+    sprite: 'alchemist',
+    portrait: 'alchemist',
+    tagline: 'Planta Barris Explosivos no meio da arena para combos letais com toda a equipe!',
+    bonusHp: 26,
+    bonusPm: 0,
+    bonusSpd: 1,
+    bonusJump: 1,
+    skills: ['barril_alquimico', 'frasco_corrosivo', 'elixir_vital'],
+    passiveId: 'alquimia_viva',
+    ultimateId: 'grande_transmutacao',
+    parentClassId: 'mage',
+    recommendedStats: ['int', 'vit', 'dex'],
+    statSynergyNote: 'Frascos e Elixires escalam com MATK (INT); cria barris em qualquer tile vazio.',
+    accent: '#10b981',
   },
 };
 

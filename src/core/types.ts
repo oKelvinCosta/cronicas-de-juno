@@ -28,10 +28,19 @@ export type SpriteId =
   | 'druid'
   | 'druid-wolf'
   | 'druid-bear'
+  | 'thief'
+  | 'assassin'
+  | 'corsair'
+  | 'mage'
+  | 'wizard'
+  | 'alchemist'
   | 'harpy-wind'
   | 'harpy-claw'
   | 'harpy-storm'
-  | 'harpy-queen';
+  | 'harpy-queen'
+  | 'stone-golem'
+  | 'cloud-mage'
+  | 'shield-warden';
 
 export type HeroClassId =
   | 'swordsman'
@@ -42,7 +51,13 @@ export type HeroClassId =
   | 'druid'
   | 'acolyte'
   | 'priestess'
-  | 'monk';
+  | 'monk'
+  | 'thief'
+  | 'assassin'
+  | 'corsair'
+  | 'mage'
+  | 'wizard'
+  | 'alchemist';
 
 export type DruidForm = 'human' | 'wolf' | 'bear';
 
@@ -50,7 +65,7 @@ export type ElementType = 'physical' | 'light' | 'wind' | 'fire' | 'storm';
 
 export type AoePattern = 'single' | 'cross' | 'cross2' | 'global';
 
-export type SkillKind = 'damage' | 'heal' | 'buff' | 'dash' | 'leap' | 'passive' | 'transform';
+export type SkillKind = 'damage' | 'heal' | 'buff' | 'dash' | 'leap' | 'passive' | 'transform' | 'summon';
 
 export interface Coord {
   x: number;
@@ -111,10 +126,12 @@ export interface SkillLevelSpec {
   shield?: number;
   grantPm?: number;
   kb?: number;
+  pull?: number;
   aoe?: AoePattern;
   cleanseBurn?: boolean;
   appliesVulnerable?: number;
   appliesBurn?: number;
+  summonProp?: PropType;
   bonusVsFlying?: number; // multiplier e.g. 0.25
   extraElevPct?: number;  // archer passive extra high-ground %
   extraBackstabPct?: number;
@@ -179,6 +196,7 @@ export interface HeroStatBonuses {
   startShield?: number;
   regenPerTurn?: number;
   kbBonus?: number;
+  kbResist?: number;
   backstabBonusPct?: number;
   highGroundBonusPct?: number;
   collisionDmgRedPct?: number;
@@ -257,7 +275,7 @@ export interface RoStatsDeltaPreview {
   valid: boolean;
 }
 
-export type SkillStatType = 'atk' | 'matk' | 'rangedAtk' | 'hybrid';
+export type SkillStatType = 'atk' | 'matk' | 'rangedAtk' | 'hybrid' | 'adaptive';
 
 export interface SkillDef {
   id: string;
@@ -295,10 +313,12 @@ export interface ResolvedSkill {
   shield?: number;
   grantPm?: number;
   kb?: number;
+  pull?: number;
   aoe?: AoePattern;
   cleanseBurn?: boolean;
   appliesVulnerable?: number;
   appliesBurn?: number;
+  summonProp?: PropType;
   requiresLine?: boolean;
   requiresLoS?: boolean;
   arcShot?: boolean;
@@ -386,6 +406,7 @@ export interface Unit {
   startShield?: number;
   regenPerTurn?: number;
   kbBonus?: number;
+  kbResist?: number;
   backstabBonusPct?: number;
   highGroundBonusPct?: number;
   collisionDmgRedPct?: number;
@@ -413,6 +434,12 @@ export interface StageUnitSpawn {
   spd: number;
   jump: number;
   flying: boolean;
+  atk?: number;
+  matk?: number;
+  rangedAtk?: number;
+  def?: number;
+  mdef?: number;
+  kbResist?: number;
   isBoss?: boolean;
   layerId?: string;          // optional editor layer reference for exact visual placement
   skills: string[];
@@ -491,6 +518,22 @@ export interface StageDef {
   deployTiles?: TileRef[];
 }
 
+export interface CampaignNode {
+  stageId: string;
+  flowX: number;
+  flowY: number;
+  mapX: number;
+  mapY: number;
+  nextIds: string[];
+  isStart?: boolean;
+  region?: string;
+}
+
+export interface CampaignGraph {
+  version: 1;
+  nodes: CampaignNode[];
+}
+
 export interface MoveUndoSnapshot {
   x: number;
   y: number;
@@ -530,6 +573,7 @@ export interface GameState {
   pendingLoot: BattleLoot;
   lastBattleLoot?: BattleLoot;
   lootApplied?: boolean;
+  campaignGraph?: CampaignGraph;
   ended: boolean;
   winner: Team | null;
 }
