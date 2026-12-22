@@ -1,10 +1,16 @@
 {
   "files": [
     {
-      "id": "stage4-cidadela",
-      "name": "Cidadela das Nuvens",
-      "fileName": "stage4-cidadela.json",
-      "updatedAt": "2026-12-22T03:23:48.107Z"
+      "id": "cliff-of-harpies",
+      "name": "Fase 1: Penhasco das Harpias v2",
+      "fileName": "cliff-of-harpies.json",
+      "updatedAt": "2026-12-22T03:58:24.891Z"
+    },
+    {
+      "id": "fase-1-penhasco-das-harpias--2",
+      "name": "Fase 1: Penhasco das Harpias v2",
+      "fileName": "fase-1-penhasco-das-harpias--2.json",
+      "updatedAt": "2026-12-22T03:59:01.587Z"
     },
     {
       "id": "broken-wind-bridge",
@@ -19,10 +25,10 @@
       "updatedAt": "2026-12-22T03:21:43.683Z"
     },
     {
-      "id": "cliff-of-harpies",
-      "name": "Penhasco das Harpias v2",
-      "fileName": "cliff-of-harpies.json",
-      "updatedAt": "2026-12-22T03:21:43.677Z"
+      "id": "stage4-cidadela",
+      "name": "Fase 4: Cidadela das Nuvens",
+      "fileName": "stage4-cidadela.json",
+      "updatedAt": "2026-12-22T04:14:41.156Z"
     },
     {
       "id": "stage5-santuario",
