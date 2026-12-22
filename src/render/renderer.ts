@@ -38,6 +38,7 @@ import {
   drawMoveBreadcrumbs,
 } from './unitAnimator.ts';
 import { VFXEngine } from './vfx.ts';
+import { getMaxDpr, isLowQuality } from '../platform/quality.ts';
 import {
   type CameraState,
   facingIsScreenRight,
@@ -290,7 +291,7 @@ export class HD2DRenderer {
   }
 
   resize(): void {
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(getMaxDpr(), window.devicePixelRatio || 1);
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.canvas.width = Math.floor(this.width * this.dpr);
@@ -2456,8 +2457,9 @@ export class HD2DRenderer {
     }
 
     // Ambient live fuse sparks on explosive barrels & shimmering motes on shrines
+    const lowQ = isLowQuality();
     this.ambientSparkAcc += dtScaled;
-    if (this.ambientSparkAcc >= 0.22) {
+    if (this.ambientSparkAcc >= (lowQ ? 0.6 : 0.22)) {
       this.ambientSparkAcc = 0;
       const allT = this.getStageTilesCached(engine).tiles;
       for (const tile of allT) {
@@ -2800,6 +2802,9 @@ export class HD2DRenderer {
         });
         drawMoveBreadcrumbs(ctx, pts, time, this.cam.zoom);
       }
+      if (input.pendingTargetTile) {
+        this.drawPendingTargetReticle(engine, input.pendingTargetTile, time);
+      }
     }
 
     // 3b. Skill preview (supports locked pendingTargetTile for Ultimate confirmation!)
@@ -2831,7 +2836,9 @@ export class HD2DRenderer {
     ctx.restore();
 
     // 5. Atmosphere foreground (volumetric god rays, DOF feathers/petals, embers, vignette)
-    this.atmosphere.drawInFrontOfBoard(ctx, this.width, this.height, time, theme);
+    if (!lowQ) {
+      this.atmosphere.drawInFrontOfBoard(ctx, this.width, this.height, time, theme);
+    }
 
     // 6. Screen-space flash & radial speedlines (Ultimates, Explosions, Ring-Outs!)
     this.vfx.drawScreenOverlay(ctx, this.width, this.height);

@@ -3,6 +3,7 @@ import type { TacticalEngine } from '../core/engine.ts';
 import { resolveStageTile, tileKey } from '../core/customStages.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
 import { cleanStageDisplayName, ensureSharedUiStyles, escapeHtml } from './sharedStyles.ts';
+import { isTouchMode } from '../platform/device.ts';
 
 export interface StagePreviewCallbacks {
   onBackToMap: () => void;
@@ -338,6 +339,65 @@ const STAGE_PREVIEW_CSS = `
   #${OVERLAY_ID} { padding: 8px 10px 10px; }
   .jsp-dock-body { flex-direction: column; align-items: stretch; }
   .jsp-play-btn { width: 100%; height: 44px; }
+}
+
+/* Safe-area & mobile landscape/touch adaptation */
+#${OVERLAY_ID} {
+  padding:
+    max(10px, env(safe-area-inset-top, 0px))
+    max(12px, env(safe-area-inset-right, 0px))
+    max(10px, env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
+}
+@media (pointer: coarse) {
+  .jsp-back-btn,
+  .jsp-tool-btn { min-height: 44px; padding: 0 14px; }
+  .jsp-remove-btn { width: 24px; height: 24px; font-size: 14px; }
+  .jsp-remove-btn::after { content: ""; position: absolute; inset: -10px; }
+  .jsp-heroes { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+}
+html.is-touch .jsp-back-btn,
+html.is-touch .jsp-tool-btn { min-height: 44px; }
+html.is-touch .jsp-remove-btn { width: 24px; height: 24px; font-size: 14px; }
+html.is-touch .jsp-remove-btn::after { content: ""; position: absolute; inset: -10px; }
+
+@media (max-height: 500px) {
+  #${OVERLAY_ID} {
+    padding:
+      max(6px, env(safe-area-inset-top, 0px))
+      max(8px, env(safe-area-inset-right, 0px))
+      max(6px, env(safe-area-inset-bottom, 0px))
+      max(8px, env(safe-area-inset-left, 0px));
+  }
+  .jsp-top { gap: 8px; flex-wrap: nowrap; }
+  .jsp-top-left,
+  .jsp-top-right { padding: 5px 10px; gap: 7px; border-radius: 11px; flex-wrap: nowrap; }
+  .jsp-stage-title { font-size: 14.5px; white-space: nowrap; }
+  .jsp-back-btn,
+  .jsp-tool-btn,
+  .jsp-counter { height: 34px; min-height: 36px; font-size: 11.5px; padding: 0 10px; }
+  .jsp-dock { padding: 6px 10px; border-radius: 12px; }
+  .jsp-dock-body { flex-direction: row; align-items: center; gap: 10px; }
+  .jsp-heroes { gap: 8px; }
+  .jsp-hero-card { width: 54px; height: 54px; flex: 0 0 54px; }
+  .jsp-card-lvl { font-size: 9px; padding: 1px 4px; }
+  .jsp-play-btn { width: auto; min-width: 142px; height: 46px; font-size: 13px; padding: 0 16px; }
+}
+html.is-short .jsp-top { gap: 8px; flex-wrap: nowrap; }
+html.is-short .jsp-top-left,
+html.is-short .jsp-top-right { padding: 5px 10px; gap: 7px; border-radius: 11px; }
+html.is-short .jsp-stage-title { font-size: 14.5px; }
+html.is-short .jsp-dock-body { flex-direction: row; align-items: center; gap: 10px; }
+html.is-short .jsp-hero-card { width: 54px; height: 54px; flex: 0 0 54px; }
+html.is-short .jsp-play-btn { width: auto; min-width: 142px; height: 46px; font-size: 13px; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .jsp-top { flex-direction: column; align-items: stretch; }
+  .jsp-top-left, .jsp-top-right { justify-content: space-between; }
+  .jsp-stage-title { font-size: 15px; }
+  .jsp-dock { width: 100%; }
+  .jsp-dock-body { flex-direction: column; align-items: stretch; gap: 8px; }
+  .jsp-hero-card { width: 60px; height: 60px; flex: 0 0 60px; }
+  .jsp-play-btn { width: 100%; height: 48px; }
 }
 `;
 
@@ -707,7 +767,11 @@ export class StagePreviewUI {
     }
 
     if (!this.selectedHeroId) {
-      this.cb.onToast?.('Selecione um herói na barra inferior (ou arraste até um tile azul).');
+      this.cb.onToast?.(
+        isTouchMode()
+          ? 'Toque em um herói abaixo e depois em um tile azul (segure para remover).'
+          : 'Selecione um herói na barra inferior (ou arraste até um tile azul).'
+      );
       return false;
     }
 

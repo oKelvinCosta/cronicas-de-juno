@@ -1,4 +1,5 @@
 import type { AoePattern, ElementType, SkillDef, SkillLevelSpec } from '../core/types.ts';
+import { isTouchMode } from '../platform/device.ts';
 import { ensureSharedUiStyles } from './sharedStyles.ts';
 
 export type SkillTooltipContext = 'battle' | 'sheet';
@@ -297,6 +298,75 @@ const TOOLTIP_CSS = `
   font-size: 10px;
 }
 
+.jst-close {
+  display: none;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  margin: -4px -4px 0 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  background: rgba(14, 21, 36, 0.94);
+  color: #f8f5ec;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+#${TOOLTIP_ID}.touch-open {
+  pointer-events: auto;
+}
+#${TOOLTIP_ID}.touch-open .jst-close {
+  display: inline-flex;
+}
+
+/* Mobile bottom-sheet presentation when opened via touch on short/narrow screens */
+html.is-short #${TOOLTIP_ID}.touch-open,
+html.is-narrow #${TOOLTIP_ID}.touch-open {
+  left: 50% !important;
+  top: auto !important;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
+  width: min(520px, calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: calc(var(--app-h, 100dvh) - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px;
+  border-radius: 14px;
+  transform: translateX(-50%) translateY(8px);
+}
+html.is-short #${TOOLTIP_ID}.touch-open.visible,
+html.is-narrow #${TOOLTIP_ID}.touch-open.visible {
+  transform: translateX(-50%) translateY(0);
+}
+html.is-short #${TOOLTIP_ID}.touch-open.compact,
+html.is-narrow #${TOOLTIP_ID}.touch-open.compact {
+  width: min(460px, calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+}
+html.is-short #${TOOLTIP_ID}.touch-open.compact .jst-desc,
+html.is-narrow #${TOOLTIP_ID}.touch-open.compact .jst-desc {
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+html.is-short #${TOOLTIP_ID}.touch-open .jst-close,
+html.is-narrow #${TOOLTIP_ID}.touch-open .jst-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-height: 500px) {
+  #${TOOLTIP_ID} {
+    max-height: calc(var(--app-h, 100dvh) - 16px);
+    overflow-y: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #${TOOLTIP_ID} {
     transition: none;
@@ -307,6 +377,7 @@ const TOOLTIP_CSS = `
 let tooltipEl: HTMLElement | null = null;
 let pendingTimer: number | null = null;
 let activeOwner: HTMLElement | null = null;
+let touchOpenMode = false;
 let globalDismissBound = false;
 
 function ensureStyles(): void {
@@ -338,7 +409,28 @@ function ensureTooltipEl(): HTMLElement {
   if (!globalDismissBound) {
     globalDismissBound = true;
     window.addEventListener('blur', hideSkillTooltip);
-    window.addEventListener('scroll', hideSkillTooltip, true);
+    window.addEventListener(
+      'scroll',
+      (e) => {
+        if (touchOpenMode && tooltipEl && e.target instanceof Node && tooltipEl.contains(e.target)) {
+          return;
+        }
+        hideSkillTooltip();
+      },
+      true
+    );
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!touchOpenMode || !tooltipEl || tooltipEl.classList.contains('hidden')) return;
+        const target = e.target as Node | null;
+        if (!target) return;
+        if (tooltipEl.contains(target)) return;
+        if (activeOwner && activeOwner.contains(target)) return;
+        hideSkillTooltip();
+      },
+      true
+    );
     window.addEventListener(
       'keydown',
       (e) => {
@@ -522,7 +614,16 @@ function renderTooltipContent(box: HTMLElement, data: SkillTooltipData, context:
   }
 
   meta.append(titleRow, badges);
-  head.append(iconBox, meta);
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'jst-close';
+  closeBtn.setAttribute('aria-label', 'Fechar detalhes');
+  closeBtn.textContent = '×';
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    hideSkillTooltip();
+  });
+  head.append(iconBox, meta, closeBtn);
   box.appendChild(head);
 
   // Spec chips
@@ -621,11 +722,39 @@ function clearPendingTimer(): void {
 export function hideSkillTooltip(): void {
   clearPendingTimer();
   activeOwner = null;
+  touchOpenMode = false;
   if (tooltipEl) {
-    tooltipEl.classList.remove('visible', 'compact');
+    tooltipEl.classList.remove('visible', 'compact', 'touch-open');
     tooltipEl.classList.add('hidden');
     tooltipEl.setAttribute('aria-hidden', 'true');
   }
+}
+
+function showTooltipFor(el: HTMLElement, data: SkillTooltipData, asTouch: boolean): void {
+  const box = ensureTooltipEl();
+  const context = resolveTooltipContext(data, el);
+  renderTooltipContent(box, data, context);
+  touchOpenMode = asTouch;
+  box.classList.toggle('touch-open', asTouch);
+  box.classList.remove('hidden');
+  box.setAttribute('aria-hidden', 'false');
+  positionTooltip(box, el);
+  requestAnimationFrame(() => {
+    if (activeOwner === el && !box.classList.contains('hidden')) {
+      box.classList.add('visible');
+    }
+  });
+}
+
+function isNestedInteractive(el: HTMLElement, target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  const hit = target.closest('button, a, input, select, textarea, [role="button"]');
+  return Boolean(hit && hit !== el && el.contains(hit));
+}
+
+function isActionableAnchor(el: HTMLElement): boolean {
+  if (el.dataset.tooltipTap === '1') return false;
+  return el.matches('button, a, input, select, textarea, [role="button"]');
 }
 
 export function attachSkillHoverTooltip(
@@ -635,7 +764,22 @@ export function attachSkillHoverTooltip(
 ): () => void {
   ensureStyles();
 
+  let touchTimer: number | null = null;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchMoved = false;
+  let suppressClick = false;
+  let activePointerId: number | null = null;
+
+  const clearTouchTimer = (): void => {
+    if (touchTimer !== null) {
+      window.clearTimeout(touchTimer);
+      touchTimer = null;
+    }
+  };
+
   const onEnter = (): void => {
+    if (isTouchMode()) return;
     hideSkillTooltip();
     activeOwner = el;
     const wait = Math.max(0, delayMs);
@@ -644,22 +788,76 @@ export function attachSkillHoverTooltip(
       if (activeOwner !== el || !el.isConnected) return;
       const data = getData();
       if (!data) return;
-
-      const box = ensureTooltipEl();
-      const context = resolveTooltipContext(data, el);
-      renderTooltipContent(box, data, context);
-      box.classList.remove('hidden');
-      box.setAttribute('aria-hidden', 'false');
-      positionTooltip(box, el);
-      requestAnimationFrame(() => {
-        if (activeOwner === el && !box.classList.contains('hidden')) {
-          box.classList.add('visible');
-        }
-      });
+      showTooltipFor(el, data, false);
     }, wait);
   };
 
+  const onPointerDown = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      if (isNestedInteractive(el, e.target)) return;
+      activePointerId = e.pointerId;
+      touchStartX = e.clientX;
+      touchStartY = e.clientY;
+      touchMoved = false;
+      suppressClick = false;
+
+      if (isActionableAnchor(el)) {
+        clearTouchTimer();
+        touchTimer = window.setTimeout(() => {
+          touchTimer = null;
+          if (!el.isConnected || touchMoved) return;
+          const data = getData();
+          if (!data) return;
+          suppressClick = true;
+          hideSkillTooltip();
+          activeOwner = el;
+          showTooltipFor(el, data, true);
+        }, 420);
+      }
+      return;
+    }
+    onCancel();
+  };
+
+  const onPointerMove = (e: PointerEvent): void => {
+    if (activePointerId !== e.pointerId) return;
+    if (Math.hypot(e.clientX - touchStartX, e.clientY - touchStartY) > 10) {
+      touchMoved = true;
+      clearTouchTimer();
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent): void => {
+    if (activePointerId !== e.pointerId) return;
+    const moved = touchMoved;
+    activePointerId = null;
+    clearTouchTimer();
+
+    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+    if (moved || isNestedInteractive(el, e.target)) return;
+    if (isActionableAnchor(el)) return;
+
+    // Non-actionable cards/chips toggle tooltip directly on tap.
+    e.preventDefault();
+    if (activeOwner === el && touchOpenMode && tooltipEl && !tooltipEl.classList.contains('hidden')) {
+      hideSkillTooltip();
+      return;
+    }
+    const data = getData();
+    if (!data) return;
+    hideSkillTooltip();
+    activeOwner = el;
+    showTooltipFor(el, data, true);
+  };
+
+  const onPointerCancel = (): void => {
+    activePointerId = null;
+    clearTouchTimer();
+  };
+
   const onCancel = (): void => {
+    clearTouchTimer();
+    if (touchOpenMode && activeOwner === el) return;
     if (activeOwner === el) {
       hideSkillTooltip();
     } else {
@@ -667,16 +865,35 @@ export function attachSkillHoverTooltip(
     }
   };
 
+  const onClickCapture = (e: MouseEvent): void => {
+    if (suppressClick) {
+      suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (!isTouchMode() || !touchOpenMode) {
+      onCancel();
+    }
+  };
+
   el.addEventListener('mouseenter', onEnter);
   el.addEventListener('mouseleave', onCancel);
-  el.addEventListener('pointerdown', onCancel);
-  el.addEventListener('click', onCancel);
+  el.addEventListener('pointerdown', onPointerDown);
+  el.addEventListener('pointermove', onPointerMove);
+  el.addEventListener('pointerup', onPointerUp);
+  el.addEventListener('pointercancel', onPointerCancel);
+  el.addEventListener('click', onClickCapture, true);
 
   return () => {
+    clearTouchTimer();
     el.removeEventListener('mouseenter', onEnter);
     el.removeEventListener('mouseleave', onCancel);
-    el.removeEventListener('pointerdown', onCancel);
-    el.removeEventListener('click', onCancel);
+    el.removeEventListener('pointerdown', onPointerDown);
+    el.removeEventListener('pointermove', onPointerMove);
+    el.removeEventListener('pointerup', onPointerUp);
+    el.removeEventListener('pointercancel', onPointerCancel);
+    el.removeEventListener('click', onClickCapture, true);
     if (activeOwner === el) {
       hideSkillTooltip();
     }

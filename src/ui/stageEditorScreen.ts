@@ -35,10 +35,15 @@ export class StageEditorScreenUI {
       #${OVERLAY_ID} {
         position: fixed;
         inset: 0;
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        height: var(--app-h, 100dvh);
         z-index: 66;
         overflow: hidden;
         background: #0b0f1b;
         pointer-events: auto;
+        overscroll-behavior: none;
       }
       #${OVERLAY_ID}.hidden {
         display: none !important;

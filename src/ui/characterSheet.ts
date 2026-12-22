@@ -1922,6 +1922,295 @@ const CHARSHEET_CSS = `
     grid-template-columns: 1fr;
   }
 }
+
+/* ── MOBILE & TOUCH ADAPTATIONS ─────────────────────────────────────────── */
+.jcs-shell {
+  height: var(--app-h, 100dvh);
+}
+.jcs-scroll,
+.jcs-roster-strip,
+.jcs-tablist {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Touch targets */
+html.is-touch .jcs-back-btn,
+html.is-touch .jcs-tab-btn,
+html.is-touch .jcs-action-btn,
+html.is-touch .jcs-pill-btn,
+html.is-touch .jcs-nav-arrow {
+  min-height: 44px;
+}
+html.is-touch .jcs-nav-arrow {
+  min-width: 44px;
+}
+html.is-touch .jcs-step-btn {
+  min-width: 38px;
+  min-height: 38px;
+  font-size: 16px;
+}
+html.is-touch .jcs-clear-btn,
+html.is-touch .jcs-mini-icon-btn {
+  min-width: 34px;
+  min-height: 34px;
+  position: relative;
+}
+html.is-touch .jcs-clear-btn::after,
+html.is-touch .jcs-mini-icon-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+html.is-touch .jcs-ro-actions .jcs-action-btn {
+  min-height: 44px;
+}
+html.is-touch .jcs-sk-actions .jcs-action-btn {
+  min-height: 40px;
+}
+html.is-touch .jcs-toast {
+  max-width: calc(100vw - 24px);
+  white-space: normal;
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .jcs-back-btn,
+  .jcs-tab-btn,
+  .jcs-action-btn,
+  .jcs-pill-btn,
+  .jcs-nav-arrow {
+    min-height: 44px;
+  }
+  .jcs-nav-arrow { min-width: 44px; }
+  .jcs-step-btn {
+    min-width: 38px;
+    min-height: 38px;
+    font-size: 16px;
+  }
+  .jcs-ro-actions .jcs-action-btn { min-height: 44px; }
+  .jcs-sk-actions .jcs-action-btn { min-height: 40px; }
+}
+
+/* Compact Landscape Phones (740x360, 844x390, 915x412) — Side-by-side 3-strip layout */
+html.is-short .jcs-shell {
+  height: var(--app-h, 100dvh);
+  overflow: hidden;
+  padding: max(4px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  gap: 5px;
+}
+html.is-short .jcs-header {
+  padding: 4px 8px;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+html.is-short .jcs-sprite-pedestal {
+  width: 36px;
+  height: 36px;
+}
+html.is-short .jcs-sprite-pedestal img {
+  width: 32px;
+  height: 32px;
+}
+html.is-short .jcs-hero-name {
+  font-size: 14.5px;
+}
+html.is-short .jcs-xp-wrap,
+html.is-short .jcs-head-stats {
+  display: none;
+}
+html.is-short .jcs-gold-pill {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+html.is-short .jcs-back-btn {
+  min-height: 44px;
+  height: 44px;
+  padding: 0 11px;
+  font-size: 11.5px;
+}
+html.is-short .jcs-body {
+  grid-template-columns: 72px minmax(0, 1fr) 232px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 6px;
+  min-height: 0;
+  overflow: hidden;
+}
+html.is-short .jcs-rail {
+  padding: 5px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+html.is-short .jcs-tablist {
+  flex-direction: column;
+  overflow-x: visible;
+  gap: 4px;
+}
+html.is-short .jcs-tab-btn {
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 3px;
+  gap: 2px;
+  font-size: 10.5px;
+}
+html.is-short .jcs-tab-btn[aria-selected="true"]::before {
+  inset: 6px auto 6px 2px;
+  border-inline-start: 3px solid #fde047;
+  border-block-end: none;
+}
+html.is-short .jcs-tab-ico {
+  font-size: 15px;
+}
+html.is-short .jcs-col-center {
+  min-height: 0;
+}
+html.is-short .jcs-right-col {
+  grid-column: auto;
+  min-height: 0;
+}
+html.is-short .jcs-center-head {
+  padding: 5px 10px;
+}
+html.is-short .jcs-center-title {
+  font-size: 13.5px;
+}
+html.is-short .jcs-center-scroll {
+  padding: 7px 9px;
+  gap: 7px;
+}
+html.is-short .jcs-right-inner {
+  padding: 6px 8px;
+  gap: 5px;
+}
+html.is-short .jcs-derived-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+html.is-short .jcs-derived-cell {
+  padding: 4px 5px;
+}
+html.is-short .jcs-ro-row {
+  padding: 3px 5px;
+  gap: 4px;
+}
+html.is-short .jcs-ro-name {
+  display: none;
+}
+html.is-short .jcs-ro-val {
+  min-width: 34px;
+  font-size: 11.5px;
+}
+html.is-short .jcs-ov-hero {
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 9px;
+  padding: 7px 9px;
+}
+html.is-short .jcs-ov-dashboard,
+html.is-short .jcs-slots-grid-3,
+html.is-short .jcs-cards-grid,
+html.is-short .jcs-evo-grid,
+html.is-short .jcs-skill-bar-strip {
+  grid-template-columns: 1fr;
+}
+html.is-short .jcs-skill-grid {
+  grid-template-columns: 1fr;
+}
+html.is-short .jcs-preview-stage {
+  min-height: 180px;
+}
+html.is-short .jcs-footer {
+  padding: 3px 8px;
+  gap: 6px;
+}
+html.is-short .jcs-nav-arrow {
+  width: 44px;
+  height: 44px;
+}
+html.is-short .jcs-roster-chip {
+  padding: 3px 9px 3px 5px;
+  min-height: 40px;
+}
+html.is-short .jcs-roster-chip img {
+  width: 26px;
+  height: 26px;
+}
+html.is-short .jcs-roster-sub {
+  display: none;
+}
+html.is-short .jcs-toast {
+  top: 52px;
+  max-width: calc(100vw - 24px);
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-height: 500px) {
+  .jcs-shell {
+    height: var(--app-h, 100dvh);
+    overflow: hidden;
+    padding: max(4px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    gap: 5px;
+  }
+  .jcs-header { padding: 4px 8px; gap: 8px; flex-wrap: nowrap; }
+  .jcs-sprite-pedestal { width: 36px; height: 36px; }
+  .jcs-sprite-pedestal img { width: 32px; height: 32px; }
+  .jcs-hero-name { font-size: 14.5px; }
+  .jcs-xp-wrap, .jcs-head-stats { display: none; }
+  .jcs-body {
+    grid-template-columns: 72px minmax(0, 1fr) 232px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 6px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .jcs-rail {
+    padding: 5px 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jcs-tablist { flex-direction: column; overflow-x: visible; gap: 4px; }
+  .jcs-tab-btn { min-width: 0; min-height: 44px; padding: 5px 3px; gap: 2px; font-size: 10.5px; }
+  .jcs-tab-btn[aria-selected="true"]::before {
+    inset: 6px auto 6px 2px;
+    border-inline-start: 3px solid #fde047;
+    border-block-end: none;
+  }
+  .jcs-tab-ico { font-size: 15px; }
+  .jcs-col-center { min-height: 0; }
+  .jcs-right-col { grid-column: auto; min-height: 0; }
+  .jcs-center-head { padding: 5px 10px; }
+  .jcs-center-scroll { padding: 7px 9px; gap: 7px; }
+  .jcs-right-inner { padding: 6px 8px; gap: 5px; }
+  .jcs-ro-name { display: none; }
+  .jcs-ro-val { min-width: 34px; font-size: 11.5px; }
+  .jcs-ov-hero { grid-template-columns: 96px minmax(0, 1fr); gap: 9px; padding: 7px 9px; }
+  .jcs-ov-dashboard,
+  .jcs-slots-grid-3,
+  .jcs-cards-grid,
+  .jcs-evo-grid,
+  .jcs-skill-bar-strip,
+  .jcs-skill-grid {
+    grid-template-columns: 1fr;
+  }
+  .jcs-footer { padding: 3px 8px; gap: 6px; }
+  .jcs-roster-chip { padding: 3px 9px 3px 5px; min-height: 40px; }
+  .jcs-roster-chip img { width: 26px; height: 26px; }
+  .jcs-roster-sub { display: none; }
+}
+
+@media (orientation: portrait) {
+  .jcs-shell {
+    height: var(--app-h, 100dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  }
+  .jcs-header { flex-wrap: wrap; }
+  .jcs-head-stats { display: none; }
+}
 `;
 
 export class CharacterSheetUI {

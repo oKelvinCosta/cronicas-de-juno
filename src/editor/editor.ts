@@ -53,6 +53,17 @@ import {
   paintedTileCorners,
 } from '../render/iso.ts';
 import {
+  attachGestures,
+  zoomAroundPoint,
+} from '../input/gestures.ts';
+import {
+  enterImmersiveLandscape,
+  exitImmersive,
+  haptic,
+  initDevice,
+  isTouchMode,
+} from '../platform/device.ts';
+import {
   ensureStageEditorStyles,
   renderStageEditorMarkup,
   type StageEditorController,
@@ -279,6 +290,7 @@ const DEFAULT_TOOL_BY_TAB: Partial<Record<EditorTab, PaintTool>> = {
 export async function mountStageEditor(
   options?: StageEditorMountOptions
 ): Promise<StageEditorController> {
+  initDevice();
   const rootEl = options?.root ?? document.body;
   const hostId = options?.hostId || rootEl.id || 'junoStageEditorRoot';
   if (!rootEl.id) rootEl.id = hostId;
@@ -289,6 +301,12 @@ export async function mountStageEditor(
     (rootEl.querySelector(`#${id}`) ?? document.getElementById(id)) as T;
   const qsa = <T extends Element = HTMLElement>(selector: string): NodeListOf<T> =>
     rootEl.querySelectorAll<T>(selector);
+
+  const setCursorCoordText = (txt: string): void => {
+    el('cursorCoord').textContent = txt;
+    const mp = rootEl.querySelector('#mobileCoordPill');
+    if (mp) mp.textContent = txt;
+  };
 
   let isVisible = true;
   let disposed = false;
@@ -311,14 +329,17 @@ export async function mountStageEditor(
 
   function updateDiskBadge(): void {
     const b = el('diskBadge');
+    const mb = rootEl.querySelector<HTMLElement>('#mDiskBadge');
     if (diskAvailable) {
       b.className = 'disk-pill online';
       b.textContent = '● Projeto';
       b.title = 'Conectado ao servidor local — "Salvar" grava diretamente em assets/stages/*.json';
+      if (mb) { mb.className = 'disk-pill online'; mb.textContent = '● Projeto'; }
     } else {
       b.className = 'disk-pill local';
       b.textContent = '● Local';
       b.title = 'Modo navegador (localStorage). Rode "npm run dev" para gravar direto em assets/stages/*.json';
+      if (mb) { mb.className = 'disk-pill local'; mb.textContent = '● Local'; }
     }
   }
   updateDiskBadge();
@@ -375,6 +396,8 @@ export async function mountStageEditor(
   let clipboardCal: string | null = null;
   let deleteArmedLayerId: string | null = null;
   let deleteStageArmed = false;
+  let draggingHandle: HandleId | null = null;
+  let touchDraggingHandle: HandleId | null = null;
 
   const view = {
     wireframe: true,
@@ -523,6 +546,8 @@ export async function mountStageEditor(
 
     const canDelete = currentStageRef.startsWith('project:') || currentStageRef.startsWith('custom:');
     el('delStageBtn').classList.toggle('hidden', !canDelete);
+    const mDel = rootEl.querySelector('#mDelStageBtn');
+    if (mDel) mDel.classList.toggle('hidden', !canDelete);
   }
 
   function getElev(x: number, y: number): number {
@@ -760,10 +785,34 @@ export async function mountStageEditor(
       for (const k of Object.keys(l.tiles)) coordCount.set(k, (coordCount.get(k) ?? 0) + 1);
     }
 
+    const moveLayerBy = (layerId: string, delta: number) => {
+      const curLayers = getLayers();
+      const fromIdx = curLayers.findIndex((l) => l.id === layerId);
+      if (fromIdx < 0) return;
+      const toIdx = fromIdx + delta;
+      if (toIdx < 0 || toIdx >= curLayers.length) return;
+      pushUndo();
+      const [moved] = curLayers.splice(fromIdx, 1);
+      curLayers.splice(toIdx, 0, moved);
+      reindexLayersAsFloors(stage);
+      activeLayerId = moved.id;
+      renderLayersPanel();
+      renderElevOffsetsList();
+      syncSelectedTilePanel();
+      syncSpawnsList();
+      updateValidationBar();
+      autoSave();
+      haptic(8);
+      toast(`"${moved.name}" movida para o Andar Z${moved.elev}!`);
+    };
+
     // Display highest floor at top (array index N-1 down to 0)
-    // Drag-and-drop reorders the array and calls reindexLayersAsFloors so layer order = floor level!
+    // Drag-and-drop and ▲▼ buttons reorder the array and call reindexLayersAsFloors so layer order = floor level!
     const sorted = [...layers].reverse();
     for (const layer of sorted) {
+      const layerIdx = layers.indexOf(layer);
+      const canMoveUp = layerIdx < layers.length - 1;
+      const canMoveDown = layerIdx > 0;
       const rgb = getLayerColor(layer);
       const count = Object.keys(layer.tiles).length;
       const overlaps = Object.keys(layer.tiles).filter((k) => (coordCount.get(k) ?? 0) > 1).length;
@@ -786,11 +835,22 @@ export async function mountStageEditor(
           <span class="layer-sub">${count} tile${count === 1 ? '' : 's'}${overlaps > 0 ? ` • ${overlaps} sobrep.` : ''}${isLocked ? ' • travada' : ''}${isHidden ? ' • oculta' : ''}</span>
         </div>
         <div class="layer-actions">
-          <button type="button" class="icon-btn eye-btn ${isHidden ? 'off' : 'on'}" title="${isHidden ? 'Mostrar layer' : 'Ocultar layer'}">${isHidden ? '🚫' : '👁'}</button>
-          <button type="button" class="icon-btn lock-btn ${isLocked ? 'on' : ''}" title="${isLocked ? 'Destravar layer' : 'Travar layer'}">${isLocked ? '🔒' : '🔓'}</button>
-          <button type="button" class="icon-btn del del-btn" title="Excluir layer">${deleteArmedLayerId === layer.id ? '?' : '🗑'}</button>
+          <button type="button" class="icon-btn move-btn move-up-btn" title="Subir andar" aria-label="Subir andar" ${canMoveUp ? '' : 'disabled'}>▲</button>
+          <button type="button" class="icon-btn move-btn move-down-btn" title="Descer andar" aria-label="Descer andar" ${canMoveDown ? '' : 'disabled'}>▼</button>
+          <button type="button" class="icon-btn eye-btn ${isHidden ? 'off' : 'on'}" title="${isHidden ? 'Mostrar layer' : 'Ocultar layer'}" aria-label="${isHidden ? 'Mostrar layer' : 'Ocultar layer'}">${isHidden ? '🚫' : '👁'}</button>
+          <button type="button" class="icon-btn lock-btn ${isLocked ? 'on' : ''}" title="${isLocked ? 'Destravar layer' : 'Travar layer'}" aria-label="${isLocked ? 'Destravar layer' : 'Travar layer'}">${isLocked ? '🔒' : '🔓'}</button>
+          <button type="button" class="icon-btn del del-btn" title="Excluir layer" aria-label="Excluir layer">${deleteArmedLayerId === layer.id ? '?' : '🗑'}</button>
         </div>
       `;
+
+      (item.querySelector('.move-up-btn') as HTMLButtonElement).onclick = (e) => {
+        e.stopPropagation();
+        moveLayerBy(layer.id, 1);
+      };
+      (item.querySelector('.move-down-btn') as HTMLButtonElement).onclick = (e) => {
+        e.stopPropagation();
+        moveLayerBy(layer.id, -1);
+      };
 
       // Drag-and-drop reorder handlers
       item.addEventListener('dragstart', (e) => {
@@ -1320,7 +1380,7 @@ export async function mountStageEditor(
       const targetLayer = targetLayerId ? getLayerById(targetLayerId) : getActiveLayer();
       const lt = targetLayer?.tiles[`${cx},${cy}`];
       const hv = lt && targetLayer ? getLayerTileElev(targetLayer, lt) : getElev(cx, cy);
-      el('cursorCoord').textContent = `(${cx}, ${cy}) • ${hv < 0 ? 'Vazio' : `Z${hv}`}`;
+      setCursorCoordText(`(${cx}, ${cy}) • ${hv < 0 ? 'Vazio' : `Z${hv}`}`);
       autoSave();
     }
   }
@@ -1812,19 +1872,32 @@ export async function mountStageEditor(
         ['y', '#3b82f6', 'Y'],
         ['z', '#22c55e', 'Z'],
       ];
+      const touchUi = isTouchMode();
+      const baseR = touchUi ? 15.5 : 11.5;
       for (const [id, col, lbl] of defs) {
         const pt = handles[id];
+        const activeH = draggingHandle === id || touchDraggingHandle === id;
+        if (touchUi || activeH) {
+          ctx.save();
+          ctx.strokeStyle = activeH ? col : 'rgba(255, 255, 255, 0.32)';
+          ctx.lineWidth = activeH ? 2.5 : 1.5;
+          ctx.setLineDash(activeH ? [] : [4, 3]);
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 28, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.fillStyle = col;
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 11.5, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, activeH ? baseR + 2 : baseR, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.font = '800 11px Inter, sans-serif';
+        ctx.font = touchUi ? '800 13px Inter, sans-serif' : '800 11px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#0f172a';
-        ctx.fillText(lbl, pt.x, pt.y + 4);
+        ctx.fillText(lbl, pt.x, pt.y + (touchUi ? 4.5 : 4));
       }
       ctx.restore();
     }
@@ -1885,14 +1958,60 @@ export async function mountStageEditor(
     if (t === 'tiles') renderLayersPanel();
   }
 
+  const sidebarEl = rootEl.querySelector<HTMLElement>('#editorSidebar');
+  const backdropEl = rootEl.querySelector<HTMLElement>('#drawerBackdrop');
+  const drawerToggleBtn = rootEl.querySelector<HTMLButtonElement>('#drawerToggleBtn');
+  const drawerCloseBtn = rootEl.querySelector<HTMLButtonElement>('#drawerCloseBtn');
+  const viewToggleBtn = rootEl.querySelector<HTMLButtonElement>('#viewToggleBtn');
+  const viewBarEl = rootEl.querySelector<HTMLElement>('#editorViewBar');
+
+  const setDrawerOpen = (open: boolean): void => {
+    sidebarEl?.classList.toggle('open', open);
+    backdropEl?.classList.toggle('open', open);
+    drawerToggleBtn?.classList.toggle('active', open);
+    drawerToggleBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    backdropEl?.setAttribute('aria-hidden', open ? 'false' : 'true');
+  };
+  const setViewBarOpen = (open: boolean): void => {
+    viewBarEl?.classList.toggle('open', open);
+    viewToggleBtn?.classList.toggle('active', open);
+    viewToggleBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+
+  if (drawerToggleBtn) {
+    drawerToggleBtn.onclick = () => {
+      const next = !sidebarEl?.classList.contains('open');
+      if (next) setViewBarOpen(false);
+      setDrawerOpen(next);
+      haptic(6);
+    };
+  }
+  if (drawerCloseBtn) drawerCloseBtn.onclick = () => setDrawerOpen(false);
+  if (backdropEl) backdropEl.onclick = () => setDrawerOpen(false);
+  if (viewToggleBtn) {
+    viewToggleBtn.onclick = () => {
+      const next = !viewBarEl?.classList.contains('open');
+      if (next) setDrawerOpen(false);
+      setViewBarOpen(next);
+      haptic(6);
+    };
+  }
+
   qsa<HTMLButtonElement>('.tab-btn').forEach((b) => {
     b.onclick = () => setTab(b.dataset.tab as EditorTab);
   });
   qsa<HTMLButtonElement>('.tool-btn').forEach((b) => {
-    b.onclick = () => setActiveTool(b.dataset.tool as PaintTool);
+    b.onclick = () => {
+      setActiveTool(b.dataset.tool as PaintTool);
+      haptic(6);
+      if (isTouchMode() && sidebarEl?.contains(b)) setDrawerOpen(false);
+    };
   });
   qsa<HTMLButtonElement>('[data-brush-size]').forEach((b) => {
-    b.onclick = () => setBrushSize(Number(b.dataset.brushSize));
+    b.onclick = () => {
+      setBrushSize(Number(b.dataset.brushSize));
+      haptic(4);
+    };
   });
   qsa<HTMLButtonElement>('[data-brush-shape]').forEach((b) => {
     b.onclick = () => {
@@ -1997,6 +2116,48 @@ export async function mountStageEditor(
   };
   el('undoBtn').onclick = doUndo;
   el('redoBtn').onclick = doRedo;
+  const mUndoBtn = rootEl.querySelector<HTMLButtonElement>('#mobileUndoBtn');
+  const mRedoBtn = rootEl.querySelector<HTMLButtonElement>('#mobileRedoBtn');
+  if (mUndoBtn) mUndoBtn.onclick = () => { doUndo(); haptic(6); };
+  if (mRedoBtn) mRedoBtn.onclick = () => { doRedo(); haptic(6); };
+
+  const fsBtn = rootEl.querySelector<HTMLButtonElement>('#fullscreenBtn');
+  const syncFsBtn = () => {
+    if (!fsBtn) return;
+    const active = Boolean(document.fullscreenElement);
+    fsBtn.classList.toggle('active', active);
+    fsBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    fsBtn.title = active ? 'Sair da tela cheia' : 'Tela cheia';
+  };
+  if (fsBtn) {
+    fsBtn.onclick = async () => {
+      if (document.fullscreenElement) await exitImmersive();
+      else await enterImmersiveLandscape();
+      syncFsBtn();
+      resize();
+      updateScaleReadout();
+    };
+  }
+  const onFsChange = () => { syncFsBtn(); if (isVisible && !disposed) { resize(); updateScaleReadout(); } };
+  document.addEventListener('fullscreenchange', onFsChange);
+  syncFsBtn();
+
+  const wireMirror = (mobileId: string, targetId: string, closeDrawerAfter = false) => {
+    const mb = rootEl.querySelector<HTMLButtonElement>(`#${mobileId}`);
+    if (!mb) return;
+    mb.onclick = () => {
+      if (closeDrawerAfter) setDrawerOpen(false);
+      rootEl.querySelector<HTMLButtonElement>(`#${targetId}`)?.click();
+    };
+  };
+  wireMirror('mNewStageBtn', 'newStageBtn', true);
+  wireMirror('mDelStageBtn', 'delStageBtn');
+  wireMirror('mImportJsonBtn', 'importJsonBtn', true);
+  wireMirror('mExportJsonBtn', 'exportJsonBtn');
+  wireMirror('mCopyTsBtn', 'copyTsBtn');
+  wireMirror('mSaveAndTestBtn', 'saveAndTestBtn', true);
+  wireMirror('mSaveAndTestFuryBtn', 'saveAndTestFuryBtn', true);
+  wireMirror('mSendToFlowBtn', 'sendToFlowBtn', true);
 
   el('exportJsonBtn').onclick = () => {
     syncElevMapFromLayers(stage);
@@ -2546,8 +2707,7 @@ export async function mountStageEditor(
   el<HTMLInputElement>('gridOpacity').oninput = (e) => { view.gridOpacity = Number((e.target as HTMLInputElement).value); };
   el('resetCamBtn').onclick = () => { cam.zoom = 1.0; cam.panX = 0; cam.panY = 0; updateScaleReadout(); };
 
-  // ── POINTER INTERACTIONS ─────────────────────────────────────────────
-  let draggingHandle: HandleId | null = null;
+  // ── POINTER INTERACTIONS (mouse + touch/pen gestures) ────────────────
   let panning = false;
   let painting = false;
   let lastPaintedKey = '';
@@ -2555,26 +2715,94 @@ export async function mountStageEditor(
   let lastY = 0;
   let spaceHeld = false;
 
+  let touchPanning = false;
+  let touchStrokePushed = false;
+  let touchLastPaintedKey = '';
+
   const getLocal = (e: PointerEvent | WheelEvent) => {
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
+  const hitHandle = (px: number, py: number, radius: number): HandleId | null => {
+    if (!view.showHandles) return null;
+    const handles = getHandlePositions();
+    for (const id of ['origin', 'x', 'y', 'z'] as HandleId[]) {
+      if (Math.hypot(px - handles[id].x, py - handles[id].y) <= radius) return id;
+    }
+    return null;
+  };
+
+  const moveHandleTo = (id: HandleId, px: number, py: number): void => {
+    const cfg = stage.paintedBackdrop!;
+    const rect = getPaintedRect(cfg, cam, viewW, viewH);
+    const u = (px - rect.x) / rect.w;
+    const v = (py - rect.y) / rect.h;
+    const span = view.axisSpan;
+    if (id === 'origin') { cfg.originU = u; cfg.originV = v; }
+    else if (id === 'x') { cfg.vxU = (u - cfg.originU) / span; cfg.vxV = (v - cfg.originV) / span; }
+    else if (id === 'y') { cfg.vyU = (u - cfg.originU) / span; cfg.vyV = (v - cfg.originV) / span; }
+    else if (id === 'z') { cfg.dzV = Math.min(-0.005, v - cfg.originV); }
+    syncCalControls();
+    autoSave();
+  };
+
+  const updateHoverAt = (px: number, py: number): { coord: Coord | null; ref: SelectedTileRef | null } => {
+    const picked = pickEditorRef(px, py);
+    hoverTile = picked.coord;
+    hoverRef = picked.ref;
+    if (hoverRef) {
+      const hl = getLayerById(hoverRef.layerId);
+      const ht = hl?.tiles[`${hoverRef.x},${hoverRef.y}`];
+      const hz = hl && ht ? getLayerTileElev(hl, ht) : getElev(hoverRef.x, hoverRef.y);
+      setCursorCoordText(`(${hoverRef.x}, ${hoverRef.y}) • Z${hz} • ${hl?.name ?? ''}`);
+    } else if (hoverTile) {
+      const topZ = getElev(hoverTile.x, hoverTile.y);
+      setCursorCoordText(`(${hoverTile.x}, ${hoverTile.y}) • ${topZ < 0 ? 'Vazio' : `Z${topZ}`}`);
+    } else {
+      setCursorCoordText('—');
+    }
+    return picked;
+  };
+
+  const canContinuousPaint = (): boolean =>
+    tool !== 'tile-fill' &&
+    tool !== 'tile-select' &&
+    !tool.startsWith('spawn-') &&
+    tool !== 'elev-up' &&
+    tool !== 'elev-down';
+
+  const resetTouchState = (): void => {
+    touchDraggingHandle = null;
+    touchPanning = false;
+    touchStrokePushed = false;
+    touchLastPaintedKey = '';
+  };
+
+  const rollbackTouchStroke = (): void => {
+    if (!touchStrokePushed) return;
+    const prev = undoStack.pop();
+    if (prev) {
+      stage = JSON.parse(prev) as StageDef;
+      defaultBackdropForStage(stage);
+      syncFormsFromStage();
+      autoSave();
+    }
+    touchStrokePushed = false;
+  };
+
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') return;
     const pt = getLocal(e);
     lastX = pt.x; lastY = pt.y;
     if (e.button === 1 || e.button === 2 || spaceHeld || tool === 'pan') { panning = true; return; }
-    if (view.showHandles) {
-      const handles = getHandlePositions();
-      for (const id of ['origin', 'x', 'y', 'z'] as HandleId[]) {
-        if (Math.hypot(pt.x - handles[id].x, pt.y - handles[id].y) <= 15) {
-          pushUndo();
-          draggingHandle = id;
-          return;
-        }
-      }
+    const hit = hitHandle(pt.x, pt.y, 15);
+    if (hit) {
+      pushUndo();
+      draggingHandle = hit;
+      return;
     }
     const picked = pickEditorRef(pt.x, pt.y);
     if (!picked.coord) {
@@ -2588,9 +2816,8 @@ export async function mountStageEditor(
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') return;
     const pt = getLocal(e);
-    const cfg = stage.paintedBackdrop!;
-    const rect = getPaintedRect(cfg, cam, viewW, viewH);
 
     if (panning) {
       cam.panX += pt.x - lastX; cam.panY += pt.y - lastY;
@@ -2598,31 +2825,11 @@ export async function mountStageEditor(
       return;
     }
     if (draggingHandle) {
-      const u = (pt.x - rect.x) / rect.w;
-      const v = (pt.y - rect.y) / rect.h;
-      const span = view.axisSpan;
-      if (draggingHandle === 'origin') { cfg.originU = u; cfg.originV = v; }
-      else if (draggingHandle === 'x') { cfg.vxU = (u - cfg.originU) / span; cfg.vxV = (v - cfg.originV) / span; }
-      else if (draggingHandle === 'y') { cfg.vyU = (u - cfg.originU) / span; cfg.vyV = (v - cfg.originV) / span; }
-      else if (draggingHandle === 'z') { cfg.dzV = Math.min(-0.005, v - cfg.originV); }
-      syncCalControls(); autoSave();
+      moveHandleTo(draggingHandle, pt.x, pt.y);
       return;
     }
 
-    const picked = pickEditorRef(pt.x, pt.y);
-    hoverTile = picked.coord;
-    hoverRef = picked.ref;
-    if (hoverRef) {
-      const hl = getLayerById(hoverRef.layerId);
-      const ht = hl?.tiles[`${hoverRef.x},${hoverRef.y}`];
-      const hz = hl && ht ? getLayerTileElev(hl, ht) : getElev(hoverRef.x, hoverRef.y);
-      el('cursorCoord').textContent = `(${hoverRef.x}, ${hoverRef.y}) • Z${hz} • ${hl?.name ?? ''}`;
-    } else if (hoverTile) {
-      const topZ = getElev(hoverTile.x, hoverTile.y);
-      el('cursorCoord').textContent = `(${hoverTile.x}, ${hoverTile.y}) • ${topZ < 0 ? 'Vazio' : `Z${topZ}`}`;
-    } else {
-      el('cursorCoord').textContent = '—';
-    }
+    updateHoverAt(pt.x, pt.y);
 
     if (painting && hoverTile && !tool.startsWith('spawn-') && tool !== 'elev-up' && tool !== 'elev-down') {
       const k = tileKey(hoverTile.x, hoverTile.y, hoverRef?.layerId ?? getActiveLayer().id);
@@ -2633,10 +2840,130 @@ export async function mountStageEditor(
     }
   });
 
-  const onWinPointerUp = () => {
+  const onWinPointerUp = (e: PointerEvent) => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') return;
     panning = false; draggingHandle = null; painting = false; lastPaintedKey = '';
   };
   window.addEventListener('pointerup', onWinPointerUp);
+
+  const disposeGestures = attachGestures(
+    canvas,
+    {
+      press(p) {
+        if (viewBarEl?.classList.contains('open')) setViewBarOpen(false);
+        resetTouchState();
+        updateHoverAt(p.x, p.y);
+        const hit = hitHandle(p.x, p.y, 28);
+        if (hit) {
+          touchDraggingHandle = hit;
+          haptic(10);
+          return;
+        }
+        if (tool === 'pan') {
+          touchPanning = true;
+        }
+      },
+      tap(p) {
+        if (touchDraggingHandle || touchPanning) {
+          resetTouchState();
+          return;
+        }
+        const picked = updateHoverAt(p.x, p.y);
+        if (!picked.coord) {
+          if (tool === 'tile-select') { selectedTile = null; syncSelectedTilePanel(); }
+          return;
+        }
+        if (tool !== 'tile-select') pushUndo();
+        applyToolAt(picked.coord.x, picked.coord.y, p.x, p.y);
+        haptic(6);
+      },
+      longPress(p) {
+        if (touchDraggingHandle || touchPanning) return;
+        const picked = updateHoverAt(p.x, p.y);
+        const top = pickRenderedTile(p.x, p.y);
+        if (top) {
+          selectedTile = top;
+          syncSelectedTilePanel();
+          const hl = getLayerById(top.layerId);
+          const ht = hl?.tiles[`${top.x},${top.y}`];
+          const hz = hl && ht ? getLayerTileElev(hl, ht) : getElev(top.x, top.y);
+          const label = `(${top.x}, ${top.y}) • Z${hz} • ${hl?.name ?? ''}`;
+          setCursorCoordText(label);
+          toast(`⌖ Selecionado: ${label}`);
+          haptic(18);
+        } else if (picked.coord) {
+          const active = getActiveLayer();
+          if (active.tiles[`${picked.coord.x},${picked.coord.y}`]) {
+            selectedTile = { layerId: active.id, x: picked.coord.x, y: picked.coord.y };
+            syncSelectedTilePanel();
+            toast(`⌖ Selecionado: (${picked.coord.x}, ${picked.coord.y}) • ${active.name}`);
+            haptic(18);
+          } else {
+            selectedTile = null;
+            syncSelectedTilePanel();
+          }
+        }
+      },
+      dragStart(p) {
+        if (touchDraggingHandle) {
+          pushUndo();
+          touchStrokePushed = true;
+          return;
+        }
+        if (touchPanning || tool === 'tile-fill' || tool === 'tile-select') return;
+        const picked = updateHoverAt(p.x, p.y);
+        if (!picked.coord) return;
+        pushUndo();
+        touchStrokePushed = true;
+        touchLastPaintedKey = tileKey(picked.coord.x, picked.coord.y, picked.ref?.layerId ?? getActiveLayer().id);
+        applyToolAt(picked.coord.x, picked.coord.y, p.x, p.y);
+      },
+      dragMove(p, dx, dy) {
+        if (touchDraggingHandle) {
+          moveHandleTo(touchDraggingHandle, p.x, p.y);
+          return;
+        }
+        if (touchPanning) {
+          cam.panX += dx;
+          cam.panY += dy;
+          return;
+        }
+        if (tool === 'tile-fill' || tool === 'tile-select') {
+          updateHoverAt(p.x, p.y);
+          return;
+        }
+        const picked = updateHoverAt(p.x, p.y);
+        if (!canContinuousPaint() || !picked.coord) return;
+        const k = tileKey(picked.coord.x, picked.coord.y, picked.ref?.layerId ?? getActiveLayer().id);
+        if (k !== touchLastPaintedKey) {
+          if (!touchStrokePushed) {
+            pushUndo();
+            touchStrokePushed = true;
+          }
+          touchLastPaintedKey = k;
+          applyToolAt(picked.coord.x, picked.coord.y, p.x, p.y);
+        }
+      },
+      dragEnd() {
+        resetTouchState();
+      },
+      dragCancel() {
+        rollbackTouchStroke();
+        resetTouchState();
+      },
+      pinch(info) {
+        cam.panX += info.dx;
+        cam.panY += info.dy;
+        const nextZoom = Math.max(0.45, Math.min(2.8, cam.zoom * info.dScale));
+        zoomAroundPoint(cam, nextZoom, info.cx, info.cy, viewW, viewH);
+        updateScaleReadout();
+      },
+      pinchEnd() {
+        resetTouchState();
+      },
+    },
+    { pointerTypes: ['touch', 'pen'], local: true, longPress: true }
+  );
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -2672,6 +2999,7 @@ export async function mountStageEditor(
   window.addEventListener('keydown', onWinKeyDown);
   window.addEventListener('keyup', onWinKeyUp);
   window.addEventListener('resize', onWinResize);
+  window.addEventListener('juno:viewport', onWinResize);
 
   async function loadStageById(stageId: string): Promise<void> {
     const freshProj = await loadProjectStages();
@@ -2755,16 +3083,20 @@ export async function mountStageEditor(
     dispose(): void {
       disposed = true;
       cancelAnimationFrame(rafId);
+      disposeGestures();
+      document.removeEventListener('fullscreenchange', onFsChange);
       window.removeEventListener('pointerup', onWinPointerUp);
       window.removeEventListener('keydown', onWinKeyDown);
       window.removeEventListener('keyup', onWinKeyUp);
       window.removeEventListener('resize', onWinResize);
+      window.removeEventListener('juno:viewport', onWinResize);
     },
   };
 }
 
 if (typeof document !== 'undefined' && !document.getElementById('gameCanvas')) {
   window.addEventListener('DOMContentLoaded', () => {
+    initDevice();
     document.body.id = document.body.id || 'junoStandaloneEditorRoot';
     void mountStageEditor({ root: document.body, hostId: document.body.id });
   });

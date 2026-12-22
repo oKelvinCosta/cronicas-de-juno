@@ -1,4 +1,5 @@
 import { enableDialogLightDismiss, ensureSharedUiStyles } from './sharedStyles.ts';
+import { enterImmersiveLandscape } from '../platform/device.ts';
 
 export interface TitleScreenCallbacks {
   onContinue: () => void;
@@ -595,6 +596,273 @@ dialog.jts-dialog::backdrop {
   padding-top: 4px;
 }
 
+/* Touch Fullscreen Button & Portrait Orientation Hint */
+.jts-fs-btn {
+  display: none;
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(14px, env(safe-area-inset-left, 0px));
+  z-index: 68;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.62);
+  background: rgba(14, 21, 36, 0.9);
+  color: #faeed0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+html.is-touch .jts-fs-btn {
+  display: inline-flex;
+}
+html.is-standalone .jts-fs-btn {
+  display: none;
+}
+
+.jts-orient-hint {
+  display: none;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(14, 21, 36, 0.84);
+  border: 1px solid rgba(250, 227, 162, 0.42);
+  color: #fde68a;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+html.is-touch.is-portrait .jts-orient-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#installAppBtn {
+  margin-top: 4px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 227, 162, 0.72);
+  background: linear-gradient(145deg, rgba(28, 42, 68, 0.94), rgba(14, 21, 36, 0.96));
+  color: #fef3c7;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+#installAppBtn.hidden,
+#installAppBtn[hidden] {
+  display: none !important;
+}
+
+/* Touch mode sizing & keyboard tip swap */
+html.is-touch .jts-kbd-tip {
+  display: none;
+}
+html.is-touch .jts-admin-wrap {
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+}
+html.is-touch .jts-admin-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+html.is-touch .jts-admin-drop {
+  top: 50px;
+  max-height: calc(var(--app-h, 100dvh) - 68px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+html.is-touch .jts-admin-item {
+  min-height: 44px;
+  font-size: 12.5px;
+}
+html.is-touch .jts-menu-btn {
+  min-height: 44px;
+  height: 44px;
+}
+html.is-touch .jts-inline-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 12px;
+}
+html.is-touch .jts-dlg-close {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}
+html.is-touch .jts-dlg-btn {
+  min-height: 44px;
+  font-size: 12.5px;
+}
+
+@media (pointer: coarse) {
+  .jts-menu-btn,
+  .jts-inline-btn,
+  .jts-dlg-btn,
+  .jts-admin-btn,
+  .jts-admin-item {
+    min-height: 44px;
+  }
+  .jts-dlg-close {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Compact Landscape Phones (740x360, 844x390, 915x412) */
+html.is-short #${OVERLAY_ID} {
+  height: var(--app-h, 100dvh);
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+}
+html.is-short .jts-center {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 18px;
+  padding-top: 28px;
+  width: 100%;
+}
+html.is-short .jts-logo-block {
+  flex: 1 1 48%;
+  padding: 6px 12px;
+}
+html.is-short .jts-title {
+  font-size: clamp(24px, 4.4vw, 38px);
+}
+html.is-short .jts-subtitle {
+  font-size: clamp(11.5px, 1.8vw, 15px);
+  letter-spacing: 0.2em;
+}
+html.is-short .jts-menu-nav {
+  flex: 0 1 320px;
+  width: min(320px, 46vw);
+  padding: 10px 12px;
+  gap: 4px;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at center, rgba(10, 15, 28, 0.72) 0%, rgba(10, 15, 28, 0.42) 68%, rgba(10, 15, 28, 0) 100%);
+}
+html.is-short .jts-menu-btn {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+}
+html.is-short .jts-menu-label {
+  font-size: 15.5px;
+}
+html.is-short .jts-confirm-box {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 70;
+  width: min(360px, calc(100vw - 32px));
+}
+html.is-short .jts-footer-ver {
+  bottom: max(5px, env(safe-area-inset-bottom, 0px));
+  font-size: 10px;
+}
+html.is-short dialog.jts-dialog {
+  max-height: calc(var(--app-h, 100dvh) - 18px);
+  width: min(560px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+}
+html.is-short .jts-dlg-body {
+  padding: 12px 16px;
+  max-height: calc(var(--app-h, 100dvh) - 22px);
+  gap: 10px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+html.is-short .jts-opt-row {
+  padding: 8px 10px;
+}
+
+@media (max-height: 500px) {
+  #${OVERLAY_ID} {
+    height: var(--app-h, 100dvh);
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  }
+  .jts-center {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 18px;
+    padding-top: 28px;
+    width: 100%;
+  }
+  .jts-logo-block {
+    flex: 1 1 48%;
+    padding: 6px 12px;
+  }
+  .jts-title {
+    font-size: clamp(24px, 4.4vw, 38px);
+  }
+  .jts-subtitle {
+    font-size: clamp(11.5px, 1.8vw, 15px);
+    letter-spacing: 0.2em;
+  }
+  .jts-menu-nav {
+    flex: 0 1 320px;
+    width: min(320px, 46vw);
+    padding: 8px 12px;
+    gap: 4px;
+  }
+  .jts-menu-btn {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 18px;
+  }
+  .jts-menu-label {
+    font-size: 15.5px;
+  }
+  .jts-footer-ver {
+    bottom: max(5px, env(safe-area-inset-bottom, 0px));
+    font-size: 10px;
+  }
+  dialog.jts-dialog {
+    max-height: calc(var(--app-h, 100dvh) - 18px);
+    width: min(560px, calc(100vw - 24px));
+  }
+  .jts-dlg-body {
+    padding: 12px 16px;
+    max-height: calc(var(--app-h, 100dvh) - 22px);
+    gap: 10px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (orientation: portrait) {
+  #${OVERLAY_ID} {
+    padding: max(68px, calc(env(safe-area-inset-top, 0px) + 56px)) max(14px, env(safe-area-inset-right, 0px)) max(30px, calc(env(safe-area-inset-bottom, 0px) + 22px)) max(14px, env(safe-area-inset-left, 0px));
+  }
+  dialog.jts-dialog {
+    max-height: calc(var(--app-h, 100dvh) - 24px);
+  }
+  .jts-dlg-body {
+    max-height: calc(var(--app-h, 100dvh) - 28px);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jts-opt-row {
+    flex-wrap: wrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .jts-mote,
   .jts-title,
@@ -948,12 +1216,33 @@ export class TitleScreenUI {
     confirmActions.append(this.cancelConfirmBtn, this.doConfirmBtn);
     this.confirmBox.append(confirmMsg, confirmActions);
 
+    const installBtn = document.createElement('button');
+    installBtn.id = 'installAppBtn';
+    installBtn.type = 'button';
+    installBtn.className = 'hidden';
+    installBtn.hidden = true;
+    installBtn.textContent = '📲 Instalar App';
+
+    const orientHint = document.createElement('div');
+    orientHint.className = 'jts-orient-hint';
+    orientHint.setAttribute('role', 'note');
+    orientHint.textContent = '↻ Melhor jogado com o celular deitado';
+
     const kbdTip = document.createElement('div');
     kbdTip.className = 'jts-kbd-tip';
     kbdTip.textContent = '↑ ↓ Navegar • Enter Confirmar';
 
-    menuNav.append(menuList, this.confirmBox, kbdTip);
+    menuNav.append(menuList, this.confirmBox, installBtn, orientHint, kbdTip);
     center.append(logoBlock, menuNav);
+
+    const fsBtn = document.createElement('button');
+    fsBtn.type = 'button';
+    fsBtn.className = 'jts-fs-btn';
+    fsBtn.setAttribute('aria-label', 'Entrar em tela cheia');
+    fsBtn.textContent = '⛶ Tela cheia';
+    fsBtn.addEventListener('click', () => {
+      void enterImmersiveLandscape();
+    });
 
     const footerVer = document.createElement('div');
     footerVer.className = 'jts-footer-ver';
@@ -962,7 +1251,7 @@ export class TitleScreenUI {
     this.optionsDialog = this.buildOptionsDialog();
     this.creditsDialog = this.buildCreditsDialog();
 
-    root.append(bg, vignette, particles, adminWrap, center, footerVer, this.optionsDialog, this.creditsDialog);
+    root.append(bg, vignette, particles, fsBtn, adminWrap, center, footerVer, this.optionsDialog, this.creditsDialog);
     return root;
   }
 
