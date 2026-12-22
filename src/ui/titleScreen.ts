@@ -1,5 +1,5 @@
 import { enableDialogLightDismiss, ensureSharedUiStyles } from './sharedStyles.ts';
-import { enterImmersiveLandscape } from '../platform/device.ts';
+import { APP_VERSION, enterImmersiveLandscape } from '../platform/device.ts';
 
 export interface TitleScreenCallbacks {
   onContinue: () => void;
@@ -452,6 +452,23 @@ const TITLE_CSS = `
   letter-spacing: 0.09em;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
+}
+.jts-version-badge {
+  position: absolute;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  z-index: 6;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fde68a;
+  background: rgba(12, 18, 32, 0.82);
+  border: 1px solid rgba(250, 227, 162, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Native <dialog> Modals for Options & Credits */
@@ -1248,10 +1265,15 @@ export class TitleScreenUI {
     footerVer.className = 'jts-footer-ver';
     footerVer.textContent = 'Crônicas de Juno • Edição HD-2D';
 
+    const versionBadge = document.createElement('div');
+    versionBadge.className = 'jts-version-badge';
+    versionBadge.setAttribute('aria-label', `Versão ${APP_VERSION}`);
+    versionBadge.textContent = APP_VERSION;
+
     this.optionsDialog = this.buildOptionsDialog();
     this.creditsDialog = this.buildCreditsDialog();
 
-    root.append(bg, vignette, particles, fsBtn, adminWrap, center, footerVer, this.optionsDialog, this.creditsDialog);
+    root.append(bg, vignette, particles, fsBtn, adminWrap, center, versionBadge, footerVer, this.optionsDialog, this.creditsDialog);
     return root;
   }
 

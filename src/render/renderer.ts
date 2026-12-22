@@ -304,8 +304,9 @@ export class HD2DRenderer {
   private recomputeTileSize(): void {
     // Auto-fit 14x14 (or any grid size) cleanly with generous cloud breathing room!
     const fitW = this.width / (this.gridSize * 1.12);
-    const fitH = (this.height * 0.92) / (this.gridSize * 0.62);
-    this.cam.tileW = Math.max(38, Math.min(82, Math.floor(Math.min(fitW, fitH))));
+    const hFactor = this.height <= 500 ? 0.8 : 0.92;
+    const fitH = (this.height * hFactor) / (this.gridSize * 0.62);
+    this.cam.tileW = Math.max(30, Math.min(82, Math.floor(Math.min(fitW, fitH))));
     this.cam.tileH = Math.floor(this.cam.tileW / 2);
     this.cam.elevH = Math.floor(this.cam.tileH * 0.56);
   }

@@ -818,103 +818,124 @@
     /* PHONE LANDSCAPE (PRIMARY MOBILE TARGET: 740x360, 844x390, 915x412) */
     @media (max-height: 500px) and (orientation: landscape) {
       #topBar {
-        top: max(6px, env(safe-area-inset-top, 0px));
-        left: max(8px, env(safe-area-inset-left, 0px));
-        right: max(8px, env(safe-area-inset-right, 0px));
-        gap: 8px;
+        top: max(4px, env(safe-area-inset-top, 0px));
+        left: max(6px, env(safe-area-inset-left, 0px));
+        right: max(6px, env(safe-area-inset-right, 0px));
+        gap: 6px;
       }
-      #topLeftHud { gap: 4px; flex-wrap: nowrap; }
-      .hud-pill { height: 30px; padding: 0 9px; font-size: 11px; gap: 4px; }
-      .hud-icon-btn { width: 32px; height: 30px; font-size: 13px; }
+      #topLeftCol { gap: 3px; }
+      #topLeftHud { gap: 3px; flex-wrap: nowrap; }
+      .hud-pill { height: 28px; padding: 0 7px; font-size: 10px; gap: 3px; }
+      .hud-icon-btn { width: 28px; height: 28px; font-size: 13px; }
       #stageBadge { display: none; }
       .hud-menu-popover {
         min-width: 210px;
-        max-height: calc(var(--app-h, 100dvh) - 52px);
+        max-height: calc(var(--app-h, 100dvh) - 44px);
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
       }
-      #turnRibbon { gap: 4px; }
-      .ct-chip { width: 26px; height: 26px; }
-      .ct-chip.active { width: 32px; height: 32px; }
+      #turnRibbon { gap: 3px; }
+      .ct-chip { width: 22px; height: 22px; }
+      .ct-chip.active { width: 27px; height: 27px; }
 
-      #targetHud { flex: 0 1 255px; max-width: 36vw; }
-      .target-inner { padding: 4px 9px 4px 4px; gap: 7px; }
-      .target-portrait { width: 34px; height: 34px; }
-      .target-row { font-size: 11.5px; gap: 6px; }
-      .target-hp-text { font-size: 10.5px; }
-      .target-meta { font-size: 10px; margin-top: 2px; }
-      .hp-track { height: 6px; margin-top: 3px; }
-      #combatToast { top: 96px; font-size: 11px; padding: 4px 11px; max-width: 44vw; }
+      #targetHud { flex: 0 1 215px; max-width: 31vw; }
+      .target-inner { padding: 3px 7px 3px 3px; gap: 5px; }
+      .target-portrait { width: 28px; height: 28px; }
+      .target-row { font-size: 10.5px; gap: 4px; }
+      .target-lvl { font-size: 8.5px; padding: 0 4px; margin-right: 3px; }
+      .target-name { overflow: hidden; text-overflow: ellipsis; }
+      .target-hp-text { font-size: 9.5px; }
+      .status-row { gap: 2px; margin-top: 2px; }
+      .st-pill { font-size: 8px; padding: 0 4px; }
+      .target-meta { font-size: 9px; margin-top: 1px; }
+      .hp-track { height: 5px; margin-top: 2px; }
+      #combatToast { top: 68px; font-size: 10px; padding: 3px 9px; max-width: 40vw; }
 
       /* Split bottom corners cleanly so the middle of the board stays open! */
       #bottomRightHud {
         inset: auto;
         position: fixed;
-        bottom: max(6px, env(safe-area-inset-bottom, 0px));
-        right: max(8px, env(safe-area-inset-right, 0px));
-        left: max(8px, env(safe-area-inset-left, 0px));
+        bottom: max(4px, env(safe-area-inset-bottom, 0px));
+        right: max(6px, env(safe-area-inset-right, 0px));
+        left: max(6px, env(safe-area-inset-left, 0px));
         justify-content: space-between;
         align-items: flex-end;
         pointer-events: none;
-        gap: 10px;
+        gap: 8px;
       }
       #bottomRightHud > * { pointer-events: auto; }
       .unit-card {
         min-width: 0;
-        width: min(232px, 34vw);
-        padding: 5px 5px 5px 9px;
-        gap: 7px;
+        width: min(198px, 31vw);
+        padding: 4px 4px 4px 7px;
+        gap: 5px;
+        border-radius: 9px;
       }
-      #cardEmblem { width: 24px; height: 24px; }
-      #cardEmblemIcon { font-size: 12px; }
+      #cardEmblem { width: 20px; height: 20px; }
+      #cardEmblemIcon { font-size: 10px; }
       .unit-info { min-width: 0; }
-      #cardName { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
-      #cardLvl { font-size: 9px; padding: 1px 4px; }
-      .unit-stats-row { font-size: 10.5px; }
-      #cardPmText { font-size: 9.5px; }
-      .pa-row { margin-top: 3px; font-size: 9.5px; gap: 4px; }
-      .pa-gem { width: 8px; height: 8px; }
-      .card-portrait-wrap { width: 48px; height: 48px; }
+      #cardName { font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; }
+      #cardLvl { font-size: 8px; padding: 0 3px; }
+      .unit-stats-row { font-size: 9.5px; }
+      #cardPmText { font-size: 8.5px; }
+      .pa-row { margin-top: 2px; font-size: 8.5px; gap: 3px; }
+      .pa-gem { width: 7px; height: 7px; }
+      .card-portrait-wrap { width: 38px; height: 38px; border-radius: 7px; }
 
-      .diamond-col { gap: 8px; padding: 0; }
-      .soc-diamond-btn { width: 62px; height: 62px; }
-      .soc-diamond-btn > .inner { width: 57px; height: 57px; gap: 2px; }
-      .soc-diamond-btn .btn-ico { font-size: 16px; }
-      .soc-diamond-btn .btn-lbl { font-size: 9px; }
+      .diamond-col { gap: 6px; padding: 0; }
+      .soc-diamond-btn { width: 54px; height: 54px; }
+      .soc-diamond-btn > .inner { width: 50px; height: 50px; gap: 1px; }
+      .soc-diamond-btn .btn-ico { font-size: 14px; }
+      .soc-diamond-btn .btn-lbl { font-size: 8px; }
 
       #bottomLeftHud {
-        bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 70px));
-        left: max(8px, env(safe-area-inset-left, 0px));
+        display: none;
       }
       #tileInfo { font-size: 10px; padding: 3px 9px; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
       #skillMenu {
-        right: max(8px, env(safe-area-inset-right, 0px));
-        bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 72px));
-        max-height: calc(var(--app-h, 100dvh) - 148px);
-        gap: 5px;
+        right: max(6px, env(safe-area-inset-right, 0px));
+        bottom: max(64px, calc(env(safe-area-inset-bottom, 0px) + 60px));
+        max-height: calc(var(--app-h, 100dvh) - 130px);
+        gap: 4px;
         -webkit-overflow-scrolling: touch;
         overscroll-behavior: contain;
       }
-      .soc-skill-pill { min-width: 215px; max-width: 44vw; padding: 5px 10px 5px 6px; gap: 7px; }
-      .sk-icon { width: 26px; height: 26px; font-size: 13px; }
-      .sk-name { font-size: 11.5px; }
-      .sk-sub { font-size: 9.5px; }
+      .soc-skill-pill { min-width: 205px; max-width: 42vw; padding: 4px 9px 4px 6px; gap: 6px; }
+      .sk-icon { width: 24px; height: 24px; font-size: 12px; }
+      .sk-name { font-size: 11px; }
+      .sk-sub { font-size: 9px; }
 
       #ultConfirmBar {
-        bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 72px));
-        padding: 6px 10px;
-        gap: 6px 10px;
+        bottom: max(64px, calc(env(safe-area-inset-bottom, 0px) + 60px));
+        padding: 5px 9px;
+        gap: 5px 8px;
         max-width: calc(100vw - 20px);
       }
       #touchConfirmBar {
-        bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 72px));
+        bottom: max(6px, env(safe-area-inset-bottom, 0px));
+        padding: 4px 8px;
       }
+      .tcb-btn { min-height: 36px; font-size: 11px; padding: 0 11px; }
       .end-card { padding: 14px 16px; }
       .stats-grid { padding: 7px 5px; }
       .stat-val { font-size: 15px; }
       .end-btns { flex-direction: row; flex-wrap: wrap; gap: 6px; }
       .end-btns > button { flex: 1 1 46%; width: auto !important; padding: 9px 10px; font-size: 12px; }
+    }
+
+    /* Collapse HUD toggle for unobstructed map tapping */
+    body.hud-collapsed #turnRibbon,
+    body.hud-collapsed #targetHud,
+    body.hud-collapsed #bottomLeftHud,
+    body.hud-collapsed #bottomRightHud,
+    body.hud-collapsed #skillMenu {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    #toggleHudBtn.active {
+      border-color: #fde047;
+      background: linear-gradient(135deg, rgba(164, 114, 24, 0.95), rgba(102, 66, 14, 0.96));
     }
 
     /* PORTRAIT PHONE (BEST-EFFORT: 390x844) */
@@ -1025,7 +1046,10 @@
           <span id="turnNum">01/15</span>
         </div>
         <div id="stageBadge" class="soc-glass hud-pill stage-pill-static" style="color:#bae6fd">Fase 1</div>
+        <button id="zoomOutBtn" type="button" class="soc-glass hud-pill hud-icon-btn" aria-label="Afastar câmera" title="Afastar Câmera">−</button>
+        <button id="zoomInBtn" type="button" class="soc-glass hud-pill hud-icon-btn" aria-label="Aproximar câmera" title="Aproximar Câmera">+</button>
         <button id="centerCamBtn" type="button" class="soc-glass hud-pill hud-icon-btn touch-only" aria-label="Centralizar câmera" title="Centralizar Câmera (R)">◎</button>
+        <button id="toggleHudBtn" type="button" class="soc-glass hud-pill hud-icon-btn touch-only" aria-label="Mostrar ou ocultar interface" title="Ocultar/Mostrar HUD">👁</button>
         <button id="rotLeftBtn" type="button" class="soc-glass hud-pill hud-icon-btn" aria-label="Girar câmera para a esquerda" title="Girar Câmera (Q)">⟲</button>
         <button id="rotRightBtn" type="button" class="soc-glass hud-pill hud-icon-btn" aria-label="Girar câmera para a direita" title="Girar Câmera (E)">⟳</button>
       </div>

@@ -1208,6 +1208,19 @@ async function bootstrap(): Promise<void> {
       sfx.click();
       centerCamera();
     },
+    onZoom: (delta) => {
+      sfx.unlock();
+      sfx.click();
+      const next = Math.max(MIN_BATTLE_ZOOM, Math.min(MAX_BATTLE_ZOOM, +(renderer.cam.zoom + delta).toFixed(3)));
+      zoomAroundPoint(renderer.cam, next, renderer.width / 2, renderer.height / 2, renderer.width, renderer.height);
+      clampCameraPan();
+    },
+    onToggleHudCollapsed: () => {
+      sfx.unlock();
+      sfx.click();
+      const collapsed = document.body.classList.toggle('hud-collapsed');
+      document.getElementById('toggleHudBtn')?.classList.toggle('active', collapsed);
+    },
     onConfirmPending: () => {
       sfx.unlock();
       confirmPendingAction();
@@ -1265,6 +1278,9 @@ async function bootstrap(): Promise<void> {
     void preloadRemainingGameAssets(bank);
   }
 
+  const MIN_BATTLE_ZOOM = 0.5;
+  const MAX_BATTLE_ZOOM = 2.4;
+
   const centerCamera = () => {
     const isPainted = Boolean(engine.state.stage.paintedBackdrop);
     renderer.cam.panX = renderer.getDefaultPanX(isPainted);
@@ -1274,8 +1290,8 @@ async function bootstrap(): Promise<void> {
   };
 
   const clampCameraPan = () => {
-    const maxPanX = Math.max(260, renderer.width * 0.65 * renderer.cam.zoom);
-    const maxPanY = Math.max(220, renderer.height * 0.65 * renderer.cam.zoom);
+    const maxPanX = Math.max(360, renderer.width * 0.85 * Math.max(1, renderer.cam.zoom));
+    const maxPanY = Math.max(300, renderer.height * 0.85 * Math.max(1, renderer.cam.zoom));
     renderer.cam.panX = Math.max(-maxPanX, Math.min(maxPanX, renderer.cam.panX));
     renderer.cam.panY = Math.max(-maxPanY, Math.min(maxPanY, renderer.cam.panY));
   };
@@ -1567,7 +1583,7 @@ async function bootstrap(): Promise<void> {
       },
       pinch: (info) => {
         if (currentScreen !== 'battle' && currentScreen !== 'preview') return;
-        const nextZoom = Math.max(0.65, Math.min(2.1, renderer.cam.zoom * info.dScale));
+        const nextZoom = Math.max(MIN_BATTLE_ZOOM, Math.min(MAX_BATTLE_ZOOM, renderer.cam.zoom * info.dScale));
         zoomAroundPoint(renderer.cam, nextZoom, info.cx, info.cy, renderer.width, renderer.height);
         renderer.cam.panX += info.dx;
         renderer.cam.panY += info.dy;
@@ -1614,7 +1630,9 @@ async function bootstrap(): Promise<void> {
     'wheel',
     (e) => {
       e.preventDefault();
-      renderer.cam.zoom = Math.max(0.68, Math.min(1.85, renderer.cam.zoom - e.deltaY * 0.0008));
+      const nextZoom = Math.max(MIN_BATTLE_ZOOM, Math.min(MAX_BATTLE_ZOOM, renderer.cam.zoom - e.deltaY * 0.0009));
+      zoomAroundPoint(renderer.cam, nextZoom, e.clientX, e.clientY, renderer.width, renderer.height);
+      clampCameraPan();
     },
     { passive: false }
   );

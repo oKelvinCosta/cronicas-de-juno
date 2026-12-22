@@ -33,6 +33,8 @@ export interface HudCallbacks {
   onToggleQuality?: () => void;
   onToggleFullscreen?: () => void;
   onCenterCam?: () => void;
+  onZoom?: (delta: number) => void;
+  onToggleHudCollapsed?: () => void;
   onConfirmPending?: () => void;
   onCancelPending?: () => void;
   onRotate: (dir: -1 | 1) => void;
@@ -131,6 +133,12 @@ export class GameHUD {
     }
     const centerCamBtn = document.getElementById('centerCamBtn');
     if (centerCamBtn) centerCamBtn.onclick = () => this.cb.onCenterCam?.();
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    if (zoomInBtn) zoomInBtn.onclick = () => this.cb.onZoom?.(0.2);
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    if (zoomOutBtn) zoomOutBtn.onclick = () => this.cb.onZoom?.(-0.18);
+    const toggleHudBtn = document.getElementById('toggleHudBtn');
+    if (toggleHudBtn) toggleHudBtn.onclick = () => this.cb.onToggleHudCollapsed?.();
     const tcbConfirm = document.getElementById('touchConfirmBtn');
     if (tcbConfirm) tcbConfirm.onclick = () => this.cb.onConfirmPending?.();
     const tcbCancel = document.getElementById('touchCancelBtn');
@@ -227,6 +235,8 @@ export class GameHUD {
       el('skillMenu').innerHTML = '';
       el('ultConfirmBar').classList.add('hidden');
       document.getElementById('touchConfirmBar')?.classList.add('hidden');
+      document.body.classList.remove('hud-collapsed');
+      document.getElementById('toggleHudBtn')?.classList.remove('active');
       el('autoRolePanel').classList.add('hidden');
       this.hideTargetHUD();
     }
