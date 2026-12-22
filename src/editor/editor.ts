@@ -1,6 +1,7 @@
 import type {
   Coord,
   Direction,
+  MusicTrackId,
   PropType,
   SpriteId,
   StageDef,
@@ -9,6 +10,8 @@ import type {
   StageTheme,
   StageUnitSpawn,
 } from '../core/types.ts';
+import { DEFAULT_HERO_SPAWN_BASE } from '../core/stats.ts';
+import { HERO_CLASSES } from '../data/classes.ts';
 import {
   CUSTOM_STAGES_KEY,
   cloneStage,
@@ -372,7 +375,10 @@ export async function mountStageEditor(
   let hoverRef: SelectedTileRef | null = null;
   let dragLayerId: string | null = null;
   let lockToastAt = 0;
+  const PERSPECTIVE_CLIP_KEY = 'cronicas-de-juno-perspective-clipboard-v1';
   let clipboardCal: string | null = null;
+  try { clipboardCal = localStorage.getItem(PERSPECTIVE_CLIP_KEY); } catch { /* ignore */ }
+  let autoSaveTimer: number | null = null;
   let deleteArmedLayerId: string | null = null;
   let deleteStageArmed = false;
 
@@ -474,6 +480,15 @@ export async function mountStageEditor(
     syncElevMapFromLayers(stage);
     const res = saveDraftStage(stage);
     el('autosaveStatus').textContent = res.ok ? 'Rascunho salvo' : '⚠ Exporte ou salve em disco';
+  }
+
+  function autoSaveDebounced(ms = 140): void {
+    isDirty = true;
+    if (autoSaveTimer !== null) window.clearTimeout(autoSaveTimer);
+    autoSaveTimer = window.setTimeout(() => {
+      autoSaveTimer = null;
+      autoSave();
+    }, ms);
   }
 
   async function refreshStageImages(): Promise<void> {
@@ -936,6 +951,8 @@ export async function mountStageEditor(
     el<HTMLInputElement>('metaSub').value = stage.subtitle;
     el<HTMLInputElement>('metaId').value = stage.id;
     el<HTMLSelectElement>('metaTheme').value = stage.theme;
+    const musicSel = document.getElementById('metaMusicTrack') as HTMLSelectElement | null;
+    if (musicSel) musicSel.value = stage.musicTrack ?? '';
     el<HTMLInputElement>('metaTurnLimit').value = String(stage.turnLimit);
     el<HTMLInputElement>('metaMaxDeploy').value = String(stage.maxDeploy ?? 3);
     el<HTMLInputElement>('gridSizeInput').value = String(stage.gridSize);
@@ -1043,11 +1060,30 @@ export async function mountStageEditor(
       row.innerHTML = `
         <img src="./assets/portraits/${s.sprite}.png" alt="${escHtml(s.name)}" />
         <div class="sr-meta">
-          <strong>${escHtml(s.name)}${s.isBoss ? ' 👑' : ''}</strong>
+          <strong>${escHtml(s.name)}${s.isBoss ? ' 👑' : ''} <span style="font-size:9.5px;color:#fde047">Nv ${s.lvl}</span></strong>
           <span>(${s.x}, ${s.y}) • Z${effZ}${layerTag} • Salto ${s.jump} • ${s.facing}</span>
         </div>
+        <button type="button" class="sr-lvl" data-op="-" title="Diminuir nível" style="background:#1c283e;border:1px solid rgba(223,195,125,0.3);color:#fae3a2;border-radius:4px;padding:1px 5px;cursor:pointer">−</button>
+        <button type="button" class="sr-lvl" data-op="+" title="Aumentar nível" style="background:#1c283e;border:1px solid rgba(223,195,125,0.3);color:#fae3a2;border-radius:4px;padding:1px 5px;cursor:pointer">+</button>
         <button type="button" class="sr-del" title="Remover">✕</button>
       `;
+      row.querySelectorAll<HTMLButtonElement>('.sr-lvl').forEach((lb) => {
+        lb.onclick = (e) => {
+          e.stopPropagation();
+          pushUndo();
+          const delta = lb.dataset.op === '+' ? 1 : -1;
+          s.lvl = Math.max(1, Math.min(20, s.lvl + delta));
+          if (s.team === 'enemy') {
+            s.maxHp = Math.max(30, s.maxHp + delta * 14);
+            if (typeof s.atk === 'number') s.atk = Math.max(1, s.atk + delta * 2);
+            if (typeof s.matk === 'number') s.matk = Math.max(1, s.matk + delta * 2);
+            if (typeof s.def === 'number') s.def = Math.max(0, s.def + delta);
+            if (typeof s.mdef === 'number') s.mdef = Math.max(0, s.mdef + delta);
+          }
+          syncSpawnsList();
+          autoSave();
+        };
+      });
       row.onclick = () => {
         if (resolved?.layerId) {
           selectedTile = { layerId: resolved.layerId, x: s.x, y: s.y };
@@ -1164,7 +1200,9 @@ export async function mountStageEditor(
     if (tool === 'bridge-wood' || tool === 'bridge-stone') {
       if (layer.locked) { warnLocked(layer.name); return false; }
       if (!layer.tiles[k]) layer.tiles[k] = { x, y };
-      layer.tiles[k].bridge = { axis: 'y', style: tool === 'bridge-wood' ? 'wood' : 'stone' };
+      const bAxisSel = document.getElementById('bridgeAxis') as HTMLSelectElement | null;
+      const axis: 'x' | 'y' = bAxisSel?.value === 'x' ? 'x' : 'y';
+      layer.tiles[k].bridge = { axis, style: tool === 'bridge-wood' ? 'wood' : 'stone' };
       return true;
     }
 
@@ -1204,6 +1242,7 @@ export async function mountStageEditor(
     }
 
     if (tool === 'deploy-tile' || tool === 'deploy-erase') {
+      if (layer.locked) { warnLocked(layer.name); return false; }
       if (!layer.tiles[k]) {
         if (tool === 'deploy-erase') return false;
         layer.tiles[k] = { x, y };
@@ -1223,6 +1262,7 @@ export async function mountStageEditor(
     }
 
     if (tool === 'spawn-erase') {
+      if (layer.locked) { warnLocked(layer.name); return false; }
       const before = stage.spawns.length;
       stage.spawns = stage.spawns.filter((s) => !spawnOccupiesLayerTile(s, x, y, layer.id));
       syncSpawnsList();
@@ -1333,37 +1373,23 @@ export async function mountStageEditor(
   }
 
   function placeSpawn(toolId: string, x: number, y: number, layerId?: string): void {
+    const makeHeroSpawn = (hid: 'h1' | 'h2' | 'h3' | 'h4' | 'h5', cid: keyof typeof HERO_CLASSES): StageUnitSpawn => {
+      const cls = HERO_CLASSES[cid];
+      const base = DEFAULT_HERO_SPAWN_BASE[hid];
+      return {
+        id: hid, name: cls.name, lvl: 1, team: 'hero', role: cls.role,
+        emblem: cls.emblem, emblemBg: cls.emblemBg, sprite: cls.sprite, x, y, facing: spawnFacing,
+        maxHp: base.maxHp, maxPa: base.maxPa, maxPm: base.maxPm, spd: base.spd,
+        jump: Math.max(base.jump, spawnJump), flying: false, layerId,
+        skills: [...cls.skills], passiveId: cls.passiveId, ultimateId: cls.ultimateId,
+      };
+    };
     const heroDefs: Record<string, StageUnitSpawn> = {
-      'spawn-h1': {
-        id: 'h1', name: 'Cavaleiro Sagrado', lvl: 1, team: 'hero', role: 'Guardião • Luz',
-        emblem: '🛡', emblemBg: '#0369a1', sprite: 'knight', x, y, facing: spawnFacing,
-        maxHp: 145, maxPa: 3, maxPm: 4, spd: 13, jump: Math.max(1, spawnJump), flying: false, layerId,
-        skills: ['estocada', 'impacto', 'investida_solar', 'bastiao'], passiveId: 'baluarte_juno', ultimateId: 'egide_aurora',
-      },
-      'spawn-h2': {
-        id: 'h2', name: 'Arqueiro Real', lvl: 1, team: 'hero', role: 'Atirador • Vento',
-        emblem: '🏹', emblemBg: '#15803d', sprite: 'archer', x, y, facing: spawnFacing,
-        maxHp: 105, maxPa: 3, maxPm: 4, spd: 16, jump: Math.max(1, spawnJump), flying: false, layerId,
-        skills: ['flecha_alta', 'tiro_repulsor', 'chuva_flechas', 'salto_acrobatico'], passiveId: 'olho_altitude', ultimateId: 'tempestade_plumas',
-      },
-      'spawn-h3': {
-        id: 'h3', name: 'Sacerdotisa', lvl: 1, team: 'hero', role: 'Celeste • Luz',
-        emblem: '✚', emblemBg: '#a16207', sprite: 'priestess', x, y, facing: spawnFacing,
-        maxHp: 100, maxPa: 3, maxPm: 4, spd: 14, jump: Math.max(1, spawnJump), flying: false, layerId,
-        skills: ['onda_solar', 'luz_curativa', 'julgamento_juno', 'bencao_celeste'], passiveId: 'aura_celestial', ultimateId: 'halito_sol',
-      },
-      'spawn-h4': {
-        id: 'h4', name: 'Gatuno', lvl: 1, team: 'hero', role: 'Recruta • Emboscada',
-        emblem: '🗡', emblemBg: '#0f766e', sprite: 'thief', x, y, facing: spawnFacing,
-        maxHp: 112, maxPa: 3, maxPm: 5, spd: 18, jump: Math.max(2, spawnJump), flying: false, layerId,
-        skills: ['golpe_sombra', 'lanca_adaga', 'passo_fantasma'], passiveId: 'instinto_ladino',
-      },
-      'spawn-h5': {
-        id: 'h5', name: 'Mago', lvl: 1, team: 'hero', role: 'Recruta • Arcano',
-        emblem: '🔮', emblemBg: '#3730a3', sprite: 'mage', x, y, facing: spawnFacing,
-        maxHp: 96, maxPa: 3, maxPm: 4, spd: 13, jump: Math.max(1, spawnJump), flying: false, layerId,
-        skills: ['seta_ignea', 'rajada_arcana', 'escudo_runico'], passiveId: 'manto_arcano',
-      },
+      'spawn-h1': makeHeroSpawn('h1', 'swordsman'),
+      'spawn-h2': makeHeroSpawn('h2', 'archer_novice'),
+      'spawn-h3': makeHeroSpawn('h3', 'acolyte'),
+      'spawn-h4': makeHeroSpawn('h4', 'thief'),
+      'spawn-h5': makeHeroSpawn('h5', 'mage'),
     };
     if (heroDefs[toolId]) {
       stage.spawns = stage.spawns.filter(
@@ -1403,33 +1429,41 @@ export async function mountStageEditor(
     stage.spawns = stage.spawns.filter((s) => !spawnOccupiesLayerTile(s, x, y, layerId));
     let n = 1;
     while (stage.spawns.some((s) => s.id === `e${n}`)) n++;
+    const lvlSteps = Math.max(0, spawnLvl - 1);
+    const isBossFlag = Boolean(spawnBoss || e.boss);
+    const scaledHp = Math.round((e.hp + lvlSteps * 14) * (spawnBoss && !e.boss ? 1.25 : 1));
     stage.spawns.push({
       id: `e${n}`,
       name: e.name,
       lvl: spawnLvl,
       team: 'enemy',
       role: e.role,
-      emblem: spawnBoss || e.boss ? '👑' : (e.emblem ?? '🪶'),
+      emblem: isBossFlag ? '👑' : (e.emblem ?? '🪶'),
       emblemBg: e.bg,
       sprite: e.sprite,
       x,
       y,
       facing: spawnFacing,
-      maxHp: e.hp,
+      maxHp: scaledHp,
       maxPa: 2,
       maxPm: e.sprite === 'stone-golem' ? 2 : 3,
       spd: e.spd,
       jump: e.flying ? Math.max(2, spawnJump) : Math.max(1, spawnJump),
       flying: e.flying ?? false,
-      atk: e.atk,
-      matk: e.matk,
-      def: e.def,
-      mdef: e.mdef,
+      atk: (e.atk ?? 6) + lvlSteps * 2,
+      matk: (e.matk ?? 5) + lvlSteps * 2,
+      def: (e.def ?? 3) + lvlSteps,
+      mdef: (e.mdef ?? 3) + lvlSteps,
       kbResist: e.kbResist,
-      isBoss: spawnBoss || e.boss,
+      isBoss: isBossFlag,
       layerId,
       skills: [...e.skills],
     });
+    if (spawnBoss && !e.boss) {
+      spawnBoss = false;
+      const bossChk = document.getElementById('spawnBoss') as HTMLInputElement | null;
+      if (bossChk) bossChk.checked = false;
+    }
   }
 
   function resizeGrid(nextSize: number): void {
@@ -1477,7 +1511,7 @@ export async function mountStageEditor(
     syncElevMapFromLayers(stage);
     stage.name = stage.name.trim() || 'Fase Customizada';
     stage.id = stage.id.toLowerCase().trim().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || `fase-${Date.now().toString(36)}`;
-    const res = await saveStageToProject(stage);
+    const res = await saveStageToProject(cleanStageForOutput(stage));
     if (!res.ok) {
       toast(res.error ?? 'Erro ao salvar fase.', true);
       return false;
@@ -1905,7 +1939,8 @@ export async function mountStageEditor(
   // Top bar actions
   el<HTMLSelectElement>('stagePicker').onchange = async (e) => {
     const val = (e.target as HTMLSelectElement).value;
-    pushUndo();
+    undoStack = [];
+    redoStack = [];
     if (val === 'draft') stage = cloneStage(loadDraftStage() ?? STAGES[0]);
     else if (val.startsWith('project:')) {
       const id = val.slice('project:'.length);
@@ -2143,6 +2178,8 @@ export async function mountStageEditor(
       { url: './assets/bg/stage1-penhasco-clean.jpg', label: 'Fase 1: Penhasco das Harpias' },
       { url: './assets/bg/stage2-ponte-clean.jpg', label: 'Fase 2: Ponte dos Ventos' },
       { url: './assets/bg/stage3-altar-clean.jpg', label: 'Fase 3: Altar do Céu Partido' },
+      { url: './assets/bg/stage4-cidadela-clean.jpg', label: 'Fase 4: Cidadela das Nuvens' },
+      { url: './assets/bg/stage5-santuario-clean.jpg', label: 'Fase 5: Santuário do Crepúsculo' },
     ];
     const cur = floors.findIndex((f) => f.url === stage.paintedBackdrop!.imageUrl);
     const next = floors[(cur + 1) % floors.length];
@@ -2221,6 +2258,15 @@ export async function mountStageEditor(
   el<HTMLInputElement>('metaSub').oninput = (e) => { stage.subtitle = (e.target as HTMLInputElement).value; autoSave(); };
   el<HTMLInputElement>('metaId').oninput = (e) => { stage.id = (e.target as HTMLInputElement).value.trim() || 'custom-stage'; autoSave(); };
   el<HTMLSelectElement>('metaTheme').onchange = (e) => { stage.theme = (e.target as HTMLSelectElement).value as StageTheme; autoSave(); };
+  const metaMusicSel = document.getElementById('metaMusicTrack') as HTMLSelectElement | null;
+  if (metaMusicSel) {
+    metaMusicSel.onchange = () => {
+      const v = metaMusicSel.value.trim() as MusicTrackId | '';
+      if (v) stage.musicTrack = v;
+      else delete stage.musicTrack;
+      autoSave();
+    };
+  }
   el<HTMLInputElement>('metaTurnLimit').onchange = (e) => { stage.turnLimit = Math.max(5, Number((e.target as HTMLInputElement).value) || 15); autoSave(); };
   el<HTMLInputElement>('metaMaxDeploy').onchange = (e) => { stage.maxDeploy = Math.max(1, Math.min(6, Number((e.target as HTMLInputElement).value) || 3)); autoSave(); };
 
@@ -2230,36 +2276,111 @@ export async function mountStageEditor(
   el('snapIsoBtn').onclick = () => {
     pushUndo();
     const cfg = stage.paintedBackdrop!;
+    const aspect = Number.isFinite(cfg.imageAspect) && cfg.imageAspect > 0 ? cfg.imageAspect : 16 / 9;
     const mag = Math.max(0.015, Math.abs(cfg.vxU));
-    cfg.vxU = mag; cfg.vxV = mag * 0.5; cfg.vyU = -mag; cfg.vyV = mag * 0.5;
+    cfg.vxU = mag;
+    cfg.vxV = mag * 0.5 * aspect;
+    cfg.vyU = -mag;
+    cfg.vyV = mag * 0.5 * aspect;
     syncCalControls(); autoSave();
     toast('Eixos alinhados em proporção isométrica 2:1 exata!');
   };
+
+  const applyPerspectiveObject = (obj: Record<string, unknown>, label: string) => {
+    if (!obj || typeof obj !== 'object') return false;
+    const numKeys: CalKey[] = ['originU', 'originV', 'vxU', 'vxV', 'vyU', 'vyV', 'dzV', 'imageAspect'];
+    const hasCore = numKeys.slice(0, 2).every((k) => typeof obj[k] === 'number' && Number.isFinite(obj[k]));
+    if (!hasCore) return false;
+    pushUndo();
+    const cfg = stage.paintedBackdrop!;
+    for (const k of numKeys) {
+      const v = obj[k];
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        if (k === 'imageAspect' && v <= 0) continue;
+        cfg[k] = v;
+      }
+    }
+    if (obj.fitMode === 'cover' || obj.fitMode === 'contain') cfg.fitMode = obj.fitMode;
+    if (typeof obj.floorScale === 'number' && Number.isFinite(obj.floorScale)) cfg.floorScale = Math.max(0.2, Math.min(2.5, obj.floorScale));
+    if (typeof obj.floorOffsetX === 'number' && Number.isFinite(obj.floorOffsetX)) cfg.floorOffsetX = obj.floorOffsetX;
+    if (typeof obj.floorOffsetY === 'number' && Number.isFinite(obj.floorOffsetY)) cfg.floorOffsetY = obj.floorOffsetY;
+    if (typeof obj.floorOpacity === 'number' && Number.isFinite(obj.floorOpacity)) cfg.floorOpacity = Math.max(0.1, Math.min(1, obj.floorOpacity));
+    if (obj.elevOffsets && typeof obj.elevOffsets === 'object') {
+      const eo: Record<number, number> = {};
+      for (const [k, v] of Object.entries(obj.elevOffsets as Record<string, unknown>)) {
+        if (typeof v === 'number' && Number.isFinite(v)) eo[Number(k)] = v;
+      }
+      cfg.elevOffsets = eo;
+    }
+    if (obj.layerOffsets && typeof obj.layerOffsets === 'object') {
+      const lo = obj.layerOffsets as Record<string, unknown>;
+      for (const l of getLayers()) {
+        const off = lo[String(l.elev)];
+        if (typeof off === 'number' && Number.isFinite(off)) l.offsetZ = off;
+      }
+    }
+    syncFormsFromStage();
+    autoSave();
+    toast(label);
+    return true;
+  };
+
   el('copyCalBtn').onclick = async () => {
     const cfg = stage.paintedBackdrop!;
+    const layerOffsets: Record<string, number> = {};
+    for (const l of getLayers()) {
+      if (typeof l.offsetZ === 'number' && Number.isFinite(l.offsetZ)) layerOffsets[String(l.elev)] = l.offsetZ;
+    }
     const payload = JSON.stringify({
       originU: cfg.originU, originV: cfg.originV, vxU: cfg.vxU, vxV: cfg.vxV,
       vyU: cfg.vyU, vyV: cfg.vyV, dzV: cfg.dzV, imageAspect: cfg.imageAspect,
-      floorScale: cfg.floorScale, floorOffsetX: cfg.floorOffsetX, floorOffsetY: cfg.floorOffsetY,
+      fitMode: cfg.fitMode ?? 'cover',
+      floorScale: cfg.floorScale ?? 1, floorOffsetX: cfg.floorOffsetX ?? 0,
+      floorOffsetY: cfg.floorOffsetY ?? 0, floorOpacity: cfg.floorOpacity ?? 1,
+      elevOffsets: cfg.elevOffsets ?? {},
+      layerOffsets,
     }, null, 2);
     clipboardCal = payload;
+    try { localStorage.setItem(PERSPECTIVE_CLIP_KEY, payload); } catch { /* ignore */ }
     try { await navigator.clipboard.writeText(payload); } catch { /* fallback */ }
-    toast('Calibração copiada!');
+    toast('Perspectiva copiada (origem + eixos + escala + andares)!');
   };
   el('pasteCalBtn').onclick = async () => {
-    let raw = clipboardCal;
-    try { raw = (await navigator.clipboard.readText()) || raw; } catch { /* ignore */ }
-    if (!raw) { toast('Nenhuma calibração copiada.', true); return; }
+    let parsed: Record<string, unknown> | null = null;
     try {
-      const obj = JSON.parse(raw);
-      pushUndo();
-      for (const spec of CAL_SPECS) {
-        if (typeof obj[spec.key] === 'number') stage.paintedBackdrop![spec.key] = obj[spec.key];
+      const osText = await navigator.clipboard.readText();
+      if (osText && osText.trim().startsWith('{')) {
+        const candidate = JSON.parse(osText) as Record<string, unknown>;
+        if (typeof candidate.originU === 'number' && typeof candidate.vxU === 'number') {
+          parsed = candidate;
+        }
       }
-      syncFormsFromStage(); autoSave();
-      toast('Calibração colada!');
-    } catch { toast('Formato inválido.', true); }
+    } catch { /* ignore */ }
+    if (!parsed) {
+      let stored = clipboardCal;
+      if (!stored) {
+        try { stored = localStorage.getItem(PERSPECTIVE_CLIP_KEY); } catch { /* ignore */ }
+      }
+      if (stored) {
+        try { parsed = JSON.parse(stored) as Record<string, unknown>; } catch { /* ignore */ }
+      }
+    }
+    if (!parsed || !applyPerspectiveObject(parsed, 'Perspectiva colada!')) {
+      toast('Nenhuma perspectiva válida copiada.', true);
+    }
   };
+  qsa<HTMLButtonElement>('[data-persp-preset]').forEach((btn) => {
+    btn.onclick = () => {
+      const id = btn.dataset.perspPreset;
+      const src = projectStages.find((s) => s.id === id) ?? STAGES.find((s) => s.id === id);
+      if (!src?.paintedBackdrop) { toast('Preset não encontrado.', true); return; }
+      const lo: Record<string, number> = {};
+      for (const l of src.layers ?? []) {
+        if (typeof l.offsetZ === 'number' && Number.isFinite(l.offsetZ)) lo[String(l.elev)] = l.offsetZ;
+      }
+      applyPerspectiveObject({ ...src.paintedBackdrop, layerOffsets: lo }, `Perspectiva copiada de "${src.name}"!`);
+    };
+  });
   el('resetCalBtn').onclick = () => {
     pushUndo();
     Object.assign(stage.paintedBackdrop!, {
@@ -2286,9 +2407,9 @@ export async function mountStageEditor(
     syncSelectedTilePanel();
     autoSave();
   };
-  el<HTMLInputElement>('calSelTileOff').oninput = (e) => setSelectedTileOffset(Number((e.target as HTMLInputElement).value));
+  el<HTMLInputElement>('calSelTileOff').oninput = (e) => { setSelectedTileOffset(Number((e.target as HTMLInputElement).value)); autoSaveDebounced(); };
   el<HTMLInputElement>('calSelTileOffNum').oninput = (e) => setSelectedTileOffset(Number((e.target as HTMLInputElement).value));
-  el<HTMLInputElement>('inspOffRange').oninput = (e) => setSelectedTileOffset(Number((e.target as HTMLInputElement).value));
+  el<HTMLInputElement>('inspOffRange').oninput = (e) => { setSelectedTileOffset(Number((e.target as HTMLInputElement).value)); autoSaveDebounced(); };
   el<HTMLInputElement>('inspOffNum').oninput = (e) => setSelectedTileOffset(Number((e.target as HTMLInputElement).value));
   el('calSelTileReset').onclick = () => setSelectedTileOffset(0);
   el('inspResetOff').onclick = () => setSelectedTileOffset(0);
@@ -2669,9 +2790,11 @@ export async function mountStageEditor(
   const onWinKeyUp = (e: KeyboardEvent) => { if (e.code === 'Space') spaceHeld = false; };
   const onWinResize = () => { if (isVisible && !disposed) { resize(); updateScaleReadout(); } };
 
+  const onWinBlur = () => { draggingHandle = null; panning = false; painting = false; spaceHeld = false; };
   window.addEventListener('keydown', onWinKeyDown);
   window.addEventListener('keyup', onWinKeyUp);
   window.addEventListener('resize', onWinResize);
+  window.addEventListener('blur', onWinBlur);
 
   async function loadStageById(stageId: string): Promise<void> {
     const freshProj = await loadProjectStages();
@@ -2759,6 +2882,7 @@ export async function mountStageEditor(
       window.removeEventListener('keydown', onWinKeyDown);
       window.removeEventListener('keyup', onWinKeyUp);
       window.removeEventListener('resize', onWinResize);
+      window.removeEventListener('blur', onWinBlur);
     },
   };
 }

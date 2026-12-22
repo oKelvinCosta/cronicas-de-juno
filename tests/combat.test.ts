@@ -102,12 +102,12 @@ test('hero can cast a skill or pass turn immediately WITHOUT moving first', () =
   target.x = a2.x - 2; // (0, 2) elev 2 — wide open empty tile!
   target.y = a2.y;
   const oldHp = target.hp;
-  const evCast = eng.castSkill('tiro_repulsor', { x: target.x, y: target.y });
+  const evCast = eng.castSkill('flecha_alta', { x: target.x, y: target.y });
   assert.ok(evCast.some((e) => e.type === 'attack'));
   assert.ok(target.hp < oldHp);
   assert.equal(a2.x, startPos.x);
   assert.equal(a2.y, startPos.y);
-  assert.equal(a2.pa, a2.maxPa - 1);
+  assert.equal(a2.pa, a2.maxPa - 2);
 });
 
 test('movement respects jump height and undo restores position & PM', () => {
@@ -145,8 +145,8 @@ test('skill tree upgrades up to Lv 3, unlocks passives & KB 2 breakpoint', () =>
   assert.equal(upgradeHeroSkill(save, 'h1', 'estocada'), false);
 
   const impactoLv3 = resolveSkill(SKILLS.impacto, 3);
-  assert.equal(impactoLv3.kb, 2);
-  assert.equal(impactoLv3.dmg, 38);
+  assert.equal(impactoLv3.kb, 1);
+  assert.equal(impactoLv3.dmg, 28);
 
   save.heroes.h1.skillPoints = 5;
   assert.equal(upgradeHeroSkill(save, 'h1', 'impacto'), false);
@@ -170,24 +170,24 @@ test('archer passive Olho da Altitude boosts range & high-ground damage', () => 
   archer.x = 2; archer.y = 2; // elev 2 on painted Stage 1
   harpy.x = 5; harpy.y = 2; harpy.facing = 'E'; // elev 0 (diff 2, attacking from W = behind!)
   const sk = resolveSkill(SKILLS.flecha_alta, 1);
-  assert.equal(getEffectiveMaxRange(state, archer, sk), 5); // 4 base + 1 passive Lv 3 at elev >= 2
+  assert.equal(getEffectiveMaxRange(state, archer, sk), 4); // 3 base + 1 capped bonus at elev >= 2
 
   const calc = calcSkillDamage(state, archer, harpy, sk);
-  assert.equal(calc.elevModPct, 60); // 30% base (2*15%) + 30% Olho da Altitude Lv 3
+  assert.equal(calc.elevModPct, 52); // 30% base (2*15%) + 22% Olho da Altitude Lv 3
   assert.equal(calc.facingTag, 'backstab');
-  assert.equal(calc.facingModPct, 48); // 30% backstab + 18% passive Lv 3
+  assert.equal(calc.facingModPct, 42); // 30% backstab + 12% passive Lv 3
 });
 
 test('KB 2 triggers Ring-Out on painted Stage 1 cliff edge & awards XP/Level Up', () => {
   const save = createDefaultSave();
-  save.heroes.h1.skills.impacto = 3; // KB 2
+  save.heroes.h1.skills.impacto = 3; // KB 1 (put target right on edge at x=8!)
   const state = createInitialState(STAGES[0], save);
   const knight = state.units.find((u) => u.id === 'h1')!;
   const queen = state.units.find((u) => u.id === 'e3')!;
 
   // Painted Stage 1 row y=2: (7,2)=0, (8,2)=0, (9,2)=-1 (abyss!)
-  knight.x = 6; knight.y = 2;
-  queen.x = 7; queen.y = 2;
+  knight.x = 7; knight.y = 2;
+  queen.x = 8; queen.y = 2;
   queen.hp = 138;
 
   const sk = resolveSkill(SKILLS.impacto, 3);
@@ -405,7 +405,7 @@ test('reordering layers with reindexLayersAsFloors directly impacts Archer Olho 
   let foe = state.units.find((u) => u.id === 'e1')!;
   archer.x = 2; archer.y = 2;
   foe.x = 4; foe.y = 2; foe.facing = 'W';
-  assert.equal(getEffectiveMaxRange(state, archer, sk), 4);
+  assert.equal(getEffectiveMaxRange(state, archer, sk), 3);
   assert.equal(calcSkillDamage(state, archer, foe, sk).elevModPct, -10);
 
   // Now DRAG l0 to the TOP of the layer stack -> [l1(Z0), l2(Z1), l0(Z2)]!
@@ -419,8 +419,8 @@ test('reordering layers with reindexLayersAsFloors directly impacts Archer Olho 
   foe = state.units.find((u) => u.id === 'e1')!;
   archer.x = 2; archer.y = 2; // now Z2!
   foe.x = 4; foe.y = 2; foe.facing = 'W'; // now Z0!
-  assert.equal(getEffectiveMaxRange(state, archer, sk), 5, 'Archer gains +1 range after dragging its layer to top!');
-  assert.equal(calcSkillDamage(state, archer, foe, sk).elevModPct, 60, 'Archer gains full high-ground bonus!');
+  assert.equal(getEffectiveMaxRange(state, archer, sk), 4, 'Archer gains +1 range after dragging its layer to top!');
+  assert.equal(calcSkillDamage(state, archer, foe, sk).elevModPct, 52, 'Archer gains full high-ground bonus!');
 });
 
 test('auto-battle hero AI roles change combat decisions meaningfully', () => {
@@ -730,9 +730,9 @@ test('ultimate egide_aurora hits cross2, shields allies, damages/pushes enemies,
   assert.equal(state.ultimatesUsed, 1);
   assert.equal(knight.pa, 3, 'Ultimate costs 0 PA');
 
-  assert.equal(knight.statuses.shield, 28);
-  assert.equal(priestess.statuses.shield, 28);
-  assert.equal(archer.statuses.shield, 28);
+  assert.equal(knight.statuses.shield, 20);
+  assert.equal(priestess.statuses.shield, 20);
+  assert.equal(archer.statuses.shield, 20);
 
   assert.ok(e1.hp < 120, 'e1 should take damage');
   assert.ok(e2.hp < 120, 'e2 should take damage');
@@ -775,13 +775,13 @@ test('ultimate halito_sol globally heals & shields all heroes, cleanses burn, an
   assert.equal(priestess.hp, 40 + expectedHeal);
   assert.equal(knight.hp, 50 + expectedHeal);
   assert.equal(archer.hp, 50 + expectedHeal);
-  assert.equal(priestess.statuses.shield, 22);
-  assert.equal(knight.statuses.shield, 22);
-  assert.equal(archer.statuses.shield, 22);
+  assert.equal(priestess.statuses.shield, 16);
+  assert.equal(knight.statuses.shield, 16);
+  assert.equal(archer.statuses.shield, 16);
   assert.equal(priestess.statuses.burn, 0);
   assert.equal(knight.statuses.burn, 0);
 
-  assert.equal(e1.x, 6); assert.equal(e1.y, 4);
+  assert.equal(e1.x, 5); assert.equal(e1.y, 4);
   assert.equal(e2.x, 8); assert.equal(e2.y, 1);
 });
 
@@ -802,9 +802,9 @@ test('ultimate tempestade_plumas uses arcShot range 6 and KB 2 triggers Ring-Out
 
   knight.x = 1; knight.y = 1;
   priestess.x = 1; priestess.y = 2;
-  archer.x = 2; archer.y = 4;
-  state.props['5,4'] = 'pillar'; // tall obstacle between archer and target
-  e1.x = 8; e1.y = 4; e1.hp = 120; // dist 6, 1 tile from abyss at x=9
+  archer.x = 4; archer.y = 4; // dist 4 to e1 at (8,4) — matches balanced range 4!
+  state.props['6,4'] = 'pillar'; // tall obstacle between archer and target
+  e1.x = 8; e1.y = 4; e1.hp = 120; // dist 4, 1 tile from abyss at x=9
   e2.x = 8; e2.y = 5; e2.hp = 120; // inside cross AoE, also 1 tile from abyss at x=9
   e3.x = 2; e3.y = 8; e3.hp = 120;
 
@@ -876,7 +876,7 @@ test('AI unleashes hero Ultimates at Fury 100 when high-value targets exist', ()
   s1.units.find((u) => u.id === 'h1')!.alive = false;
   s1.units.find((u) => u.id === 'h3')!.alive = false;
   s1.units.find((u) => u.id === 'e3')!.alive = false;
-  archer.x = 2; archer.y = 4; archer.pm = 0; archer.pa = 3;
+  archer.x = 3; archer.y = 4; archer.pm = 0; archer.pa = 3;
   s1.units.find((u) => u.id === 'e1')!.x = 7; s1.units.find((u) => u.id === 'e1')!.y = 4;
   s1.units.find((u) => u.id === 'e2')!.x = 7; s1.units.find((u) => u.id === 'e2')!.y = 5;
   s1.fury = 100;
@@ -997,10 +997,13 @@ test('class system starts at Tier 1 and evolves cleanly at DEMO_EVOLUTION_LEVEL'
   assert.equal(h3.ultimateId, 'cem_sois');
 });
 
-test('druid shapeshifts between human, wolf, and bear forms with passive triggers', () => {
+test('druid shapeshifts between human, wolf, and bear forms with 1-per-turn cap & passive triggers', () => {
   const save = createDefaultSave();
   save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
   assert.equal(evolveHeroClass(save, 'h2', 'druid'), true);
+  // Equip Druid's passive (respecting MAX_EQUIPPED_PASSIVES = 1)
+  save.heroes.h2.equippedSkills = save.heroes.h2.equippedSkills.filter((sid) => sid !== 'olho_altitude');
+  save.heroes.h2.equippedSkills.push('instinto_selvagem');
   const st = makeFlatStage(8, true);
   const state = createInitialState(st, save);
   const druid = state.units.find((u) => u.id === 'h2')!;
@@ -1013,6 +1016,14 @@ test('druid shapeshifts between human, wolf, and bear forms with passive trigger
   assert.ok(druid.skills.includes('mordida_voraz'));
   assert.ok(druid.skills.includes('bote_lobo'));
 
+  // 2nd transform in the SAME turn must be blocked (prevents 0-PA infinite loop!)
+  const blockedBear = executeSkill(state, druid, resolveSkill(SKILLS.forma_urso, 1), { x: 3, y: 3 });
+  assert.equal(blockedBear.length, 0);
+  assert.equal(druid.druidForm, 'wolf');
+
+  // Next turn resets transformedThisTurn -> Bear succeeds!
+  state.activeIdx = state.turnOrder.indexOf('h2');
+  startActiveTurn(state, save);
   const toBear = executeSkill(state, druid, resolveSkill(SKILLS.forma_urso, 1), { x: 3, y: 3 });
   assert.ok(toBear.some((e) => e.type === 'transform' && e.form === 'bear' && e.sprite === 'druid-bear'));
   assert.equal(druid.sprite, 'druid-bear');
@@ -1026,7 +1037,9 @@ test('druid shapeshifts between human, wolf, and bear forms with passive trigger
   const hitEv = executeSkill(state, druid, resolveSkill(SKILLS.patada_sismica, 1), { x: 4, y: 3 });
   assert.ok(hitEv.some((e) => e.type === 'passive-trigger' && e.name === 'Instinto Selvagem'));
 
-  // Return to human form heals
+  // Next turn -> Return to human form heals
+  state.activeIdx = state.turnOrder.indexOf('h2');
+  startActiveTurn(state, save);
   druid.hp = Math.max(10, druid.maxHp - 40);
   const toHuman = executeSkill(state, druid, resolveSkill(SKILLS.forma_humana, 1), { x: 3, y: 3 });
   assert.ok(toHuman.some((e) => e.type === 'transform' && e.form === 'human' && e.sprite === 'druid'));

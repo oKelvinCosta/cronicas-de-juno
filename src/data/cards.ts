@@ -18,11 +18,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🪶',
     rarity: 'uncommon',
     accent: '#a78bfa',
-    desc: 'Infunde agilidade aérea: +1 Vel, +4% Esquiva e +5% dano de terreno alto.',
+    desc: 'Infunde leve agilidade aérea: +1 Vel e +3% Esquiva.',
     effects: {
       spd: 1,
-      evasionPct: 4,
-      highGroundBonusPct: 5,
+      evasionPct: 3,
     },
   },
   card_harpy_claw: {
@@ -32,11 +31,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🩸',
     rarity: 'uncommon',
     accent: '#fb923c',
-    desc: 'Afia golpes oportunistas: +3 ATK, +3% Crítico e +8% dano pelas costas.',
+    desc: 'Afia golpes oportunistas: +3 ATK e +2% Crítico.',
     effects: {
       atk: 3,
-      critPct: 3,
-      backstabBonusPct: 8,
+      critPct: 2,
     },
   },
   card_harpy_storm: {
@@ -46,11 +44,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '⚡',
     rarity: 'rare',
     accent: '#38bdf8',
-    desc: 'Amplifica artes sagradas e elementais: +4 MATK, +8% Dano Elemental e +8% Fúria.',
+    desc: 'Amplifica artes sagradas e elementais: +3 MATK e +4% Dano Elemental.',
     effects: {
-      matk: 4,
-      elemDmgPct: 8,
-      furyGainPct: 8,
+      matk: 3,
+      elemDmgPct: 4,
     },
   },
   card_stone_sentinel: {
@@ -60,11 +57,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🪨',
     rarity: 'common',
     accent: '#94a3b8',
-    desc: 'Estabiliza a postura em penhascos: +12 HP, +2 DEF e -10% dano de colisão.',
+    desc: 'Estabiliza a postura em penhascos: +4 HP e +2 DEF.',
     effects: {
-      maxHp: 12,
+      maxHp: 4,
       def: 2,
-      collisionDmgRedPct: 10,
     },
   },
   card_harpy_queen: {
@@ -74,14 +70,11 @@ export const CARDS: Record<string, CardDef> = {
     icon: '👑',
     rarity: 'epic',
     accent: '#f43f5e',
-    desc: 'Relíquia real: +15 HP, +4 ATK/MATK/Dist, +10% Luz vs Voador e +10% Colisão.',
+    desc: 'Relíquia real (máx. 1 por herói): +3 ATK, +3 MATK e +5% dano vs Voador.',
     effects: {
-      maxHp: 15,
-      atk: 4,
-      matk: 4,
-      rangedAtk: 4,
-      vsFlyingBonusPct: 10,
-      collisionBonusPct: 10,
+      atk: 3,
+      matk: 3,
+      vsFlyingBonusPct: 5,
     },
   },
 };

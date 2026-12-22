@@ -33,7 +33,7 @@ import { SKILLS } from './data/skills.ts';
 import { STAGES } from './data/stages.ts';
 import { STAGE_NARRATIVES, ULTIMATE_QUOTES } from './data/dialogue.ts';
 import { SoundEngine } from './audio/sfx.ts';
-import { MusicEngine, type MusicTrack } from './audio/music.ts';
+import { MusicEngine, themeToBattleTrack, type MusicTrack } from './audio/music.ts';
 import {
   ensureSpriteImage,
   ensureStageImage,
@@ -114,13 +114,44 @@ async function bootstrap(): Promise<void> {
   const renderer = new HD2DRenderer(canvas, bank);
   renderer.resetVisuals(engine);
 
+  const AUDIO_PREFS_KEY = 'cronicas-de-juno-audio-v1';
+  let audioPrefs = { muted: false, musicMuted: false, musicVolume: 0.78, sfxVolume: 0.85 };
+  try {
+    const raw = localStorage.getItem(AUDIO_PREFS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<typeof audioPrefs>;
+      if (typeof p.muted === 'boolean') audioPrefs.muted = p.muted;
+      if (typeof p.musicMuted === 'boolean') audioPrefs.musicMuted = p.musicMuted;
+      if (typeof p.musicVolume === 'number' && Number.isFinite(p.musicVolume)) {
+        audioPrefs.musicVolume = Math.max(0, Math.min(1, p.musicVolume));
+      }
+      if (typeof p.sfxVolume === 'number' && Number.isFinite(p.sfxVolume)) {
+        audioPrefs.sfxVolume = Math.max(0, Math.min(1, p.sfxVolume));
+      }
+    }
+  } catch { /* ignore */ }
+  sfx.muted = audioPrefs.muted;
+  sfx.setVolume(audioPrefs.sfxVolume);
+  music.setMuted(audioPrefs.musicMuted);
+  music.setVolume(audioPrefs.musicVolume);
+  function persistAudioPrefs(): void {
+    try {
+      localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify({
+        muted: ui.muted,
+        musicMuted: ui.musicMuted,
+        musicVolume: music.getVolume(),
+        sfxVolume: sfx.getVolume(),
+      }));
+    } catch { /* ignore */ }
+  }
+
   const ui: HudState = {
     started: false,
     busy: false,
     autoMode: false,
     showRolePanel: false,
-    muted: false,
-    musicMuted: false,
+    muted: audioPrefs.muted,
+    musicMuted: audioPrefs.musicMuted,
     fastMode: false,
     mode: 'move',
     showSkills: false,
@@ -144,11 +175,33 @@ async function bootstrap(): Promise<void> {
     return ui.fastMode ? Math.max(120, Math.round(base * 0.48)) : base;
   }
 
+  function getBattleTrack(stage: StageDef): MusicTrack {
+    return stage.musicTrack ?? themeToBattleTrack(stage.theme);
+  }
+
   function unlockAudioAndPlay(track: MusicTrack): void {
     sfx.unlock();
     music.unlock();
     music.play(track);
   }
+
+  // Global first-gesture audio unlock so Title Screen & ?stage=draft music always play cleanly
+  const onFirstGesture = () => {
+    sfx.unlock();
+    music.unlock();
+    if (!music.muted && !music.getCurrentTrack()) {
+      music.play(currentScreen === 'battle' ? getBattleTrack(engine.state.stage) : currentScreen === 'map' || currentScreen === 'preview' ? 'worldmap' : 'title');
+    }
+    window.removeEventListener('pointerdown', onFirstGesture);
+    window.removeEventListener('keydown', onFirstGesture);
+  };
+  window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+  window.addEventListener('keydown', onFirstGesture, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !music.muted) {
+      music.unlock();
+    }
+  });
 
   function isCustomIndex(idx: number): boolean {
     const st = stagesRef[idx];
@@ -187,17 +240,21 @@ async function bootstrap(): Promise<void> {
         case 'undo': sfx.undo(); break;
         case 'attack': {
           const sk = engine.getSkillDef(ev.skillId);
-          if (sk?.id.includes('flecha') || sk?.id.includes('tiro') || sk?.id.includes('chuva')) sfx.arrow();
-          else if (sk?.id === 'raio_borrasca') sfx.thunder();
+          if (sk?.id === 'tiro_pistol' || sk?.id === 'salva_canhao') sfx.pistolShot();
+          else if (sk?.id === 'frasco_corrosivo' || sk?.id === 'elixir_vital') sfx.vialSplash();
+          else if (sk?.id.includes('flecha') || sk?.id.includes('tiro') || sk?.id.includes('chuva')) sfx.arrow();
+          else if (sk?.id === 'raio_borrasca' || sk?.id === 'relampago_nuvem' || sk?.id === 'relampago_cadeia') sfx.thunder();
           else if (sk?.id === 'rajada_real') { sfx.windGust(); sfx.bossRoar(); }
+          else if (sk?.element === 'fire' && sk.kind === 'damage') sfx.fireCast();
           else if (sk?.element === 'light' && sk.kind === 'damage') sfx.solar();
-          else if (sk?.id.includes('impacto')) sfx.shieldSlam();
+          else if (sk?.id.includes('impacto') || sk?.id === 'investida_escudo' || sk?.id === 'esmagamento_sismico') sfx.shieldSlam();
           else if (sk?.element === 'wind' || sk?.element === 'storm') sfx.windGust();
           else if (sk?.kind === 'damage' || sk?.kind === 'dash') sfx.slash();
           break;
         }
         case 'damage':
-          if (ev.tag?.includes('COSTAS')) sfx.critical();
+          if (ev.tag?.includes('ESQUIVA')) sfx.dodge();
+          else if (ev.tag?.includes('CRÍTICO') || ev.tag?.includes('COSTAS')) sfx.critical();
           break;
         case 'heal': sfx.heal(); break;
         case 'shield': sfx.shield(); break;
@@ -247,10 +304,8 @@ async function bootstrap(): Promise<void> {
         }
         case 'end':
           if (ev.winner === 'hero') {
-            sfx.victoryFanfare();
             music.play('victory');
           } else {
-            sfx.defeat();
             music.play('defeat');
           }
           break;
@@ -345,7 +400,7 @@ async function bootstrap(): Promise<void> {
     if (lastTurnTeam !== act.team) {
       lastTurnTeam = act.team;
       if (ui.started && !cinematic.isBlocking()) {
-        cinematic.showTurnBanner(act.team === 'enemy' ? 'TURNO DAS HARPIAS' : 'SUA VEZ', act.team === 'enemy');
+        cinematic.showTurnBanner(act.team === 'enemy' ? 'TURNO INIMIGO' : 'SUA VEZ', act.team === 'enemy');
       }
     }
 
@@ -397,9 +452,12 @@ async function bootstrap(): Promise<void> {
       muted: ui.muted,
       musicMuted: ui.musicMuted,
       fastMode: ui.fastMode,
+      musicVolume: music.getVolume(),
+      sfxVolume: sfx.getVolume(),
     };
     titleScreen.updateOptionsState(opts);
     worldMap.setOptionsState(opts);
+    persistAudioPrefs();
     if (ui.started) hud.update(engine, ui);
   }
 
@@ -421,10 +479,10 @@ async function bootstrap(): Promise<void> {
             ? engine.state.winner === 'hero'
               ? 'victory'
               : 'defeat'
-            : engine.state.stage.theme
+            : getBattleTrack(engine.state.stage)
         );
       } else {
-        music.play('title');
+        music.play(currentScreen === 'map' || currentScreen === 'preview' ? 'worldmap' : 'title');
       }
     }
     syncOptionsAcrossScreens();
@@ -499,6 +557,8 @@ async function bootstrap(): Promise<void> {
       muted: ui.muted,
       musicMuted: ui.musicMuted,
       fastMode: ui.fastMode,
+      musicVolume: music.getVolume(),
+      sfxVolume: sfx.getVolume(),
     });
     music.play('title');
   }
@@ -525,7 +585,7 @@ async function bootstrap(): Promise<void> {
       fastMode: ui.fastMode,
     });
     worldMap.show();
-    if (playTitleMusic) music.play('title');
+    if (playTitleMusic) music.play('worldmap');
   }
 
   function openSquad(): void {
@@ -591,7 +651,7 @@ async function bootstrap(): Promise<void> {
     stagePreview.show(engine, stage, engine.save.lastDeployment);
     syncPreviewDeploymentToEngine(stage, stagePreview.getDeployment(), true);
     void preloadStageAssets(stage);
-    music.play('title');
+    music.play('worldmap');
   }
 
   function startBattle(idx: number, deployment?: DeploymentEntry[], persistDeployment = true): void {
@@ -633,7 +693,7 @@ async function bootstrap(): Promise<void> {
     renderer.resetVisuals(engine);
     refreshStageChips();
     void preloadStageAssets(stage);
-    unlockAudioAndPlay(stage.theme);
+    unlockAudioAndPlay(getBattleTrack(stage));
     ui.started = true;
     hud.showBattleHUD(true);
 
@@ -857,6 +917,16 @@ async function bootstrap(): Promise<void> {
     onToggleMusic: toggleMusicSetting,
     onToggleMute: toggleMuteSetting,
     onToggleSpeed: toggleSpeedSetting,
+    onMusicVolumeChange: (v) => {
+      music.unlock();
+      music.setVolume(v);
+      persistAudioPrefs();
+    },
+    onSfxVolumeChange: (v) => {
+      sfx.unlock();
+      sfx.setVolume(v);
+      persistAudioPrefs();
+    },
     onOpenGuide: () => {
       sfx.unlock();
       sfx.click();
@@ -1073,6 +1143,11 @@ async function bootstrap(): Promise<void> {
       sfx.unlock();
       sfx.click();
       openWorldMap();
+    },
+    onOpenSquad: () => {
+      sfx.unlock();
+      sfx.click();
+      openSquad();
     },
     onPlayBattle: (deployment) => {
       sfx.unlock();

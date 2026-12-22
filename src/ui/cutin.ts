@@ -1077,12 +1077,12 @@ const HELP_ENTRIES: HelpEntry[] = [
 
 const HOTKEYS: Array<{ key: string; label: string }> = [
   { key: 'A', label: 'Ações' },
-  { key: '1–4', label: 'Skills' },
+  { key: '1–5', label: 'Skills' },
   { key: 'U', label: 'Suprema (100%)' },
   { key: 'Z', label: 'Desfazer' },
   { key: 'Q / E', label: 'Girar câmera' },
   { key: 'R', label: 'Centralizar' },
-  { key: 'Espaço', label: 'Passar turno / Avançar' },
+  { key: 'Espaço / Enter', label: 'Passar turno / Avançar' },
   { key: 'H / ?', label: 'Guia Tático' },
   { key: 'Esc', label: 'Voltar / Fechar' },
 ];

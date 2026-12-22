@@ -63,14 +63,14 @@ ${s} .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 6px;
+  padding: 0 8px;
   background: linear-gradient(180deg, rgba(27, 33, 52, 0.98), rgba(13, 17, 29, 0.98));
   border-bottom: 1.5px solid rgba(229, 201, 132, 0.68);
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 245, 212, 0.14);
   z-index: 6;
 }
-${s} .tb-group { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+${s} .tb-group { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; }
 ${s} .brand { display: flex; align-items: center; gap: 7px; padding-right: 4px; }
 ${s} .brand-mark {
   width: 24px; height: 24px; border-radius: 6px;
@@ -83,9 +83,9 @@ ${s} .brand-mark {
 ${s} .brand h1 {
   margin: 0;
   font-family: Georgia, "Cinzel", serif;
-  font-size: 13.5px;
+  font-size: 12px;
   color: #fbe9bb;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 
@@ -100,7 +100,7 @@ ${s} .btn {
 }
 ${s} .btn:hover { filter: brightness(1.14); border-color: var(--gold-bright); }
 ${s} .btn:active { transform: translateY(1px); }
-${s} .btn-sm { padding: 4px 8.5px; font-size: 11px; }
+${s} .btn-sm { padding: 4px 7px; font-size: 10.5px; }
 ${s} .btn-xs { padding: 3px 6.5px; font-size: 10.4px; border-radius: 6px; }
 ${s} .btn-gold {
   background: linear-gradient(110deg, #fae094 0%, #dca133 48%, #fff3c2 55%, #b87a14 100%);
@@ -117,14 +117,15 @@ ${s} .btn-danger {
 }
 
 ${s} .coord-pill {
-  padding: 3px 9px; border-radius: 999px; background: #0c1220;
-  border: 1px solid var(--border); font-size: 11px; font-weight: 700;
+  padding: 2px 7px; border-radius: 999px; background: #0c1220;
+  border: 1px solid var(--border); font-size: 10.5px; font-weight: 700;
   color: #fde68a; font-variant-numeric: tabular-nums;
-  min-width: 96px; text-align: center;
+  min-width: 72px; text-align: center; flex-shrink: 0;
 }
 ${s} .disk-pill {
-  padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+  padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700;
   border: 1px solid var(--border-soft); background: #0c1220; white-space: nowrap;
+  flex-shrink: 0;
 }
 ${s} .disk-pill.online {
   border-color: rgba(52, 211, 153, 0.65); background: rgba(16, 185, 129, 0.14); color: #a7f3d0;
@@ -364,11 +365,11 @@ ${s} .val-pill.err { background: rgba(239, 68, 68, 0.2); border-color: rgba(248,
 
 export function renderStageEditorMarkup(embeddedInGame: boolean): string {
   const backHtml = embeddedInGame
-    ? '<button id="editorBackBtn" type="button" class="btn btn-sm">← Voltar ao Jogo</button>'
+    ? '<button id="editorBackBtn" type="button" class="btn btn-sm" title="Voltar ao Jogo">← Jogo</button>'
     : '<a id="editorBackLink" href="./index.html" class="btn btn-sm">← Jogo</a>';
 
   const flowBtnHtml = embeddedInGame
-    ? '<button id="sendToFlowBtn" type="button" class="btn btn-flow btn-sm" title="Salvar fase e posicionar no Fluxograma / Mapa">◈ Fluxograma &amp; Mapa</button>'
+    ? '<button id="sendToFlowBtn" type="button" class="btn btn-flow btn-sm" title="Salvar fase e posicionar no Fluxograma / Mapa">◈ Fluxo</button>'
     : '';
 
   return `
@@ -380,7 +381,7 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
           <span class="brand-mark">J</span>
           <h1>Editor de Fases</h1>
         </div>
-        <select id="stagePicker" class="sel-inp" title="Carregar fase" style="max-width:195px"></select>
+        <select id="stagePicker" class="sel-inp" title="Carregar fase" style="max-width:155px;min-width:120px"></select>
         <button id="newStageBtn" type="button" class="btn btn-sm">+ Nova</button>
         <button id="delStageBtn" type="button" class="btn btn-sm btn-danger hidden" title="Excluir fase salva selecionada">🗑</button>
       </div>
@@ -434,6 +435,19 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
             <div class="field"><label>Turnos Limite</label><input id="metaTurnLimit" type="number" min="5" max="40" value="14" class="num-inp" /></div>
             <div class="field"><label>Máx. Heróis (Deploy)</label><input id="metaMaxDeploy" type="number" min="1" max="6" value="3" class="num-inp" /></div>
           </div>
+          <div class="field">
+            <label>Música de Batalha</label>
+            <select id="metaMusicTrack" class="sel-inp">
+              <option value="">Automática pelo Tema</option>
+              <option value="battle_cliff">Batalha — Penhasco (128 BPM)</option>
+              <option value="battle_bridge">Batalha — Ponte (134 BPM)</option>
+              <option value="battle_altar">Batalha — Altar (138 BPM)</option>
+              <option value="battle_boss">Batalha — Boss (144 BPM)</option>
+              <option value="morning">Ambiente — Manhã</option>
+              <option value="breezy">Ambiente — Vento</option>
+              <option value="sunset">Ambiente — Ocaso</option>
+            </select>
+          </div>
         </div>
 
         <div class="card">
@@ -452,7 +466,7 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
           <div class="thumb-wrap"><img id="floorThumb" alt="Chão" /></div>
           <div class="row">
             <button id="floorUploadBtn" type="button" class="btn btn-gold btn-sm" style="flex:1">Subir PNG/JPG</button>
-            <button id="floorPresetBtn" type="button" class="btn btn-sm">Fases 1–3</button>
+            <button id="floorPresetBtn" type="button" class="btn btn-sm">Fases 1–5</button>
             <button id="floorClearBtn" type="button" class="btn btn-sm btn-danger">Limpar</button>
             <input id="floorFileInput" type="file" accept="image/*" class="hidden" />
           </div>
@@ -477,12 +491,6 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
             <div class="field"><label>Offset X</label><div class="row"><input id="floorOffX" type="range" min="-0.5" max="0.5" step="0.002" value="0" /><input id="floorOffXNum" type="number" step="0.005" class="num-inp" style="width:58px" /></div></div>
             <div class="field"><label>Offset Y</label><div class="row"><input id="floorOffY" type="range" min="-0.5" max="0.5" step="0.002" value="0" /><input id="floorOffYNum" type="number" step="0.005" class="num-inp" style="width:58px" /></div></div>
           </div>
-          <div class="ro-grid">
-            <div><span>Tile W</span><strong id="roTileW">—</strong></div>
-            <div><span>Tile H</span><strong id="roTileH">—</strong></div>
-            <div><span>Elev H</span><strong id="roElevH">—</strong></div>
-            <div><span>Proporção</span><strong id="roRatio">—</strong></div>
-          </div>
         </div>
       </div>
 
@@ -491,17 +499,29 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
         <div class="card">
           <div class="card-head">
             <h3>Calibração 3D dos Eixos</h3>
-            <button id="snapIsoBtn" type="button" class="btn btn-xs">Iso 2:1</button>
+            <button id="snapIsoBtn" type="button" class="btn btn-xs">Iso 2:1 Exato</button>
+          </div>
+          <div class="ro-grid" style="margin-bottom:6px">
+            <div><span>Tile W</span><strong id="roTileW">—</strong></div>
+            <div><span>Tile H</span><strong id="roTileH">—</strong></div>
+            <div><span>Elev H</span><strong id="roElevH">—</strong></div>
+            <div><span>Proporção</span><strong id="roRatio">—</strong></div>
           </div>
           <div class="row">
             <div class="field"><label>Passo</label><select id="calStepSel" class="sel-inp"><option value="0.0002">Ultra Fino (0.0002)</option><option value="0.001" selected>Fino (0.001)</option><option value="0.005">Médio (0.005)</option><option value="0.02">Rápido (0.02)</option></select></div>
             <div class="field"><label>Eixos</label><select id="axisSpanSel" class="sel-inp"><option value="2">2 tiles</option><option value="4" selected>4 tiles</option><option value="8">8 tiles</option></select></div>
           </div>
           <div id="calControlsContainer" style="display:flex;flex-direction:column;gap:5px"></div>
-          <div class="row">
-            <button id="copyCalBtn" type="button" class="btn btn-xs" style="flex:1">Copiar</button>
-            <button id="pasteCalBtn" type="button" class="btn btn-xs" style="flex:1">Colar</button>
-            <button id="resetCalBtn" type="button" class="btn btn-xs btn-danger">Reset</button>
+          <div class="row" style="margin-top:4px">
+            <button id="copyCalBtn" type="button" class="btn btn-xs btn-gold" style="flex:1">📋 Copiar Perspectiva</button>
+            <button id="pasteCalBtn" type="button" class="btn btn-xs" style="flex:1">📥 Colar Perspectiva</button>
+            <button id="resetCalBtn" type="button" class="btn btn-xs btn-danger">↺</button>
+          </div>
+          <div class="row" style="margin-top:4px;align-items:center">
+            <span style="font-size:10px;color:var(--muted);white-space:nowrap">Copiar de:</span>
+            <button type="button" class="btn btn-xs" data-persp-preset="cliff-of-harpies" style="flex:1">Fase 1</button>
+            <button type="button" class="btn btn-xs" data-persp-preset="broken-wind-bridge" style="flex:1">Fase 2</button>
+            <button type="button" class="btn btn-xs" data-persp-preset="shattered-sky-altar" style="flex:1">Fase 3</button>
           </div>
         </div>
 
@@ -650,6 +670,10 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
             <button type="button" class="tool-btn" data-tool="bridge-stone">Ponte Pedra</button>
             <button type="button" class="tool-btn" data-tool="blocked">⛔ Bloqueado</button>
             <button type="button" class="tool-btn" data-tool="clear-meta">Limpar Marca</button>
+          </div>
+          <div class="row" style="margin-top:4px;align-items:center">
+            <span style="font-size:10px;color:var(--muted);white-space:nowrap">Eixo Ponte:</span>
+            <select id="bridgeAxis" class="sel-inp" style="flex:1"><option value="y">N–S (Y)</option><option value="x">L–O (X)</option></select>
           </div>
           <div class="row" style="margin-top:4px">
             <button type="button" class="tool-btn" data-tool="stair" style="flex:1">↕ Escada</button>

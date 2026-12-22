@@ -33,6 +33,8 @@ export { DEMO_EVOLUTION_LEVEL, RECOMMENDED_EVOLUTION_LEVEL, canClassDualWield };
 export const SAVE_KEY = 'cronicas-de-juno-save-v1';
 export const MAX_SKILL_LEVEL = 3;
 export const MAX_EQUIPPED_SKILLS = 5;
+export const MAX_EQUIPPED_PASSIVES = 1;
+export const MAX_EQUIPPED_BOSS_CARDS = 1;
 export const STARTING_STAT_POINTS = 5;
 export const STAT_POINTS_PER_LEVEL = 3;
 export const STARTING_GOLD = 150;
@@ -103,10 +105,18 @@ export function xpForNextLevel(level: number): number {
 
 function getDefaultEquippedSkills(heroId: string): string[] {
   const init = INITIAL_HERO_SKILLS[heroId] ?? {};
-  return Object.entries(init)
-    .filter(([, lvl]) => lvl >= 1)
-    .map(([sid]) => sid)
-    .slice(0, MAX_EQUIPPED_SKILLS);
+  const out: string[] = [];
+  let passives = 0;
+  for (const [sid, lvl] of Object.entries(init)) {
+    if (lvl < 1 || !SKILLS[sid]) continue;
+    if (SKILLS[sid].isPassive) {
+      if (passives >= MAX_EQUIPPED_PASSIVES) continue;
+      passives++;
+    }
+    out.push(sid);
+    if (out.length >= MAX_EQUIPPED_SKILLS) break;
+  }
+  return out;
 }
 
 export function createDefaultSave(): SaveData {
@@ -275,12 +285,19 @@ export function loadSave(): SaveData {
         }
       }
 
-      const fallbackEquippedSkills = Object.entries(nextSkills)
-        .filter(([sid, lvl]) => lvl >= 1 && SKILLS[sid] && !SKILLS[sid].isUltimate)
-        .map(([sid]) => sid)
-        .slice(0, MAX_EQUIPPED_SKILLS);
+      const fallbackEquippedSkills: string[] = [];
+      let fbPassives = 0;
+      for (const [sid, lvl] of Object.entries(nextSkills)) {
+        if (lvl < 1 || !SKILLS[sid] || SKILLS[sid].isUltimate) continue;
+        if (SKILLS[sid].isPassive) {
+          if (fbPassives >= MAX_EQUIPPED_PASSIVES) continue;
+          fbPassives++;
+        }
+        fallbackEquippedSkills.push(sid);
+        if (fallbackEquippedSkills.length >= MAX_EQUIPPED_SKILLS) break;
+      }
 
-      const savedEquippedSkills = Array.isArray(saved.equippedSkills)
+      const rawSavedEquipped = Array.isArray(saved.equippedSkills)
         ? Array.from(
             new Set(
               saved.equippedSkills.filter(
@@ -291,8 +308,19 @@ export function loadSave(): SaveData {
                   (nextSkills[sid] ?? 0) >= 1
               )
             )
-          ).slice(0, MAX_EQUIPPED_SKILLS)
+          )
         : fallbackEquippedSkills;
+
+      const savedEquippedSkills: string[] = [];
+      let savedPassives = 0;
+      for (const sid of rawSavedEquipped) {
+        if (SKILLS[sid]?.isPassive) {
+          if (savedPassives >= MAX_EQUIPPED_PASSIVES) continue;
+          savedPassives++;
+        }
+        savedEquippedSkills.push(sid);
+        if (savedEquippedSkills.length >= MAX_EQUIPPED_SKILLS) break;
+      }
 
       const equipped: HeroEquipmentSlots = saved.equipped
         ? {
@@ -624,6 +652,16 @@ export function equipCard(
     return { ok: false, reason: 'Carta não disponível no inventário.' };
   }
 
+  const isEpicCard = CARDS[cardId].rarity === 'epic';
+  if (isEpicCard) {
+    const otherEpicCount = hp.equippedCards.filter(
+      (cid, idx) => idx !== slotIndex && cid && CARDS[cid]?.rarity === 'epic'
+    ).length;
+    if (otherEpicCount >= MAX_EQUIPPED_BOSS_CARDS) {
+      return { ok: false, reason: 'Limite de 1 Carta de Boss (Épica) por herói atingido.' };
+    }
+  }
+
   const usedOther = getCardEquippedCount(save, cardId, { heroId, slotIndex });
   if (owned >= usedOther + 1) {
     hp.equippedCards[slotIndex] = cardId;
@@ -657,23 +695,33 @@ export function unequipCard(save: SaveData, heroId: string, slotIndex: 0 | 1 | 2
   return true;
 }
 
-// ── SKILL TREE & 5 FREE EQUIPPED SKILL SLOTS ────────────────────────────────
+// ── SKILL TREE & 5 EQUIPPED SKILL SLOTS (MAX 1 PASSIVE) ─────────────────────
 export function getHeroSkillPool(save: SaveData, heroId: string): string[] {
   const hp = save.heroes[heroId];
   if (!hp) return [];
-  const baseClass = HERO_CLASSES[HERO_BASE_CLASS[heroId] ?? 'swordsman'];
-  const curClass = HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]];
+  const baseClassId = HERO_BASE_CLASS[heroId] ?? 'swordsman';
+  const curClassId = hp.classId ?? baseClassId;
   const out: string[] = [];
   const add = (sid?: string) => {
     if (sid && SKILLS[sid] && !SKILLS[sid].isUltimate && !out.includes(sid)) out.push(sid);
   };
-  if (baseClass) {
-    baseClass.skills.forEach(add);
-    add(baseClass.passiveId);
+
+  // Walk parentClassId chain to support Tier 1 -> Tier 2 -> Tier 3 seamlessly
+  const chain: HeroClassId[] = [];
+  let cursor: HeroClassId | undefined = curClassId;
+  const visited = new Set<HeroClassId>();
+  while (cursor && HERO_CLASSES[cursor] && !visited.has(cursor)) {
+    visited.add(cursor);
+    chain.unshift(cursor);
+    cursor = HERO_CLASSES[cursor].parentClassId;
   }
-  if (curClass && curClass.id !== baseClass?.id) {
-    curClass.skills.forEach(add);
-    add(curClass.passiveId);
+  if (!chain.includes(baseClassId)) chain.unshift(baseClassId);
+
+  for (const cid of chain) {
+    const cls = HERO_CLASSES[cid];
+    if (!cls) continue;
+    cls.skills.forEach(add);
+    add(cls.passiveId);
   }
   for (const [sid, lvl] of Object.entries(hp.skills ?? {})) {
     if (lvl >= 1) add(sid);
@@ -697,6 +745,12 @@ export function equipHeroSkill(
   }
   if (!hp.equippedSkills) hp.equippedSkills = [];
   if (hp.equippedSkills.includes(skillId)) return { ok: true };
+  if (def.isPassive) {
+    const curPassives = hp.equippedSkills.filter((sid) => SKILLS[sid]?.isPassive).length;
+    if (curPassives >= MAX_EQUIPPED_PASSIVES) {
+      return { ok: false, reason: `Limite máximo de ${MAX_EQUIPPED_PASSIVES} habilidade passiva equipada.` };
+    }
+  }
   if (hp.equippedSkills.length >= MAX_EQUIPPED_SKILLS) {
     return { ok: false, reason: `Limite máximo de ${MAX_EQUIPPED_SKILLS} habilidades equipadas atingido.` };
   }
@@ -726,6 +780,7 @@ export function setEquippedSkills(
   if (unique.length > MAX_EQUIPPED_SKILLS) {
     return { ok: false, reason: `Máximo de ${MAX_EQUIPPED_SKILLS} habilidades permitidas.` };
   }
+  let passiveCount = 0;
   for (const sid of unique) {
     const def = SKILLS[sid];
     if (!def || def.isUltimate) {
@@ -733,6 +788,12 @@ export function setEquippedSkills(
     }
     if ((hp.skills[sid] ?? 0) < 1) {
       return { ok: false, reason: `Habilidade não desbloqueada: ${def.name}` };
+    }
+    if (def.isPassive) {
+      passiveCount++;
+      if (passiveCount > MAX_EQUIPPED_PASSIVES) {
+        return { ok: false, reason: `Máximo de ${MAX_EQUIPPED_PASSIVES} habilidade passiva equipada.` };
+      }
     }
   }
   hp.equippedSkills = unique;
@@ -748,10 +809,14 @@ export function upgradeHeroSkill(save: SaveData, heroId: string, skillId: string
   hp.skills[skillId] = cur + 1;
   hp.skillPoints--;
   if (!hp.equippedSkills) hp.equippedSkills = [];
+  const def = SKILLS[skillId];
+  const curPassives = hp.equippedSkills.filter((sid) => SKILLS[sid]?.isPassive).length;
+  const canAutoEquipPassive = !def?.isPassive || curPassives < MAX_EQUIPPED_PASSIVES;
   if (
     cur === 0 &&
-    SKILLS[skillId] &&
-    !SKILLS[skillId].isUltimate &&
+    def &&
+    !def.isUltimate &&
+    canAutoEquipPassive &&
     !hp.equippedSkills.includes(skillId) &&
     hp.equippedSkills.length < MAX_EQUIPPED_SKILLS
   ) {
@@ -778,7 +843,7 @@ export function evolveHeroClass(save: SaveData, heroId: string, nextClassId: Her
   const prevClass = HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]];
   const wasTier1 = prevClass?.tier === 1;
   const neverUnlockedNext = !nextDef.skills.some((sid) => (hp.skills[sid] ?? 0) >= 1) &&
-    (hp.skills[nextDef.passiveId] ?? 0) === 0;
+    (!nextDef.passiveId || (hp.skills[nextDef.passiveId] ?? 0) === 0);
 
   hp.classId = nextClassId;
 
@@ -790,7 +855,7 @@ export function evolveHeroClass(save: SaveData, heroId: string, nextClassId: Her
       newlyUnlocked.push(sid);
     }
   });
-  if ((hp.skills[nextDef.passiveId] ?? 0) === 0) {
+  if (nextDef.passiveId && (hp.skills[nextDef.passiveId] ?? 0) === 0) {
     hp.skills[nextDef.passiveId] = 1;
     // Prioritize passive on newly unlocked auto-slot if space is limited
     newlyUnlocked.unshift(nextDef.passiveId);
@@ -803,6 +868,10 @@ export function evolveHeroClass(save: SaveData, heroId: string, nextClassId: Her
   if (!hp.equippedSkills) hp.equippedSkills = [];
   for (const sid of newlyUnlocked) {
     if (hp.equippedSkills.length >= MAX_EQUIPPED_SKILLS) break;
+    if (SKILLS[sid]?.isPassive) {
+      const curPassives = hp.equippedSkills.filter((s) => SKILLS[s]?.isPassive).length;
+      if (curPassives >= MAX_EQUIPPED_PASSIVES) continue;
+    }
     if (!hp.equippedSkills.includes(sid)) {
       hp.equippedSkills.push(sid);
     }

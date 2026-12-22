@@ -6,7 +6,7 @@
   "theme": "breezy",
   "turnLimit": 20,
   "gridSize": 16,
-  "skyBackgroundUrl": "./assets/bg/sky-clouds-juno.jpg",
+  "skyBackgroundUrl": "./assets/bg/sky-breezy-juno.jpg",
   "paintedBackdrop": {
     "imageUrl": "./assets/bg/stage2-ponte-clean.jpg",
     "imageAspect": 1.7777777777777777,
@@ -1146,8 +1146,8 @@
   "spawns": [
     {
       "id": "e2",
-      "name": "Harpia Rainha",
-      "lvl": 10,
+      "name": "Soberana Tempestade",
+      "lvl": 4,
       "team": "enemy",
       "role": "Mini-Boss • Voador",
       "emblem": "👑",
@@ -1156,7 +1156,7 @@
       "x": 4,
       "y": 2,
       "facing": "W",
-      "maxHp": 138,
+      "maxHp": 162,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 10,
@@ -1167,12 +1167,16 @@
       "skills": [
         "rajada_real",
         "garras"
-      ]
+      ],
+      "atk": 12,
+      "matk": 15,
+      "def": 7,
+      "mdef": 8
     },
     {
       "id": "e1",
       "name": "Harpia Tempestade",
-      "lvl": 10,
+      "lvl": 3,
       "team": "enemy",
       "role": "Elite • Raio",
       "emblem": "👑",
@@ -1181,23 +1185,27 @@
       "x": 8,
       "y": 2,
       "facing": "W",
-      "maxHp": 112,
+      "maxHp": 118,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
       "jump": 2,
       "flying": true,
-      "isBoss": true,
+      "isBoss": false,
       "layerId": "layer-0",
       "skills": [
         "raio_borrasca",
         "garras"
-      ]
+      ],
+      "atk": 9,
+      "matk": 12,
+      "def": 5,
+      "mdef": 6
     },
     {
       "id": "e3",
       "name": "Harpia Tempestade",
-      "lvl": 10,
+      "lvl": 3,
       "team": "enemy",
       "role": "Elite • Raio",
       "emblem": "👑",
@@ -1206,23 +1214,27 @@
       "x": 1,
       "y": 0,
       "facing": "W",
-      "maxHp": 112,
+      "maxHp": 118,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
       "jump": 2,
       "flying": true,
-      "isBoss": true,
+      "isBoss": false,
       "layerId": "layer-2",
       "skills": [
         "raio_borrasca",
         "garras"
-      ]
+      ],
+      "atk": 9,
+      "matk": 12,
+      "def": 5,
+      "mdef": 6
     },
     {
       "id": "e4",
       "name": "Harpia Garra",
-      "lvl": 10,
+      "lvl": 3,
       "team": "enemy",
       "role": "Voador • Fera",
       "emblem": "👑",
@@ -1231,23 +1243,27 @@
       "x": 1,
       "y": 3,
       "facing": "W",
-      "maxHp": 88,
+      "maxHp": 98,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 15,
       "jump": 2,
       "flying": true,
-      "isBoss": true,
+      "isBoss": false,
       "layerId": "layer-0",
       "skills": [
         "garras",
         "rajada_vento"
-      ]
+      ],
+      "atk": 12,
+      "matk": 8,
+      "def": 5,
+      "mdef": 4
     },
     {
       "id": "e5",
       "name": "Harpia Vento",
-      "lvl": 10,
+      "lvl": 2,
       "team": "enemy",
       "role": "Voador • Vento",
       "emblem": "👑",
@@ -1256,23 +1272,27 @@
       "x": 5,
       "y": 1,
       "facing": "W",
-      "maxHp": 82,
+      "maxHp": 88,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 12,
       "jump": 2,
       "flying": true,
-      "isBoss": true,
+      "isBoss": false,
       "layerId": "layer-0",
       "skills": [
         "garras",
         "rajada_vento"
-      ]
+      ],
+      "atk": 9,
+      "matk": 8,
+      "def": 4,
+      "mdef": 4
     },
     {
       "id": "e6",
       "name": "Harpia Vento",
-      "lvl": 10,
+      "lvl": 2,
       "team": "enemy",
       "role": "Voador • Vento",
       "emblem": "👑",
@@ -1281,18 +1301,22 @@
       "x": 2,
       "y": 2,
       "facing": "W",
-      "maxHp": 82,
+      "maxHp": 88,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 12,
       "jump": 2,
       "flying": true,
-      "isBoss": true,
+      "isBoss": false,
       "layerId": "layer-0",
       "skills": [
         "garras",
         "rajada_vento"
-      ]
+      ],
+      "atk": 9,
+      "matk": 8,
+      "def": 4,
+      "mdef": 4
     },
     {
       "id": "h1",
@@ -1377,6 +1401,40 @@
       ],
       "passiveId": "olho_altitude",
       "ultimateId": "tempestade_plumas"
+    }
+  ],
+  "musicTrack": "battle_bridge",
+  "maxDeploy": 3,
+  "deployTiles": [
+    {
+      "x": 5,
+      "y": 9,
+      "layerId": "layer-0"
+    },
+    {
+      "x": 4,
+      "y": 10,
+      "layerId": "layer-0"
+    },
+    {
+      "x": 2,
+      "y": 10,
+      "layerId": "layer-0"
+    },
+    {
+      "x": 3,
+      "y": 10,
+      "layerId": "layer-0"
+    },
+    {
+      "x": 5,
+      "y": 10,
+      "layerId": "layer-0"
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "layerId": "layer-0"
     }
   ]
 }

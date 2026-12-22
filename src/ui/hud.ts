@@ -267,7 +267,7 @@ export class GameHUD {
     el('ultConfirmBar').classList.add('hidden');
     const win = engine.state.winner === 'hero';
     el('endIcon').textContent = win ? '🏆' : '💀';
-    el('endTitle').textContent = win ? 'Vitória em Juno!' : 'Derrota no Penhasco';
+    el('endTitle').textContent = win ? 'Vitória em Juno!' : `Derrota — ${engine.state.stage.name}`;
     el('endSubtitle').textContent = win
       ? isCustom
         ? `Fase customizada "${engine.state.stage.name}" concluída!`
@@ -365,7 +365,9 @@ export class GameHUD {
 
     this.updateTitlePointsBadge(engine);
     const nextBtn = el<HTMLButtonElement>('nextStageBtn');
-    nextBtn.classList.toggle('hidden', !(win && !isCustom && stageIdx + 1 < totalStages));
+    const graphNext = engine.campaignGraph?.nodes.find((n) => n.stageId === engine.state.stage.id)?.nextIds ?? [];
+    const hasNext = engine.campaignGraph ? graphNext.length > 0 : stageIdx + 1 < totalStages;
+    nextBtn.classList.toggle('hidden', !(win && !isCustom && hasNext));
     el('endModal').classList.remove('hidden');
   }
 

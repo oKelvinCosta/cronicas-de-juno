@@ -7,6 +7,7 @@ import { cleanStageDisplayName, ensureSharedUiStyles, escapeHtml } from './share
 export interface StagePreviewCallbacks {
   onBackToMap: () => void;
   onPlayBattle: (deployment: DeploymentEntry[]) => void;
+  onOpenSquad?: () => void;
   onDeploymentChanged?: (deployment: DeploymentEntry[]) => void;
   onSelectHeroChanged?: (heroId: string | null) => void;
   onToast?: (msg: string) => void;
@@ -808,6 +809,7 @@ export class StagePreviewUI {
           <div class="jsp-counter ${counterCls}" aria-live="polite">
             <strong>${placedCount}/${this.maxDeploy}</strong>
           </div>
+          ${this.cb.onOpenSquad ? `<button id="jspSquadBtn" type="button" class="jsp-tool-btn auto" title="Abrir Equipe e Ficha de Personagem"><span>✦</span><span>Equipe / Ficha</span></button>` : ''}
           <button id="jspClearBtn" type="button" class="jsp-tool-btn" ${placedCount === 0 ? 'disabled' : ''}>
             <span>✕</span>
             <span>Limpar</span>
@@ -841,6 +843,11 @@ export class StagePreviewUI {
     this.overlay.querySelector<HTMLButtonElement>('#jspBackBtn')?.addEventListener('click', () => {
       this.cb.onPlaySfx?.('click');
       this.cb.onBackToMap();
+    });
+
+    this.overlay.querySelector<HTMLButtonElement>('#jspSquadBtn')?.addEventListener('click', () => {
+      this.cb.onPlaySfx?.('click');
+      this.cb.onOpenSquad?.();
     });
 
     this.overlay.querySelector<HTMLButtonElement>('#jspClearBtn')?.addEventListener('click', () => {

@@ -35,6 +35,7 @@ import {
 } from './rules.ts';
 import {
   DEFAULT_HERO_AI_ROLES,
+  MAX_EQUIPPED_PASSIVES,
   MAX_EQUIPPED_SKILLS,
   awardHeroXp,
   persistSave,
@@ -136,7 +137,7 @@ export function createInitialState(
 
       if (validEquipped.length > 0) {
         activeSkills = validEquipped.filter((sid) => !SKILLS[sid].isPassive);
-        equippedPassives = validEquipped.filter((sid) => SKILLS[sid].isPassive);
+        equippedPassives = validEquipped.filter((sid) => SKILLS[sid].isPassive).slice(0, MAX_EQUIPPED_PASSIVES);
       } else {
         // Safe fallback if equippedSkills is empty
         const pool = classDef ? classDef.skills : s.skills;
@@ -182,6 +183,11 @@ export function createInitialState(
     const spd = derived ? derived.spd : s.spd + (classDef?.bonusSpd ?? 0);
     const jump = derived ? derived.jump : s.jump + (classDef?.bonusJump ?? 0);
 
+    const defaultEnemyAtk = s.team === 'enemy' ? (s.isBoss ? 8 + level * 2 : 5 + level * 2) : 0;
+    const defaultEnemyMatk = s.team === 'enemy' ? (s.isBoss ? 8 + level * 2 : 4 + level * 2) : 0;
+    const defaultEnemyDef = s.team === 'enemy' ? (s.isBoss ? 5 + level : 2 + level) : 0;
+    const defaultEnemyMdef = s.team === 'enemy' ? (s.isBoss ? 4 + level : 2 + level) : 0;
+
     return {
       id: s.id,
       name: classDef ? classDef.name : s.name,
@@ -215,11 +221,11 @@ export function createInitialState(
       druidForm: classDef?.id === 'druid' ? 'human' : undefined,
       baseSkills: classDef?.id === 'druid' ? [...activeSkills] : undefined,
       skillLevels,
-      atk: derived?.atk ?? s.atk ?? 0,
-      matk: derived?.matk ?? s.matk ?? 0,
-      rangedAtk: derived?.rangedAtk ?? s.rangedAtk ?? 0,
-      def: derived?.def ?? s.def ?? 0,
-      mdef: derived?.mdef ?? s.mdef ?? 0,
+      atk: derived?.atk ?? s.atk ?? defaultEnemyAtk,
+      matk: derived?.matk ?? s.matk ?? defaultEnemyMatk,
+      rangedAtk: derived?.rangedAtk ?? s.rangedAtk ?? defaultEnemyAtk,
+      def: derived?.def ?? s.def ?? defaultEnemyDef,
+      mdef: derived?.mdef ?? s.mdef ?? defaultEnemyMdef,
       critPct: derived?.critPct ?? 0,
       evasionPct: derived?.evasionPct ?? 0,
       collisionBonusPct: derived?.collisionBonusPct ?? 0,
@@ -453,6 +459,7 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
   u.pm = u.maxPm + u.statuses.bonusPm;
   u.statuses.bonusPm = 0;
   u.statuses.shield = 0;
+  u.transformedThisTurn = false;
   state.undoStack = [];
 
   events.push({ type: 'turn-start', unitId: u.id, turnNumber: state.turnNumber });
@@ -863,6 +870,7 @@ export function executeSkill(
   );
   if (!matched) return events;
   const isUlt = Boolean(sk.isUltimate);
+  if (sk.kind === 'transform' && caster.transformedThisTurn) return events;
   if (isUlt) {
     if (state.fury < 100) return events;
     state.fury = 0;
@@ -889,8 +897,13 @@ export function executeSkill(
     color: sk.color,
   });
 
-  // TRANSFORM (Druid shapeshift: Human <-> Wolf <-> Bear)
+  // TRANSFORM (Druid shapeshift: Human <-> Wolf <-> Bear — capped at 1 per turn!)
   if (sk.kind === 'transform' && sk.transformsTo) {
+    if (caster.transformedThisTurn) {
+      caster.pa += isUlt ? 0 : sk.pa; // refund PA if rejected
+      return events;
+    }
+    caster.transformedThisTurn = true;
     const nextForm = sk.transformsTo;
     if (!caster.baseSkills) caster.baseSkills = [...caster.skills];
     const formLevel = Math.max(1, sk.level || 1);
@@ -1055,6 +1068,12 @@ export function executeSkill(
   let bonusFury = 0;
 
   // Dual-effect Ultimate (Égide da Aurora / Juízo da Égide / Fúria da Fauna) buffs allies inside its AoE!
+  // Non-ultimate damage skills with `shield` (e.g., Escudo do Juízo) shield the caster directly.
+  let ultGrantedPm = false;
+  if (sk.shield && !isUlt) {
+    caster.statuses.shield += sk.shield;
+    events.push({ type: 'shield', unitId: caster.id, amount: sk.shield, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+  }
   if ((sk.shield || sk.grantPm) && isUlt) {
     for (const c of affected) {
       const ally = getUnitAt(state, c.x, c.y, c.layerId);
@@ -1065,6 +1084,7 @@ export function executeSkill(
         }
         if (sk.grantPm && ally.id === caster.id) {
           ally.pm += sk.grantPm;
+          ultGrantedPm = true;
           events.push({ type: 'status', unitId: ally.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
         }
       }
@@ -1079,15 +1099,17 @@ export function executeSkill(
   for (const c of affected) {
     const target = getUnitAt(state, c.x, c.y, c.layerId);
     if (target && target.id !== caster.id && target.team !== caster.team) {
-      // Check evasion only when target actually has evasionPct > 0
-      if ((target.evasionPct ?? 0) > 0 && rng() * 100 < target.evasionPct!) {
+      // Evasion only applies to non-ultimate, single-target or physical attacks (never dodges Ultimates or magic AoEs!)
+      const isMagicAoe = Boolean(sk.aoe && sk.aoe !== 'single' && sk.element !== 'physical');
+      const canEvade = !isUlt && !isMagicAoe && (target.evasionPct ?? 0) > 0;
+      if (canEvade && rng() * 100 < target.evasionPct!) {
         events.push({
           type: 'damage',
           unitId: target.id,
           amount: 0,
           absorbed: 0,
           at: { x: target.x, y: target.y, layerId: target.layerId },
-          color: '#94a3b8',
+          color: '#38bdf8',
           tag: 'ESQUIVA!',
         });
         continue;
@@ -1156,7 +1178,7 @@ export function executeSkill(
   }
 
   if (hitAny) {
-    if (sk.grantPm) {
+    if (sk.grantPm && !ultGrantedPm) {
       caster.pm += sk.grantPm;
       events.push({
         type: 'status',

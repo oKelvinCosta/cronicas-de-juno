@@ -1,4 +1,12 @@
-export type MusicTrack = 'title' | 'morning' | 'breezy' | 'sunset' | 'victory' | 'defeat';
+import type { MusicTrackId, StageTheme } from '../core/types.ts';
+
+export type MusicTrack = MusicTrackId;
+
+export function themeToBattleTrack(theme: StageTheme): MusicTrack {
+  if (theme === 'breezy') return 'battle_bridge';
+  if (theme === 'sunset') return 'battle_altar';
+  return 'battle_cliff';
+}
 
 interface TrackSession {
   id: number;
@@ -183,7 +191,11 @@ export class MusicEngine {
   private canPan = false;
 
   public muted = false;
-  private volume = 0.55;
+  private volume = 0.78;
+
+  getVolume(): number {
+    return this.volume;
+  }
   private currentTrack: MusicTrack | null = null;
   private activeSession: TrackSession | null = null;
   private sessionSeq = 0;
@@ -237,9 +249,9 @@ export class MusicEngine {
     const dryBus = ctx.createGain();
     dryBus.gain.setValueAtTime(1, ctx.currentTime);
 
-    // Warm procedural stereo shimmer/feedback delay bus (reverb-like tail without convolver impulses).
+    // Crisp subtle stereo shimmer/delay bus (tightened so battles punch hard).
     const reverbSend = ctx.createGain();
-    reverbSend.gain.setValueAtTime(0.85, ctx.currentTime);
+    reverbSend.gain.setValueAtTime(0.28, ctx.currentTime);
 
     const preHP = ctx.createBiquadFilter();
     preHP.type = 'highpass';
@@ -465,6 +477,9 @@ export class MusicEngine {
       case 'title':
         this.runTitle(session);
         break;
+      case 'worldmap':
+        this.runWorldMap(session);
+        break;
       case 'morning':
         this.runMorning(session);
         break;
@@ -473,6 +488,18 @@ export class MusicEngine {
         break;
       case 'sunset':
         this.runSunset(session);
+        break;
+      case 'battle_cliff':
+        this.runBattleCliff(session);
+        break;
+      case 'battle_bridge':
+        this.runBattleBridge(session);
+        break;
+      case 'battle_altar':
+        this.runBattleAltar(session);
+        break;
+      case 'battle_boss':
+        this.runBattleBoss(session);
         break;
       case 'victory':
         this.runVictory(session);
@@ -943,23 +970,68 @@ export class MusicEngine {
     }
   }
 
-  private playDrum(session: TrackSession, time: number, kind: 'kick' | 'brush', peak = 0.08): void {
+  private playDrum(session: TrackSession, time: number, kind: 'kick' | 'brush' | 'snare' | 'hat' | 'tom', peak = 0.08): void {
     if (!this.ctx || session.stopped) return;
     const ctx = this.ctx;
     if (kind === 'kick') {
       const osc = ctx.createOscillator();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(118, time);
-      osc.frequency.exponentialRampToValueAtTime(42, time + 0.19);
+      osc.frequency.setValueAtTime(132, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.16);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, time);
-      g.gain.linearRampToValueAtTime(peak, time + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.24);
+      g.gain.linearRampToValueAtTime(peak, time + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.22);
       osc.connect(g);
       g.connect(session.bus);
       this.trackSource(session, osc);
       osc.start(time);
-      osc.stop(time + 0.26);
+      osc.stop(time + 0.24);
+    } else if (kind === 'tom') {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(185, time);
+      osc.frequency.exponentialRampToValueAtTime(76, time + 0.15);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(peak, time + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.19);
+      osc.connect(g);
+      g.connect(session.bus);
+      this.trackSource(session, osc);
+      osc.start(time);
+      osc.stop(time + 0.22);
+    } else if (kind === 'snare' && this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2200, time);
+      bp.Q.setValueAtTime(0.85, time);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(peak, time + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.13);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(session.bus);
+      this.trackSource(session, src);
+      src.start(time, Math.random() * 2.0, 0.15);
+    } else if (kind === 'hat' && this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(5200, time);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(peak, time + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.048);
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(session.bus);
+      this.trackSource(session, src);
+      src.start(time, Math.random() * 2.5, 0.06);
     } else if (this.noiseBuffer) {
       const src = ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
@@ -1109,6 +1181,220 @@ export class MusicEngine {
       if (bell) {
         this.playBell(session, bell.midi, time, bell.durSteps * stepDur * 1.2, bell.gain ?? 0.03, (bar % 2 ? 0.35 : -0.35));
       }
+    });
+  }
+
+  private runWorldMap(session: TrackSession): void {
+    // 102 BPM adventurous sky-chart groove (F Major / D Minor)
+    const stepDur = 60 / 102 / 2;
+    const barDur = stepDur * 8;
+    const chords: ChordDef[] = [
+      { root: 41, notes: [53, 60, 65, 69] },
+      { root: 48, notes: [55, 60, 64, 67] },
+      { root: 38, notes: [50, 57, 62, 65] },
+      { root: 46, notes: [53, 58, 62, 65] },
+    ];
+    const lead: MelodyNote[] = [
+      { step: 0, midi: 72, durSteps: 3, gain: 0.09 },
+      { step: 3, midi: 74, durSteps: 1, gain: 0.07 },
+      { step: 4, midi: 77, durSteps: 4, gain: 0.095 },
+      { step: 8, midi: 76, durSteps: 3, gain: 0.088 },
+      { step: 11, midi: 72, durSteps: 1, gain: 0.07 },
+      { step: 12, midi: 69, durSteps: 4, gain: 0.085 },
+      { step: 16, midi: 74, durSteps: 3, gain: 0.09 },
+      { step: 19, midi: 72, durSteps: 1, gain: 0.072 },
+      { step: 20, midi: 69, durSteps: 4, gain: 0.088 },
+      { step: 24, midi: 70, durSteps: 2, gain: 0.085 },
+      { step: 26, midi: 74, durSteps: 2, gain: 0.09 },
+      { step: 28, midi: 72, durSteps: 4, gain: 0.092 },
+    ];
+    this.startLookahead(session, stepDur, 32, (step, time) => {
+      const bar = Math.floor(step / 8);
+      const beat = step % 8;
+      const chord = chords[bar];
+      if (beat === 0) {
+        this.playPadChord(session, chord.notes, time, barDur * 1.05, 0.055, 920, 0.25, false);
+        this.playDrum(session, time, 'kick', 0.11);
+      } else if (beat === 4) {
+        this.playDrum(session, time, 'tom', 0.07);
+      }
+      if (beat % 2 === 0) this.playBass(session, chord.root, time, stepDur * 1.4, 0.095, false);
+      const arp = chord.notes[beat % chord.notes.length] + (beat >= 4 ? 12 : 0);
+      this.playHarp(session, arp, time, stepDur * 2.3, 0.068, (beat % 4 - 1.5) * 0.22);
+      const m = lead.find((n) => n.step === step);
+      if (m) this.playFlute(session, m.midi, time, m.durSteps * stepDur, m.gain ?? 0.088, 0.08);
+    });
+  }
+
+  private runBattleCliff(session: TrackSession): void {
+    // 128 BPM Heroic Tactical March — D Minor / Bb / C / A
+    const stepDur = 60 / 128 / 2;
+    const barDur = stepDur * 8;
+    const chords: ChordDef[] = [
+      { root: 38, notes: [50, 57, 62, 65] }, // Dm
+      { root: 34, notes: [53, 58, 62, 65] }, // Bb
+      { root: 36, notes: [55, 60, 64, 67] }, // C
+      { root: 33, notes: [52, 57, 61, 64] }, // A
+      { root: 38, notes: [50, 57, 62, 65] }, // Dm
+      { root: 41, notes: [53, 57, 60, 65] }, // F
+      { root: 43, notes: [55, 58, 62, 67] }, // Gm
+      { root: 33, notes: [52, 57, 61, 67] }, // A7
+    ];
+    const lead: MelodyNote[] = [
+      { step: 0, midi: 69, durSteps: 2, gain: 0.12 },
+      { step: 2, midi: 74, durSteps: 2, gain: 0.125 },
+      { step: 4, midi: 72, durSteps: 2, gain: 0.115 },
+      { step: 6, midi: 69, durSteps: 2, gain: 0.11 },
+      { step: 8, midi: 70, durSteps: 3, gain: 0.12 },
+      { step: 11, midi: 74, durSteps: 1, gain: 0.105 },
+      { step: 12, midi: 77, durSteps: 4, gain: 0.13 },
+      { step: 16, midi: 76, durSteps: 2, gain: 0.125 },
+      { step: 18, midi: 72, durSteps: 2, gain: 0.11 },
+      { step: 20, midi: 74, durSteps: 4, gain: 0.12 },
+      { step: 24, midi: 73, durSteps: 3, gain: 0.118 },
+      { step: 27, midi: 69, durSteps: 1, gain: 0.1 },
+      { step: 28, midi: 76, durSteps: 4, gain: 0.125 },
+      { step: 32, midi: 74, durSteps: 2, gain: 0.125 },
+      { step: 34, midi: 77, durSteps: 2, gain: 0.13 },
+      { step: 36, midi: 76, durSteps: 2, gain: 0.12 },
+      { step: 38, midi: 74, durSteps: 2, gain: 0.115 },
+      { step: 40, midi: 77, durSteps: 3, gain: 0.13 },
+      { step: 43, midi: 81, durSteps: 1, gain: 0.12 },
+      { step: 44, midi: 79, durSteps: 4, gain: 0.135 },
+      { step: 48, midi: 77, durSteps: 2, gain: 0.12 },
+      { step: 50, midi: 74, durSteps: 2, gain: 0.115 },
+      { step: 52, midi: 79, durSteps: 4, gain: 0.128 },
+      { step: 56, midi: 81, durSteps: 2, gain: 0.135 },
+      { step: 58, midi: 79, durSteps: 2, gain: 0.12 },
+      { step: 60, midi: 76, durSteps: 4, gain: 0.13 },
+    ];
+    this.startLookahead(session, stepDur, 64, (step, time) => {
+      const bar = Math.floor(step / 8);
+      const beat = step % 8;
+      const chord = chords[bar];
+      if (beat === 0) this.playPadChord(session, chord.notes, time, barDur * 1.02, 0.072, 1380, 0.14, true);
+      this.playBass(session, chord.root + (beat % 2 === 1 ? 12 : 0), time, stepDur * 0.85, beat === 0 || beat === 4 ? 0.14 : 0.095, true);
+      const arp = chord.notes[[0, 2, 1, 3, 2, 3, 1, 2][beat] % chord.notes.length] + (beat === 3 || beat === 7 ? 12 : 0);
+      this.playPluck(session, arp, time, stepDur * 1.35, beat % 2 === 0 ? 0.078 : 0.056, (beat % 4 - 1.5) * 0.25, 3400);
+      if (beat === 0 || beat === 3 || beat === 4) this.playDrum(session, time, 'kick', beat === 0 ? 0.19 : 0.14);
+      if (beat === 2 || beat === 6) this.playDrum(session, time, 'snare', 0.115);
+      this.playDrum(session, time, 'hat', beat % 2 === 0 ? 0.048 : 0.03);
+      const m = lead.find((n) => n.step === step);
+      if (m) this.playBrassLead(session, m.midi, time, m.durSteps * stepDur * 0.94, m.gain ?? 0.12, 0.05);
+    });
+  }
+
+  private runBattleBridge(session: TrackSession): void {
+    // 134 BPM Wind-Swept Urgent Assault — E Minor
+    const stepDur = 60 / 134 / 2;
+    const barDur = stepDur * 8;
+    const chords: ChordDef[] = [
+      { root: 40, notes: [52, 59, 64, 67] }, // Em
+      { root: 36, notes: [55, 60, 64, 67] }, // C
+      { root: 38, notes: [54, 57, 62, 66] }, // D
+      { root: 35, notes: [54, 59, 63, 66] }, // B7
+      { root: 40, notes: [52, 59, 64, 67] }, // Em
+      { root: 33, notes: [52, 57, 60, 64] }, // Am
+      { root: 36, notes: [55, 60, 64, 67] }, // C
+      { root: 35, notes: [54, 59, 63, 69] }, // B7
+    ];
+    const lead: MelodyNote[] = [
+      { step: 0, midi: 76, durSteps: 2, gain: 0.125 },
+      { step: 2, midi: 74, durSteps: 1, gain: 0.105 },
+      { step: 3, midi: 71, durSteps: 3, gain: 0.12 },
+      { step: 6, midi: 74, durSteps: 2, gain: 0.115 },
+      { step: 8, midi: 79, durSteps: 3, gain: 0.13 },
+      { step: 11, midi: 76, durSteps: 1, gain: 0.11 },
+      { step: 12, midi: 72, durSteps: 4, gain: 0.122 },
+      { step: 16, midi: 78, durSteps: 2, gain: 0.125 },
+      { step: 18, midi: 74, durSteps: 2, gain: 0.115 },
+      { step: 20, midi: 78, durSteps: 2, gain: 0.125 },
+      { step: 22, midi: 81, durSteps: 2, gain: 0.135 },
+      { step: 24, midi: 79, durSteps: 2, gain: 0.13 },
+      { step: 26, midi: 75, durSteps: 2, gain: 0.12 },
+      { step: 28, midi: 76, durSteps: 4, gain: 0.13 },
+    ];
+    this.startWindBed(session, 0.024, 340, 900, -0.25);
+    this.startLookahead(session, stepDur, 64, (step, time) => {
+      const bar = Math.floor(step / 8);
+      const beat = step % 8;
+      const chord = chords[bar];
+      if (beat === 0) this.playPadChord(session, chord.notes, time, barDur * 1.02, 0.072, 1460, 0.12, true);
+      this.playBass(session, chord.root + (beat % 4 === 2 ? 7 : beat % 2 === 1 ? 12 : 0), time, stepDur * 0.8, 0.125, true);
+      const arp = chord.notes[(beat * 2 + bar) % chord.notes.length] + (beat >= 4 ? 12 : 0);
+      this.playPluck(session, arp, time, stepDur * 1.15, 0.075, (beat % 2 === 0 ? -0.32 : 0.32), 3800);
+      if (beat === 0 || beat === 4 || (bar % 2 === 1 && beat === 7)) this.playDrum(session, time, 'kick', 0.185);
+      if (beat === 2 || beat === 6) this.playDrum(session, time, 'snare', 0.12);
+      if (beat === 5 && bar % 2 === 0) this.playDrum(session, time, 'tom', 0.11);
+      this.playDrum(session, time, 'hat', beat % 2 === 1 ? 0.055 : 0.032);
+      const m = lead.find((n) => n.step === (step % 32));
+      if (m) this.playBrassLead(session, m.midi + (step >= 32 ? 12 : 0) * (bar === 6 ? 1 : 0), time, m.durSteps * stepDur * 0.92, m.gain ?? 0.12, 0.04);
+    });
+  }
+
+  private runBattleAltar(session: TrackSession): void {
+    // 138 BPM 16-bar Grand Orchestral Climax (A+B sections)
+    const stepDur = 60 / 138 / 2;
+    const barDur = stepDur * 8;
+    const chordsA = SUNSET_CHORDS;
+    const chordsB: ChordDef[] = [
+      { root: 38, notes: [53, 57, 62, 65] }, // Dm
+      { root: 43, notes: [55, 59, 62, 67] }, // G
+      { root: 48, notes: [55, 60, 64, 67] }, // C
+      { root: 45, notes: [57, 60, 64, 69] }, // Am
+      { root: 41, notes: [53, 57, 60, 64] }, // Fmaj7
+      { root: 38, notes: [53, 57, 62, 65] }, // Dm
+      { root: 40, notes: [52, 56, 59, 64] }, // E
+      { root: 40, notes: [56, 59, 64, 68] }, // E7
+    ];
+    this.startLookahead(session, stepDur, 128, (step, time) => {
+      const sectionB = step >= 64;
+      const localStep = step % 64;
+      const bar = Math.floor(localStep / 8);
+      const beat = localStep % 8;
+      const chord = (sectionB ? chordsB : chordsA)[bar];
+      if (beat === 0) this.playPadChord(session, chord.notes, time, barDur * 1.02, 0.082, sectionB ? 1680 : 1380, 0.1, true);
+      this.playBass(session, chord.root + (beat % 2 === 1 ? 12 : 0), time, stepDur * 0.82, beat === 0 || beat === 4 ? 0.15 : 0.105, true);
+      const arp = chord.notes[[0, 2, 1, 3, 2, 0, 3, 2][beat] % chord.notes.length] + (sectionB || beat === 3 || beat === 6 ? 12 : 0);
+      this.playPluck(session, arp, time, stepDur * 1.25, 0.078, (beat % 4 - 1.5) * 0.28, 3900);
+      if (beat === 0 || beat === 4 || (sectionB && beat === 3)) this.playDrum(session, time, 'kick', 0.2);
+      if (beat === 2 || beat === 6) this.playDrum(session, time, 'snare', 0.13);
+      if (beat === 7 && bar % 4 === 3) this.playDrum(session, time, 'tom', 0.125);
+      this.playDrum(session, time, 'hat', beat % 2 === 0 ? 0.05 : 0.036);
+      const lead = SUNSET_LEAD.find((n) => n.step === localStep);
+      if (lead) {
+        this.playBrassLead(session, lead.midi + (sectionB ? 5 : 0), time, lead.durSteps * stepDur * 0.94, 0.13, 0.05);
+        if (sectionB) {
+          this.playHarp(session, lead.midi + 12, time, lead.durSteps * stepDur * 1.1, 0.055, -0.28);
+        }
+      }
+    });
+  }
+
+  private runBattleBoss(session: TrackSession): void {
+    // 144 BPM Relentless Boss Encounter — C# Minor
+    const stepDur = 60 / 144 / 2;
+    const barDur = stepDur * 8;
+    const chords: ChordDef[] = [
+      { root: 37, notes: [49, 56, 61, 64] }, // C#m
+      { root: 33, notes: [52, 57, 61, 64] }, // A
+      { root: 35, notes: [54, 59, 63, 66] }, // B
+      { root: 32, notes: [51, 56, 60, 63] }, // G#
+    ];
+    const riff = [73, 76, 75, 73, 71, 73, 76, 80];
+    this.startLookahead(session, stepDur, 32, (step, time) => {
+      const bar = Math.floor(step / 8);
+      const beat = step % 8;
+      const chord = chords[bar];
+      if (beat === 0) this.playPadChord(session, chord.notes, time, barDur * 1.02, 0.088, 1780, 0.08, true);
+      this.playBass(session, chord.root + (beat % 2 === 1 ? 12 : 0), time, stepDur * 0.78, 0.15, true);
+      if (beat === 0 || beat === 2 || beat === 3 || beat === 4 || beat === 6) this.playDrum(session, time, 'kick', 0.21);
+      if (beat === 2 || beat === 6) this.playDrum(session, time, 'snare', 0.135);
+      this.playDrum(session, time, 'hat', 0.048);
+      if (beat % 2 === 0 || beat === 7) {
+        this.playBrassLead(session, riff[beat] + (bar === 3 ? -1 : 0), time, stepDur * 1.6, 0.125, 0.04);
+      }
+      this.playPluck(session, chord.notes[beat % 4] + 12, time, stepDur * 1.05, 0.072, (beat % 2 ? 0.35 : -0.35), 4200);
     });
   }
 

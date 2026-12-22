@@ -1279,8 +1279,8 @@
     },
     {
       "id": "e1",
-      "name": "Harpia Rainha",
-      "lvl": 2,
+      "name": "Matriarca Rainha",
+      "lvl": 6,
       "team": "enemy",
       "role": "Mini-Boss • Voador",
       "emblem": "👑",
@@ -1289,7 +1289,7 @@
       "x": 6,
       "y": 3,
       "facing": "W",
-      "maxHp": 138,
+      "maxHp": 196,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 10,
@@ -1300,12 +1300,16 @@
       "skills": [
         "rajada_real",
         "garras"
-      ]
+      ],
+      "atk": 16,
+      "matk": 18,
+      "def": 9,
+      "mdef": 10
     },
     {
       "id": "e2",
       "name": "Harpia Vento",
-      "lvl": 2,
+      "lvl": 3,
       "team": "enemy",
       "role": "Voador • Vento",
       "emblem": "🪶",
@@ -1314,7 +1318,7 @@
       "x": 4,
       "y": 5,
       "facing": "W",
-      "maxHp": 82,
+      "maxHp": 96,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 12,
@@ -1324,12 +1328,17 @@
       "skills": [
         "garras",
         "rajada_vento"
-      ]
+      ],
+      "isBoss": false,
+      "atk": 11,
+      "matk": 9,
+      "def": 5,
+      "mdef": 5
     },
     {
       "id": "e3",
       "name": "Harpia Vento",
-      "lvl": 2,
+      "lvl": 3,
       "team": "enemy",
       "role": "Voador • Vento",
       "emblem": "🪶",
@@ -1338,7 +1347,7 @@
       "x": 7,
       "y": 5,
       "facing": "W",
-      "maxHp": 82,
+      "maxHp": 96,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 12,
@@ -1348,12 +1357,17 @@
       "skills": [
         "garras",
         "rajada_vento"
-      ]
+      ],
+      "isBoss": false,
+      "atk": 11,
+      "matk": 9,
+      "def": 5,
+      "mdef": 5
     },
     {
       "id": "e4",
       "name": "Harpia Garra",
-      "lvl": 2,
+      "lvl": 4,
       "team": "enemy",
       "role": "Voador • Fera",
       "emblem": "🪶",
@@ -1362,7 +1376,7 @@
       "x": 6,
       "y": 7,
       "facing": "W",
-      "maxHp": 88,
+      "maxHp": 108,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 15,
@@ -1372,12 +1386,17 @@
       "skills": [
         "garras",
         "rajada_vento"
-      ]
+      ],
+      "isBoss": false,
+      "atk": 14,
+      "matk": 9,
+      "def": 6,
+      "mdef": 5
     },
     {
       "id": "e5",
       "name": "Harpia Garra",
-      "lvl": 2,
+      "lvl": 4,
       "team": "enemy",
       "role": "Voador • Fera",
       "emblem": "🪶",
@@ -1386,7 +1405,7 @@
       "x": 3,
       "y": 7,
       "facing": "W",
-      "maxHp": 88,
+      "maxHp": 108,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 15,
@@ -1396,12 +1415,17 @@
       "skills": [
         "garras",
         "rajada_vento"
-      ]
+      ],
+      "isBoss": false,
+      "atk": 14,
+      "matk": 9,
+      "def": 6,
+      "mdef": 5
     },
     {
       "id": "e6",
       "name": "Harpia Tempestade",
-      "lvl": 2,
+      "lvl": 5,
       "team": "enemy",
       "role": "Elite • Raio",
       "emblem": "🪶",
@@ -1410,7 +1434,7 @@
       "x": 8,
       "y": 7,
       "facing": "W",
-      "maxHp": 112,
+      "maxHp": 132,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -1420,12 +1444,17 @@
       "skills": [
         "raio_borrasca",
         "garras"
-      ]
+      ],
+      "isBoss": false,
+      "atk": 12,
+      "matk": 16,
+      "def": 7,
+      "mdef": 9
     },
     {
       "id": "e7",
       "name": "Harpia Tempestade",
-      "lvl": 2,
+      "lvl": 5,
       "team": "enemy",
       "role": "Elite • Raio",
       "emblem": "🪶",
@@ -1434,7 +1463,7 @@
       "x": 4,
       "y": 3,
       "facing": "W",
-      "maxHp": 112,
+      "maxHp": 132,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -1444,7 +1473,12 @@
       "skills": [
         "raio_borrasca",
         "garras"
-      ]
+      ],
+      "isBoss": false,
+      "atk": 12,
+      "matk": 16,
+      "def": 7,
+      "mdef": 9
     }
   ],
   "maxDeploy": 3,
@@ -1473,5 +1507,6 @@
       "x": 3,
       "y": 11
     }
-  ]
+  ],
+  "musicTrack": "battle_altar"
 }

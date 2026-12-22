@@ -6,6 +6,8 @@ export interface TitleScreenCallbacks {
   onToggleMusic: () => void;
   onToggleMute: () => void;
   onToggleSpeed: () => void;
+  onMusicVolumeChange?: (volume: number) => void;
+  onSfxVolumeChange?: (volume: number) => void;
   onOpenGuide: () => void;
   onOpenEditor?: () => void;
   onOpenCampaignFlow?: () => void;
@@ -18,12 +20,16 @@ export interface TitleScreenShowOptions {
   muted: boolean;
   musicMuted: boolean;
   fastMode: boolean;
+  musicVolume?: number;
+  sfxVolume?: number;
 }
 
 export interface TitleScreenAudioOptions {
   muted: boolean;
   musicMuted: boolean;
   fastMode: boolean;
+  musicVolume?: number;
+  sfxVolume?: number;
 }
 
 type MenuActionId = 'continue' | 'newgame' | 'options' | 'credits';
@@ -516,6 +522,29 @@ dialog.jts-dialog::backdrop {
   flex-direction: column;
   gap: 9px;
 }
+.jts-opt-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.jts-opt-vol {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: #fae3a2;
+  font-variant-numeric: tabular-nums;
+}
+.jts-opt-vol input[type="range"] {
+  width: 78px;
+  accent-color: #ecc974;
+  cursor: pointer;
+}
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
 .jts-opt-row {
   display: flex;
   align-items: center;
@@ -616,7 +645,13 @@ export class TitleScreenUI {
     muted: false,
     musicMuted: false,
     fastMode: false,
+    musicVolume: 0.78,
+    sfxVolume: 0.85,
   };
+  private optMusicRange!: HTMLInputElement;
+  private optMusicPct!: HTMLElement;
+  private optSfxRange!: HTMLInputElement;
+  private optSfxPct!: HTMLElement;
   private focusedIdx = 0;
   private confirmOpen = false;
   private adminOpen = false;
@@ -995,23 +1030,63 @@ export class TitleScreenUI {
     musicRow.className = 'jts-opt-row';
     const musicInfo = document.createElement('div');
     musicInfo.className = 'jts-opt-info';
-    musicInfo.innerHTML = '<strong>♫ Música Ambiente</strong><span>Trilha atmosférica sintetizada de Juno</span>';
+    musicInfo.innerHTML = '<strong>♫ Música de Batalha</strong><span>Trilha orquestral sintetizada de Juno</span>';
+    const musicCtrl = document.createElement('div');
+    musicCtrl.className = 'jts-opt-ctrl';
+    const musicVolWrap = document.createElement('label');
+    musicVolWrap.className = 'jts-opt-vol';
+    this.optMusicRange = document.createElement('input');
+    this.optMusicRange.type = 'range';
+    this.optMusicRange.min = '0';
+    this.optMusicRange.max = '100';
+    this.optMusicRange.value = String(Math.round((this.audioOpts.musicVolume ?? 0.78) * 100));
+    this.optMusicRange.setAttribute('aria-label', 'Volume da música');
+    this.optMusicPct = document.createElement('span');
+    this.optMusicPct.textContent = `${this.optMusicRange.value}%`;
+    this.optMusicRange.addEventListener('input', () => {
+      const pct = Number(this.optMusicRange.value);
+      this.optMusicPct.textContent = `${pct}%`;
+      this.audioOpts.musicVolume = pct / 100;
+      this.cb.onMusicVolumeChange?.(pct / 100);
+    });
+    musicVolWrap.append(this.optMusicRange, this.optMusicPct);
     this.optMusicBtn = document.createElement('button');
     this.optMusicBtn.type = 'button';
     this.optMusicBtn.className = 'jts-dlg-btn';
     this.optMusicBtn.addEventListener('click', () => this.cb.onToggleMusic());
-    musicRow.append(musicInfo, this.optMusicBtn);
+    musicCtrl.append(musicVolWrap, this.optMusicBtn);
+    musicRow.append(musicInfo, musicCtrl);
 
     const sfxRow = document.createElement('div');
     sfxRow.className = 'jts-opt-row';
     const sfxInfo = document.createElement('div');
     sfxInfo.className = 'jts-opt-info';
     sfxInfo.innerHTML = '<strong>🔊 Efeitos Sonoros (SFX)</strong><span>Golpes, elevação, passos e UI tática</span>';
+    const sfxCtrl = document.createElement('div');
+    sfxCtrl.className = 'jts-opt-ctrl';
+    const sfxVolWrap = document.createElement('label');
+    sfxVolWrap.className = 'jts-opt-vol';
+    this.optSfxRange = document.createElement('input');
+    this.optSfxRange.type = 'range';
+    this.optSfxRange.min = '0';
+    this.optSfxRange.max = '100';
+    this.optSfxRange.value = String(Math.round((this.audioOpts.sfxVolume ?? 0.85) * 100));
+    this.optSfxRange.setAttribute('aria-label', 'Volume dos efeitos sonoros');
+    this.optSfxPct = document.createElement('span');
+    this.optSfxPct.textContent = `${this.optSfxRange.value}%`;
+    this.optSfxRange.addEventListener('input', () => {
+      const pct = Number(this.optSfxRange.value);
+      this.optSfxPct.textContent = `${pct}%`;
+      this.audioOpts.sfxVolume = pct / 100;
+      this.cb.onSfxVolumeChange?.(pct / 100);
+    });
+    sfxVolWrap.append(this.optSfxRange, this.optSfxPct);
     this.optSfxBtn = document.createElement('button');
     this.optSfxBtn.type = 'button';
     this.optSfxBtn.className = 'jts-dlg-btn';
     this.optSfxBtn.addEventListener('click', () => this.cb.onToggleMute());
-    sfxRow.append(sfxInfo, this.optSfxBtn);
+    sfxCtrl.append(sfxVolWrap, this.optSfxBtn);
+    sfxRow.append(sfxInfo, sfxCtrl);
 
     const spdRow = document.createElement('div');
     spdRow.className = 'jts-opt-row';
@@ -1189,6 +1264,17 @@ export class TitleScreenUI {
     this.optSpeedBtn.textContent = fast ? '2× Rápido' : '1× Normal';
     this.optSpeedBtn.classList.toggle('on', fast);
     this.optSpeedBtn.setAttribute('aria-pressed', String(fast));
+
+    const mPct = Math.round((this.audioOpts.musicVolume ?? 0.78) * 100);
+    if (this.optMusicRange) {
+      this.optMusicRange.value = String(mPct);
+      this.optMusicPct.textContent = `${mPct}%`;
+    }
+    const sPct = Math.round((this.audioOpts.sfxVolume ?? 0.85) * 100);
+    if (this.optSfxRange) {
+      this.optSfxRange.value = String(sPct);
+      this.optSfxPct.textContent = `${sPct}%`;
+    }
   }
 
   private bindListeners(bind: boolean): void {
@@ -1209,6 +1295,8 @@ export class TitleScreenUI {
       muted: opts.muted,
       musicMuted: opts.musicMuted,
       fastMode: opts.fastMode,
+      musicVolume: opts.musicVolume ?? this.audioOpts.musicVolume ?? 0.78,
+      sfxVolume: opts.sfxVolume ?? this.audioOpts.sfxVolume ?? 0.85,
     };
 
     const contBtn = this.menuButtons.get('continue');
@@ -1251,6 +1339,8 @@ export class TitleScreenUI {
       muted: opts.muted,
       musicMuted: opts.musicMuted,
       fastMode: opts.fastMode,
+      musicVolume: opts.musicVolume ?? this.audioOpts.musicVolume ?? 0.78,
+      sfxVolume: opts.sfxVolume ?? this.audioOpts.sfxVolume ?? 0.85,
     };
     this.syncOptionsButtons();
   }

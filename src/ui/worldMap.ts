@@ -47,6 +47,8 @@ const OFFICIAL_THUMBS_BY_ID: Record<string, string> = {
   'cliff-of-harpies': './assets/bg/stage1-penhasco-clean.jpg',
   'broken-wind-bridge': './assets/bg/stage2-ponte-clean.jpg',
   'shattered-sky-altar': './assets/bg/stage3-altar-clean.jpg',
+  'stage4-cidadela': './assets/bg/stage4-cidadela-clean.jpg',
+  'stage5-santuario': './assets/bg/stage5-santuario-clean.jpg',
 };
 
 const SLOT_LABEL: Record<string, string> = {
@@ -403,12 +405,31 @@ const WORLD_MAP_CSS = `
   font-variant-numeric: tabular-nums;
 }
 .wmh-top-actions {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
-  padding-left: 4px;
-  border-left: 1px solid rgba(223, 195, 125, 0.22);
+  position: relative;
 }
+.wmh-admin-wrap {
+  position: relative;
+}
+.wmh-admin-drop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 170px;
+  padding: 6px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(22, 33, 54, 0.98), rgba(10, 15, 27, 0.99));
+  border: 1px solid rgba(223, 195, 125, 0.65);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 40;
+}
+.wmh-admin-drop.hidden { display: none; }
+.wmh-admin-drop .wmh-util-btn { width: 100%; justify-content: flex-start; }
 .wmh-util-btn {
   height: 30px;
   padding: 0 10px;
@@ -1116,21 +1137,30 @@ export class WorldMapUI {
             <span>${save.gold}</span>
           </div>
           <div class="wmh-top-actions">
-            <button id="wmFlowBtn" type="button" class="wmh-util-btn" title="Fluxograma da Campanha &amp; Mapa">
-              <span>◈</span>
-              <span>Fluxograma</span>
-            </button>
-            <button id="wmEditorBtn" type="button" class="wmh-util-btn" title="Editor de Fases">
-              <span>🛠</span>
-              <span>Editor</span>
-            </button>
-            <button id="wmCustomBtn" type="button" class="wmh-util-btn" title="Fases Customizadas">
-              <span>🗺</span>
-              <span>Custom</span>
-              ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
-            </button>
+            <div class="wmh-admin-wrap">
+              <button id="wmAdminBtn" type="button" class="wmh-util-btn" aria-haspopup="menu" aria-expanded="false" title="Ferramentas de Administração">
+                <span>⚙</span>
+                <span>Admin ▾</span>
+                ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+              </button>
+              <div id="wmAdminDrop" class="wmh-admin-drop hidden" role="menu">
+                <button id="wmFlowBtn" type="button" class="wmh-util-btn" title="Fluxograma da Campanha &amp; Mapa">
+                  <span>◈</span>
+                  <span>Fluxograma</span>
+                </button>
+                <button id="wmEditorBtn" type="button" class="wmh-util-btn" title="Editor de Fases">
+                  <span>🛠</span>
+                  <span>Editor</span>
+                </button>
+                <button id="wmCustomBtn" type="button" class="wmh-util-btn" title="Fases Customizadas">
+                  <span>🗺</span>
+                  <span>Custom</span>
+                  ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+                </button>
+              </div>
+            </div>
             <button id="wmOptionsBtn" type="button" class="wmh-util-btn" title="Opções de Áudio &amp; Velocidade">
-              <span>⚙</span>
+              <span>♫</span>
               <span>Opções</span>
             </button>
             <button id="wmTitleBtn" type="button" class="wmh-util-btn" title="Voltar para a Capa">
@@ -1252,7 +1282,7 @@ export class WorldMapUI {
         if (!Number.isFinite(idx)) return;
         this.cb.onSelectStage(idx);
         if (this.lastEngine && this.lastStages.length > 0) {
-          this.render(this.lastStages, idx, this.lastEngine, this.lastCustomFlags);
+          this.render(this.lastStages, idx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
         }
         if (!unlocked) {
           this.showLockWarning('🔒 Conclua a fase anterior para liberar');
@@ -1280,13 +1310,27 @@ export class WorldMapUI {
     this.stageLayer.querySelector<HTMLButtonElement>('#wmBagBtn')?.addEventListener('click', () => {
       this.openBagModal();
     });
+    const wmAdminBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmAdminBtn');
+    const wmAdminDrop = this.stageLayer.querySelector<HTMLElement>('#wmAdminDrop');
+    wmAdminBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = wmAdminDrop?.classList.toggle('hidden') === false;
+      wmAdminBtn.setAttribute('aria-expanded', String(open));
+    });
+    const closeAdmin = () => {
+      wmAdminDrop?.classList.add('hidden');
+      wmAdminBtn?.setAttribute('aria-expanded', 'false');
+    };
     this.stageLayer.querySelector<HTMLButtonElement>('#wmFlowBtn')?.addEventListener('click', () => {
+      closeAdmin();
       this.cb.onOpenCampaignFlow?.();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmEditorBtn')?.addEventListener('click', () => {
+      closeAdmin();
       this.cb.onOpenEditor?.(activeStage.id);
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmCustomBtn')?.addEventListener('click', () => {
+      closeAdmin();
       this.openCustomModal();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmOptionsBtn')?.addEventListener('click', () => {

@@ -1019,5 +1019,39 @@
         "rajada_vento"
       ]
     }
+  ],
+  "musicTrack": "battle_cliff",
+  "maxDeploy": 3,
+  "deployTiles": [
+    {
+      "x": 9,
+      "y": 9,
+      "layerId": "layer-1"
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "layerId": "layer-3"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "layerId": "layer-2"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "layerId": "layer-2"
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "layerId": "layer-2"
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "layerId": "layer-1"
+    }
   ]
 }

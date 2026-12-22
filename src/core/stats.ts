@@ -35,11 +35,11 @@ export const DEFAULT_HERO_SPAWN_BASE: Record<
   string,
   { maxHp: number; maxPa: number; maxPm: number; spd: number; jump: number }
 > = {
-  h1: { maxHp: 145, maxPa: 3, maxPm: 4, spd: 13, jump: 1 },
-  h2: { maxHp: 105, maxPa: 3, maxPm: 4, spd: 16, jump: 2 },
-  h3: { maxHp: 100, maxPa: 3, maxPm: 4, spd: 14, jump: 1 },
-  h4: { maxHp: 98, maxPa: 3, maxPm: 5, spd: 17, jump: 2 },
-  h5: { maxHp: 94, maxPa: 3, maxPm: 4, spd: 13, jump: 1 },
+  h1: { maxHp: 135, maxPa: 3, maxPm: 3, spd: 13, jump: 1 },
+  h2: { maxHp: 98, maxPa: 3, maxPm: 3, spd: 16, jump: 2 },
+  h3: { maxHp: 95, maxPa: 3, maxPm: 3, spd: 14, jump: 1 },
+  h4: { maxHp: 92, maxPa: 3, maxPm: 4, spd: 17, jump: 2 },
+  h5: { maxHp: 88, maxPa: 3, maxPm: 3, spd: 13, jump: 1 },
 };
 
 export function getBaseRoStatsForHero(heroId: string): RoStats {
@@ -75,31 +75,32 @@ export function computeRoAttrContributions(roStats: RoStats): HeroStatBonuses {
 function addBonuses(
   acc: DerivedHeroStats,
   bonus: HeroStatBonuses,
-  offenseScale = 1
+  scale = 1
 ): void {
-  acc.maxHp += bonus.maxHp ?? 0;
-  acc.atk += Math.round((bonus.atk ?? 0) * offenseScale);
-  acc.matk += Math.round((bonus.matk ?? 0) * offenseScale);
-  acc.rangedAtk += Math.round((bonus.rangedAtk ?? 0) * offenseScale);
-  acc.def += bonus.def ?? 0;
-  acc.mdef += bonus.mdef ?? 0;
-  acc.spd += bonus.spd ?? 0;
-  acc.jump += bonus.jump ?? 0;
-  acc.maxPm += bonus.maxPm ?? 0;
-  acc.critPct += bonus.critPct ?? 0;
-  acc.evasionPct += bonus.evasionPct ?? 0;
-  acc.collisionBonusPct += bonus.collisionBonusPct ?? 0;
-  acc.vsFlyingBonusPct += bonus.vsFlyingBonusPct ?? 0;
-  acc.elemDmgPct += bonus.elemDmgPct ?? 0;
-  acc.healBonusPct += bonus.healBonusPct ?? 0;
-  acc.furyGainPct += bonus.furyGainPct ?? 0;
-  acc.startShield += bonus.startShield ?? 0;
-  acc.regenPerTurn += bonus.regenPerTurn ?? 0;
-  acc.kbBonus += bonus.kbBonus ?? 0;
-  acc.backstabBonusPct += bonus.backstabBonusPct ?? 0;
-  acc.highGroundBonusPct += bonus.highGroundBonusPct ?? 0;
-  acc.collisionDmgRedPct += bonus.collisionDmgRedPct ?? 0;
-  acc.turn1BonusPm += bonus.turn1BonusPm ?? 0;
+  const s = (v?: number) => (scale === 1 ? (v ?? 0) : Math.round((v ?? 0) * scale));
+  acc.maxHp += s(bonus.maxHp);
+  acc.atk += s(bonus.atk);
+  acc.matk += s(bonus.matk);
+  acc.rangedAtk += s(bonus.rangedAtk);
+  acc.def += s(bonus.def);
+  acc.mdef += s(bonus.mdef);
+  acc.spd += s(bonus.spd);
+  acc.jump += s(bonus.jump);
+  acc.maxPm += s(bonus.maxPm);
+  acc.critPct += s(bonus.critPct);
+  acc.evasionPct += s(bonus.evasionPct);
+  acc.collisionBonusPct += s(bonus.collisionBonusPct);
+  acc.vsFlyingBonusPct += s(bonus.vsFlyingBonusPct);
+  acc.elemDmgPct += s(bonus.elemDmgPct);
+  acc.healBonusPct += s(bonus.healBonusPct);
+  acc.furyGainPct += s(bonus.furyGainPct);
+  acc.startShield += s(bonus.startShield);
+  acc.regenPerTurn += s(bonus.regenPerTurn);
+  acc.kbBonus += s(bonus.kbBonus);
+  acc.backstabBonusPct += s(bonus.backstabBonusPct);
+  acc.highGroundBonusPct += s(bonus.highGroundBonusPct);
+  acc.collisionDmgRedPct += s(bonus.collisionDmgRedPct);
+  acc.turn1BonusPm += s(bonus.turn1BonusPm);
 }
 
 export function computeHeroDerivedStats(
@@ -187,6 +188,8 @@ export function computeHeroDerivedStats(
   out.maxPm = Math.max(1, out.maxPm);
   out.spd = Math.max(1, out.spd);
   out.jump = Math.max(1, out.jump);
+  out.critPct = Math.min(70, Math.max(0, out.critPct));
+  out.evasionPct = Math.min(45, Math.max(0, out.evasionPct));
   out.collisionDmgRedPct = Math.min(80, Math.max(0, out.collisionDmgRedPct));
 
   return out;

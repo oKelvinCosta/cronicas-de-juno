@@ -9,6 +9,7 @@ export interface SkillTooltipData {
   equipped?: boolean;
   note?: string;
   context?: SkillTooltipContext;
+  casterStats?: { atk?: number; matk?: number; rangedAtk?: number; critPct?: number; healBonusPct?: number };
 }
 
 const STYLE_ID = 'juno-skill-tooltip-css';
@@ -414,9 +415,15 @@ function buildSpecChips(
         : scaleMode === 'adaptive'
         ? '✦ Adaptativo (Maior ATK/MATK/DIST)'
         : scaleMode === 'hybrid'
-        ? '✦ Híbrido (70% Maior ATK/MATK)'
+        ? '✦ Híbrido (70% Maior + 30% Menor ATK/MATK)'
         : '✦ Escala: MATK (INT)';
     chips.push({ text: scaleLabel, cls: 'extra' });
+    if (spec.dmg) {
+      chips.push({ text: '★ Crítico via SOR (+50%)', cls: 'extra' });
+    }
+    if (spec.heal && scaleMode !== 'matk') {
+      chips.push({ text: '✚ Cura escala c/ MATK (INT)', cls: 'heal' });
+    }
   }
 
   if (spec.appliesVulnerable) chips.push({ text: `⚠ Vulnerável (${spec.appliesVulnerable}t)`, cls: 'extra' });
@@ -631,7 +638,7 @@ export function hideSkillTooltip(): void {
 export function attachSkillHoverTooltip(
   el: HTMLElement,
   getData: () => SkillTooltipData | null,
-  delayMs = 1000
+  delayMs = 250
 ): () => void {
   ensureStyles();
 
@@ -662,19 +669,21 @@ export function attachSkillHoverTooltip(
   const onCancel = (): void => {
     if (activeOwner === el) {
       hideSkillTooltip();
-    } else {
-      clearPendingTimer();
     }
   };
 
   el.addEventListener('mouseenter', onEnter);
+  el.addEventListener('focus', onEnter);
   el.addEventListener('mouseleave', onCancel);
+  el.addEventListener('blur', onCancel);
   el.addEventListener('pointerdown', onCancel);
   el.addEventListener('click', onCancel);
 
   return () => {
     el.removeEventListener('mouseenter', onEnter);
+    el.removeEventListener('focus', onEnter);
     el.removeEventListener('mouseleave', onCancel);
+    el.removeEventListener('blur', onCancel);
     el.removeEventListener('pointerdown', onCancel);
     el.removeEventListener('click', onCancel);
     if (activeOwner === el) {
