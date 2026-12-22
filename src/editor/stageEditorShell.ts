@@ -355,6 +355,490 @@ ${s} .val-pill { padding: 2px 9px; border-radius: 999px; background: #1e293b; co
 ${s} .val-pill.ok { background: rgba(16, 185, 129, 0.16); border-color: rgba(110, 231, 183, 0.6); color: #a7f3d0; }
 ${s} .val-pill.warn { background: rgba(245, 158, 11, 0.18); border-color: rgba(252, 211, 77, 0.65); color: #fde68a; }
 ${s} .val-pill.err { background: rgba(239, 68, 68, 0.2); border-color: rgba(248, 113, 113, 0.7); color: #fecaca; }
+
+/* Layer move buttons (▲▼) */
+${s} .icon-btn.move-btn { font-size: 9.5px; width: 20px; }
+${s} .icon-btn:disabled { opacity: 0.28; cursor: not-allowed; }
+
+/* Mobile-only elements hidden on desktop */
+${s} .mobile-only,
+${s} .drawer-backdrop,
+${s} .mobile-drawer-head,
+${s} .mobile-drawer-actions,
+${s} .mobile-toolbar,
+${s} #drawerToggleBtn,
+${s} #fullscreenBtn,
+${s} #viewToggleBtn,
+${s} #mobileCoordPill {
+  display: none;
+}
+
+/* ── MOBILE / TOUCH MODE (does NOT affect desktop) ───────────────────────── */
+html.is-touch ${s} .app {
+  --tb-h: 50px;
+  position: relative;
+  grid-template-rows: calc(var(--tb-h) + env(safe-area-inset-top)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  height: var(--app-h, 100dvh);
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.is-touch.is-short ${s} .app {
+  --tb-h: 48px;
+}
+
+html.is-touch ${s} .topbar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  gap: 6px;
+  overflow: hidden;
+}
+html.is-touch ${s} .tb-group {
+  gap: 4px;
+  flex-shrink: 0;
+}
+html.is-touch ${s} .tb-group-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+html.is-touch ${s} .brand,
+html.is-touch ${s} #diskBadge,
+html.is-touch ${s} #newStageBtn,
+html.is-touch ${s} #delStageBtn,
+html.is-touch ${s} #sendToFlowBtn,
+html.is-touch ${s} #importJsonBtn,
+html.is-touch ${s} #exportJsonBtn,
+html.is-touch ${s} #copyTsBtn,
+html.is-touch ${s} #saveAndTestBtn,
+html.is-touch ${s} #saveAndTestFuryBtn {
+  display: none !important;
+}
+html.is-touch ${s} .tb-label {
+  display: none;
+}
+html.is-touch ${s} #drawerToggleBtn,
+html.is-touch ${s} #fullscreenBtn {
+  display: inline-flex;
+}
+html.is-touch ${s} .topbar .btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 16px;
+  border-radius: 10px;
+}
+html.is-touch ${s} #drawerToggleBtn.active {
+  border-color: var(--gold-bright);
+  background: rgba(234, 179, 8, 0.24);
+  color: #fef08a;
+}
+html.is-touch ${s} #stagePicker {
+  flex: 1 1 110px;
+  min-width: 84px;
+  max-width: 210px;
+  min-height: 44px;
+  height: 44px;
+  font-size: 16px;
+  padding: 0 8px;
+  border-radius: 10px;
+}
+html.is-touch ${s} #cursorCoord {
+  min-width: 82px;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+html.is-touch.is-narrow ${s} #cursorCoord,
+html.is-touch.is-narrow ${s} .topbar #undoBtn,
+html.is-touch.is-narrow ${s} .topbar #redoBtn {
+  display: none !important;
+}
+html.is-touch.is-narrow ${s} #mobileCoordPill {
+  display: inline-flex;
+  align-items: center;
+  position: absolute;
+  top: 48px;
+  left: max(8px, env(safe-area-inset-left));
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(12, 18, 32, 0.88);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  max-width: calc(100% - 76px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  z-index: 4;
+}
+
+/* Fullscreen canvas */
+html.is-touch ${s} .canvas-wrap {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+html.is-touch ${s} .footer {
+  display: none;
+}
+
+/* Backdrop & Collapsible Drawer (landscape: left drawer) */
+html.is-touch ${s} .drawer-backdrop {
+  position: absolute;
+  top: calc(var(--tb-h) + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(4, 7, 15, 0.56);
+  backdrop-filter: blur(2px);
+  z-index: 30;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+html.is-touch ${s} .drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+html.is-touch ${s} .sidebar {
+  position: absolute;
+  top: calc(var(--tb-h) + env(safe-area-inset-top));
+  left: 0;
+  bottom: 0;
+  width: min(340px, 46vw);
+  max-width: 92vw;
+  min-width: 260px;
+  z-index: 40;
+  border-right: 1.5px solid var(--gold);
+  box-shadow: 12px 0 36px rgba(0, 0, 0, 0.58);
+  padding-left: env(safe-area-inset-left);
+  padding-bottom: env(safe-area-inset-bottom);
+  transform: translateX(-104%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  grid-row: auto;
+  grid-column: auto;
+  will-change: transform;
+}
+html.is-touch ${s} .sidebar.open {
+  transform: translateX(0);
+}
+
+/* Portrait: bottom sheet ~55% height */
+html.is-touch.is-portrait ${s} .sidebar {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 55%;
+  height: min(55dvh, calc(var(--app-h, 100dvh) * 0.55));
+  border-right: none;
+  border-top: 1.5px solid var(--gold);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.62);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  transform: translateY(104%);
+}
+html.is-touch.is-portrait ${s} .sidebar.open {
+  transform: translateY(0);
+}
+
+/* Mobile Drawer Header & Quick File Actions */
+html.is-touch ${s} .mobile-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px 12px;
+  background: #0b101d;
+  border-bottom: 1px solid var(--border-soft);
+  flex-shrink: 0;
+}
+html.is-touch ${s} .mobile-drawer-head strong {
+  font-family: Georgia, "Cinzel", serif;
+  font-size: 12px;
+  color: var(--gold-bright);
+  letter-spacing: 0.04em;
+}
+html.is-touch ${s} #drawerCloseBtn {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 16px;
+}
+html.is-touch ${s} .mobile-drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  background: #0f1626;
+  border-bottom: 1px solid var(--border-soft);
+  overflow-x: auto;
+  flex-shrink: 0;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+html.is-touch ${s} .mobile-drawer-actions::-webkit-scrollbar { display: none; }
+html.is-touch ${s} .mobile-drawer-actions .btn {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+/* Tabs & scroll container inside drawer */
+html.is-touch ${s} .tabs {
+  padding: 4px 5px;
+  gap: 3px;
+}
+html.is-touch ${s} .tab-btn {
+  min-height: 46px;
+  padding: 4px 2px;
+  font-size: 9.5px;
+  justify-content: center;
+}
+html.is-touch ${s} .tab-btn .t-ico {
+  font-size: 16px;
+}
+html.is-touch ${s} .tab-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 9px 9px 18px;
+}
+
+/* Touch targets & iOS no-zoom inputs (>= 16px) */
+html.is-touch ${s} .txt-inp,
+html.is-touch ${s} .num-inp,
+html.is-touch ${s} .sel-inp,
+html.is-touch ${s} .ent-search-inp,
+html.is-touch ${s} .layer-name-inp {
+  font-size: 16px !important;
+  min-height: 40px;
+}
+html.is-touch ${s} .btn,
+html.is-touch ${s} .tool-btn,
+html.is-touch ${s} .chip-btn,
+html.is-touch ${s} .ent-chip,
+html.is-touch ${s} .icon-btn,
+html.is-touch ${s} .nudge-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+html.is-touch ${s} .tool-btn {
+  font-size: 11.5px;
+  padding: 6px 6px;
+}
+html.is-touch ${s} .chip-btn,
+html.is-touch ${s} .ent-chip {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+html.is-touch ${s} .toggle-inline {
+  min-height: 36px;
+  font-size: 12px;
+  gap: 7px;
+}
+html.is-touch ${s} input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #eab308;
+  flex-shrink: 0;
+}
+html.is-touch ${s} input[type="range"] {
+  min-height: 36px;
+}
+html.is-touch ${s} input[type="range"]::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+html.is-touch ${s} .cal-row {
+  grid-template-columns: 64px minmax(0, 1fr) 74px;
+  gap: 6px;
+}
+html.is-touch ${s} .cal-row .nudge-pair {
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+html.is-touch ${s} .cal-row .nudge-btn {
+  flex: 1;
+  min-height: 40px;
+  font-size: 16px;
+}
+
+/* Layer items laid out cleanly in 2 rows for touch */
+html.is-touch ${s} .layers-list {
+  max-height: none;
+}
+html.is-touch ${s} .layer-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+}
+html.is-touch ${s} .layer-item .drag-grip {
+  display: none;
+}
+html.is-touch ${s} .layer-item .layer-color {
+  height: 32px;
+  flex-shrink: 0;
+}
+html.is-touch ${s} .layer-item .layer-mid {
+  flex: 1 1 140px;
+}
+html.is-touch ${s} .layer-item .layer-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+html.is-touch ${s} .layer-item .icon-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 15px;
+}
+html.is-touch ${s} .sr-del {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+/* Canvas overlays & collapsible view popover */
+html.is-touch ${s} .canvas-badge {
+  top: 8px;
+  left: max(8px, env(safe-area-inset-left));
+  font-size: 10.5px;
+  padding: 4px 9px;
+}
+html.is-touch ${s} #editorToast {
+  top: 8px;
+  max-width: calc(100% - 112px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+  padding: 6px 12px;
+  z-index: 50;
+}
+html.is-touch ${s} #viewToggleBtn {
+  display: inline-flex;
+  position: absolute;
+  top: 6px;
+  right: max(8px, env(safe-area-inset-right));
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  background: rgba(14, 20, 34, 0.9);
+  border: 1px solid var(--border);
+  font-size: 18px;
+  z-index: 8;
+}
+html.is-touch ${s} #viewToggleBtn.active {
+  border-color: var(--gold-bright);
+  background: rgba(234, 179, 8, 0.24);
+  color: #fef08a;
+}
+html.is-touch ${s} .view-bar {
+  display: none;
+  position: absolute;
+  top: 56px;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: auto;
+  left: auto;
+  transform: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  max-height: calc(100% - 126px);
+  overflow-y: auto;
+  z-index: 9;
+  min-width: 184px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+html.is-touch ${s} .view-bar.open {
+  display: flex;
+}
+html.is-touch ${s} .view-bar label {
+  min-height: 36px;
+  font-size: 12.5px;
+  gap: 8px;
+}
+html.is-touch ${s} .view-bar input[type="range"] {
+  width: 96px !important;
+}
+
+/* Floating Mobile Toolbar */
+html.is-touch ${s} .mobile-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(6px, env(safe-area-inset-bottom));
+  max-width: calc(100% - 12px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  padding: 4px 6px;
+  border-radius: 14px;
+  background: rgba(12, 18, 32, 0.92);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  z-index: 12;
+  touch-action: pan-x;
+}
+html.is-touch ${s} .mobile-toolbar::-webkit-scrollbar { display: none; }
+html.is-touch ${s} .mt-sep {
+  width: 1px;
+  height: 28px;
+  background: rgba(223, 195, 125, 0.25);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+html.is-touch ${s} .mobile-toolbar .mt-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+html.is-touch ${s} .mobile-toolbar .mt-size {
+  min-width: 40px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
 `;
 
   const el = document.createElement('style');
@@ -365,36 +849,42 @@ ${s} .val-pill.err { background: rgba(239, 68, 68, 0.2); border-color: rgba(248,
 
 export function renderStageEditorMarkup(embeddedInGame: boolean): string {
   const backHtml = embeddedInGame
-    ? '<button id="editorBackBtn" type="button" class="btn btn-sm" title="Voltar ao Jogo">← Jogo</button>'
-    : '<a id="editorBackLink" href="./index.html" class="btn btn-sm">← Jogo</a>';
+    ? '<button id="editorBackBtn" type="button" class="btn btn-sm" title="Voltar ao Jogo" aria-label="Voltar ao Jogo">← <span class="tb-label">Jogo</span></button>'
+    : '<a id="editorBackLink" href="./index.html" class="btn btn-sm" aria-label="Voltar ao Jogo">← <span class="tb-label">Jogo</span></a>';
 
   const flowBtnHtml = embeddedInGame
     ? '<button id="sendToFlowBtn" type="button" class="btn btn-flow btn-sm" title="Salvar fase e posicionar no Fluxograma / Mapa">◈ Fluxo</button>'
     : '';
 
+  const mFlowBtnHtml = embeddedInGame
+    ? '<button id="mSendToFlowBtn" type="button" class="btn btn-flow btn-sm">◈ Fluxo</button>'
+    : '';
+
   return `
   <div class="app">
     <header class="topbar">
-      <div class="tb-group">
+      <div class="tb-group tb-group-left">
         ${backHtml}
+        <button id="drawerToggleBtn" type="button" class="btn btn-sm" aria-label="Abrir painel de ferramentas" aria-expanded="false" title="Painel">☰</button>
         <div class="brand">
           <span class="brand-mark">J</span>
           <h1>Editor de Fases</h1>
         </div>
-        <select id="stagePicker" class="sel-inp" title="Carregar fase" style="max-width:155px;min-width:120px"></select>
+        <select id="stagePicker" class="sel-inp" title="Carregar fase" aria-label="Selecionar fase" style="max-width:155px;min-width:110px"></select>
         <button id="newStageBtn" type="button" class="btn btn-sm">+ Nova</button>
         <button id="delStageBtn" type="button" class="btn btn-sm btn-danger hidden" title="Excluir fase salva selecionada">🗑</button>
       </div>
 
       <div class="tb-group">
-        <button id="undoBtn" type="button" class="btn btn-sm" title="Desfazer (Ctrl+Z)">↶</button>
-        <button id="redoBtn" type="button" class="btn btn-sm" title="Refazer (Ctrl+Y)">↷</button>
+        <button id="undoBtn" type="button" class="btn btn-sm" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button>
+        <button id="redoBtn" type="button" class="btn btn-sm" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button>
         <div id="cursorCoord" class="coord-pill">—</div>
         <span id="diskBadge" class="disk-pill local">● Local</span>
       </div>
 
       <div class="tb-group">
-        <button id="saveStageBtn" type="button" class="btn btn-gold btn-sm" title="Salvar na pasta assets/stages/ (Ctrl+S)">💾 Salvar</button>
+        <button id="saveStageBtn" type="button" class="btn btn-gold btn-sm" title="Salvar na pasta assets/stages/ (Ctrl+S)" aria-label="Salvar fase">💾 <span class="tb-label">Salvar</span></button>
+        <button id="fullscreenBtn" type="button" class="btn btn-sm" title="Tela cheia" aria-label="Alternar tela cheia">⛶</button>
         ${flowBtnHtml}
         <button id="importJsonBtn" type="button" class="btn btn-sm">Importar</button>
         <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
@@ -405,7 +895,24 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
       </div>
     </header>
 
-    <aside class="sidebar">
+    <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+    <aside id="editorSidebar" class="sidebar">
+      <div class="mobile-drawer-head">
+        <strong>Painel do Editor</strong>
+        <button id="drawerCloseBtn" type="button" class="btn btn-sm" aria-label="Fechar painel">✕</button>
+      </div>
+      <div class="mobile-drawer-actions">
+        <span id="mDiskBadge" class="disk-pill local">● Local</span>
+        <button id="mNewStageBtn" type="button" class="btn btn-sm">+ Nova</button>
+        <button id="mDelStageBtn" type="button" class="btn btn-sm btn-danger hidden" aria-label="Excluir fase">🗑</button>
+        <button id="mImportJsonBtn" type="button" class="btn btn-sm">Importar</button>
+        <button id="mExportJsonBtn" type="button" class="btn btn-sm">Exportar</button>
+        <button id="mSaveAndTestBtn" type="button" class="btn btn-sm" style="border-color:#fef08a;color:#fef08a">▶ Testar</button>
+        <button id="mSaveAndTestFuryBtn" type="button" class="btn btn-sm" style="border-color:#fb923c;color:#fed7aa">⚡ Fúria</button>
+        <button id="mCopyTsBtn" type="button" class="btn btn-sm">TS</button>
+        ${mFlowBtnHtml}
+      </div>
       <nav class="tabs" role="tablist">
         <button type="button" class="tab-btn active" data-tab="images" role="tab"><span class="t-ico">🖼</span>Imagens</button>
         <button type="button" class="tab-btn" data-tab="calibrate" role="tab"><span class="t-ico">📐</span>Calibrar</button>
@@ -776,8 +1283,10 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
     <main id="canvasWrap" class="canvas-wrap">
       <canvas id="editorCanvas"></canvas>
       <div id="canvasModeBadge" class="canvas-badge">🖼 Modo Imagens</div>
+      <div id="mobileCoordPill">—</div>
       <div id="editorToast" class="hidden"></div>
-      <div class="view-bar">
+      <button id="viewToggleBtn" type="button" class="btn btn-sm" aria-label="Opções de visualização" aria-expanded="false" title="Visualização">👁</button>
+      <div id="editorViewBar" class="view-bar">
         <label><input id="togWire" type="checkbox" checked /> Wireframe</label>
         <label><input id="togColors" type="checkbox" checked /> Cores</label>
         <label><input id="togSkirts" type="checkbox" checked /> 3D</label>
@@ -786,6 +1295,23 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
         <label><input id="togHandles" type="checkbox" /> Alças</label>
         <label>Opac. <input id="gridOpacity" type="range" min="0.15" max="1" step="0.05" value="0.78" style="width:62px" /></label>
         <button id="resetCamBtn" type="button" class="btn btn-xs">Centralizar</button>
+      </div>
+      <div id="mobileToolbar" class="mobile-toolbar" role="toolbar" aria-label="Ferramentas rápidas">
+        <button type="button" class="tool-btn mt-btn active" data-tool="tile-add" aria-label="Pincel / Adicionar tile" title="Pincel">＋</button>
+        <button type="button" class="tool-btn mt-btn" data-tool="tile-erase" aria-label="Borracha / Apagar tile" title="Borracha">✕</button>
+        <button type="button" class="tool-btn mt-btn" data-tool="tile-fill" aria-label="Balde / Preencher" title="Balde">🪣</button>
+        <button type="button" class="tool-btn mt-btn" data-tool="tile-select" aria-label="Selecionar tile" title="Selecionar">⌖</button>
+        <button type="button" class="tool-btn mt-btn" data-tool="pan" aria-label="Mover câmera" title="Mover câmera">✋</button>
+        <button type="button" class="tool-btn mt-btn" data-tool="elev-up" aria-label="Elevar tile (+1)" title="Subir Z">▲</button>
+        <button type="button" class="tool-btn mt-btn" data-tool="elev-down" aria-label="Rebaixar tile (-1)" title="Descer Z">▼</button>
+        <span class="mt-sep" aria-hidden="true"></span>
+        <button type="button" class="chip-btn mt-size active" data-brush-size="1" aria-label="Pincel 1 por 1">1×</button>
+        <button type="button" class="chip-btn mt-size" data-brush-size="2" aria-label="Pincel 2 por 2">2×</button>
+        <button type="button" class="chip-btn mt-size" data-brush-size="3" aria-label="Pincel 3 por 3">3×</button>
+        <button type="button" class="chip-btn mt-size" data-brush-size="5" aria-label="Pincel 5 por 5">5×</button>
+        <span class="mt-sep" aria-hidden="true"></span>
+        <button id="mobileUndoBtn" type="button" class="btn mt-btn" aria-label="Desfazer" title="Desfazer">↶</button>
+        <button id="mobileRedoBtn" type="button" class="btn mt-btn" aria-label="Refazer" title="Refazer">↷</button>
       </div>
     </main>
 

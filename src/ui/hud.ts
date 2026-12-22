@@ -8,6 +8,8 @@ import { computeBattleRank } from '../core/ranks.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
 import { cleanStageDisplayName } from './sharedStyles.ts';
 import { attachSkillHoverTooltip, hideSkillTooltip, type SkillTooltipData } from './skillTooltip.ts';
+import { isTouchMode } from '../platform/device.ts';
+import { isLowQuality } from '../platform/quality.ts';
 
 const AI_ROLE_META: Array<{ id: HeroAIRole; icon: string; label: string }> = [
   { id: 'aggressive', icon: '⚔', label: 'Agressivo — foco total em dano e finalizações' },
@@ -28,6 +30,13 @@ export interface HudCallbacks {
   onToggleMusic: () => void;
   onToggleSpeed: () => void;
   onToggleHelp: () => void;
+  onToggleQuality?: () => void;
+  onToggleFullscreen?: () => void;
+  onCenterCam?: () => void;
+  onZoom?: (delta: number) => void;
+  onToggleHudCollapsed?: () => void;
+  onConfirmPending?: () => void;
+  onCancelPending?: () => void;
   onRotate: (dir: -1 | 1) => void;
   onToggleSkills: () => void;
   onSelectSkill: (skillId: string) => void;
@@ -113,6 +122,27 @@ export class GameHUD {
       this.closeHudMenu();
       this.cb.onToggleHelp();
     };
+    const qualityBtn = document.getElementById('qualityBtn');
+    if (qualityBtn) qualityBtn.onclick = () => this.cb.onToggleQuality?.();
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    if (fullscreenBtn) {
+      fullscreenBtn.onclick = () => {
+        this.closeHudMenu();
+        this.cb.onToggleFullscreen?.();
+      };
+    }
+    const centerCamBtn = document.getElementById('centerCamBtn');
+    if (centerCamBtn) centerCamBtn.onclick = () => this.cb.onCenterCam?.();
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    if (zoomInBtn) zoomInBtn.onclick = () => this.cb.onZoom?.(0.2);
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    if (zoomOutBtn) zoomOutBtn.onclick = () => this.cb.onZoom?.(-0.18);
+    const toggleHudBtn = document.getElementById('toggleHudBtn');
+    if (toggleHudBtn) toggleHudBtn.onclick = () => this.cb.onToggleHudCollapsed?.();
+    const tcbConfirm = document.getElementById('touchConfirmBtn');
+    if (tcbConfirm) tcbConfirm.onclick = () => this.cb.onConfirmPending?.();
+    const tcbCancel = document.getElementById('touchCancelBtn');
+    if (tcbCancel) tcbCancel.onclick = () => this.cb.onCancelPending?.();
     el('menuMapBtn').onclick = () => {
       this.closeHudMenu();
       this.cb.onOpenWorldMap();
@@ -204,6 +234,9 @@ export class GameHUD {
       el('skillMenu').classList.add('hidden');
       el('skillMenu').innerHTML = '';
       el('ultConfirmBar').classList.add('hidden');
+      document.getElementById('touchConfirmBar')?.classList.add('hidden');
+      document.body.classList.remove('hud-collapsed');
+      document.getElementById('toggleHudBtn')?.classList.remove('active');
       el('autoRolePanel').classList.add('hidden');
       this.hideTargetHUD();
     }
@@ -405,6 +438,13 @@ export class GameHUD {
     el('speedBtn').textContent = ui.fastMode ? '2×' : '1×';
     el('speedBtn').classList.toggle('speed-on', ui.fastMode);
 
+    const qState = document.getElementById('qualityState');
+    if (qState) {
+      const low = isLowQuality();
+      qState.textContent = low ? 'Leve' : 'Alta';
+      qState.classList.toggle('muted', low);
+    }
+
     const isPainted = Boolean(engine.state.stage.paintedBackdrop);
     const rotLeftBtn = el<HTMLButtonElement>('rotLeftBtn');
     const rotRightBtn = el<HTMLButtonElement>('rotRightBtn');
@@ -589,6 +629,7 @@ export class GameHUD {
 
     this.updateTargetHUD(engine, ui);
     this.updateUltConfirmBar(engine, ui);
+    this.updateTouchConfirmBar(engine, ui);
   }
 
   private clearSkillMenuTooltips(): void {
@@ -619,6 +660,8 @@ export class GameHUD {
       } else {
         tileBadge.textContent = 'Abismo (Ring-Out!)';
       }
+    } else if (isTouchMode()) {
+      tileBadge.textContent = 'Toque: prever • 2×: agir • Segurar: info';
     } else {
       const hasUlt = Boolean(engine.getActiveUltimate());
       tileBadge.textContent = hasUlt
@@ -650,7 +693,7 @@ export class GameHUD {
     b.innerHTML = `
       <span class="sk-icon">${sk.icon}</span>
       <span class="sk-meta">
-        <span class="sk-name">[${hotkey}] ${sk.name} <em class="sk-lvl-em">Lv${sk.level}</em></span>
+        <span class="sk-name">${isTouchMode() ? '' : `[${hotkey}] `}${sk.name} <em class="sk-lvl-em">Lv${sk.level}</em></span>
         <span class="sk-sub">${sk.pa} PA • Alc ${sk.minRange}–${sk.maxRange}</span>
       </span>
       <span class="sk-badges">${badges.join('')}</span>
@@ -837,5 +880,50 @@ export class GameHUD {
     confirmBtn.classList.remove('hidden');
     cancelBtn.textContent = '✕ Cancelar';
     bar.classList.remove('hidden');
+  }
+
+  private updateTouchConfirmBar(engine: TacticalEngine, ui: HudState): void {
+    const bar = document.getElementById('touchConfirmBar');
+    if (!bar) return;
+    const act = engine.getActive();
+    const isHero = Boolean(act && act.team === 'hero' && !ui.busy && !ui.autoMode && !engine.state.ended);
+    if (!isHero || !act || !ui.pendingTargetTile) {
+      bar.classList.add('hidden');
+      return;
+    }
+
+    const labelEl = document.getElementById('touchConfirmLabel');
+    const confirmBtn = document.getElementById('touchConfirmBtn');
+
+    if (ui.mode === 'skill' && ui.selectedSkillId) {
+      const sk = engine.getActiveSkill(ui.selectedSkillId);
+      // Ultimates use their own dedicated #ultConfirmBar.
+      if (!sk || sk.isUltimate) {
+        bar.classList.add('hidden');
+        return;
+      }
+      const pv = engine.preview(sk.id, ui.pendingTargetTile);
+      let extra = '';
+      if (pv?.valid) {
+        if (pv.knockbacks.some((k) => k.outcome === 'ringout')) extra = ' • 💀 QUEDA!';
+        else if (pv.triggersBarrel) extra = ' • 🔥 BARRIL!';
+        else if (pv.dmg) extra = ` • -${pv.dmg} HP`;
+        else if (pv.heal) extra = ` • +${pv.heal} HP`;
+      }
+      if (labelEl) labelEl.textContent = `${sk.icon} ${sk.name}${extra}`;
+      if (confirmBtn) confirmBtn.textContent = '✓ Usar';
+      bar.classList.remove('hidden');
+      return;
+    }
+
+    if (ui.mode === 'move') {
+      const { x, y } = ui.pendingTargetTile;
+      if (labelEl) labelEl.textContent = `Mover para (${x}, ${y})`;
+      if (confirmBtn) confirmBtn.textContent = '✓ Mover';
+      bar.classList.remove('hidden');
+      return;
+    }
+
+    bar.classList.add('hidden');
   }
 }

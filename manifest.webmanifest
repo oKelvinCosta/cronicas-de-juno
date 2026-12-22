@@ -1,0 +1,50 @@
+{
+  "name": "Crônicas de Juno",
+  "short_name": "Juno",
+  "description": "RPG tático HD-2D isométrico inspirado em Sword of Convallaria, Ragnarok Tactics e Dofus.",
+  "lang": "pt-BR",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "theme_color": "#172338",
+  "background_color": "#172338",
+  "categories": ["games", "role-playing"],
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Editor de Fases",
+      "short_name": "Editor",
+      "description": "Abrir o Editor de Fases de Juno",
+      "url": "./editor.html",
+      "icons": [
+        {
+          "src": "./assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

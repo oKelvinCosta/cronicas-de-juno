@@ -796,6 +796,263 @@ const CAMPAIGN_FLOW_CSS = `
   color: #bae6fd;
   font-variant-numeric: tabular-nums;
 }
+
+/* Mobile drawer toggle & close controls (hidden on desktop) */
+.cfs-mob-toggle,
+.cfs-mob-close {
+  display: none;
+}
+.cfs-drawer-scrim {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  background: rgba(5, 8, 16, 0.62);
+}
+
+/* Smooth touch scroll defaults */
+.cfs-flow-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+.cfs-side-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Touch hit areas & targets */
+html.is-touch .cfs-btn,
+html.is-touch .cfs-tab,
+html.is-touch .cfs-btn.small,
+html.is-touch .cfs-input,
+html.is-touch .cfs-select {
+  min-height: 44px;
+}
+html.is-touch .cfs-micro-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+html.is-touch .cfs-nudge-grid {
+  grid-template-columns: repeat(3, 44px);
+  gap: 6px;
+}
+html.is-touch .cfs-nudge-grid button {
+  height: 44px;
+  font-size: 16px;
+}
+html.is-touch .cfs-route-chip button {
+  min-width: 36px;
+  min-height: 36px;
+}
+html.is-touch .cfs-port::after {
+  content: "";
+  position: absolute;
+  inset: -13px;
+}
+html.is-touch .cfs-edge-hit {
+  stroke-width: 28px;
+}
+html.is-touch .cfs-edge-del-bg,
+html.is-touch .cfs-edge-del-txt {
+  opacity: 0.78;
+}
+
+@media (pointer: coarse) {
+  .cfs-btn,
+  .cfs-tab,
+  .cfs-btn.small,
+  .cfs-input,
+  .cfs-select {
+    min-height: 44px;
+  }
+  .cfs-nudge-grid {
+    grid-template-columns: repeat(3, 44px);
+    gap: 6px;
+  }
+  .cfs-nudge-grid button {
+    height: 44px;
+    font-size: 16px;
+  }
+  .cfs-port::after {
+    content: "";
+    position: absolute;
+    inset: -13px;
+  }
+  .cfs-edge-hit {
+    stroke-width: 28px;
+  }
+  .cfs-edge-del-bg,
+  .cfs-edge-del-txt {
+    opacity: 0.78;
+  }
+}
+
+/* Compact / Drawer layout for phones (landscape & portrait) and narrow viewports */
+html.is-short #${SCREEN_ID} {
+  height: var(--app-h, 100dvh);
+}
+html.is-short .cfs-top {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: max(6px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px));
+  gap: 8px;
+}
+html.is-short .cfs-top::-webkit-scrollbar {
+  display: none;
+}
+html.is-short .cfs-top-left,
+html.is-short .cfs-top-right,
+html.is-short .cfs-tabs {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 6px;
+}
+html.is-short .cfs-title-block {
+  display: none;
+}
+html.is-short .cfs-btn,
+html.is-short .cfs-tab {
+  min-height: 44px;
+  height: 44px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  padding: 0 11px;
+}
+html.is-short .cfs-status-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+html.is-short .cfs-body {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+}
+html.is-short .cfs-mob-toggle,
+html.is-short .cfs-mob-close {
+  display: inline-flex;
+}
+html.is-short .cfs-mob-close {
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  background: rgba(14, 21, 36, 0.94);
+  color: #f8f5ec;
+  font-size: 18px;
+  cursor: pointer;
+}
+html.is-short .cfs-side {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(300px, 84vw);
+  z-index: 22;
+  padding-left: env(safe-area-inset-left, 0px);
+  box-shadow: 12px 0 36px rgba(0, 0, 0, 0.72);
+}
+html.is-short .cfs-side.right {
+  left: auto;
+  right: 0;
+  padding-left: 0;
+  padding-right: env(safe-area-inset-right, 0px);
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.72);
+}
+html.is-short .cfs-side.open {
+  display: flex;
+}
+html.is-short .cfs-drawer-scrim.open {
+  display: block;
+}
+html.is-short .cfs-canvas-bar {
+  padding: 5px 10px;
+  font-size: 10.5px;
+  gap: 6px;
+}
+html.is-short .cfs-map-wrap {
+  padding: 6px max(10px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+}
+html.is-short .cfs-map-stage {
+  width: min(100%, calc((var(--app-h, 100dvh) - 108px) * 16 / 9));
+}
+html.is-short .cfs-map-ring {
+  width: 44px;
+  height: 44px;
+}
+html.is-short .cfs-map-label {
+  font-size: 10.5px;
+  padding: 2px 7px;
+}
+
+@media (max-width: 960px), (max-height: 500px) {
+  #${SCREEN_ID} {
+    height: var(--app-h, 100dvh);
+  }
+  .cfs-top {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: max(6px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px));
+    gap: 8px;
+  }
+  .cfs-top-left, .cfs-top-right, .cfs-tabs {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .cfs-title-block { display: none; }
+  .cfs-btn, .cfs-tab { white-space: nowrap; flex-shrink: 0; }
+  .cfs-body {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cfs-mob-toggle, .cfs-mob-close { display: inline-flex; }
+  .cfs-mob-close {
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    border: 1px solid rgba(223, 195, 125, 0.55);
+    background: rgba(14, 21, 36, 0.94);
+    color: #f8f5ec;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .cfs-side {
+    display: none;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(300px, 84vw);
+    z-index: 22;
+    padding-left: env(safe-area-inset-left, 0px);
+    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.72);
+  }
+  .cfs-side.right {
+    left: auto;
+    right: 0;
+    padding-left: 0;
+    padding-right: env(safe-area-inset-right, 0px);
+    box-shadow: -12px 0 36px rgba(0, 0, 0, 0.72);
+  }
+  .cfs-side.open { display: flex; }
+  .cfs-drawer-scrim.open { display: block; }
+  .cfs-map-stage {
+    width: min(100%, calc((var(--app-h, 100dvh) - 110px) * 16 / 9));
+  }
+  .cfs-map-ring { width: 44px; height: 44px; }
+}
 `;
 
 export class CampaignFlowScreenUI {
@@ -810,6 +1067,7 @@ export class CampaignFlowScreenUI {
   private linkingFromId: string | null = null;
   private dirty = false;
   private saving = false;
+  private mobilePanel: 'none' | 'library' | 'inspector' = 'none';
 
   // Dragging state (node in flow or pin on map, or connection wire)
   private dragNodeId: string | null = null;
@@ -893,6 +1151,7 @@ export class CampaignFlowScreenUI {
 
   hide(): void {
     this.visible = false;
+    this.mobilePanel = 'none';
     this.linkingFromId = null;
     this.dragNodeId = null;
     this.wireStartId = null;
@@ -1481,14 +1740,25 @@ export class CampaignFlowScreenUI {
           <button id="cfsSaveBtn" type="button" class="cfs-btn primary">
             💾 Salvar Campanha
           </button>
+          <button id="cfsMobLibBtn" type="button" class="cfs-btn cfs-mob-toggle" aria-expanded="${this.mobilePanel === 'library'}">
+            ☰ Fases
+          </button>
+          <button id="cfsMobInspBtn" type="button" class="cfs-btn cfs-mob-toggle" aria-expanded="${this.mobilePanel === 'inspector'}">
+            ⚙ Inspetor
+          </button>
         </div>
       </header>
 
       <div class="cfs-body">
-        <aside class="cfs-side" aria-label="Biblioteca de fases">
+        <div id="cfsDrawerScrim" class="cfs-drawer-scrim ${this.mobilePanel !== 'none' ? 'open' : ''}"></div>
+
+        <aside class="cfs-side ${this.mobilePanel === 'library' ? 'open' : ''}" aria-label="Biblioteca de fases">
           <div class="cfs-side-head">
             <h2>Fases (${this.stages.length})</h2>
-            <button id="cfsNewStageBtn" type="button" class="cfs-btn small primary">+ Nova Fase</button>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button id="cfsNewStageBtn" type="button" class="cfs-btn small primary">+ Nova Fase</button>
+              <button type="button" class="cfs-mob-close" data-close-drawer aria-label="Fechar biblioteca">×</button>
+            </div>
           </div>
           <div class="cfs-side-scroll juno-scroll">
             ${libraryHtml}
@@ -1499,9 +1769,10 @@ export class CampaignFlowScreenUI {
           ${centerHtml}
         </main>
 
-        <aside class="cfs-side right" aria-label="Propriedades do capítulo">
+        <aside class="cfs-side right ${this.mobilePanel === 'inspector' ? 'open' : ''}" aria-label="Propriedades do capítulo">
           <div class="cfs-side-head">
             <h2>Inspetor</h2>
+            <button type="button" class="cfs-mob-close" data-close-drawer aria-label="Fechar inspetor">×</button>
           </div>
           <div class="cfs-side-scroll juno-scroll">
             ${inspectorHtml}
@@ -1563,6 +1834,27 @@ export class CampaignFlowScreenUI {
 
     this.root.querySelector('#cfsSaveBtn')?.addEventListener('click', () => {
       void this.handleSave();
+    });
+
+    this.root.querySelector('#cfsMobLibBtn')?.addEventListener('click', () => {
+      this.cb.onPlaySfx?.('click');
+      this.mobilePanel = this.mobilePanel === 'library' ? 'none' : 'library';
+      this.render();
+    });
+    this.root.querySelector('#cfsMobInspBtn')?.addEventListener('click', () => {
+      this.cb.onPlaySfx?.('click');
+      this.mobilePanel = this.mobilePanel === 'inspector' ? 'none' : 'inspector';
+      this.render();
+    });
+    this.root.querySelector('#cfsDrawerScrim')?.addEventListener('click', () => {
+      this.mobilePanel = 'none';
+      this.render();
+    });
+    this.root.querySelectorAll('[data-close-drawer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.mobilePanel = 'none';
+        this.render();
+      });
     });
 
     // Library actions

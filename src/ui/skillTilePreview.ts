@@ -22,6 +22,7 @@ import { resolveSkill } from '../data/skills.ts';
 import { SPRITE_URLS } from '../render/assets.ts';
 import { type CameraState, isoProject, screenToTile } from '../render/iso.ts';
 import { drawMarchingKnockback } from '../render/unitAnimator.ts';
+import { isTouchMode } from '../platform/device.ts';
 
 const STYLE_ID = 'juno-skill-preview-css';
 const GRID_SIZE = 7;
@@ -317,8 +318,41 @@ const WIDGET_CSS = `
 
 @media (pointer: coarse) {
   .jsp-btn {
-    min-block-size: 36px;
+    min-block-size: 44px;
+    min-inline-size: 48px;
     padding: 6px 12px;
+  }
+}
+
+html.is-touch .jsp-btn {
+  min-block-size: 44px;
+  min-inline-size: 48px;
+  padding: 6px 12px;
+}
+
+html.is-short .jsp-root {
+  gap: 6px;
+  padding: 8px;
+}
+html.is-short .jsp-canvas-wrap {
+  min-height: 148px;
+  max-height: 200px;
+}
+html.is-short .jsp-hover-hint {
+  font-size: 11px;
+}
+
+@media (max-height: 500px) {
+  .jsp-root {
+    gap: 6px;
+    padding: 8px;
+  }
+  .jsp-canvas-wrap {
+    min-height: 148px;
+    max-height: 200px;
+  }
+  .jsp-hover-hint {
+    font-size: 11px;
   }
 }
 
@@ -514,7 +548,7 @@ export class SkillTilePreviewWidget {
       <div class="jsp-summary-box" role="status" aria-live="polite">
         <div class="jsp-metrics"></div>
         <div class="jsp-summary-text">Selecione uma habilidade para visualizar alcance e impacto.</div>
-        <div class="jsp-hover-hint">Passe o mouse nos tiles do 7×7 para testar alcance, AoE, Pilar e Abismo.</div>
+        <div class="jsp-hover-hint">${isTouchMode() ? 'Toque nos tiles do 7×7 para testar alcance, AoE, Pilar e Abismo.' : 'Passe o mouse nos tiles do 7×7 para testar alcance, AoE, Pilar e Abismo.'}</div>
       </div>
     `;
 
@@ -1082,11 +1116,17 @@ export class SkillTilePreviewWidget {
     } else if (isHighStep && this.hoverTile) {
       this.hintEl.textContent = `▲ Degrau Elevado (${target.x},${target.y}) • Elev +2 garante bônus de terreno alto!`;
     } else if (this.hoverTile) {
-      this.hintEl.textContent = `Alvo em (${target.x},${target.y}) • Clique no tile ou em "▶ Simular" para animar o impacto.`;
+      this.hintEl.textContent = isTouchMode()
+        ? `Alvo em (${target.x},${target.y}) • Toque no tile ou em "▶ Simular" para animar o impacto.`
+        : `Alvo em (${target.x},${target.y}) • Clique no tile ou em "▶ Simular" para animar o impacto.`;
     } else if (this.resolved && !this.resolved.kb && this.resolved.maxRange <= 1) {
-      this.hintEl.textContent = `Alvo adjacente em (${target.x},${target.y}) • Clique em "▶ Simular" para animar o golpe.`;
+      this.hintEl.textContent = isTouchMode()
+        ? `Alvo adjacente em (${target.x},${target.y}) • Toque em "▶ Simular" para animar o golpe.`
+        : `Alvo adjacente em (${target.x},${target.y}) • Clique em "▶ Simular" para animar o golpe.`;
     } else {
-      this.hintEl.textContent = `Alvo padrão: (${target.x},${target.y}) • Passe o mouse em (${PILLAR_COORD.x},${PILLAR_COORD.y - 1}) ou (${ABYSS_COORD.x - 1},${ABYSS_COORD.y}) para testar Colisão/Abismo.`;
+      this.hintEl.textContent = isTouchMode()
+        ? `Alvo padrão: (${target.x},${target.y}) • Toque em (${PILLAR_COORD.x},${PILLAR_COORD.y - 1}) ou (${ABYSS_COORD.x - 1},${ABYSS_COORD.y}) para testar Colisão/Abismo.`
+        : `Alvo padrão: (${target.x},${target.y}) • Passe o mouse em (${PILLAR_COORD.x},${PILLAR_COORD.y - 1}) ou (${ABYSS_COORD.x - 1},${ABYSS_COORD.y}) para testar Colisão/Abismo.`;
     }
   }
 

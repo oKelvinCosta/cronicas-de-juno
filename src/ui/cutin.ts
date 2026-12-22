@@ -1,5 +1,6 @@
 import type { SpriteId } from '../core/types.ts';
 import type { DialogueLine } from '../data/dialogue.ts';
+import { isTouchMode } from '../platform/device.ts';
 
 const STYLE_ID = 'juno-cinematic-css';
 const TYPE_INTERVAL_MS = 26;
@@ -1034,6 +1035,250 @@ const CINEMATIC_CSS = `
     padding: 6px 8px 0;
   }
 }
+
+.jc-help-touch-wrap {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 22, 38, 0.86);
+  border: 1px solid rgba(250, 227, 162, 0.48);
+  margin-bottom: 12px;
+}
+.jc-help-touch-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fde68a;
+  margin-bottom: 7px;
+}
+.jc-help-touch-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #f1f5f9;
+}
+.jc-help-touch-list li strong {
+  color: #fef08a;
+}
+.jc-help-kbd-details {
+  margin-bottom: 12px;
+}
+.jc-help-kbd-details summary {
+  cursor: pointer;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9eb0c9;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.jc-help-kbd-details .jc-help-keys-wrap {
+  margin-top: 6px;
+  margin-bottom: 0;
+}
+
+/* Touch Targets */
+html.is-touch .jc-dialogue-skip {
+  min-height: 44px;
+  min-width: 78px;
+  top: -22px;
+  padding: 0 18px;
+  font-size: 12px;
+}
+html.is-touch .jc-help-close {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}
+html.is-touch .jc-help-ok {
+  min-height: 44px;
+  padding: 0 26px;
+  font-size: 12.5px;
+}
+html.is-touch .jc-help-card {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+@media (pointer: coarse) {
+  .jc-dialogue-skip {
+    min-height: 44px;
+    min-width: 78px;
+    top: -22px;
+    padding: 0 18px;
+    font-size: 12px;
+  }
+  .jc-help-close {
+    width: 44px;
+    height: 44px;
+    font-size: 20px;
+  }
+  .jc-help-ok {
+    min-height: 44px;
+    padding: 0 26px;
+    font-size: 12.5px;
+  }
+  .jc-help-card {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Compact Landscape Phones (740x360, 844x390, 915x412) */
+html.is-short .jc-chapter-wrap {
+  padding-top: min(24vh, 104px);
+}
+html.is-short .jc-chapter-band {
+  padding: 12px 18px;
+}
+html.is-short .jc-turn-wrap {
+  top: 38vh;
+}
+html.is-short .jc-boss-wrap {
+  padding-top: min(22vh, 84px);
+}
+html.is-short .jc-boss-banner {
+  padding: 12px 26px;
+}
+html.is-short .jc-dialogue-scrim {
+  padding: 28px max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+html.is-short .jc-dialogue-box {
+  min-height: 88px;
+  padding: 12px 16px 10px;
+  gap: 12px;
+}
+html.is-short .jc-dialogue-portrait {
+  width: 82px;
+  height: 82px;
+  margin-top: -24px;
+}
+html.is-short .jc-dialogue-speaker {
+  font-size: 15px;
+}
+html.is-short .jc-dialogue-text {
+  font-size: 13px;
+  line-height: 1.38;
+  min-height: 36px;
+}
+html.is-short .jc-dialogue-body {
+  gap: 4px;
+}
+html.is-short .jc-cutin-band {
+  height: clamp(142px, 52vh, 210px);
+  transform: rotate(-4.5deg);
+}
+html.is-short .jc-cutin-content {
+  flex-direction: row !important;
+  text-align: left !important;
+  gap: 20px;
+  width: min(92vw, 760px);
+  transform: rotate(4.5deg);
+}
+html.is-short .jc-cutin-portrait-shell {
+  width: clamp(114px, 38vh, 168px);
+  height: clamp(114px, 38vh, 168px);
+}
+html.is-short .jc-cutin-text {
+  align-items: flex-start !important;
+  gap: 5px;
+}
+html.is-short .jc-cutin-skill {
+  font-size: clamp(22px, 4.4vw, 34px);
+}
+html.is-short .jc-cutin-quote {
+  font-size: clamp(12px, 3.3vh, 14.5px);
+  border-left: 3px solid var(--jc-accent) !important;
+  border-top: none !important;
+  padding: 3px 0 3px 10px !important;
+}
+html.is-short .jc-help-backdrop {
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+html.is-short .jc-help-card {
+  width: min(700px, 100%);
+  max-height: calc(var(--app-h, 100dvh) - 18px);
+  padding: 12px 16px 14px;
+}
+html.is-short .jc-help-head {
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+html.is-short .jc-help-title {
+  font-size: 16.5px;
+}
+html.is-short .jc-help-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+html.is-short .jc-help-item {
+  padding: 8px 10px;
+}
+html.is-short .jc-help-item p {
+  font-size: 11.5px;
+}
+
+@media (max-height: 500px) {
+  .jc-chapter-wrap { padding-top: min(24vh, 104px); }
+  .jc-chapter-band { padding: 12px 18px; }
+  .jc-turn-wrap { top: 38vh; }
+  .jc-boss-wrap { padding-top: min(22vh, 84px); }
+  .jc-dialogue-scrim {
+    padding: 28px max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  }
+  .jc-dialogue-box { min-height: 88px; padding: 12px 16px 10px; gap: 12px; }
+  .jc-dialogue-portrait { width: 82px; height: 82px; margin-top: -24px; }
+  .jc-dialogue-text { font-size: 13px; min-height: 36px; }
+  .jc-cutin-band { height: clamp(142px, 52vh, 210px); transform: rotate(-4.5deg); }
+  .jc-cutin-content {
+    flex-direction: row;
+    text-align: left;
+    gap: 20px;
+    width: min(92vw, 760px);
+    transform: rotate(4.5deg);
+  }
+  .jc-cutin-portrait-shell { width: clamp(114px, 38vh, 168px); height: clamp(114px, 38vh, 168px); }
+  .jc-cutin-text { align-items: flex-start; gap: 5px; }
+  .jc-cutin-skill { font-size: clamp(22px, 4.4vw, 34px); }
+  .jc-cutin-quote {
+    font-size: clamp(12px, 3.3vh, 14.5px);
+    border-left: 3px solid var(--jc-accent);
+    border-top: none;
+    padding: 3px 0 3px 10px;
+  }
+  .jc-help-backdrop {
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  }
+  .jc-help-card {
+    width: min(700px, 100%);
+    max-height: calc(var(--app-h, 100dvh) - 18px);
+    padding: 12px 16px 14px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jc-help-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+
+@media (orientation: portrait) {
+  .jc-dialogue-scrim {
+    padding: 36px max(10px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  }
+  .jc-help-backdrop {
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  }
+  .jc-help-card {
+    max-height: calc(var(--app-h, 100dvh) - 24px);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
 `;
 
 interface HelpEntry {
@@ -1085,6 +1330,15 @@ const HOTKEYS: Array<{ key: string; label: string }> = [
   { key: 'Espaço / Enter', label: 'Passar turno / Avançar' },
   { key: 'H / ?', label: 'Guia Tático' },
   { key: 'Esc', label: 'Voltar / Fechar' },
+];
+
+const TOUCH_CONTROLS: Array<{ action: string; desc: string }> = [
+  { action: 'Tocar numa casa', desc: 'pré-visualizar movimento/alvo; tocar de novo na mesma casa = confirmar.' },
+  { action: 'Tocar no herói ativo', desc: 'abrir/fechar habilidades.' },
+  { action: 'Arrastar com 1 dedo', desc: 'mover a câmera.' },
+  { action: 'Pinça com 2 dedos', desc: 'zoom.' },
+  { action: 'Toque longo numa unidade', desc: 'ver detalhes.' },
+  { action: 'Botões na tela', desc: 'Ação, Suprema, Desfazer/Passar, Girar câmera ⟲ ⟳, Centralizar, Menu (☰).' },
 ];
 
 export class CinematicUI {
@@ -1249,6 +1503,9 @@ export class CinematicUI {
 
     const scrim = document.createElement('div');
     scrim.className = 'jc-dialogue-scrim';
+    scrim.addEventListener('click', (e) => {
+      if (e.target === scrim) this.advanceDialogue();
+    });
     document.body.appendChild(scrim);
     this.dialogueEl = scrim;
     this.syncKeyListener();
@@ -1573,7 +1830,33 @@ export class CinematicUI {
     okBtn.addEventListener('click', () => this.toggleHelpModal(false));
     foot.appendChild(okBtn);
 
-    card.append(head, grid, keysWrap, foot);
+    if (isTouchMode()) {
+      const touchWrap = document.createElement('div');
+      touchWrap.className = 'jc-help-touch-wrap';
+      const touchTitle = document.createElement('div');
+      touchTitle.className = 'jc-help-touch-title';
+      touchTitle.textContent = 'Controles de Toque';
+      const touchList = document.createElement('ul');
+      touchList.className = 'jc-help-touch-list';
+      for (const tc of TOUCH_CONTROLS) {
+        const li = document.createElement('li');
+        const strong = document.createElement('strong');
+        strong.textContent = tc.action;
+        li.append(strong, document.createTextNode(` = ${tc.desc}`));
+        touchList.appendChild(li);
+      }
+      touchWrap.append(touchTitle, touchList);
+
+      const kbdDetails = document.createElement('details');
+      kbdDetails.className = 'jc-help-kbd-details';
+      const summary = document.createElement('summary');
+      summary.textContent = 'Atalhos de teclado (opcional)';
+      kbdDetails.append(summary, keysWrap);
+
+      card.append(head, touchWrap, grid, kbdDetails, foot);
+    } else {
+      card.append(head, grid, keysWrap, foot);
+    }
     backdrop.appendChild(card);
     document.body.appendChild(backdrop);
 

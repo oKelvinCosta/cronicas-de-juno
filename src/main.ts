@@ -51,6 +51,10 @@ import { CampaignFlowScreenUI } from './ui/campaignFlowScreen.ts';
 import { StageEditorScreenUI } from './ui/stageEditorScreen.ts';
 import { hideSkillTooltip } from './ui/skillTooltip.ts';
 import { CinematicUI } from './ui/cutin.ts';
+import { enterImmersiveLandscape, exitImmersive, haptic, initDevice } from './platform/device.ts';
+import { initPWA } from './platform/pwa.ts';
+import { onQualityChange, toggleQuality } from './platform/quality.ts';
+import { attachGestures, zoomAroundPoint } from './input/gestures.ts';
 
 type ScreenId = 'title' | 'map' | 'squad' | 'sheet' | 'preview' | 'battle' | 'flow' | 'editor';
 
@@ -61,6 +65,8 @@ function sameTile(a: TileRef, b: TileRef): boolean {
 }
 
 async function bootstrap(): Promise<void> {
+  initDevice();
+  initPWA();
   const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
   const sfx = new SoundEngine();
   const music = new MusicEngine();
@@ -1256,6 +1262,49 @@ async function bootstrap(): Promise<void> {
       sfx.click();
       cinematic.toggleHelpModal();
     },
+    onToggleQuality: () => {
+      sfx.unlock();
+      sfx.click();
+      const nowLow = toggleQuality();
+      renderer.resize();
+      hud.toast(nowLow ? 'Qualidade Leve ativada (mais fluida no celular).' : 'Qualidade Alta ativada.', 1800);
+      hud.update(engine, ui);
+    },
+    onToggleFullscreen: () => {
+      sfx.unlock();
+      if (document.fullscreenElement) {
+        void exitImmersive();
+      } else {
+        void enterImmersiveLandscape();
+      }
+    },
+    onCenterCam: () => {
+      sfx.unlock();
+      sfx.click();
+      centerCamera();
+    },
+    onZoom: (delta) => {
+      sfx.unlock();
+      sfx.click();
+      const next = Math.max(MIN_BATTLE_ZOOM, Math.min(MAX_BATTLE_ZOOM, +(renderer.cam.zoom + delta).toFixed(3)));
+      zoomAroundPoint(renderer.cam, next, renderer.width / 2, renderer.height / 2, renderer.width, renderer.height);
+      clampCameraPan();
+    },
+    onToggleHudCollapsed: () => {
+      sfx.unlock();
+      sfx.click();
+      const collapsed = document.body.classList.toggle('hud-collapsed');
+      document.getElementById('toggleHudBtn')?.classList.toggle('active', collapsed);
+    },
+    onConfirmPending: () => {
+      sfx.unlock();
+      confirmPendingAction();
+    },
+    onCancelPending: () => {
+      sfx.unlock();
+      sfx.click();
+      cancelPendingAction();
+    },
     onRotate: (dir) => {
       sfx.unlock();
       if (engine.state.stage.paintedBackdrop) {
@@ -1304,12 +1353,84 @@ async function bootstrap(): Promise<void> {
     void preloadRemainingGameAssets(bank);
   }
 
-  // Input handling (click-drag map panning intentionally removed for crisp tactical selection)
+  const MIN_BATTLE_ZOOM = 0.5;
+  const MAX_BATTLE_ZOOM = 2.4;
+
+  const centerCamera = () => {
+    const isPainted = Boolean(engine.state.stage.paintedBackdrop);
+    renderer.cam.panX = renderer.getDefaultPanX(isPainted);
+    renderer.cam.panY = renderer.getDefaultPanY(isPainted);
+    renderer.cam.zoom = 1.0;
+    hud.toast('Câmera centralizada.', 1100);
+  };
+
+  const clampCameraPan = () => {
+    const maxPanX = Math.max(360, renderer.width * 0.85 * Math.max(1, renderer.cam.zoom));
+    const maxPanY = Math.max(300, renderer.height * 0.85 * Math.max(1, renderer.cam.zoom));
+    renderer.cam.panX = Math.max(-maxPanX, Math.min(maxPanX, renderer.cam.panX));
+    renderer.cam.panY = Math.max(-maxPanY, Math.min(maxPanY, renderer.cam.panY));
+  };
+
+  const cancelPendingAction = () => {
+    ui.pendingTargetTile = null;
+    ui.hoverTile = null;
+    lastHoverKey = '';
+    hud.update(engine, ui);
+  };
+
+  const confirmPendingAction = () => {
+    if (
+      currentScreen !== 'battle' ||
+      !ui.started ||
+      engine.state.ended ||
+      ui.busy ||
+      ui.autoMode ||
+      cinematic.isBlocking()
+    ) {
+      return;
+    }
+    const act = engine.getActive();
+    const tile = ui.pendingTargetTile;
+    if (!act || act.team !== 'hero' || !tile) return;
+
+    if (ui.mode === 'move') {
+      const reach = engine.getReachableForActive();
+      if (reach.some((r) => sameTile(r, tile))) {
+        haptic(10);
+        ui.pendingTargetTile = null;
+        ui.hoverTile = null;
+        lastHoverKey = '';
+        applyEvents(engine.moveActive(tile));
+        hud.update(engine, ui);
+      }
+      return;
+    }
+    if (ui.mode === 'skill' && ui.selectedSkillId) {
+      const activeSk = engine.getActiveSkill(ui.selectedSkillId);
+      if (activeSk?.isUltimate) {
+        confirmUltimate();
+        return;
+      }
+      const valid = engine.getSkillTilesForActive(ui.selectedSkillId);
+      if (valid.some((t) => sameTile(t, tile))) {
+        haptic(12);
+        ui.pendingTargetTile = null;
+        ui.hoverTile = null;
+        lastHoverKey = '';
+        void castSkillWithCutIn(act.id, ui.selectedSkillId, tile);
+      }
+    }
+  };
+
+  const isTouchPtr = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
+
+  // Input handling: mouse keeps crisp hover/click; touch uses attachGestures below.
   canvas.addEventListener('pointerdown', () => {
     sfx.unlock();
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (isTouchPtr(e)) return;
     const isPreview = currentScreen === 'preview' && stagePreview.isVisible();
     const isBattle = currentScreen === 'battle' && ui.started && !engine.state.ended;
     if (!isPreview && !isBattle) return;
@@ -1329,7 +1450,8 @@ async function bootstrap(): Promise<void> {
     hud.updateTileInfo(engine, ui);
   });
 
-  canvas.addEventListener('pointerleave', () => {
+  canvas.addEventListener('pointerleave', (e) => {
+    if (isTouchPtr(e)) return;
     if (!ui.hoverTile && !lastHoverKey) return;
     ui.hoverTile = null;
     lastHoverKey = '';
@@ -1342,7 +1464,7 @@ async function bootstrap(): Promise<void> {
   });
 
   canvas.addEventListener('pointerup', (e) => {
-    if (e.button !== 0) return;
+    if (isTouchPtr(e) || e.button !== 0) return;
     if (currentScreen === 'preview' && stagePreview.isVisible()) {
       sfx.unlock();
       const tile = renderer.pickTile(engine, e.clientX, e.clientY);
@@ -1378,6 +1500,7 @@ async function bootstrap(): Promise<void> {
     if (ui.mode === 'move') {
       const reach = engine.getReachableForActive();
       if (reach.some((r) => sameTile(r, tile))) {
+        ui.pendingTargetTile = null;
         applyEvents(engine.moveActive(tile));
         hud.update(engine, ui);
       }
@@ -1407,6 +1530,143 @@ async function bootstrap(): Promise<void> {
       }
     }
   });
+
+  // Touch & stylus gestures: 1-finger tap (preview -> confirm), long-press (inspect/remove),
+  // 1-finger drag (pan camera), 2-finger pinch (focal zoom + pan).
+  attachGestures(
+    canvas,
+    {
+      press: () => sfx.unlock(),
+      tap: (p) => {
+        if (cinematic.isBlocking()) return;
+        const tile = renderer.pickTile(engine, p.x, p.y);
+        if (currentScreen === 'preview' && stagePreview.isVisible()) {
+          ui.hoverTile = tile;
+          lastHoverKey = tile ? `${tile.x},${tile.y},${tile.layerId ?? ''}` : '';
+          stagePreview.handleCanvasClick(tile);
+          hud.updateTargetHUD(engine, ui, true);
+          return;
+        }
+        if (currentScreen !== 'battle' || !ui.started || engine.state.ended || ui.busy || ui.autoMode) {
+          return;
+        }
+        const act = engine.getActive();
+        if (!act || act.team !== 'hero') return;
+        if (!tile) {
+          cancelPendingAction();
+          return;
+        }
+
+        // Tapping active hero toggles skill menu cleanly.
+        if (
+          ui.mode === 'move' &&
+          tile.x === act.x &&
+          tile.y === act.y &&
+          (!tile.layerId || !act.layerId || tile.layerId === act.layerId)
+        ) {
+          ui.pendingTargetTile = null;
+          toggleHeroSkills();
+          return;
+        }
+
+        if (ui.mode === 'move') {
+          const reach = engine.getReachableForActive();
+          if (reach.some((r) => sameTile(r, tile))) {
+            if (ui.pendingTargetTile && sameTile(ui.pendingTargetTile, tile)) {
+              confirmPendingAction();
+            } else {
+              sfx.click();
+              haptic(6);
+              ui.pendingTargetTile = tile;
+              ui.hoverTile = tile;
+              lastHoverKey = `${tile.x},${tile.y},${tile.layerId ?? ''}`;
+              hud.update(engine, ui);
+            }
+          } else {
+            // Tapping an enemy or another tile inspects it without wasting the turn.
+            ui.pendingTargetTile = null;
+            ui.hoverTile = tile;
+            lastHoverKey = `${tile.x},${tile.y},${tile.layerId ?? ''}`;
+            hud.update(engine, ui);
+          }
+          return;
+        }
+
+        if (ui.mode === 'skill' && ui.selectedSkillId) {
+          const activeSk = engine.getActiveSkill(ui.selectedSkillId);
+          const valid = engine.getSkillTilesForActive(ui.selectedSkillId);
+          const inRange = valid.some((t) => sameTile(t, tile));
+          if (!inRange) {
+            ui.pendingTargetTile = null;
+            ui.hoverTile = tile;
+            hud.update(engine, ui);
+            hud.toast(
+              activeSk?.isUltimate
+                ? 'Escolha um tile dentro do alcance da Arte Suprema.'
+                : 'Alvo fora do alcance.',
+              1500
+            );
+            return;
+          }
+          if (ui.pendingTargetTile && sameTile(ui.pendingTargetTile, tile)) {
+            confirmPendingAction();
+          } else {
+            sfx.click();
+            haptic(6);
+            ui.pendingTargetTile = tile;
+            ui.hoverTile = tile;
+            lastHoverKey = `${tile.x},${tile.y},${tile.layerId ?? ''}`;
+            hud.update(engine, ui);
+          }
+        }
+      },
+      longPress: (p) => {
+        if (cinematic.isBlocking()) return;
+        const tile = renderer.pickTile(engine, p.x, p.y);
+        if (!tile) return;
+        if (currentScreen === 'preview' && stagePreview.isVisible()) {
+          if (stagePreview.handleCanvasRightClick(tile)) haptic(14);
+          return;
+        }
+        if (currentScreen !== 'battle' || !ui.started) return;
+        haptic(12);
+        ui.hoverTile = tile;
+        lastHoverKey = `${tile.x},${tile.y},${tile.layerId ?? ''}`;
+        hud.updateTargetHUD(engine, ui);
+        hud.updateTileInfo(engine, ui);
+        const u = engine.getUnitAt(tile.x, tile.y, tile.layerId);
+        if (u && u.alive) {
+          const st: string[] = [];
+          if (u.statuses.shield > 0) st.push(`Esc ${u.statuses.shield}`);
+          if (u.statuses.burn > 0) st.push(`Queima ${u.statuses.burn}t`);
+          if (u.statuses.vulnerable > 0) st.push(`Vuln ${u.statuses.vulnerable}t`);
+          if (u.flying) st.push('Voador');
+          hud.toast(
+            `${u.name} (Nvl ${u.lvl}) • ${u.hp}/${u.maxHp} HP • PA ${u.pa} • PM ${u.pm}${st.length ? ' • ' + st.join(' ') : ''}`,
+            2800
+          );
+        } else {
+          const elev = engine.getElev(tile.x, tile.y, tile.layerId);
+          hud.toast(elev >= 0 ? `Casa (${tile.x}, ${tile.y}) • Elev ${elev}` : 'Abismo (Ring-Out!)', 1800);
+        }
+      },
+      dragMove: (_p, dx, dy) => {
+        if (currentScreen !== 'battle' && currentScreen !== 'preview') return;
+        renderer.cam.panX += dx;
+        renderer.cam.panY += dy;
+        clampCameraPan();
+      },
+      pinch: (info) => {
+        if (currentScreen !== 'battle' && currentScreen !== 'preview') return;
+        const nextZoom = Math.max(MIN_BATTLE_ZOOM, Math.min(MAX_BATTLE_ZOOM, renderer.cam.zoom * info.dScale));
+        zoomAroundPoint(renderer.cam, nextZoom, info.cx, info.cy, renderer.width, renderer.height);
+        renderer.cam.panX += info.dx;
+        renderer.cam.panY += info.dy;
+        clampCameraPan();
+      },
+    },
+    { pointerTypes: ['touch', 'pen'] }
+  );
 
   canvas.addEventListener('contextmenu', (e) => {
     if (currentScreen === 'preview' && stagePreview.isVisible()) {
@@ -1445,7 +1705,9 @@ async function bootstrap(): Promise<void> {
     'wheel',
     (e) => {
       e.preventDefault();
-      renderer.cam.zoom = Math.max(0.68, Math.min(1.85, renderer.cam.zoom - e.deltaY * 0.0008));
+      const nextZoom = Math.max(MIN_BATTLE_ZOOM, Math.min(MAX_BATTLE_ZOOM, renderer.cam.zoom - e.deltaY * 0.0009));
+      zoomAroundPoint(renderer.cam, nextZoom, e.clientX, e.clientY, renderer.width, renderer.height);
+      clampCameraPan();
     },
     { passive: false }
   );
@@ -1553,8 +1815,20 @@ async function bootstrap(): Promise<void> {
   });
 
   window.addEventListener('resize', () => renderer.resize());
+  window.addEventListener('juno:viewport', () => renderer.resize());
+  onQualityChange(() => renderer.resize());
+
+  let pageHidden = document.hidden;
+  document.addEventListener('visibilitychange', () => {
+    pageHidden = document.hidden;
+    if (!pageHidden) {
+      last = performance.now();
+      requestAnimationFrame(frame);
+    }
+  });
 
   function frame(now: number): void {
+    if (pageHidden) return;
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     if (currentScreen === 'battle' || currentScreen === 'preview') {

@@ -118,6 +118,47 @@ const SHARED_UI_CSS = `
   outline: 2px solid var(--juno-gold-vivid);
   outline-offset: 2px;
 }
+
+/* ── Mobile / Touch Shared Tokens & Safe-Area Defaults ─────────────── */
+:root {
+  --juno-safe-top: env(safe-area-inset-top, 0px);
+  --juno-safe-right: env(safe-area-inset-right, 0px);
+  --juno-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --juno-safe-left: env(safe-area-inset-left, 0px);
+  --juno-app-h: var(--app-h, 100dvh);
+}
+
+html.is-touch .juno-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+@media (pointer: coarse) {
+  .juno-scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
+html.is-touch button,
+html.is-touch a,
+html.is-touch select,
+html.is-touch [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+html.is-touch .juno-btn-gold,
+html.is-touch .juno-btn-glass {
+  min-height: 44px;
+}
+
+@media (pointer: coarse) {
+  .juno-btn-gold,
+  .juno-btn-glass {
+    min-height: 44px;
+  }
+}
 `;
 
 /**
