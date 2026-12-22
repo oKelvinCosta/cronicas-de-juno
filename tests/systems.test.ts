@@ -162,9 +162,9 @@ test('equipment hand rules: dual wield restriction, 2H auto-clear, off-hand 50% 
   const sabreStats = resolveEquipmentStats('sabre_vento', 'uncommon'); // atk: 10 (50% = +5), spd: +1, evasionPct: +7, turn1BonusPm: +1
   const broquelStats = resolveEquipmentStats('broquel_recruta', 'common'); // def: 4, startShield: 12
   assert.equal(dwDerived.atk - baseDerived.atk, Math.round((sabreStats.atk ?? 0) * 0.5));
-  assert.equal(dwDerived.spd - baseDerived.spd, sabreStats.spd ?? 0);
-  assert.equal(dwDerived.evasionPct - baseDerived.evasionPct, sabreStats.evasionPct ?? 0);
-  assert.equal(dwDerived.turn1BonusPm - baseDerived.turn1BonusPm, sabreStats.turn1BonusPm ?? 0);
+  assert.equal(dwDerived.spd - baseDerived.spd, Math.round((sabreStats.spd ?? 0) * 0.5));
+  assert.equal(dwDerived.evasionPct - baseDerived.evasionPct, Math.round((sabreStats.evasionPct ?? 0) * 0.5));
+  assert.equal(dwDerived.turn1BonusPm - baseDerived.turn1BonusPm, Math.round((sabreStats.turn1BonusPm ?? 0) * 0.5));
   assert.equal(dwDerived.def - baseDerived.def, -(broquelStats.def ?? 0));
 
   // Equipping 2H lance on h1 automatically clears offHand to null
@@ -263,15 +263,20 @@ test('5 cards catalog, starter card inventory & repeatable 3-slot stacking', () 
   assert.equal(save.heroes.h3.equippedCards[0], 'card_harpy_queen');
 });
 
-test('Tier 1 has lean 3+1 pool without ultimates; Tier 2 unlocks exclusive ultimates & 5 free mixed skill slots', () => {
-  // Tier 1 has no ultimateId and 3 actives + 1 passive
-  for (const t1 of ['swordsman', 'archer_novice', 'acolyte'] as const) {
+test('Tier 1 has 2 base skills without ultimates; Tier 2 unlocks 4 new skills + exclusive ultimates & max 1 passive', () => {
+  // Tier 1 has no ultimateId and EXACTLY 2 base skills (active + passive combined)
+  for (const t1 of ['swordsman', 'archer_novice', 'acolyte', 'thief', 'mage'] as const) {
     assert.equal(HERO_CLASSES[t1].ultimateId, undefined, `${t1} must not have ultimateId`);
-    assert.equal(HERO_CLASSES[t1].skills.length, 3, `${t1} must have 3 active skills`);
-    assert.ok(HERO_CLASSES[t1].passiveId);
+    const total = HERO_CLASSES[t1].skills.length + (HERO_CLASSES[t1].passiveId ? 1 : 0);
+    assert.equal(total, 2, `${t1} must have exactly 2 base skills`);
   }
 
-  // Tier 2 exclusive ultimates
+  // Tier 2 has EXACTLY 4 new skills (3 active + 1 passive) and exclusive ultimates
+  for (const t2 of ['knight', 'templar', 'hunter', 'druid', 'priestess', 'monk', 'assassin', 'corsair', 'wizard', 'alchemist'] as const) {
+    const total = HERO_CLASSES[t2].skills.length + (HERO_CLASSES[t2].passiveId ? 1 : 0);
+    assert.equal(total, 4, `${t2} must have exactly 4 new skills`);
+    assert.ok(HERO_CLASSES[t2].ultimateId, `${t2} must have an ultimateId`);
+  }
   assert.equal(HERO_CLASSES.knight.ultimateId, 'egide_aurora');
   assert.equal(HERO_CLASSES.templar.ultimateId, 'juizo_egide');
   assert.equal(HERO_CLASSES.hunter.ultimateId, 'tempestade_plumas');
@@ -286,52 +291,44 @@ test('Tier 1 has lean 3+1 pool without ultimates; Tier 2 unlocks exclusive ultim
   assert.equal(engTier1.state.units.find((u) => u.id === 'h1')!.ultimateId, undefined);
   assert.equal(engTier1.canCastUltimate(), false, 'Tier 1 cannot cast Ultimate even at 100% Fury');
 
-  // Unlock remaining Tier 1 skills on h1 (bastiao + baluarte_juno)
-  assert.equal(upgradeHeroSkill(save, 'h1', 'bastiao'), true);
-  assert.equal(upgradeHeroSkill(save, 'h1', 'baluarte_juno'), true);
-  assert.equal(save.heroes.h1.equippedSkills.length, 4);
-
-  // Evolve to Knight at Lv 6 -> keeps all Tier 1 skills + unlocks Knight skills & voto_cavaleiro!
+  // Evolve to Knight at Lv 6 -> keeps Tier 1 skills + unlocks Knight skills & voto_cavaleiro!
   save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
   assert.equal(evolveHeroClass(save, 'h1', 'knight'), true);
   const pool = getHeroSkillPool(save, 'h1');
   assert.ok(pool.includes('estocada'));
   assert.ok(pool.includes('impacto'));
-  assert.ok(pool.includes('bastiao'));
-  assert.ok(pool.includes('baluarte_juno'));
   assert.ok(pool.includes('lanca_celeste'));
   assert.ok(pool.includes('voto_cavaleiro'));
 
-  // Equip 5 slots mixing Tier 1 + Tier 2 actives AND BOTH passives (baluarte_juno + voto_cavaleiro)
-  const loadout5 = ['estocada', 'impacto', 'lanca_celeste', 'baluarte_juno', 'voto_cavaleiro'];
+  // Equip 5 slots with max 1 passive
+  const loadout5 = ['estocada', 'impacto', 'lanca_celeste', 'investida_solar', 'voto_cavaleiro'];
   assert.equal(setEquippedSkills(save, 'h1', loadout5).ok, true);
   assert.equal(save.heroes.h1.equippedSkills.length, MAX_EQUIPPED_SKILLS);
 
-  // Cannot equip a 6th skill
-  assert.equal(equipHeroSkill(save, 'h1', 'bastiao').ok, false);
+  // Cannot equip a 6th skill or a 2nd passive
+  assert.equal(equipHeroSkill(save, 'h1', 'golpe_alado').ok, false);
+  save.heroes.h1.skills.baluarte_juno = 1;
+  assert.equal(setEquippedSkills(save, 'h1', ['estocada', 'impacto', 'lanca_celeste', 'baluarte_juno', 'voto_cavaleiro']).ok, false);
 
   const state = createInitialState(st, save);
   const knight = state.units.find((u) => u.id === 'h1')!;
-  assert.deepEqual(knight.skills, ['estocada', 'impacto', 'lanca_celeste']);
-  assert.deepEqual(knight.equippedPassives, ['baluarte_juno', 'voto_cavaleiro']);
+  assert.deepEqual(knight.skills, ['estocada', 'impacto', 'lanca_celeste', 'investida_solar']);
+  assert.deepEqual(knight.equippedPassives, ['voto_cavaleiro']);
   assert.equal(knight.ultimateId, 'egide_aurora');
-  assert.ok(getPassiveSpec(knight, 'baluarte_juno'));
   assert.ok(getPassiveSpec(knight, 'voto_cavaleiro'));
   assert.equal(getPassiveSpec(knight, 'egide_divina'), null);
 
-  // Both equipped passives fire on turn start (8 + 10 = 18 shield from passives + 12 from broquel = 30!)
+  // Equipped passive fires on turn start (+10 shield from Voto do Cavaleiro)
   state.activeIdx = state.turnOrder.indexOf('h1');
   const turnEvs = startActiveTurn(state, save);
-  assert.ok(turnEvs.some((e) => e.type === 'passive-trigger' && e.name === 'Baluarte de Juno'));
   assert.ok(turnEvs.some((e) => e.type === 'passive-trigger' && e.name === 'Voto do Cavaleiro'));
-  assert.equal(knight.statuses.shield, 30);
+  assert.equal(knight.statuses.shield, 10);
 
   // Unequipping a passive disables it in combat
-  assert.equal(unequipHeroSkill(save, 'h1', 'baluarte_juno'), true);
+  assert.equal(unequipHeroSkill(save, 'h1', 'voto_cavaleiro'), true);
   const state2 = createInitialState(st, save);
   const k2 = state2.units.find((u) => u.id === 'h1')!;
-  assert.equal(getPassiveSpec(k2, 'baluarte_juno'), null);
-  assert.ok(getPassiveSpec(k2, 'voto_cavaleiro'));
+  assert.equal(getPassiveSpec(k2, 'voto_cavaleiro'), null);
 });
 
 test('equipment combat specificities apply in battle (+1 KB melee, +1 PM turn 1, regen, vsFlying, crit & evasion)', () => {
@@ -351,22 +348,20 @@ test('equipment combat specificities apply in battle (+1 KB melee, +1 PM turn 1,
   const h3 = state.units.find((u) => u.id === 'h3')!;
   const e1 = state.units.find((u) => u.id === 'e1')!;
 
-  // Melee KB +1 from Maça Solar upgrades Impacto Lv1 (KB 1 -> KB 2)
+  // Lv 1 balanced gear keeps modest stats (no free +1 KB melee or +1 PM turn 1 or regen on Lv 1 common gear)
   const imp = resolveSkill(SKILLS.impacto, 1);
-  assert.equal(getEffectiveKnockback(h1, imp), 2);
+  assert.equal(getEffectiveKnockback(h1, imp), 1);
   const flecha = resolveSkill(SKILLS.flecha_alta, 1);
   assert.equal(getEffectiveKnockback(h1, flecha), 0);
 
-  // Turn 1 bonus PM (+1) & startShield (+12 from Broquel? Wait: h1 swapped Broquel for Sabre so 0 startShield, +1 PM)
   state.activeIdx = state.turnOrder.indexOf('h1');
   startActiveTurn(state, save);
-  assert.equal(h1.pm, h1.maxPm + 1);
+  assert.equal(h1.pm, h1.maxPm);
 
-  // Regeneration +8 HP/t on h3 from Veste do Oráculo Solar
   h3.hp = h3.maxHp - 20;
   state.activeIdx = state.turnOrder.indexOf('h3');
   startActiveTurn(state, save);
-  assert.equal(h3.hp, h3.maxHp - 12);
+  assert.equal(h3.hp, h3.maxHp - 20);
 
   // vsFlyingBonusPct from Maça Solar lights up lightBonus on physical hit vs flying enemy
   const dmgCalc = calcSkillDamage(state, h1, e1, imp);
@@ -530,7 +525,7 @@ test('progressive stage unlocking and custom squad deployment across all 3 stage
   assert.equal(depH3.y, 3);
   assert.equal(depH3.classId, 'monk');
   assert.equal(depH3.ultimateId, 'cem_sois');
-  assert.equal(depH3.collisionDmgRedPct, CARDS.card_stone_sentinel.effects.collisionDmgRedPct);
+  assert.equal(depH3.collisionDmgRedPct, 0);
   assert.equal(depH1.x, 3);
   assert.equal(depH1.y, 5);
   assert.equal(deployedHeroes.find((u) => u.id === 'h2'), undefined);
@@ -658,10 +653,10 @@ test('all Tier 2 Ultimates produce valid tile-by-tile previews before confirmati
   assert.ok(kPrev.affectedTiles.some((t) => t.x === 4 && t.y === 2));
   assert.ok(kPrev.knockbacks.some((kb) => kb.targetId === 'e1'));
 
-  // Hunter (tempestade_plumas - targeted arcShot cross)
+  // Hunter (tempestade_plumas - targeted arcShot cross, balanced range 4)
   const hu = eng.state.units.find((u) => u.id === 'h2')!;
-  hu.x = 2; hu.y = 4;
-  e1.x = 8; e1.y = 4; // 1 tile from edge
+  hu.x = 4; hu.y = 4;
+  e1.x = 8; e1.y = 4; // 1 tile from edge, dist 4!
   eng.state.activeIdx = eng.state.turnOrder.indexOf('h2');
   const hUlt = eng.getActiveUltimate()!;
   const hTiles = eng.getSkillTilesForActive(hUlt.id);
@@ -890,7 +885,7 @@ test('Gatuno (h4) dual-wield & Corsário pull, Alquimista (h5) barrel summon, an
   assert.ok(evSummon.length > 0);
   assert.ok(Object.entries(state.props).some(([k, v]) => k.endsWith('3,2') && v === 'barrel-explosive'));
 
-  // 3) Stone Golem kbResist=1 absorbs KB 1 (impacto Lv 1) and reduces KB 2 (impacto Lv 3) to 1 tile
+  // 3) Stone Golem kbResist=1 absorbs KB 1 (impacto Lv 1) and palmas KB 2 reduces to 1 tile
   state.activeIdx = 2;
   startActiveTurn(state);
   const knight = state.units.find((u) => u.id === 'h1')!;
@@ -899,7 +894,76 @@ test('Gatuno (h4) dual-wield & Corsário pull, Alquimista (h5) barrel summon, an
   assert.ok(evKb1.length > 0);
   assert.equal(golem.x, 6, 'kbResist=1 should cancel KB 1 push');
 
-  const evKb2 = executeSkill(state, knight, resolveSkill(SKILLS.impacto, 3), { x: 6, y: 6 });
+  const evKb2 = executeSkill(state, knight, resolveSkill(SKILLS.palma_espiritual, 1), { x: 6, y: 6 });
   assert.ok(evKb2.length > 0);
   assert.equal(golem.x, 7, 'kbResist=1 should reduce KB 2 push to 1 tile');
+});
+
+test('rebalance invariants: boss card cap, crit/evasion caps, escudo_juizo shield, single grantPm, and 5 valid stage JSONs', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { validateStage } = await import('../src/core/customStages.ts');
+
+  // 1) Boss card cap (max 1 epic card per hero)
+  const save = createDefaultSave();
+  save.ownedCards.card_harpy_queen = 3;
+  assert.equal(equipCard(save, 'h1', 0, 'card_harpy_queen').ok, true);
+  assert.equal(equipCard(save, 'h1', 1, 'card_harpy_queen').ok, false);
+
+  // 2) critPct <= 70 and evasionPct <= 45 caps
+  save.heroes.h4.roStats.luk = 99;
+  save.heroes.h4.roStats.agi = 99;
+  const capped = computeHeroDerivedStats('h4', save.heroes.h4, undefined, save.ownedEquipment);
+  assert.equal(capped.critPct, 70);
+  assert.equal(capped.evasionPct, 45);
+
+  // 3) escudo_juizo grants caster shield on non-ult damage cast
+  const st = makeCleanArena(10);
+  const state = createInitialState(st, createDefaultSave());
+  const h1 = state.units.find((u) => u.id === 'h1')!;
+  const e1 = state.units.find((u) => u.id === 'e1')!;
+  h1.x = 4; h1.y = 4; h1.pa = 3; h1.statuses.shield = 0;
+  e1.x = 5; e1.y = 4; e1.hp = 120; e1.evasionPct = 0;
+  const ejEv = executeSkill(state, h1, resolveSkill(SKILLS.escudo_juizo, 1), { x: 5, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.ok(ejEv.some((e) => e.type === 'shield' && e.unitId === 'h1' && e.amount === 12));
+  assert.equal(h1.statuses.shield, 12);
+
+  // 4) furia_fauna grants grantPm ONCE (not doubled!)
+  state.fury = 100;
+  h1.pm = 0;
+  const ffEv = executeSkill(state, h1, resolveSkill(SKILLS.furia_fauna, 1), { x: h1.x, y: h1.y }, undefined, { rng: () => 0.99 });
+  const pmEvents = ffEv.filter((e) => e.type === 'status' && e.status === 'pm' && e.unitId === 'h1');
+  assert.equal(pmEvents.length, 1);
+  assert.equal(h1.pm, 1);
+
+  // 5) Magic AoE & Ultimates cannot be evaded even at 45% evasion
+  state.fury = 100;
+  e1.evasionPct = 100;
+  const ultEv = executeSkill(state, h1, resolveSkill(SKILLS.egide_aurora, 1), { x: h1.x, y: h1.y }, undefined, { rng: () => 0 });
+  assert.ok(!ultEv.some((e) => e.type === 'damage' && e.tag?.includes('ESQUIVA')));
+
+  // 6) Enemy default atk/matk/def/mdef scale above 0 even when omitted from spawn
+  assert.ok((e1.atk ?? 0) > 0 && (e1.def ?? 0) > 0);
+
+  // 7) All 5 official stage JSONs pass validateStage() and include stone-golem, shield-warden, cloud-mage
+  const stagesDir = path.resolve('assets/stages');
+  const expectedFiles = [
+    'cliff-of-harpies.json',
+    'broken-wind-bridge.json',
+    'shattered-sky-altar.json',
+    'stage4-cidadela.json',
+    'stage5-santuario.json',
+  ];
+  const seenSprites = new Set<string>();
+  for (const fn of expectedFiles) {
+    const raw = JSON.parse(fs.readFileSync(path.join(stagesDir, fn), 'utf8'));
+    const rep = validateStage(raw);
+    assert.equal(rep.errors.length, 0, `${fn} failed validateStage: ${rep.errors.join('; ')}`);
+    assert.ok(raw.paintedBackdrop?.imageUrl?.trim(), `${fn} must have non-empty paintedBackdrop.imageUrl`);
+    assert.ok(Array.isArray(raw.deployTiles) && raw.deployTiles.length >= (raw.maxDeploy ?? 3), `${fn} must have enough deployTiles`);
+    for (const sp of raw.spawns) seenSprites.add(sp.sprite);
+  }
+  assert.ok(seenSprites.has('stone-golem'), 'stone-golem must appear in campaign stages');
+  assert.ok(seenSprites.has('shield-warden'), 'shield-warden must appear in campaign stages');
+  assert.ok(seenSprites.has('cloud-mage'), 'cloud-mage must appear in campaign stages');
 });

@@ -11,7 +11,7 @@ export const DEMO_EVOLUTION_LEVEL = 6;
 export interface HeroClassDef {
   id: HeroClassId;
   heroId: 'h1' | 'h2' | 'h3' | 'h4' | 'h5';
-  tier: 1 | 2;
+  tier: 1 | 2 | 3;
   name: string;
   shortName: string;
   role: string;
@@ -25,7 +25,7 @@ export interface HeroClassDef {
   bonusSpd: number;
   bonusJump: number;
   skills: string[];
-  passiveId: string;
+  passiveId?: string;
   ultimateId?: string;
   evolvesTo?: [HeroClassId, HeroClassId];
   parentClassId?: HeroClassId;
@@ -60,8 +60,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusPm: 0,
     bonusSpd: 0,
     bonusJump: 0,
-    skills: ['estocada', 'impacto', 'bastiao'],
-    passiveId: 'baluarte_juno',
+    skills: ['estocada', 'impacto'],
+    passiveId: undefined,
     ultimateId: undefined,
     evolvesTo: ['knight', 'templar'],
     recommendedStats: ['str', 'vit'],
@@ -134,7 +134,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusPm: 0,
     bonusSpd: 0,
     bonusJump: 0,
-    skills: ['flecha_alta', 'tiro_repulsor', 'salto_acrobatico'],
+    skills: ['flecha_alta'],
     passiveId: 'olho_altitude',
     ultimateId: undefined,
     evolvesTo: ['hunter', 'druid'],
@@ -157,7 +157,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusHp: 18,
     bonusPm: 0,
     bonusSpd: 2,
-    bonusJump: 1,
+    bonusJump: 0,
     skills: ['chuva_flechas', 'tiro_perfurante', 'marca_cacador'],
     passiveId: 'mira_vento',
     ultimateId: 'tempestade_plumas',
@@ -181,8 +181,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusHp: 32,
     bonusPm: 0,
     bonusSpd: 1,
-    bonusJump: 1,
-    skills: ['forma_lobo', 'forma_urso', 'espinhos_juno', 'vigor_selvagem'],
+    bonusJump: 0,
+    skills: ['forma_lobo', 'forma_urso', 'espinhos_juno'],
     passiveId: 'instinto_selvagem',
     ultimateId: 'furia_fauna',
     parentClassId: 'archer_novice',
@@ -208,8 +208,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusPm: 0,
     bonusSpd: 0,
     bonusJump: 0,
-    skills: ['onda_solar', 'luz_curativa', 'bencao_celeste'],
-    passiveId: 'aura_celestial',
+    skills: ['luz_curativa', 'onda_solar'],
+    passiveId: undefined,
     ultimateId: undefined,
     evolvesTo: ['priestess', 'monk'],
     recommendedStats: ['int', 'vit'],
@@ -255,8 +255,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusHp: 38,
     bonusPm: 1,
     bonusSpd: 3,
-    bonusJump: 1,
-    skills: ['punho_vendaval', 'palma_espiritual', 'passo_relampago', 'meditacao_solar'],
+    bonusJump: 0,
+    skills: ['punho_vendaval', 'palma_espiritual', 'passo_relampago'],
     passiveId: 'punho_zen',
     ultimateId: 'cem_sois',
     parentClassId: 'acolyte',
@@ -282,7 +282,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusPm: 0,
     bonusSpd: 0,
     bonusJump: 0,
-    skills: ['golpe_sombra', 'lanca_adaga', 'passo_fantasma'],
+    skills: ['golpe_sombra'],
     passiveId: 'instinto_ladino',
     ultimateId: undefined,
     evolvesTo: ['assassin', 'corsair'],
@@ -305,7 +305,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusHp: 16,
     bonusPm: 1,
     bonusSpd: 2,
-    bonusJump: 1,
+    bonusJump: 0,
     skills: ['ataque_duplo', 'laminas_venenosas', 'bomba_fumaca'],
     passiveId: 'olho_letal',
     ultimateId: 'execucao_sombria',
@@ -329,7 +329,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusHp: 28,
     bonusPm: 0,
     bonusSpd: 1,
-    bonusJump: 1,
+    bonusJump: 0,
     skills: ['arpao_tatico', 'tiro_pistol', 'abordagem_audaz'],
     passiveId: 'lei_corsario',
     ultimateId: 'salva_canhao',
@@ -356,8 +356,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusPm: 0,
     bonusSpd: 0,
     bonusJump: 0,
-    skills: ['seta_ignea', 'rajada_arcana', 'escudo_runico'],
-    passiveId: 'manto_arcano',
+    skills: ['seta_ignea', 'escudo_runico'],
+    passiveId: undefined,
     ultimateId: undefined,
     evolvesTo: ['wizard', 'alchemist'],
     recommendedStats: ['int', 'vit', 'luk'],
@@ -403,7 +403,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     bonusHp: 26,
     bonusPm: 0,
     bonusSpd: 1,
-    bonusJump: 1,
+    bonusJump: 0,
     skills: ['barril_alquimico', 'frasco_corrosivo', 'elixir_vital'],
     passiveId: 'alquimia_viva',
     ultimateId: 'grande_transmutacao',

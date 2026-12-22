@@ -19,6 +19,7 @@ import {
   ensureSharedUiStyles,
   escapeHtml,
 } from './sharedStyles.ts';
+import { isTouchMode } from '../platform/device.ts';
 
 export interface WorldMapCallbacks {
   onSelectStage: (idx: number) => void;
@@ -47,6 +48,8 @@ const OFFICIAL_THUMBS_BY_ID: Record<string, string> = {
   'cliff-of-harpies': './assets/bg/stage1-penhasco-clean.jpg',
   'broken-wind-bridge': './assets/bg/stage2-ponte-clean.jpg',
   'shattered-sky-altar': './assets/bg/stage3-altar-clean.jpg',
+  'stage4-cidadela': './assets/bg/stage4-cidadela-clean.jpg',
+  'stage5-santuario': './assets/bg/stage5-santuario-clean.jpg',
 };
 
 const SLOT_LABEL: Record<string, string> = {
@@ -403,12 +406,31 @@ const WORLD_MAP_CSS = `
   font-variant-numeric: tabular-nums;
 }
 .wmh-top-actions {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
-  padding-left: 4px;
-  border-left: 1px solid rgba(223, 195, 125, 0.22);
+  position: relative;
 }
+.wmh-admin-wrap {
+  position: relative;
+}
+.wmh-admin-drop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 170px;
+  padding: 6px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(22, 33, 54, 0.98), rgba(10, 15, 27, 0.99));
+  border: 1px solid rgba(223, 195, 125, 0.65);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 40;
+}
+.wmh-admin-drop.hidden { display: none; }
+.wmh-admin-drop .wmh-util-btn { width: 100%; justify-content: flex-start; }
 .wmh-util-btn {
   height: 30px;
   padding: 0 10px;
@@ -830,6 +852,279 @@ dialog.wmh-dialog::backdrop {
   .wmh-node-ring { width: 64px; height: 64px; }
   .wmh-prep-btn { width: 100%; }
 }
+.wmh-pan-surface {
+  position: absolute;
+  inset: 0;
+  transform-origin: center center;
+  touch-action: none;
+  cursor: grab;
+}
+.wmh-pan-surface.is-dragging {
+  cursor: grabbing;
+}
+.wmh-cam-controls {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right, 0px));
+  bottom: max(62px, calc(env(safe-area-inset-bottom, 0px) + 56px));
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: auto;
+}
+.wmh-cam-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.68);
+  background: rgba(14, 21, 36, 0.9);
+  color: #fef3c7;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5);
+  position: relative;
+}
+.wmh-cam-btn:hover { border-color: #fef08a; filter: brightness(1.16); }
+.wmh-cam-btn.reset { font-size: 13px; color: #fde68a; }
+.wmh-cam-btn.reset.dim { opacity: 0.5; }
+.wmh-zoom-pct {
+  text-align: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fef08a;
+  background: rgba(10, 15, 28, 0.82);
+  border: 1px solid rgba(223, 195, 125, 0.38);
+  border-radius: 999px;
+  padding: 1px 4px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.wmh-zoom-reset {
+  display: none;
+}
+
+/* Touch Targets */
+html.is-touch .wmh-util-btn,
+html.is-touch .wmh-dock-btn,
+html.is-touch .wmh-prep-btn,
+html.is-touch .wmh-dlg-btn {
+  min-height: 44px;
+}
+html.is-touch .wmh-help-btn,
+html.is-touch .wmh-dlg-close {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+html.is-touch .wmh-node {
+  min-width: 48px;
+  min-height: 48px;
+}
+html.is-touch .wmh-cam-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+html.is-touch .wmh-dlg-body {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (pointer: coarse) {
+  .wmh-util-btn,
+  .wmh-dock-btn,
+  .wmh-prep-btn,
+  .wmh-dlg-btn {
+    min-height: 44px;
+  }
+  .wmh-help-btn,
+  .wmh-dlg-close {
+    width: 44px;
+    height: 44px;
+  }
+  .wmh-node {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .wmh-cam-btn::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}
+
+/* Compact Landscape Phones (740x360, 844x390, 915x412) */
+html.is-short #${HUB_ID} {
+  height: var(--app-h, 100dvh);
+}
+html.is-short .wmh-top {
+  padding: max(4px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
+  gap: 6px;
+  align-items: center;
+}
+html.is-short .wmh-company-bar {
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 3px 5px 3px 9px;
+  gap: 5px;
+  border-radius: 12px;
+}
+html.is-short .wmh-company-bar::-webkit-scrollbar {
+  display: none;
+}
+html.is-short .wmh-company-name {
+  flex-shrink: 0;
+  padding-right: 6px;
+}
+html.is-short .wmh-company-name strong { font-size: 10px; }
+html.is-short .wmh-company-name span { font-size: 9px; white-space: nowrap; }
+html.is-short .wmh-gold-pill { flex-shrink: 0; height: 28px; padding: 0 8px; font-size: 10.5px; }
+html.is-short .wmh-top-actions { flex-shrink: 0; gap: 4px; }
+html.is-short .wmh-util-btn {
+  flex-shrink: 0;
+  height: 30px;
+  min-height: 30px !important;
+  padding: 0 8px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  position: relative;
+}
+html.is-short .wmh-util-btn::after { content: ""; position: absolute; inset: -6px -2px; }
+html.is-short .wmh-help-btn { flex-shrink: 0; width: 30px; height: 30px; font-size: 13px; }
+html.is-short .wmh-node-ring { width: 48px; height: 48px; padding: 2px; }
+html.is-short .wmh-node { gap: 3px; }
+html.is-short .wmh-node-label { padding: 2px 7px; font-size: 10px; }
+html.is-short .wmh-pin { width: 19px; height: 19px; font-size: 9.5px; }
+html.is-short .wmh-banner-pin { top: -11px; height: 17px; font-size: 9px; }
+html.is-short .wmh-warn-banner { top: max(42px, calc(env(safe-area-inset-top, 0px) + 38px)); font-size: 11px; max-width: calc(100vw - 24px); text-align: center; }
+html.is-short .wmh-cam-controls {
+  right: max(8px, env(safe-area-inset-right, 0px));
+  bottom: max(54px, calc(env(safe-area-inset-bottom, 0px) + 48px));
+  gap: 4px;
+}
+html.is-short .wmh-cam-btn { width: 32px; height: 32px; font-size: 15px; }
+html.is-short .wmh-dock-wrap {
+  padding: 0 max(8px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+}
+html.is-short .wmh-dock {
+  flex-wrap: nowrap;
+  padding: 4px 7px;
+  gap: 6px;
+  border-radius: 10px;
+}
+html.is-short .wmh-dock-left {
+  flex-wrap: nowrap;
+  gap: 5px;
+  flex-shrink: 0;
+}
+html.is-short .wmh-dock-btn {
+  height: 34px;
+  min-height: 34px !important;
+  padding: 0 9px;
+  font-size: 11px;
+  white-space: nowrap;
+  position: relative;
+}
+html.is-short .wmh-dock-btn::after { content: ""; position: absolute; inset: -5px -2px; }
+html.is-short .wmh-squad-alert { display: none; }
+html.is-short .wmh-dock-right {
+  flex-wrap: nowrap;
+  gap: 7px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+html.is-short .wmh-briefing {
+  align-items: flex-end;
+  text-align: right;
+  padding-right: 8px;
+  border-right: 1px solid rgba(223, 195, 125, 0.24);
+  overflow: hidden;
+}
+html.is-short .wmh-brief-chap { display: none; }
+html.is-short .wmh-brief-title { font-size: 12px; white-space: nowrap; }
+html.is-short .wmh-brief-title-row { flex-wrap: nowrap; gap: 5px; }
+html.is-short .wmh-status-pill { font-size: 9px; padding: 1px 6px; }
+html.is-short .wmh-brief-meta { display: none; }
+html.is-short .wmh-prep-btn {
+  width: auto !important;
+  height: 36px;
+  min-height: 36px !important;
+  padding: 0 12px;
+  font-size: 11px;
+  white-space: nowrap;
+  position: relative;
+}
+html.is-short .wmh-prep-btn::after { content: ""; position: absolute; inset: -4px 0; }
+html.is-short dialog.wmh-dialog {
+  max-height: calc(var(--app-h, 100dvh) - 18px);
+  width: min(640px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+}
+html.is-short .wmh-dlg-body {
+  max-height: calc(var(--app-h, 100dvh) - 22px);
+  padding: 12px 16px;
+  gap: 10px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-height: 500px) {
+  #${HUB_ID} { height: var(--app-h, 100dvh); }
+  .wmh-top {
+    padding: max(4px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
+    align-items: center;
+  }
+  .wmh-company-bar {
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 3px 5px 3px 9px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+  .wmh-node-ring { width: 48px; height: 48px; }
+  .wmh-dock-wrap {
+    padding: 0 max(8px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  }
+  .wmh-dock { flex-wrap: nowrap; padding: 4px 7px; gap: 6px; border-radius: 10px; }
+  .wmh-dock-left, .wmh-dock-right { flex-wrap: nowrap; gap: 5px; }
+  .wmh-brief-chap, .wmh-brief-meta { display: none; }
+  .wmh-prep-btn { width: auto; height: 36px; min-height: 36px; padding: 0 12px; font-size: 11px; white-space: nowrap; }
+  dialog.wmh-dialog { max-height: calc(var(--app-h, 100dvh) - 18px); }
+  .wmh-dlg-body { max-height: calc(var(--app-h, 100dvh) - 22px); padding: 12px 16px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+}
+
+@media (orientation: portrait) {
+  .wmh-top {
+    padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+  }
+  .wmh-company-bar {
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 14px;
+  }
+  .wmh-dock-wrap {
+    padding: 0 max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  }
+  .wmh-node-label { font-size: 10.5px; padding: 3px 8px; }
+  dialog.wmh-dialog { max-height: calc(var(--app-h, 100dvh) - 24px); }
+  .wmh-dlg-body { max-height: calc(var(--app-h, 100dvh) - 28px); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .wmh-inv-grid { grid-template-columns: 1fr; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wmh-node.active .wmh-node-ring,
   .wmh-gold-dot {
@@ -860,6 +1155,11 @@ export class WorldMapUI {
   private bagDialog: HTMLDialogElement | null = null;
   private customDialog: HTMLDialogElement | null = null;
   private optionsDialog: HTMLDialogElement | null = null;
+
+  // Touch pan & zoom state for the map surface
+  private mapZoom = 1;
+  private mapPanX = 0;
+  private mapPanY = 0;
 
   constructor(callbacks: WorldMapCallbacks) {
     this.cb = callbacks;
@@ -918,6 +1218,9 @@ export class WorldMapUI {
 
   hide(): void {
     this.visible = false;
+    this.mapZoom = 1;
+    this.mapPanX = 0;
+    this.mapPanY = 0;
     this.closeAllDialogs();
     this.hub.classList.add('hidden');
   }
@@ -1096,14 +1399,65 @@ export class WorldMapUI {
       : '<span class="wmh-status-pill open">✦ Liberada</span>';
 
     this.stageLayer.innerHTML = `
-      <div class="wmh-bg" aria-hidden="true"></div>
-      <div class="wmh-vignette" aria-hidden="true"></div>
+      <div class="wmh-pan-surface" id="wmPanSurface">
+        <div class="wmh-bg" aria-hidden="true"></div>
+        <div class="wmh-vignette" aria-hidden="true"></div>
 
-      <svg class="wmh-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        ${routeSvg}
-      </svg>
+        <svg class="wmh-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          ${routeSvg}
+        </svg>
+
+        <div class="wmh-nodes">
+          ${mapNodes
+            .map((n) => {
+              const isSelected = n.idx === this.selectedIdx;
+              const pinHtml = !n.unlocked
+                ? '<span class="wmh-pin lock" aria-hidden="true">🔒</span>'
+                : n.rank
+                ? `<span class="wmh-pin ${escapeHtml(n.rank)}" title="Melhor Rank: ${escapeHtml(n.rank)}">${escapeHtml(n.rank)}</span>`
+                : n.done
+                ? '<span class="wmh-pin done" title="Concluída">✓</span>'
+                : '';
+              const bannerPin = isSelected
+                ? '<span class="wmh-banner-pin" aria-hidden="true">⚔</span>'
+                : '';
+              const tip = n.unlocked
+                ? `${n.displayName} (${n.region})`
+                : 'Conclua a fase anterior para liberar';
+              return `
+                <button
+                  type="button"
+                  class="wmh-node ${isSelected ? 'active' : ''} ${n.done ? 'done' : ''} ${n.unlocked ? '' : 'locked'}"
+                  style="left:${n.x}%;top:${n.y}%"
+                  data-stage-idx="${n.idx}"
+                  data-unlocked="${n.unlocked ? '1' : '0'}"
+                  title="${escapeHtml(tip)}"
+                  aria-label="${escapeHtml(n.displayName)}${n.unlocked ? '' : ' — Bloqueada: conclua a fase anterior para liberar'}"
+                >
+                  <div class="wmh-node-ring">
+                    <img src="${escapeHtml(n.thumb)}" alt="${escapeHtml(n.displayName)}" />
+                    ${bannerPin}
+                    ${pinHtml}
+                  </div>
+                  <div class="wmh-node-label">
+                    <span class="wmh-node-roman">${escapeHtml(n.roman)}</span>
+                    <span>${escapeHtml(n.displayName)}</span>
+                  </div>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
 
       <div class="wmh-warn-banner" role="status" aria-live="polite"></div>
+
+      <div class="wmh-cam-controls" aria-label="Controles de zoom do mapa">
+        <button id="wmZoomInBtn" type="button" class="wmh-cam-btn" aria-label="Aproximar mapa">+</button>
+        <span id="wmZoomPct" class="wmh-zoom-pct">100%</span>
+        <button id="wmZoomOutBtn" type="button" class="wmh-cam-btn" aria-label="Afastar mapa">−</button>
+        <button id="wmZoomResetBtn" type="button" class="wmh-cam-btn reset" aria-label="Centralizar mapa">⟲</button>
+      </div>
 
       <div class="wmh-top">
         <div class="wmh-company-bar">
@@ -1116,21 +1470,30 @@ export class WorldMapUI {
             <span>${save.gold}</span>
           </div>
           <div class="wmh-top-actions">
-            <button id="wmFlowBtn" type="button" class="wmh-util-btn" title="Fluxograma da Campanha &amp; Mapa">
-              <span>◈</span>
-              <span>Fluxograma</span>
-            </button>
-            <button id="wmEditorBtn" type="button" class="wmh-util-btn" title="Editor de Fases">
-              <span>🛠</span>
-              <span>Editor</span>
-            </button>
-            <button id="wmCustomBtn" type="button" class="wmh-util-btn" title="Fases Customizadas">
-              <span>🗺</span>
-              <span>Custom</span>
-              ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
-            </button>
+            <div class="wmh-admin-wrap">
+              <button id="wmAdminBtn" type="button" class="wmh-util-btn" aria-haspopup="menu" aria-expanded="false" title="Ferramentas de Administração">
+                <span>⚙</span>
+                <span>Admin ▾</span>
+                ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+              </button>
+              <div id="wmAdminDrop" class="wmh-admin-drop hidden" role="menu">
+                <button id="wmFlowBtn" type="button" class="wmh-util-btn" title="Fluxograma da Campanha &amp; Mapa">
+                  <span>◈</span>
+                  <span>Fluxograma</span>
+                </button>
+                <button id="wmEditorBtn" type="button" class="wmh-util-btn" title="Editor de Fases">
+                  <span>🛠</span>
+                  <span>Editor</span>
+                </button>
+                <button id="wmCustomBtn" type="button" class="wmh-util-btn" title="Fases Customizadas">
+                  <span>🗺</span>
+                  <span>Custom</span>
+                  ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+                </button>
+              </div>
+            </div>
             <button id="wmOptionsBtn" type="button" class="wmh-util-btn" title="Opções de Áudio &amp; Velocidade">
-              <span>⚙</span>
+              <span>♫</span>
               <span>Opções</span>
             </button>
             <button id="wmTitleBtn" type="button" class="wmh-util-btn" title="Voltar para a Capa">
@@ -1140,48 +1503,6 @@ export class WorldMapUI {
             <button id="wmHelpBtn" type="button" class="wmh-help-btn" title="Guia Tático &amp; Atalhos (?)" aria-label="Guia Tático">?</button>
           </div>
         </div>
-      </div>
-
-      <div class="wmh-nodes">
-        ${mapNodes
-          .map((n) => {
-            const isSelected = n.idx === this.selectedIdx;
-            const pinHtml = !n.unlocked
-              ? '<span class="wmh-pin lock" aria-hidden="true">🔒</span>'
-              : n.rank
-              ? `<span class="wmh-pin ${escapeHtml(n.rank)}" title="Melhor Rank: ${escapeHtml(n.rank)}">${escapeHtml(n.rank)}</span>`
-              : n.done
-              ? '<span class="wmh-pin done" title="Concluída">✓</span>'
-              : '';
-            const bannerPin = isSelected
-              ? '<span class="wmh-banner-pin" aria-hidden="true">⚔</span>'
-              : '';
-            const tip = n.unlocked
-              ? `${n.displayName} (${n.region})`
-              : 'Conclua a fase anterior para liberar';
-            return `
-              <button
-                type="button"
-                class="wmh-node ${isSelected ? 'active' : ''} ${n.done ? 'done' : ''} ${n.unlocked ? '' : 'locked'}"
-                style="left:${n.x}%;top:${n.y}%"
-                data-stage-idx="${n.idx}"
-                data-unlocked="${n.unlocked ? '1' : '0'}"
-                title="${escapeHtml(tip)}"
-                aria-label="${escapeHtml(n.displayName)}${n.unlocked ? '' : ' — Bloqueada: conclua a fase anterior para liberar'}"
-              >
-                <div class="wmh-node-ring">
-                  <img src="${escapeHtml(n.thumb)}" alt="${escapeHtml(n.displayName)}" />
-                  ${bannerPin}
-                  ${pinHtml}
-                </div>
-                <div class="wmh-node-label">
-                  <span class="wmh-node-roman">${escapeHtml(n.roman)}</span>
-                  <span>${escapeHtml(n.displayName)}</span>
-                </div>
-              </button>
-            `;
-          })
-          .join('')}
       </div>
 
       <div class="wmh-dock-wrap">
@@ -1238,21 +1559,29 @@ export class WorldMapUI {
     `;
 
     // Node listeners
+    let suppressNodeClick = false;
     this.stageLayer.querySelectorAll<HTMLButtonElement>('.wmh-node').forEach((btn) => {
       const idx = Number(btn.dataset.stageIdx);
       const unlocked = btn.dataset.unlocked === '1';
 
       btn.addEventListener('mouseenter', () => {
+        if (isTouchMode()) return;
         if (!unlocked) {
           this.showLockWarning('🔒 Conclua a fase anterior para liberar');
         }
       });
 
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        if (suppressNodeClick) {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressNodeClick = false;
+          return;
+        }
         if (!Number.isFinite(idx)) return;
         this.cb.onSelectStage(idx);
         if (this.lastEngine && this.lastStages.length > 0) {
-          this.render(this.lastStages, idx, this.lastEngine, this.lastCustomFlags);
+          this.render(this.lastStages, idx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
         }
         if (!unlocked) {
           this.showLockWarning('🔒 Conclua a fase anterior para liberar');
@@ -1269,6 +1598,136 @@ export class WorldMapUI {
       });
     });
 
+    // Pan & zoom on map surface (works with 1-finger touch drag, mouse drag, 2-finger pinch, wheel, and +/−/⟲ buttons).
+    const panSurface = this.stageLayer.querySelector<HTMLElement>('#wmPanSurface');
+    const zoomResetBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmZoomResetBtn');
+    const zoomInBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmZoomInBtn');
+    const zoomOutBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmZoomOutBtn');
+    const zoomPctEl = this.stageLayer.querySelector<HTMLElement>('#wmZoomPct');
+    const MAP_MIN_ZOOM = 0.65;
+    const MAP_MAX_ZOOM = 2.5;
+    const applyPanTransform = (): void => {
+      if (!panSurface) return;
+      const vw = this.stageLayer.clientWidth || window.innerWidth || 1;
+      const vh = this.stageLayer.clientHeight || window.innerHeight || 1;
+      const maxX = Math.max(vw * 0.45, (vw * Math.max(0, this.mapZoom - 1)) / 2 + vw * 0.25);
+      const maxY = Math.max(vh * 0.45, (vh * Math.max(0, this.mapZoom - 1)) / 2 + vh * 0.25);
+      this.mapPanX = Math.max(-maxX, Math.min(maxX, this.mapPanX));
+      this.mapPanY = Math.max(-maxY, Math.min(maxY, this.mapPanY));
+      const isDefault = Math.abs(this.mapZoom - 1) < 0.005 && Math.abs(this.mapPanX) < 1 && Math.abs(this.mapPanY) < 1;
+      panSurface.style.transform = isDefault
+        ? ''
+        : `translate3d(${Math.round(this.mapPanX)}px, ${Math.round(this.mapPanY)}px, 0) scale(${this.mapZoom.toFixed(3)})`;
+      if (zoomPctEl) zoomPctEl.textContent = `${Math.round(this.mapZoom * 100)}%`;
+      zoomResetBtn?.classList.toggle('dim', isDefault);
+    };
+    applyPanTransform();
+
+    zoomInBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.mapZoom = Math.min(MAP_MAX_ZOOM, +(this.mapZoom + 0.25).toFixed(2));
+      applyPanTransform();
+    });
+    zoomOutBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.mapZoom = Math.max(MAP_MIN_ZOOM, +(this.mapZoom - 0.2).toFixed(2));
+      applyPanTransform();
+    });
+    zoomResetBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.mapZoom = 1;
+      this.mapPanX = 0;
+      this.mapPanY = 0;
+      applyPanTransform();
+    });
+
+    if (panSurface) {
+      const activePts = new Map<number, { x: number; y: number }>();
+      let prevDist = 0;
+      let prevCx = 0;
+      let prevCy = 0;
+      let dragMoved = false;
+      let startX = 0;
+      let startY = 0;
+
+      panSurface.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        activePts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePts.size === 1) {
+          startX = e.clientX;
+          startY = e.clientY;
+          dragMoved = false;
+        } else if (activePts.size === 2) {
+          const [a, b] = Array.from(activePts.values());
+          prevDist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+          prevCx = (a.x + b.x) / 2;
+          prevCy = (a.y + b.y) / 2;
+          dragMoved = true;
+        }
+      });
+
+      panSurface.addEventListener('pointermove', (e) => {
+        if (!activePts.has(e.pointerId)) return;
+        const prev = activePts.get(e.pointerId)!;
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePts.size === 2) {
+          const [a, b] = Array.from(activePts.values());
+          const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+          const cx = (a.x + b.x) / 2;
+          const cy = (a.y + b.y) / 2;
+          const scale = dist / Math.max(1, prevDist);
+          this.mapZoom = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, this.mapZoom * scale));
+          this.mapPanX += cx - prevCx;
+          this.mapPanY += cy - prevCy;
+          prevDist = dist;
+          prevCx = cx;
+          prevCy = cy;
+          dragMoved = true;
+          panSurface.classList.add('is-dragging');
+          applyPanTransform();
+        } else if (activePts.size === 1) {
+          if (!dragMoved && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
+            dragMoved = true;
+            panSurface.classList.add('is-dragging');
+          }
+          if (dragMoved) {
+            this.mapPanX += dx;
+            this.mapPanY += dy;
+            applyPanTransform();
+          }
+        }
+      });
+
+      const endPt = (e: PointerEvent) => {
+        if (!activePts.has(e.pointerId)) return;
+        activePts.delete(e.pointerId);
+        if (dragMoved && activePts.size === 0) {
+          suppressNodeClick = true;
+          window.setTimeout(() => {
+            suppressNodeClick = false;
+          }, 90);
+        }
+        if (activePts.size === 0) panSurface.classList.remove('is-dragging');
+        if (activePts.size < 2) prevDist = 0;
+      };
+      panSurface.addEventListener('pointerup', endPt);
+      panSurface.addEventListener('pointercancel', endPt);
+      panSurface.addEventListener('pointerleave', endPt);
+      panSurface.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 0.14 : -0.14;
+          this.mapZoom = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, +(this.mapZoom + delta).toFixed(3)));
+          applyPanTransform();
+        },
+        { passive: false }
+      );
+    }
+
     // Top & Dock listeners
     this.stageLayer.querySelector<HTMLButtonElement>('#wmHelpBtn')?.addEventListener('click', () => {
       this.cb.onOpenGuide?.();
@@ -1280,13 +1739,27 @@ export class WorldMapUI {
     this.stageLayer.querySelector<HTMLButtonElement>('#wmBagBtn')?.addEventListener('click', () => {
       this.openBagModal();
     });
+    const wmAdminBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmAdminBtn');
+    const wmAdminDrop = this.stageLayer.querySelector<HTMLElement>('#wmAdminDrop');
+    wmAdminBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = wmAdminDrop?.classList.toggle('hidden') === false;
+      wmAdminBtn.setAttribute('aria-expanded', String(open));
+    });
+    const closeAdmin = () => {
+      wmAdminDrop?.classList.add('hidden');
+      wmAdminBtn?.setAttribute('aria-expanded', 'false');
+    };
     this.stageLayer.querySelector<HTMLButtonElement>('#wmFlowBtn')?.addEventListener('click', () => {
+      closeAdmin();
       this.cb.onOpenCampaignFlow?.();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmEditorBtn')?.addEventListener('click', () => {
+      closeAdmin();
       this.cb.onOpenEditor?.(activeStage.id);
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmCustomBtn')?.addEventListener('click', () => {
+      closeAdmin();
       this.openCustomModal();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmOptionsBtn')?.addEventListener('click', () => {

@@ -546,6 +546,147 @@ const SQUAD_CSS = `
   #${OVERLAY_ID} { padding: 12px; }
   .jsq-grid { grid-template-columns: 1fr; }
 }
+
+/* Touch Targets */
+html.is-touch .jsq-back-btn,
+html.is-touch .jsq-filter-btn,
+html.is-touch .jsq-ai-select {
+  min-height: 44px;
+}
+html.is-touch .jsq-grid-wrap {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+html.is-touch .jsq-card-footer {
+  min-height: 52px;
+}
+
+@media (pointer: coarse) {
+  .jsq-back-btn,
+  .jsq-filter-btn,
+  .jsq-ai-select {
+    min-height: 44px;
+  }
+  .jsq-grid-wrap {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Compact Landscape Phones (740x360, 844x390, 915x412) */
+html.is-short #${OVERLAY_ID} {
+  height: var(--app-h, 100dvh);
+  padding: max(6px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+html.is-short .jsq-shell {
+  gap: 8px;
+}
+html.is-short .jsq-header {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 6px 10px;
+  gap: 8px;
+}
+html.is-short .jsq-header::-webkit-scrollbar {
+  display: none;
+}
+html.is-short .jsq-head-left,
+html.is-short .jsq-head-right,
+html.is-short .jsq-filters {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 8px;
+}
+html.is-short .jsq-title-wrap h1 {
+  font-size: 16px;
+  white-space: nowrap;
+}
+html.is-short .jsq-title-wrap span {
+  display: none;
+}
+html.is-short .jsq-back-btn,
+html.is-short .jsq-filter-btn {
+  min-height: 44px;
+  height: 44px;
+  white-space: nowrap;
+}
+html.is-short .jsq-gold-pill {
+  height: 36px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+html.is-short .jsq-grid-wrap {
+  padding: 4px 2px 10px;
+}
+html.is-short .jsq-grid {
+  margin-block: 0;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+}
+html.is-short .jsq-card-main {
+  padding: 10px 12px 9px;
+  gap: 8px;
+}
+html.is-short .jsq-portrait-frame {
+  width: 54px;
+  height: 54px;
+}
+html.is-short .jsq-name {
+  font-size: 14.5px;
+}
+html.is-short .jsq-card-footer {
+  padding: 6px 12px;
+}
+
+@media (max-height: 500px) {
+  #${OVERLAY_ID} {
+    height: var(--app-h, 100dvh);
+    padding: max(6px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  }
+  .jsq-shell { gap: 8px; }
+  .jsq-header {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  .jsq-head-left, .jsq-head-right, .jsq-filters {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 8px;
+  }
+  .jsq-title-wrap h1 { font-size: 16px; white-space: nowrap; }
+  .jsq-title-wrap span { display: none; }
+  .jsq-grid {
+    margin-block: 0;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 10px;
+  }
+  .jsq-card-main { padding: 10px 12px 9px; gap: 8px; }
+  .jsq-portrait-frame { width: 54px; height: 54px; }
+}
+
+@media (orientation: portrait) {
+  #${OVERLAY_ID} {
+    height: var(--app-h, 100dvh);
+    padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  }
+  .jsq-filters {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jsq-grid {
+    margin-block: 0;
+    grid-template-columns: 1fr;
+  }
+}
 `;
 
 export class SquadScreenUI {

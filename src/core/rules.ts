@@ -382,15 +382,15 @@ export function getEffectiveMaxRange(state: GameState, caster: Unit, sk: Resolve
     return sk.maxRange;
   }
   const e = getUnitElev(state, caster);
-  let range = sk.maxRange;
-  if (sk.arcShot && e >= 3) range += 1;
-  // Passives such as Olho da Altitude / Mira dos Ventos add +range on high ground (elev >= 2)
+  let bonus = 0;
+  if (sk.arcShot && e >= 3) bonus += 1;
+  // Passives such as Olho da Altitude / Mira dos Ventos add +range on high ground (elev >= 2), capped at +1 total
   if (sk.arcShot && e >= 2) {
     for (const { spec } of getEquippedPassiveSpecs(caster)) {
-      if (spec.extraRangeHigh) range += spec.extraRangeHigh;
+      if (spec.extraRangeHigh) bonus += spec.extraRangeHigh;
     }
   }
-  return range;
+  return sk.maxRange + Math.min(1, bonus);
 }
 
 export function getSkillTiles(state: GameState, caster: Unit, sk: ResolvedSkill): TileRef[] {
@@ -974,6 +974,19 @@ export function previewSkill(
   }
 
   if (sk.kind === 'transform') {
+    if (caster.transformedThisTurn) {
+      return {
+        valid: false,
+        reason: 'Já se transformou neste turno',
+        affectedTiles: [],
+        elevModPct: 0,
+        facingTag: 'frontal',
+        facingModPct: 0,
+        lightBonus: false,
+        knockbacks: [],
+        triggersBarrel: false,
+      };
+    }
     return {
       valid: true,
       affectedTiles: [affectedTiles[0] ?? targetCoord],

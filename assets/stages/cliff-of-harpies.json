@@ -1,8 +1,8 @@
 {
   "id": "cliff-of-harpies",
   "number": 1,
-  "name": "Penhasco das Harpias v2",
-  "subtitle": "Cenário Ilustrado • Elevação 3D",
+  "name": "Fase 1: Penhasco das Harpias v2",
+  "subtitle": "Fase 1: Penhasco das Harpias v2",
   "theme": "morning",
   "turnLimit": 15,
   "gridSize": 16,
@@ -10,12 +10,12 @@
   "paintedBackdrop": {
     "imageUrl": "./assets/bg/stage1-penhasco-clean.jpg",
     "imageAspect": 1.7777777777777777,
-    "originU": 0.36288678895682785,
-    "originV": -0.08715747431700736,
-    "vxU": 0.03793774319066147,
-    "vxV": 0.035740020175817844,
-    "vyU": -0.04330583756345176,
-    "vyV": 0.03750705019740552,
+    "originU": 0.3561381074168798,
+    "originV": -0.12233589087809034,
+    "vxU": 0.042070821942378725,
+    "vxV": 0.03756089458095688,
+    "vyU": -0.04624439544892563,
+    "vyV": 0.040047396428072535,
     "dzV": -0.095,
     "fitMode": "cover",
     "floorScale": 1,
@@ -317,10 +317,6 @@
       "visible": true,
       "locked": false,
       "tiles": {
-        "8,7": {
-          "x": 8,
-          "y": 7
-        },
         "9,7": {
           "x": 9,
           "y": 7
@@ -617,7 +613,7 @@
       -1,
       -1,
       -1,
-      1,
+      -1,
       3,
       3,
       0,
@@ -1018,6 +1014,39 @@
         "garras",
         "rajada_vento"
       ]
+    }
+  ],
+  "maxDeploy": 3,
+  "deployTiles": [
+    {
+      "x": 9,
+      "y": 9,
+      "layerId": "layer-1"
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "layerId": "layer-3"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "layerId": "layer-2"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "layerId": "layer-2"
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "layerId": "layer-2"
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "layerId": "layer-1"
     }
   ]
 }

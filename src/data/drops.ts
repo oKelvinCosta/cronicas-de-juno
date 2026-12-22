@@ -257,6 +257,16 @@ export const STAGE_CLEAR_BONUS_BY_ID: Record<string, StageClearBonusConfig> = {
     rankGold: { S: 85, A: 45, B: 20 },
     sentinelCardChance: { S: 0.85, A: 0.5, B: 0 },
   },
+  'stage4-cidadela': {
+    baseGold: 165,
+    rankGold: { S: 100, A: 55, B: 25 },
+    sentinelCardChance: { S: 0.9, A: 0.55, B: 0 },
+  },
+  'stage5-santuario': {
+    baseGold: 220,
+    rankGold: { S: 130, A: 70, B: 30 },
+    sentinelCardChance: { S: 1.0, A: 0.65, B: 0 },
+  },
 };
 
 export const DEFAULT_STAGE_CLEAR_BONUS: StageClearBonusConfig = {

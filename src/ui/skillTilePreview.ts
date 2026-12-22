@@ -22,6 +22,7 @@ import { resolveSkill } from '../data/skills.ts';
 import { SPRITE_URLS } from '../render/assets.ts';
 import { type CameraState, isoProject, screenToTile } from '../render/iso.ts';
 import { drawMarchingKnockback } from '../render/unitAnimator.ts';
+import { isTouchMode } from '../platform/device.ts';
 
 const STYLE_ID = 'juno-skill-preview-css';
 const GRID_SIZE = 7;
@@ -317,8 +318,41 @@ const WIDGET_CSS = `
 
 @media (pointer: coarse) {
   .jsp-btn {
-    min-block-size: 36px;
+    min-block-size: 44px;
+    min-inline-size: 48px;
     padding: 6px 12px;
+  }
+}
+
+html.is-touch .jsp-btn {
+  min-block-size: 44px;
+  min-inline-size: 48px;
+  padding: 6px 12px;
+}
+
+html.is-short .jsp-root {
+  gap: 6px;
+  padding: 8px;
+}
+html.is-short .jsp-canvas-wrap {
+  min-height: 148px;
+  max-height: 200px;
+}
+html.is-short .jsp-hover-hint {
+  font-size: 11px;
+}
+
+@media (max-height: 500px) {
+  .jsp-root {
+    gap: 6px;
+    padding: 8px;
+  }
+  .jsp-canvas-wrap {
+    min-height: 148px;
+    max-height: 200px;
+  }
+  .jsp-hover-hint {
+    font-size: 11px;
   }
 }
 
@@ -514,7 +548,7 @@ export class SkillTilePreviewWidget {
       <div class="jsp-summary-box" role="status" aria-live="polite">
         <div class="jsp-metrics"></div>
         <div class="jsp-summary-text">Selecione uma habilidade para visualizar alcance e impacto.</div>
-        <div class="jsp-hover-hint">Passe o mouse nos tiles do 7×7 para testar alcance, AoE, Pilar e Abismo.</div>
+        <div class="jsp-hover-hint">${isTouchMode() ? 'Toque nos tiles do 7×7 para testar alcance, AoE, Pilar e Abismo.' : 'Passe o mouse nos tiles do 7×7 para testar alcance, AoE, Pilar e Abismo.'}</div>
       </div>
     `;
 
@@ -626,8 +660,16 @@ export class SkillTilePreviewWidget {
       if (inRange && (this.resolved.requiresLoS || this.resolved.requiresLine)) {
         if (this.resolved.requiresLoS && !hasLineOfSight(this.simState, HERO_COORD, hit)) {
           this.hoverBlockedLoS = true;
-        } else if (this.resolved.requiresLine) {
-          this.hoverBlockedLoS = hit.x === HERO_COORD.x || hit.y === HERO_COORD.y;
+        } else if (this.resolved.requiresLine && (hit.x === HERO_COORD.x || hit.y === HERO_COORD.y)) {
+          // Only mark blocked if the pillar actually sits strictly between hero and hovered tile
+          const minX = Math.min(HERO_COORD.x, hit.x);
+          const maxX = Math.max(HERO_COORD.x, hit.x);
+          const minY = Math.min(HERO_COORD.y, hit.y);
+          const maxY = Math.max(HERO_COORD.y, hit.y);
+          const pillarBetween =
+            (hit.y === HERO_COORD.y && PILLAR_COORD.y === HERO_COORD.y && PILLAR_COORD.x > minX && PILLAR_COORD.x < maxX) ||
+            (hit.x === HERO_COORD.x && PILLAR_COORD.x === HERO_COORD.x && PILLAR_COORD.y > minY && PILLAR_COORD.y < maxY);
+          this.hoverBlockedLoS = pillarBetween;
         }
       }
       if (!this.hoverBlockedLoS) {
@@ -925,7 +967,7 @@ export class SkillTilePreviewWidget {
     if (!this.resolved || !this.simState) return [];
     if (this.resolved.isPassive && this.skill) {
       const spec = this.skill.levels[this.level - 1];
-      if (spec.auraHeal || spec.auraShield) {
+      if (!this.skill.selfCastOnly && (spec.auraHeal || spec.auraShield)) {
         const out: TileRef[] = [];
         for (let y = 0; y < GRID_SIZE; y++) {
           for (let x = 0; x < GRID_SIZE; x++) {
@@ -1007,6 +1049,8 @@ export class SkillTilePreviewWidget {
 
     this.levelBtns.forEach((btn) => {
       const lvl = Number(btn.dataset.level);
+      const lockedUlt = Boolean(sk.isUltimate && lvl > 1);
+      btn.disabled = lockedUlt;
       btn.setAttribute('aria-pressed', lvl === this.level ? 'true' : 'false');
     });
 
@@ -1019,7 +1063,7 @@ export class SkillTilePreviewWidget {
     const metricParts: string[] = [];
     if (sk.isPassive) {
       const spec = def.levels[this.level - 1];
-      const hasAura = Boolean(spec?.auraHeal || spec?.auraShield);
+      const hasAura = !def.selfCastOnly && Boolean(spec?.auraHeal || spec?.auraShield);
       metricParts.push(`<span class="jsp-metric">Efeito: <strong>${hasAura ? 'Aura (2 tiles)' : 'Pessoal'}</strong></span>`);
     } else if (sk.selfCastOnly) {
       metricParts.push(`<span class="jsp-metric">Alvo: <strong>Próprio</strong></span>`);
@@ -1032,6 +1076,9 @@ export class SkillTilePreviewWidget {
     }
     if (sk.kb && sk.kb > 0 && !sk.summary.includes('KB')) {
       metricParts.push(`<span class="jsp-metric">Empurrão: <strong>KB ${sk.kb}</strong></span>`);
+    }
+    if (sk.pull && sk.pull > 0 && !sk.summary.includes('Pux')) {
+      metricParts.push(`<span class="jsp-metric">Puxão: <strong>${sk.pull} tile${sk.pull > 1 ? 's' : ''}</strong></span>`);
     }
     this.metricsEl.innerHTML = metricParts.join('');
     this.metricsEl.style.display = metricParts.length > 0 ? '' : 'none';
@@ -1069,11 +1116,17 @@ export class SkillTilePreviewWidget {
     } else if (isHighStep && this.hoverTile) {
       this.hintEl.textContent = `▲ Degrau Elevado (${target.x},${target.y}) • Elev +2 garante bônus de terreno alto!`;
     } else if (this.hoverTile) {
-      this.hintEl.textContent = `Alvo em (${target.x},${target.y}) • Clique no tile ou em "▶ Simular" para animar o impacto.`;
+      this.hintEl.textContent = isTouchMode()
+        ? `Alvo em (${target.x},${target.y}) • Toque no tile ou em "▶ Simular" para animar o impacto.`
+        : `Alvo em (${target.x},${target.y}) • Clique no tile ou em "▶ Simular" para animar o impacto.`;
     } else if (this.resolved && !this.resolved.kb && this.resolved.maxRange <= 1) {
-      this.hintEl.textContent = `Alvo adjacente em (${target.x},${target.y}) • Clique em "▶ Simular" para animar o golpe.`;
+      this.hintEl.textContent = isTouchMode()
+        ? `Alvo adjacente em (${target.x},${target.y}) • Toque em "▶ Simular" para animar o golpe.`
+        : `Alvo adjacente em (${target.x},${target.y}) • Clique em "▶ Simular" para animar o golpe.`;
     } else {
-      this.hintEl.textContent = `Alvo padrão: (${target.x},${target.y}) • Passe o mouse em (${PILLAR_COORD.x},${PILLAR_COORD.y - 1}) ou (${ABYSS_COORD.x - 1},${ABYSS_COORD.y}) para testar Colisão/Abismo.`;
+      this.hintEl.textContent = isTouchMode()
+        ? `Alvo padrão: (${target.x},${target.y}) • Toque em (${PILLAR_COORD.x},${PILLAR_COORD.y - 1}) ou (${ABYSS_COORD.x - 1},${ABYSS_COORD.y}) para testar Colisão/Abismo.`
+        : `Alvo padrão: (${target.x},${target.y}) • Passe o mouse em (${PILLAR_COORD.x},${PILLAR_COORD.y - 1}) ou (${ABYSS_COORD.x - 1},${ABYSS_COORD.y}) para testar Colisão/Abismo.`;
     }
   }
 
@@ -1574,12 +1627,16 @@ export class SkillTilePreviewWidget {
           ? isoProject(kb.to.x, kb.to.y, Math.max(0, e1 - 1), GRID_SIZE, this.cam, this.width, this.height)
           : isoProject(kb.to.x, kb.to.y, Math.max(0, kb.destElev), GRID_SIZE, this.cam, this.width, this.height);
 
+      const isPull = Boolean(sk?.pull && sk.pull > 0 && (!sk.kb || sk.kb <= 0));
       const effKb = sk ? getEffectiveKnockback(this.simState!.units[0], sk) : 1;
+      const pullAmt = sk?.pull ?? 0;
       const lbl =
         kb.outcome === 'ringout'
           ? 'RING-OUT!'
           : kb.outcome === 'collision-prop' || kb.outcome === 'collision-unit'
           ? 'COLISÃO!'
+          : isPull
+          ? `PUXÃO ${pullAmt}`
           : kb.outcome === 'fall-drop'
           ? `KB ${effKb} • ↓`
           : `KB ${effKb}`;

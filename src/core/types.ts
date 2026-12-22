@@ -6,6 +6,19 @@ export type TerrainType = 'abyss' | 'stone' | 'grass' | 'sand' | 'water' | 'brid
 
 export type StageTheme = 'morning' | 'breezy' | 'sunset';
 
+export type MusicTrackId =
+  | 'title'
+  | 'worldmap'
+  | 'morning'
+  | 'breezy'
+  | 'sunset'
+  | 'battle_cliff'
+  | 'battle_bridge'
+  | 'battle_altar'
+  | 'battle_boss'
+  | 'victory'
+  | 'defeat';
+
 export type PropType =
   | 'pillar'
   | 'pillar-broken'
@@ -389,6 +402,7 @@ export interface Unit {
   ultimateId?: string;       // Fury 100% ultimate skill id (Tier 2 only)
   classId?: HeroClassId;     // Hero class id (Tier 1 or evolved Tier 2)
   druidForm?: DruidForm;     // Active shapeshift form for Druid
+  transformedThisTurn?: boolean; // Cap Druid shapeshift to 1 per turn
   baseSkills?: string[];     // Saved human skills while transformed
   skillLevels: Record<string, number>; // skillId -> 0..3
   atk?: number;
@@ -495,6 +509,7 @@ export interface StageDef {
   name: string;
   subtitle: string;
   theme: StageTheme;
+  musicTrack?: MusicTrackId;
   turnLimit: number;
   gridSize: number;
   skyBackgroundUrl?: string; // optional full-screen background layer behind island/diorama

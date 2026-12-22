@@ -38,6 +38,7 @@ import {
   drawMoveBreadcrumbs,
 } from './unitAnimator.ts';
 import { VFXEngine } from './vfx.ts';
+import { getMaxDpr, isLowQuality } from '../platform/quality.ts';
 import {
   type CameraState,
   facingIsScreenRight,
@@ -290,7 +291,7 @@ export class HD2DRenderer {
   }
 
   resize(): void {
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(getMaxDpr(), window.devicePixelRatio || 1);
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.canvas.width = Math.floor(this.width * this.dpr);
@@ -303,8 +304,9 @@ export class HD2DRenderer {
   private recomputeTileSize(): void {
     // Auto-fit 14x14 (or any grid size) cleanly with generous cloud breathing room!
     const fitW = this.width / (this.gridSize * 1.12);
-    const fitH = (this.height * 0.92) / (this.gridSize * 0.62);
-    this.cam.tileW = Math.max(38, Math.min(82, Math.floor(Math.min(fitW, fitH))));
+    const hFactor = this.height <= 500 ? 0.8 : 0.92;
+    const fitH = (this.height * hFactor) / (this.gridSize * 0.62);
+    this.cam.tileW = Math.max(30, Math.min(82, Math.floor(Math.min(fitW, fitH))));
     this.cam.tileH = Math.floor(this.cam.tileW / 2);
     this.cam.elevH = Math.floor(this.cam.tileH * 0.56);
   }
@@ -318,6 +320,11 @@ export class HD2DRenderer {
 
   public getDefaultPanY(isPainted: boolean): number {
     return isPainted ? 0 : -Math.round(this.height * 0.04);
+  }
+
+  private getPaintedCfg(engine: TacticalEngine) {
+    const cfg = engine.state.stage.paintedBackdrop;
+    return cfg && cfg.imageUrl && cfg.imageUrl.trim() ? cfg : null;
   }
 
   resetVisuals(engine: TacticalEngine): void {
@@ -334,7 +341,7 @@ export class HD2DRenderer {
     this.lastCasterId = null;
     this.lastCasterSkillId = null;
     this.invalidateCaches();
-    const isPainted = Boolean(engine.state.stage.paintedBackdrop);
+    const isPainted = Boolean(this.getPaintedCfg(engine));
     this.cam.panX = this.getDefaultPanX(isPainted);
     this.cam.panY = this.getDefaultPanY(isPainted);
     this.cam.zoom = 1.0;
@@ -431,7 +438,7 @@ export class HD2DRenderer {
   }
 
   pickTile(engine: TacticalEngine, mx: number, my: number): TileRef | null {
-    const cfg = engine.state.stage.paintedBackdrop;
+    const cfg = this.getPaintedCfg(engine);
     if (cfg) {
       const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
       if (hasIndependentLayers(engine.state.stage)) {
@@ -452,7 +459,7 @@ export class HD2DRenderer {
   }
 
   private project(engine: TacticalEngine, x: number, y: number, z: number, extraOffsetZ?: number) {
-    const cfg = engine.state.stage.paintedBackdrop;
+    const cfg = this.getPaintedCfg(engine);
     if (cfg) {
       const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
       return paintedProject(x, y, z, cfg, rect, extraOffsetZ === undefined, extraOffsetZ);
@@ -463,7 +470,7 @@ export class HD2DRenderer {
   private projectRef(engine: TacticalEngine, ref: TileRef, fallbackElev = 0) {
     const tile = getTileAt(engine.state, ref.x, ref.y, ref.layerId);
     const z = tile ? tile.elev : Math.max(0, fallbackElev);
-    const offZ = engine.state.stage.paintedBackdrop ? (tile?.offsetZ ?? 0) : undefined;
+    const offZ = this.getPaintedCfg(engine) ? (tile?.offsetZ ?? 0) : undefined;
     return this.project(engine, ref.x, ref.y, z, offZ);
   }
 
@@ -708,9 +715,14 @@ export class HD2DRenderer {
           break;
         }
         case 'damage': {
-          const u = engine.state.units.find((x) => x.id === ev.unitId);
           const p = this.projectRef(engine, ev.at);
-          const isBig = Boolean(ev.tag?.includes('COSTAS') || ev.tag?.includes('EXPLOSÃO') || ev.tag?.includes('QUEDA'));
+          if (ev.tag?.includes('ESQUIVA')) {
+            this.pushFloat(p.sx, p.sy - p.tw * 0.86, 'ESQUIVA!', '#38bdf8', 18, 1.05);
+            break;
+          }
+          const u = engine.state.units.find((x) => x.id === ev.unitId);
+          const isCrit = Boolean(ev.tag?.includes('CRÍTICO'));
+          const isBig = isCrit || Boolean(ev.tag?.includes('COSTAS') || ev.tag?.includes('EXPLOSÃO') || ev.tag?.includes('QUEDA'));
           if (u) {
             const v = this.ensureVisual(engine, u);
             v.flash = 0.22;
@@ -725,9 +737,9 @@ export class HD2DRenderer {
             p.sx,
             p.sy - p.tw * 0.84,
             ev.amount > 0 ? `-${ev.amount}` : `ESC ${ev.absorbed}`,
-            ev.amount > 0 ? (ev.tag?.includes('COSTAS') ? '#fde047' : ev.color) : '#7dd3fc',
-            isBig ? 23 : 19,
-            1.18,
+            ev.amount > 0 ? (isCrit || ev.tag?.includes('COSTAS') ? '#fde047' : ev.color) : '#7dd3fc',
+            isCrit ? 26 : isBig ? 23 : 19,
+            isCrit ? 1.32 : 1.18,
             ev.tag || (ev.absorbed > 0 && ev.amount > 0 ? `(-${ev.absorbed} esc)` : undefined)
           );
           if (u?.flying) {
@@ -738,10 +750,10 @@ export class HD2DRenderer {
               9
             );
           }
-          this.spawnSparks(p.sx, p.sy - p.tw * 0.4, ev.color, isBig ? 14 : 9, isBig ? 145 : 115);
-          this.hitstopT = Math.max(this.hitstopT, isBig ? 0.058 : 0.04);
-          this.shake(isBig ? 8 : 5, isBig ? 0.22 : 0.16);
-          if (isBig) this.triggerCameraPulse(p.sx, p.sy, 0.025);
+          this.spawnSparks(p.sx, p.sy - p.tw * 0.4, isCrit ? '#fde047' : ev.color, isCrit ? 18 : isBig ? 14 : 9, isCrit ? 165 : isBig ? 145 : 115);
+          this.hitstopT = Math.max(this.hitstopT, isCrit ? 0.068 : isBig ? 0.058 : 0.04);
+          this.shake(isCrit ? 10 : isBig ? 8 : 5, isCrit ? 0.26 : isBig ? 0.22 : 0.16);
+          if (isBig) this.triggerCameraPulse(p.sx, p.sy, isCrit ? 0.036 : 0.025);
           break;
         }
         case 'heal': {
@@ -1531,7 +1543,7 @@ export class HD2DRenderer {
     skirtColor?: [number, number, number],
     hasNeighborAtOrAbove?: (nx: number, ny: number, elev: number) => boolean
   ): void {
-    const cfg = engine.state.stage.paintedBackdrop;
+    const cfg = this.getPaintedCfg(engine);
     if (!cfg) return;
     const rect = getPaintedRect(cfg, this.cam, this.width, this.height);
     const raw = paintedTileCorners(x, y, elev, cfg, rect, extraOffsetZ);
@@ -1776,7 +1788,7 @@ export class HD2DRenderer {
   private drawPendingTargetReticle(engine: TacticalEngine, target: TileRef, time: number): void {
     const tile = getTileAt(engine.state, target.x, target.y, target.layerId);
     const elev = Math.max(0, tile?.elev ?? engine.getElev(target.x, target.y, target.layerId));
-    const offZ = engine.state.stage.paintedBackdrop ? (tile?.offsetZ ?? 0) : undefined;
+    const offZ = this.getPaintedCfg(engine) ? (tile?.offsetZ ?? 0) : undefined;
     const p = this.project(engine, target.x, target.y, elev, offZ);
     const ctx = this.ctx;
     const z = this.cam.zoom;
@@ -1875,7 +1887,7 @@ export class HD2DRenderer {
       u.flying,
       (mx, my, mz, moff, isLeaping, isPushed) => {
         if ((isLeaping || isPushed) && Math.random() < dt * 24) {
-          const mp = this.project(engine, mx, my, mz, engine.state.stage.paintedBackdrop ? moff : undefined);
+          const mp = this.project(engine, mx, my, mz, this.getPaintedCfg(engine) ? moff : undefined);
           const mSize = mp.tw * (u.isBoss ? 1.24 : u.flying ? 1.12 : 1.02);
           this.animator.pushAfterimage(
             u.id,
@@ -1899,7 +1911,7 @@ export class HD2DRenderer {
       res.x,
       res.y,
       res.z,
-      engine.state.stage.paintedBackdrop ? res.offZ : undefined
+      this.getPaintedCfg(engine) ? res.offZ : undefined
     );
 
     if (res.landingImpact) {
@@ -2100,10 +2112,10 @@ export class HD2DRenderer {
       const tile = getTileAt(engine.state, c.x, c.y, c.layerId);
       if (!tile) continue;
       const e = tile.elev;
-      const offZ = engine.state.stage.paintedBackdrop ? tile.offsetZ : undefined;
+      const offZ = this.getPaintedCfg(engine) ? tile.offsetZ : undefined;
       const p = this.project(engine, c.x, c.y, e, offZ);
       const isHeal = sk.kind === 'heal' || sk.kind === 'buff' || sk.kind === 'transform';
-      if (engine.state.stage.paintedBackdrop) {
+      if (this.getPaintedCfg(engine)) {
         this.drawPaintedTileQuad(
           engine,
           c.x,
@@ -2149,9 +2161,9 @@ export class HD2DRenderer {
         if (affectedKeys.has(ck) && !barrelKeys.has(ck)) continue;
         const tile = getTileAt(engine.state, ct.x, ct.y, ct.layerId);
         if (!tile) continue;
-        const offZ = engine.state.stage.paintedBackdrop ? tile.offsetZ : undefined;
+        const offZ = this.getPaintedCfg(engine) ? tile.offsetZ : undefined;
         const cp = this.project(engine, ct.x, ct.y, tile.elev, offZ);
-        if (engine.state.stage.paintedBackdrop) {
+        if (this.getPaintedCfg(engine)) {
           this.drawPaintedTileQuad(
             engine,
             ct.x,
@@ -2192,9 +2204,9 @@ export class HD2DRenderer {
     for (const kb of pv.knockbacks) {
       const fromTile = getTileAt(engine.state, kb.from.x, kb.from.y, kb.from.layerId);
       const e1 = Math.max(0, fromTile?.elev ?? engine.getElev(kb.from.x, kb.from.y));
-      const p1 = this.project(engine, kb.from.x, kb.from.y, e1, engine.state.stage.paintedBackdrop ? (fromTile?.offsetZ ?? 0) : undefined);
+      const p1 = this.project(engine, kb.from.x, kb.from.y, e1, this.getPaintedCfg(engine) ? (fromTile?.offsetZ ?? 0) : undefined);
       const p2 = kb.destElev < 0
-        ? this.project(engine, kb.to.x, kb.to.y, Math.max(0, e1 - 1), engine.state.stage.paintedBackdrop ? 0 : undefined)
+        ? this.project(engine, kb.to.x, kb.to.y, Math.max(0, e1 - 1), this.getPaintedCfg(engine) ? 0 : undefined)
         : this.projectRef(engine, kb.to, kb.destElev);
 
       const label =
@@ -2385,7 +2397,7 @@ export class HD2DRenderer {
     const theme = engine.state.stage.theme;
     const ctx = this.ctx;
     const pal = THEME_PALETTES[theme] ?? THEME_PALETTES.morning;
-    const paintedCfg = engine.state.stage.paintedBackdrop;
+    const paintedCfg = this.getPaintedCfg(engine);
     ctx.clearRect(0, 0, this.width, this.height);
 
     // Update living engines
@@ -2456,8 +2468,9 @@ export class HD2DRenderer {
     }
 
     // Ambient live fuse sparks on explosive barrels & shimmering motes on shrines
+    const lowQ = isLowQuality();
     this.ambientSparkAcc += dtScaled;
-    if (this.ambientSparkAcc >= 0.22) {
+    if (this.ambientSparkAcc >= (lowQ ? 0.6 : 0.22)) {
       this.ambientSparkAcc = 0;
       const allT = this.getStageTilesCached(engine).tiles;
       for (const tile of allT) {
@@ -2800,6 +2813,9 @@ export class HD2DRenderer {
         });
         drawMoveBreadcrumbs(ctx, pts, time, this.cam.zoom);
       }
+      if (input.pendingTargetTile) {
+        this.drawPendingTargetReticle(engine, input.pendingTargetTile, time);
+      }
     }
 
     // 3b. Skill preview (supports locked pendingTargetTile for Ultimate confirmation!)
@@ -2831,7 +2847,9 @@ export class HD2DRenderer {
     ctx.restore();
 
     // 5. Atmosphere foreground (volumetric god rays, DOF feathers/petals, embers, vignette)
-    this.atmosphere.drawInFrontOfBoard(ctx, this.width, this.height, time, theme);
+    if (!lowQ) {
+      this.atmosphere.drawInFrontOfBoard(ctx, this.width, this.height, time, theme);
+    }
 
     // 6. Screen-space flash & radial speedlines (Ultimates, Explosions, Ring-Outs!)
     this.vfx.drawScreenOverlay(ctx, this.width, this.height);

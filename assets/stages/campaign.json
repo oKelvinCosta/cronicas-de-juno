@@ -3,9 +3,9 @@
   "nodes": [
     {
       "stageId": "cliff-of-harpies",
-      "flowX": 70,
+      "flowX": 60,
       "flowY": 230,
-      "mapX": 20,
+      "mapX": 16,
       "mapY": 62,
       "nextIds": [
         "broken-wind-bridge"
@@ -15,10 +15,10 @@
     },
     {
       "stageId": "broken-wind-bridge",
-      "flowX": 360,
+      "flowX": 300,
       "flowY": 230,
-      "mapX": 50,
-      "mapY": 31,
+      "mapX": 36,
+      "mapY": 36,
       "nextIds": [
         "shattered-sky-altar"
       ],
@@ -26,22 +26,34 @@
     },
     {
       "stageId": "shattered-sky-altar",
-      "flowX": 650,
+      "flowX": 540,
       "flowY": 230,
-      "mapX": 78,
-      "mapY": 40,
+      "mapX": 58,
+      "mapY": 52,
       "nextIds": [
-        "custom-stage-mxxngenl"
+        "stage4-cidadela"
       ],
       "region": "Cume Solar • Ocaso"
     },
     {
-      "stageId": "custom-stage-mxxngenl",
-      "flowX": 950,
+      "stageId": "stage4-cidadela",
+      "flowX": 780,
       "flowY": 230,
-      "mapX": 64.3,
-      "mapY": 67.4,
-      "nextIds": []
+      "mapX": 73,
+      "mapY": 30,
+      "nextIds": [
+        "stage5-santuario"
+      ],
+      "region": "Cidadela • Brisa"
+    },
+    {
+      "stageId": "stage5-santuario",
+      "flowX": 1020,
+      "flowY": 230,
+      "mapX": 84,
+      "mapY": 60,
+      "nextIds": [],
+      "region": "Santuário • Crepúsculo"
     }
   ]
 }

@@ -1,0 +1,1266 @@
+{
+  "id": "stage4-cidadela",
+  "number": 4,
+  "name": "Fase 4: Cidadela das Nuvens",
+  "subtitle": "Fortaleza Suspensa • Guardiões de Pedra",
+  "theme": "breezy",
+  "turnLimit": 18,
+  "gridSize": 16,
+  "skyBackgroundUrl": "./assets/bg/sky-breezy-juno.jpg",
+  "paintedBackdrop": {
+    "imageUrl": "./assets/bg/stage4-cidadela-clean.jpg",
+    "originU": 0.4156010230179028,
+    "originV": 0.25504404660414887,
+    "vxU": 0.0435,
+    "vxV": 0.039,
+    "vyU": -0.0425,
+    "vyV": 0.0355,
+    "dzV": -0.108,
+    "imageAspect": 1.7777777777777777,
+    "fitMode": "cover",
+    "floorScale": 1,
+    "floorOffsetX": 0,
+    "floorOffsetY": 0,
+    "floorOpacity": 1,
+    "elevOffsets": {},
+    "tileHeightOffsets": {}
+  },
+  "blockedTiles": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 8,
+      "y": 0
+    },
+    {
+      "x": 9,
+      "y": 0
+    },
+    {
+      "x": 10,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 10,
+      "y": 1
+    },
+    {
+      "x": 0,
+      "y": 2
+    },
+    {
+      "x": 10,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 3
+    },
+    {
+      "x": 1,
+      "y": 3
+    },
+    {
+      "x": 7,
+      "y": 3
+    },
+    {
+      "x": 8,
+      "y": 3
+    },
+    {
+      "x": 9,
+      "y": 3
+    },
+    {
+      "x": 10,
+      "y": 3
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 10,
+      "y": 4
+    },
+    {
+      "x": 0,
+      "y": 5
+    },
+    {
+      "x": 10,
+      "y": 5
+    },
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 10,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 10,
+      "y": 7
+    },
+    {
+      "x": 0,
+      "y": 8
+    },
+    {
+      "x": 10,
+      "y": 8
+    },
+    {
+      "x": 0,
+      "y": 9
+    },
+    {
+      "x": 1,
+      "y": 9
+    },
+    {
+      "x": 2,
+      "y": 9
+    },
+    {
+      "x": 3,
+      "y": 9
+    },
+    {
+      "x": 4,
+      "y": 9
+    },
+    {
+      "x": 5,
+      "y": 9
+    },
+    {
+      "x": 6,
+      "y": 9
+    },
+    {
+      "x": 7,
+      "y": 9
+    },
+    {
+      "x": 8,
+      "y": 9
+    },
+    {
+      "x": 9,
+      "y": 9
+    },
+    {
+      "x": 10,
+      "y": 9
+    }
+  ],
+  "floorNames": {},
+  "layers": [
+    {
+      "id": "layer-0",
+      "name": "Layer 0",
+      "elev": 0,
+      "visible": true,
+      "locked": false,
+      "tiles": {
+        "0,5": {
+          "x": 0,
+          "y": 5,
+          "blocked": true
+        },
+        "1,5": {
+          "x": 1,
+          "y": 5
+        },
+        "2,5": {
+          "x": 2,
+          "y": 5
+        },
+        "6,5": {
+          "x": 6,
+          "y": 5
+        },
+        "7,5": {
+          "x": 7,
+          "y": 5
+        },
+        "0,6": {
+          "x": 0,
+          "y": 6,
+          "blocked": true
+        },
+        "1,6": {
+          "x": 1,
+          "y": 6
+        },
+        "2,6": {
+          "x": 2,
+          "y": 6
+        },
+        "3,6": {
+          "x": 3,
+          "y": 6
+        },
+        "5,6": {
+          "x": 5,
+          "y": 6
+        },
+        "6,6": {
+          "x": 6,
+          "y": 6
+        },
+        "7,6": {
+          "x": 7,
+          "y": 6
+        },
+        "0,7": {
+          "x": 0,
+          "y": 7,
+          "blocked": true
+        },
+        "1,7": {
+          "x": 1,
+          "y": 7
+        },
+        "2,7": {
+          "x": 2,
+          "y": 7
+        },
+        "3,7": {
+          "x": 3,
+          "y": 7
+        },
+        "4,7": {
+          "x": 4,
+          "y": 7
+        },
+        "5,7": {
+          "x": 5,
+          "y": 7
+        },
+        "6,7": {
+          "x": 6,
+          "y": 7
+        },
+        "7,7": {
+          "x": 7,
+          "y": 7
+        },
+        "0,8": {
+          "x": 0,
+          "y": 8,
+          "blocked": true
+        },
+        "1,8": {
+          "x": 1,
+          "y": 8
+        },
+        "2,8": {
+          "x": 2,
+          "y": 8
+        },
+        "3,8": {
+          "x": 3,
+          "y": 8
+        },
+        "4,8": {
+          "x": 4,
+          "y": 8
+        },
+        "5,8": {
+          "x": 5,
+          "y": 8
+        },
+        "6,8": {
+          "x": 6,
+          "y": 8
+        },
+        "2,9": {
+          "x": 2,
+          "y": 9,
+          "blocked": true
+        },
+        "3,9": {
+          "x": 3,
+          "y": 9,
+          "blocked": true
+        },
+        "4,9": {
+          "x": 4,
+          "y": 9,
+          "blocked": true
+        },
+        "7,8": {
+          "x": 7,
+          "y": 8
+        },
+        "8,8": {
+          "x": 8,
+          "y": 8
+        },
+        "8,7": {
+          "x": 8,
+          "y": 7
+        },
+        "8,6": {
+          "x": 8,
+          "y": 6
+        },
+        "8,5": {
+          "x": 8,
+          "y": 5
+        },
+        "8,4": {
+          "x": 8,
+          "y": 4
+        },
+        "7,4": {
+          "x": 7,
+          "y": 4
+        },
+        "6,3": {
+          "x": 6,
+          "y": 3,
+          "blocked": true
+        },
+        "7,3": {
+          "x": 7,
+          "y": 3,
+          "blocked": true
+        },
+        "8,3": {
+          "x": 8,
+          "y": 3,
+          "blocked": true
+        },
+        "5,9": {
+          "x": 5,
+          "y": 9,
+          "blocked": true
+        },
+        "1,9": {
+          "x": 1,
+          "y": 9,
+          "blocked": true
+        },
+        "0,9": {
+          "x": 0,
+          "y": 9,
+          "blocked": true
+        },
+        "1,4": {
+          "x": 1,
+          "y": 4
+        },
+        "1,3": {
+          "x": 1,
+          "y": 3,
+          "blocked": true
+        },
+        "0,3": {
+          "x": 0,
+          "y": 3,
+          "blocked": true
+        },
+        "0,4": {
+          "x": 0,
+          "y": 4,
+          "blocked": true
+        },
+        "9,8": {
+          "x": 9,
+          "y": 8
+        },
+        "9,7": {
+          "x": 9,
+          "y": 7
+        },
+        "9,6": {
+          "x": 9,
+          "y": 6
+        },
+        "9,5": {
+          "x": 9,
+          "y": 5
+        },
+        "9,4": {
+          "x": 9,
+          "y": 4
+        },
+        "9,3": {
+          "x": 9,
+          "y": 3,
+          "blocked": true
+        },
+        "10,8": {
+          "x": 10,
+          "y": 8,
+          "blocked": true
+        },
+        "10,7": {
+          "x": 10,
+          "y": 7,
+          "blocked": true
+        },
+        "10,6": {
+          "x": 10,
+          "y": 6,
+          "blocked": true
+        },
+        "10,5": {
+          "x": 10,
+          "y": 5,
+          "blocked": true
+        },
+        "10,4": {
+          "x": 10,
+          "y": 4,
+          "blocked": true
+        },
+        "10,3": {
+          "x": 10,
+          "y": 3,
+          "blocked": true
+        },
+        "6,9": {
+          "x": 6,
+          "y": 9,
+          "blocked": true
+        },
+        "7,9": {
+          "x": 7,
+          "y": 9,
+          "blocked": true
+        },
+        "8,9": {
+          "x": 8,
+          "y": 9,
+          "blocked": true
+        },
+        "9,9": {
+          "x": 9,
+          "y": 9,
+          "blocked": true
+        },
+        "10,9": {
+          "x": 10,
+          "y": 9,
+          "blocked": true
+        }
+      }
+    },
+    {
+      "id": "layer-1",
+      "name": "Layer 1",
+      "elev": 1,
+      "visible": true,
+      "locked": false,
+      "tiles": {
+        "1,0": {
+          "x": 1,
+          "y": 0,
+          "blocked": true
+        },
+        "2,0": {
+          "x": 2,
+          "y": 0,
+          "blocked": true
+        },
+        "3,0": {
+          "x": 3,
+          "y": 0,
+          "blocked": true
+        },
+        "4,0": {
+          "x": 4,
+          "y": 0,
+          "blocked": true
+        },
+        "5,0": {
+          "x": 5,
+          "y": 0,
+          "blocked": true
+        },
+        "6,0": {
+          "x": 6,
+          "y": 0,
+          "blocked": true
+        },
+        "7,0": {
+          "x": 7,
+          "y": 0,
+          "blocked": true
+        },
+        "0,1": {
+          "x": 0,
+          "y": 1,
+          "blocked": true
+        },
+        "1,1": {
+          "x": 1,
+          "y": 1
+        },
+        "2,1": {
+          "x": 2,
+          "y": 1
+        },
+        "3,1": {
+          "x": 3,
+          "y": 1
+        },
+        "4,1": {
+          "x": 4,
+          "y": 1
+        },
+        "5,1": {
+          "x": 5,
+          "y": 1
+        },
+        "6,1": {
+          "x": 6,
+          "y": 1
+        },
+        "7,1": {
+          "x": 7,
+          "y": 1
+        },
+        "1,2": {
+          "x": 1,
+          "y": 2
+        },
+        "2,2": {
+          "x": 2,
+          "y": 2
+        },
+        "3,2": {
+          "x": 3,
+          "y": 2
+        },
+        "4,2": {
+          "x": 4,
+          "y": 2
+        },
+        "5,2": {
+          "x": 5,
+          "y": 2
+        },
+        "6,2": {
+          "x": 6,
+          "y": 2
+        },
+        "7,2": {
+          "x": 7,
+          "y": 2
+        },
+        "4,3": {
+          "x": 4,
+          "y": 3
+        },
+        "5,3": {
+          "x": 5,
+          "y": 3
+        },
+        "6,3": {
+          "x": 6,
+          "y": 3
+        },
+        "0,2": {
+          "x": 0,
+          "y": 2,
+          "blocked": true
+        },
+        "0,0": {
+          "x": 0,
+          "y": 0,
+          "blocked": true
+        },
+        "8,2": {
+          "x": 8,
+          "y": 2
+        },
+        "8,1": {
+          "x": 8,
+          "y": 1
+        },
+        "8,0": {
+          "x": 8,
+          "y": 0,
+          "blocked": true
+        },
+        "9,2": {
+          "x": 9,
+          "y": 2
+        },
+        "9,1": {
+          "x": 9,
+          "y": 1
+        },
+        "9,0": {
+          "x": 9,
+          "y": 0,
+          "blocked": true
+        },
+        "10,2": {
+          "x": 10,
+          "y": 2,
+          "blocked": true
+        },
+        "10,1": {
+          "x": 10,
+          "y": 1,
+          "blocked": true
+        },
+        "10,0": {
+          "x": 10,
+          "y": 0,
+          "blocked": true
+        },
+        "4,4": {
+          "x": 4,
+          "y": 4
+        }
+      }
+    }
+  ],
+  "elevMap": [
+    [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      -1,
+      -1,
+      1,
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ]
+  ],
+  "waterTiles": [],
+  "stoneTiles": [],
+  "grassTiles": [],
+  "sandTiles": [],
+  "stairs": [],
+  "bridges": [],
+  "walls": [],
+  "vines": [],
+  "waterfallEdges": [],
+  "props": {
+    "layer-0:1,5": "barrel-explosive",
+    "layer-0:6,5": "barrel-explosive",
+    "layer-0:2,7": "crate",
+    "layer-1:5,2": "barrel",
+    "layer-1:3,2": "barrel-explosive"
+  },
+  "spawns": [
+    {
+      "id": "h1",
+      "name": "Espadachim",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Aço",
+      "emblem": "⚔",
+      "emblemBg": "#1e40af",
+      "sprite": "swordsman",
+      "x": 2,
+      "y": 8,
+      "facing": "N",
+      "maxHp": 135,
+      "maxPa": 3,
+      "maxPm": 3,
+      "spd": 13,
+      "jump": 1,
+      "flying": false,
+      "skills": [
+        "estocada",
+        "impacto"
+      ]
+    },
+    {
+      "id": "h2",
+      "name": "Arqueiro",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Arco",
+      "emblem": "🏹",
+      "emblemBg": "#166534",
+      "sprite": "archer-novice",
+      "x": 3,
+      "y": 8,
+      "facing": "N",
+      "maxHp": 98,
+      "maxPa": 3,
+      "maxPm": 3,
+      "spd": 16,
+      "jump": 2,
+      "flying": false,
+      "skills": [
+        "flecha_alta"
+      ],
+      "passiveId": "olho_altitude"
+    },
+    {
+      "id": "h3",
+      "name": "Noviça",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Fé",
+      "emblem": "✚",
+      "emblemBg": "#0284c7",
+      "sprite": "acolyte",
+      "x": 4,
+      "y": 8,
+      "facing": "N",
+      "maxHp": 95,
+      "maxPa": 3,
+      "maxPm": 3,
+      "spd": 14,
+      "jump": 1,
+      "flying": false,
+      "skills": [
+        "luz_curativa",
+        "onda_solar"
+      ]
+    },
+    {
+      "id": "h4",
+      "name": "Gatuno",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Emboscada",
+      "emblem": "🗡",
+      "emblemBg": "#0f766e",
+      "sprite": "thief",
+      "x": 1,
+      "y": 7,
+      "facing": "N",
+      "maxHp": 92,
+      "maxPa": 3,
+      "maxPm": 4,
+      "spd": 17,
+      "jump": 2,
+      "flying": false,
+      "skills": [
+        "golpe_sombra"
+      ],
+      "passiveId": "instinto_ladino"
+    },
+    {
+      "id": "e3",
+      "name": "Golem de Pedra",
+      "lvl": 5,
+      "team": "enemy",
+      "role": "Terrestre • Tanque",
+      "emblem": "🪨",
+      "emblemBg": "#475569",
+      "sprite": "stone-golem",
+      "x": 3,
+      "y": 3,
+      "facing": "S",
+      "maxHp": 185,
+      "maxPa": 2,
+      "maxPm": 2,
+      "spd": 8,
+      "jump": 1,
+      "flying": false,
+      "atk": 20,
+      "matk": 8,
+      "def": 15,
+      "mdef": 8,
+      "kbResist": 1,
+      "skills": [
+        "esmagamento_sismico"
+      ]
+    },
+    {
+      "id": "e4",
+      "name": "Mago das Nuvens",
+      "lvl": 5,
+      "team": "enemy",
+      "role": "Flutuante • Raio",
+      "emblem": "⚡",
+      "emblemBg": "#0284c7",
+      "sprite": "cloud-mage",
+      "x": 1,
+      "y": 2,
+      "facing": "S",
+      "maxHp": 112,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 14,
+      "jump": 2,
+      "flying": true,
+      "atk": 8,
+      "matk": 20,
+      "def": 7,
+      "mdef": 13,
+      "skills": [
+        "relampago_nuvem",
+        "rajada_vento"
+      ]
+    },
+    {
+      "id": "e5",
+      "name": "Mago das Nuvens",
+      "lvl": 5,
+      "team": "enemy",
+      "role": "Flutuante • Raio",
+      "emblem": "⚡",
+      "emblemBg": "#0284c7",
+      "sprite": "cloud-mage",
+      "x": 6,
+      "y": 2,
+      "facing": "S",
+      "maxHp": 112,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 14,
+      "jump": 2,
+      "flying": true,
+      "atk": 8,
+      "matk": 20,
+      "def": 7,
+      "mdef": 13,
+      "skills": [
+        "relampago_nuvem",
+        "rajada_vento"
+      ]
+    },
+    {
+      "id": "e6",
+      "name": "Arquimago das Nuvens",
+      "lvl": 6,
+      "team": "enemy",
+      "role": "BOSS • Tempestade",
+      "emblem": "👑",
+      "emblemBg": "#1d4ed8",
+      "sprite": "cloud-mage",
+      "x": 4,
+      "y": 1,
+      "facing": "S",
+      "maxHp": 195,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 15,
+      "jump": 2,
+      "flying": true,
+      "isBoss": true,
+      "atk": 10,
+      "matk": 24,
+      "def": 9,
+      "mdef": 16,
+      "kbResist": 1,
+      "skills": [
+        "relampago_nuvem",
+        "raio_borrasca"
+      ]
+    },
+    {
+      "id": "e1",
+      "name": "Golem de Pedra",
+      "lvl": 5,
+      "team": "enemy",
+      "role": "Terrestre • Tanque",
+      "emblem": "🪨",
+      "emblemBg": "#475569",
+      "sprite": "stone-golem",
+      "x": 8,
+      "y": 2,
+      "facing": "W",
+      "maxHp": 231,
+      "maxPa": 2,
+      "maxPm": 2,
+      "spd": 8,
+      "jump": 1,
+      "flying": false,
+      "atk": 32,
+      "matk": 13,
+      "def": 20,
+      "mdef": 12,
+      "kbResist": 1,
+      "isBoss": false,
+      "layerId": "layer-1",
+      "skills": [
+        "esmagamento_sismico"
+      ]
+    },
+    {
+      "id": "e2",
+      "name": "Golem de Pedra",
+      "lvl": 5,
+      "team": "enemy",
+      "role": "Terrestre • Tanque",
+      "emblem": "🪨",
+      "emblemBg": "#475569",
+      "sprite": "stone-golem",
+      "x": 4,
+      "y": 3,
+      "facing": "W",
+      "maxHp": 231,
+      "maxPa": 2,
+      "maxPm": 2,
+      "spd": 8,
+      "jump": 1,
+      "flying": false,
+      "atk": 32,
+      "matk": 13,
+      "def": 20,
+      "mdef": 12,
+      "kbResist": 1,
+      "isBoss": false,
+      "layerId": "layer-1",
+      "skills": [
+        "esmagamento_sismico"
+      ]
+    }
+  ],
+  "maxDeploy": 4,
+  "deployTiles": [
+    {
+      "x": 2,
+      "y": 8
+    },
+    {
+      "x": 3,
+      "y": 8
+    },
+    {
+      "x": 4,
+      "y": 8
+    },
+    {
+      "x": 1,
+      "y": 7
+    },
+    {
+      "x": 5,
+      "y": 7
+    },
+    {
+      "x": 3,
+      "y": 7
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "layerId": "layer-1"
+    }
+  ]
+}

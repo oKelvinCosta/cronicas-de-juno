@@ -1,28 +1,40 @@
 {
   "files": [
     {
+      "id": "cliff-of-harpies",
+      "name": "Fase 1: Penhasco das Harpias v2",
+      "fileName": "cliff-of-harpies.json",
+      "updatedAt": "2026-12-22T15:50:48.605Z"
+    },
+    {
+      "id": "fase-1-penhasco-das-harpias--2",
+      "name": "Fase 1: Penhasco das Harpias v2",
+      "fileName": "fase-1-penhasco-das-harpias--2.json",
+      "updatedAt": "2026-12-22T15:50:48.605Z"
+    },
+    {
       "id": "broken-wind-bridge",
       "name": "Fase 2: Ponte dos Ventos",
       "fileName": "broken-wind-bridge.json",
-      "updatedAt": "2026-12-21T19:08:58.681Z"
+      "updatedAt": "2026-12-22T15:50:48.605Z"
     },
     {
       "id": "shattered-sky-altar",
       "name": "Fase 3: Altar do Céu Partido",
       "fileName": "shattered-sky-altar.json",
-      "updatedAt": "2026-12-21T19:09:11.462Z"
+      "updatedAt": "2026-12-22T15:50:48.607Z"
     },
     {
-      "id": "custom-stage-mxxngenl",
-      "name": "Fase 5",
-      "fileName": "custom-stage-mxxngenl.json",
-      "updatedAt": "2026-12-21T19:11:21.469Z"
+      "id": "stage4-cidadela",
+      "name": "Fase 4: Cidadela das Nuvens",
+      "fileName": "stage4-cidadela.json",
+      "updatedAt": "2026-12-22T15:50:48.607Z"
     },
     {
-      "id": "cliff-of-harpies",
-      "name": "Penhasco das Harpias v2",
-      "fileName": "cliff-of-harpies.json",
-      "updatedAt": "2026-12-21T19:04:36.637Z"
+      "id": "stage5-santuario",
+      "name": "Santuário do Crepúsculo",
+      "fileName": "stage5-santuario.json",
+      "updatedAt": "2026-12-22T15:50:48.607Z"
     }
   ]
 }

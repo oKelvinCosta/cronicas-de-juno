@@ -26,6 +26,8 @@ const STAGE_BG_PATHS: readonly string[] = [
   './assets/bg/stage1-penhasco-clean.jpg',
   './assets/bg/stage2-ponte-clean.jpg',
   './assets/bg/stage3-altar-clean.jpg',
+  './assets/bg/stage4-cidadela-clean.jpg',
+  './assets/bg/stage5-santuario-clean.jpg',
 ];
 
 const TEXTURE_PATHS: Record<TextureKey, string> = {

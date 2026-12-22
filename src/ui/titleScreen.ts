@@ -1,4 +1,5 @@
 import { enableDialogLightDismiss, ensureSharedUiStyles } from './sharedStyles.ts';
+import { APP_VERSION, enterImmersiveLandscape } from '../platform/device.ts';
 
 export interface TitleScreenCallbacks {
   onContinue: () => void;
@@ -6,6 +7,8 @@ export interface TitleScreenCallbacks {
   onToggleMusic: () => void;
   onToggleMute: () => void;
   onToggleSpeed: () => void;
+  onMusicVolumeChange?: (volume: number) => void;
+  onSfxVolumeChange?: (volume: number) => void;
   onOpenGuide: () => void;
   onOpenEditor?: () => void;
   onOpenCampaignFlow?: () => void;
@@ -18,12 +21,16 @@ export interface TitleScreenShowOptions {
   muted: boolean;
   musicMuted: boolean;
   fastMode: boolean;
+  musicVolume?: number;
+  sfxVolume?: number;
 }
 
 export interface TitleScreenAudioOptions {
   muted: boolean;
   musicMuted: boolean;
   fastMode: boolean;
+  musicVolume?: number;
+  sfxVolume?: number;
 }
 
 type MenuActionId = 'continue' | 'newgame' | 'options' | 'credits';
@@ -452,6 +459,23 @@ const TITLE_CSS = `
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
 }
+.jts-version-badge {
+  position: absolute;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  z-index: 6;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fde68a;
+  background: rgba(12, 18, 32, 0.82);
+  border: 1px solid rgba(250, 227, 162, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
 
 /* Native <dialog> Modals for Options & Credits */
 dialog.jts-dialog {
@@ -512,6 +536,29 @@ dialog.jts-dialog::backdrop {
 .jts-dlg-close:hover { border-color: #fef08a; filter: brightness(1.18); }
 
 .jts-opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.jts-opt-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.jts-opt-vol {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: #fae3a2;
+  font-variant-numeric: tabular-nums;
+}
+.jts-opt-vol input[type="range"] {
+  width: 78px;
+  accent-color: #ecc974;
+  cursor: pointer;
+}
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -595,6 +642,273 @@ dialog.jts-dialog::backdrop {
   padding-top: 4px;
 }
 
+/* Touch Fullscreen Button & Portrait Orientation Hint */
+.jts-fs-btn {
+  display: none;
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(14px, env(safe-area-inset-left, 0px));
+  z-index: 68;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.62);
+  background: rgba(14, 21, 36, 0.9);
+  color: #faeed0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+html.is-touch .jts-fs-btn {
+  display: inline-flex;
+}
+html.is-standalone .jts-fs-btn {
+  display: none;
+}
+
+.jts-orient-hint {
+  display: none;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(14, 21, 36, 0.84);
+  border: 1px solid rgba(250, 227, 162, 0.42);
+  color: #fde68a;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+html.is-touch.is-portrait .jts-orient-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#installAppBtn {
+  margin-top: 4px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 227, 162, 0.72);
+  background: linear-gradient(145deg, rgba(28, 42, 68, 0.94), rgba(14, 21, 36, 0.96));
+  color: #fef3c7;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+#installAppBtn.hidden,
+#installAppBtn[hidden] {
+  display: none !important;
+}
+
+/* Touch mode sizing & keyboard tip swap */
+html.is-touch .jts-kbd-tip {
+  display: none;
+}
+html.is-touch .jts-admin-wrap {
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+}
+html.is-touch .jts-admin-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+html.is-touch .jts-admin-drop {
+  top: 50px;
+  max-height: calc(var(--app-h, 100dvh) - 68px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+html.is-touch .jts-admin-item {
+  min-height: 44px;
+  font-size: 12.5px;
+}
+html.is-touch .jts-menu-btn {
+  min-height: 44px;
+  height: 44px;
+}
+html.is-touch .jts-inline-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 12px;
+}
+html.is-touch .jts-dlg-close {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}
+html.is-touch .jts-dlg-btn {
+  min-height: 44px;
+  font-size: 12.5px;
+}
+
+@media (pointer: coarse) {
+  .jts-menu-btn,
+  .jts-inline-btn,
+  .jts-dlg-btn,
+  .jts-admin-btn,
+  .jts-admin-item {
+    min-height: 44px;
+  }
+  .jts-dlg-close {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Compact Landscape Phones (740x360, 844x390, 915x412) */
+html.is-short #${OVERLAY_ID} {
+  height: var(--app-h, 100dvh);
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+}
+html.is-short .jts-center {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 18px;
+  padding-top: 28px;
+  width: 100%;
+}
+html.is-short .jts-logo-block {
+  flex: 1 1 48%;
+  padding: 6px 12px;
+}
+html.is-short .jts-title {
+  font-size: clamp(24px, 4.4vw, 38px);
+}
+html.is-short .jts-subtitle {
+  font-size: clamp(11.5px, 1.8vw, 15px);
+  letter-spacing: 0.2em;
+}
+html.is-short .jts-menu-nav {
+  flex: 0 1 320px;
+  width: min(320px, 46vw);
+  padding: 10px 12px;
+  gap: 4px;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at center, rgba(10, 15, 28, 0.72) 0%, rgba(10, 15, 28, 0.42) 68%, rgba(10, 15, 28, 0) 100%);
+}
+html.is-short .jts-menu-btn {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+}
+html.is-short .jts-menu-label {
+  font-size: 15.5px;
+}
+html.is-short .jts-confirm-box {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 70;
+  width: min(360px, calc(100vw - 32px));
+}
+html.is-short .jts-footer-ver {
+  bottom: max(5px, env(safe-area-inset-bottom, 0px));
+  font-size: 10px;
+}
+html.is-short dialog.jts-dialog {
+  max-height: calc(var(--app-h, 100dvh) - 18px);
+  width: min(560px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+}
+html.is-short .jts-dlg-body {
+  padding: 12px 16px;
+  max-height: calc(var(--app-h, 100dvh) - 22px);
+  gap: 10px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+html.is-short .jts-opt-row {
+  padding: 8px 10px;
+}
+
+@media (max-height: 500px) {
+  #${OVERLAY_ID} {
+    height: var(--app-h, 100dvh);
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  }
+  .jts-center {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 18px;
+    padding-top: 28px;
+    width: 100%;
+  }
+  .jts-logo-block {
+    flex: 1 1 48%;
+    padding: 6px 12px;
+  }
+  .jts-title {
+    font-size: clamp(24px, 4.4vw, 38px);
+  }
+  .jts-subtitle {
+    font-size: clamp(11.5px, 1.8vw, 15px);
+    letter-spacing: 0.2em;
+  }
+  .jts-menu-nav {
+    flex: 0 1 320px;
+    width: min(320px, 46vw);
+    padding: 8px 12px;
+    gap: 4px;
+  }
+  .jts-menu-btn {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 18px;
+  }
+  .jts-menu-label {
+    font-size: 15.5px;
+  }
+  .jts-footer-ver {
+    bottom: max(5px, env(safe-area-inset-bottom, 0px));
+    font-size: 10px;
+  }
+  dialog.jts-dialog {
+    max-height: calc(var(--app-h, 100dvh) - 18px);
+    width: min(560px, calc(100vw - 24px));
+  }
+  .jts-dlg-body {
+    padding: 12px 16px;
+    max-height: calc(var(--app-h, 100dvh) - 22px);
+    gap: 10px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (orientation: portrait) {
+  #${OVERLAY_ID} {
+    padding: max(68px, calc(env(safe-area-inset-top, 0px) + 56px)) max(14px, env(safe-area-inset-right, 0px)) max(30px, calc(env(safe-area-inset-bottom, 0px) + 22px)) max(14px, env(safe-area-inset-left, 0px));
+  }
+  dialog.jts-dialog {
+    max-height: calc(var(--app-h, 100dvh) - 24px);
+  }
+  .jts-dlg-body {
+    max-height: calc(var(--app-h, 100dvh) - 28px);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jts-opt-row {
+    flex-wrap: wrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .jts-mote,
   .jts-title,
@@ -616,7 +930,13 @@ export class TitleScreenUI {
     muted: false,
     musicMuted: false,
     fastMode: false,
+    musicVolume: 0.78,
+    sfxVolume: 0.85,
   };
+  private optMusicRange!: HTMLInputElement;
+  private optMusicPct!: HTMLElement;
+  private optSfxRange!: HTMLInputElement;
+  private optSfxPct!: HTMLElement;
   private focusedIdx = 0;
   private confirmOpen = false;
   private adminOpen = false;
@@ -948,21 +1268,47 @@ export class TitleScreenUI {
     confirmActions.append(this.cancelConfirmBtn, this.doConfirmBtn);
     this.confirmBox.append(confirmMsg, confirmActions);
 
+    const installBtn = document.createElement('button');
+    installBtn.id = 'installAppBtn';
+    installBtn.type = 'button';
+    installBtn.className = 'hidden';
+    installBtn.hidden = true;
+    installBtn.textContent = '📲 Instalar App';
+
+    const orientHint = document.createElement('div');
+    orientHint.className = 'jts-orient-hint';
+    orientHint.setAttribute('role', 'note');
+    orientHint.textContent = '↻ Melhor jogado com o celular deitado';
+
     const kbdTip = document.createElement('div');
     kbdTip.className = 'jts-kbd-tip';
     kbdTip.textContent = '↑ ↓ Navegar • Enter Confirmar';
 
-    menuNav.append(menuList, this.confirmBox, kbdTip);
+    menuNav.append(menuList, this.confirmBox, installBtn, orientHint, kbdTip);
     center.append(logoBlock, menuNav);
+
+    const fsBtn = document.createElement('button');
+    fsBtn.type = 'button';
+    fsBtn.className = 'jts-fs-btn';
+    fsBtn.setAttribute('aria-label', 'Entrar em tela cheia');
+    fsBtn.textContent = '⛶ Tela cheia';
+    fsBtn.addEventListener('click', () => {
+      void enterImmersiveLandscape();
+    });
 
     const footerVer = document.createElement('div');
     footerVer.className = 'jts-footer-ver';
     footerVer.textContent = 'Crônicas de Juno • Edição HD-2D';
 
+    const versionBadge = document.createElement('div');
+    versionBadge.className = 'jts-version-badge';
+    versionBadge.setAttribute('aria-label', `Versão ${APP_VERSION}`);
+    versionBadge.textContent = APP_VERSION;
+
     this.optionsDialog = this.buildOptionsDialog();
     this.creditsDialog = this.buildCreditsDialog();
 
-    root.append(bg, vignette, particles, adminWrap, center, footerVer, this.optionsDialog, this.creditsDialog);
+    root.append(bg, vignette, particles, fsBtn, adminWrap, center, versionBadge, footerVer, this.optionsDialog, this.creditsDialog);
     return root;
   }
 
@@ -995,23 +1341,63 @@ export class TitleScreenUI {
     musicRow.className = 'jts-opt-row';
     const musicInfo = document.createElement('div');
     musicInfo.className = 'jts-opt-info';
-    musicInfo.innerHTML = '<strong>♫ Música Ambiente</strong><span>Trilha atmosférica sintetizada de Juno</span>';
+    musicInfo.innerHTML = '<strong>♫ Música de Batalha</strong><span>Trilha orquestral sintetizada de Juno</span>';
+    const musicCtrl = document.createElement('div');
+    musicCtrl.className = 'jts-opt-ctrl';
+    const musicVolWrap = document.createElement('label');
+    musicVolWrap.className = 'jts-opt-vol';
+    this.optMusicRange = document.createElement('input');
+    this.optMusicRange.type = 'range';
+    this.optMusicRange.min = '0';
+    this.optMusicRange.max = '100';
+    this.optMusicRange.value = String(Math.round((this.audioOpts.musicVolume ?? 0.78) * 100));
+    this.optMusicRange.setAttribute('aria-label', 'Volume da música');
+    this.optMusicPct = document.createElement('span');
+    this.optMusicPct.textContent = `${this.optMusicRange.value}%`;
+    this.optMusicRange.addEventListener('input', () => {
+      const pct = Number(this.optMusicRange.value);
+      this.optMusicPct.textContent = `${pct}%`;
+      this.audioOpts.musicVolume = pct / 100;
+      this.cb.onMusicVolumeChange?.(pct / 100);
+    });
+    musicVolWrap.append(this.optMusicRange, this.optMusicPct);
     this.optMusicBtn = document.createElement('button');
     this.optMusicBtn.type = 'button';
     this.optMusicBtn.className = 'jts-dlg-btn';
     this.optMusicBtn.addEventListener('click', () => this.cb.onToggleMusic());
-    musicRow.append(musicInfo, this.optMusicBtn);
+    musicCtrl.append(musicVolWrap, this.optMusicBtn);
+    musicRow.append(musicInfo, musicCtrl);
 
     const sfxRow = document.createElement('div');
     sfxRow.className = 'jts-opt-row';
     const sfxInfo = document.createElement('div');
     sfxInfo.className = 'jts-opt-info';
     sfxInfo.innerHTML = '<strong>🔊 Efeitos Sonoros (SFX)</strong><span>Golpes, elevação, passos e UI tática</span>';
+    const sfxCtrl = document.createElement('div');
+    sfxCtrl.className = 'jts-opt-ctrl';
+    const sfxVolWrap = document.createElement('label');
+    sfxVolWrap.className = 'jts-opt-vol';
+    this.optSfxRange = document.createElement('input');
+    this.optSfxRange.type = 'range';
+    this.optSfxRange.min = '0';
+    this.optSfxRange.max = '100';
+    this.optSfxRange.value = String(Math.round((this.audioOpts.sfxVolume ?? 0.85) * 100));
+    this.optSfxRange.setAttribute('aria-label', 'Volume dos efeitos sonoros');
+    this.optSfxPct = document.createElement('span');
+    this.optSfxPct.textContent = `${this.optSfxRange.value}%`;
+    this.optSfxRange.addEventListener('input', () => {
+      const pct = Number(this.optSfxRange.value);
+      this.optSfxPct.textContent = `${pct}%`;
+      this.audioOpts.sfxVolume = pct / 100;
+      this.cb.onSfxVolumeChange?.(pct / 100);
+    });
+    sfxVolWrap.append(this.optSfxRange, this.optSfxPct);
     this.optSfxBtn = document.createElement('button');
     this.optSfxBtn.type = 'button';
     this.optSfxBtn.className = 'jts-dlg-btn';
     this.optSfxBtn.addEventListener('click', () => this.cb.onToggleMute());
-    sfxRow.append(sfxInfo, this.optSfxBtn);
+    sfxCtrl.append(sfxVolWrap, this.optSfxBtn);
+    sfxRow.append(sfxInfo, sfxCtrl);
 
     const spdRow = document.createElement('div');
     spdRow.className = 'jts-opt-row';
@@ -1189,6 +1575,17 @@ export class TitleScreenUI {
     this.optSpeedBtn.textContent = fast ? '2× Rápido' : '1× Normal';
     this.optSpeedBtn.classList.toggle('on', fast);
     this.optSpeedBtn.setAttribute('aria-pressed', String(fast));
+
+    const mPct = Math.round((this.audioOpts.musicVolume ?? 0.78) * 100);
+    if (this.optMusicRange) {
+      this.optMusicRange.value = String(mPct);
+      this.optMusicPct.textContent = `${mPct}%`;
+    }
+    const sPct = Math.round((this.audioOpts.sfxVolume ?? 0.85) * 100);
+    if (this.optSfxRange) {
+      this.optSfxRange.value = String(sPct);
+      this.optSfxPct.textContent = `${sPct}%`;
+    }
   }
 
   private bindListeners(bind: boolean): void {
@@ -1209,6 +1606,8 @@ export class TitleScreenUI {
       muted: opts.muted,
       musicMuted: opts.musicMuted,
       fastMode: opts.fastMode,
+      musicVolume: opts.musicVolume ?? this.audioOpts.musicVolume ?? 0.78,
+      sfxVolume: opts.sfxVolume ?? this.audioOpts.sfxVolume ?? 0.85,
     };
 
     const contBtn = this.menuButtons.get('continue');
@@ -1251,6 +1650,8 @@ export class TitleScreenUI {
       muted: opts.muted,
       musicMuted: opts.musicMuted,
       fastMode: opts.fastMode,
+      musicVolume: opts.musicVolume ?? this.audioOpts.musicVolume ?? 0.78,
+      sfxVolume: opts.sfxVolume ?? this.audioOpts.sfxVolume ?? 0.85,
     };
     this.syncOptionsButtons();
   }

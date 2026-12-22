@@ -121,6 +121,62 @@ export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
       },
     ],
   },
+  'stage4-cidadela': {
+    chapter: 'Capítulo IV',
+    title: 'Cidadela das Nuvens',
+    objective: 'Rompa a muralha de pedra e derrote o Arquimago das Nuvens',
+    lines: [
+      {
+        speaker: 'Cavaleiro Sagrado',
+        role: 'Guardião • Luz',
+        sprite: 'knight',
+        side: 'left',
+        text: 'Os antigos guardiões de calcário acordaram! Golens e Sentinelas bloqueiam a escadaria principal.',
+      },
+      {
+        speaker: 'Arqueiro Real',
+        role: 'Atirador • Vento',
+        sprite: 'archer',
+        side: 'left',
+        text: 'Cuidado com os raios vindos do terraço superior — aquele Arquimago domina todo o pátio.',
+      },
+      {
+        speaker: 'Guardião de Pedra',
+        role: 'Vanguarda • Rocha',
+        sprite: 'stone-golem',
+        side: 'right',
+        text: 'NENHUM PASSO ALÉM DO PÓRTICO. A CIDADELA PERMANECE SELADA.',
+      },
+    ],
+  },
+  'stage5-santuario': {
+    chapter: 'Capítulo V',
+    title: 'Santuário do Crepúsculo',
+    objective: 'Alcance o disco solar e derrote o Senhor da Alvorada Eterna',
+    lines: [
+      {
+        speaker: 'Sacerdotisa',
+        role: 'Celeste • Luz',
+        sprite: 'priestess',
+        side: 'left',
+        text: 'O coração dourado de Juno pulsa sobre o precipício... Tudo o que lutamos nos trouxe até aqui.',
+      },
+      {
+        speaker: 'Cavaleiro Sagrado',
+        role: 'Guardião • Luz',
+        sprite: 'knight',
+        side: 'left',
+        text: 'Formação fechada! Usem as cascatas e o disco solar para quebrar a guarda inimiga!',
+      },
+      {
+        speaker: 'Soberano do Crepúsculo',
+        role: 'BOSS • Último Guardião',
+        sprite: 'cloud-mage',
+        side: 'right',
+        text: 'Vocês atravessaram tempestades e muralhas. Provem agora que são dignos da coroa celeste!',
+      },
+    ],
+  },
 };
 
 export const ULTIMATE_QUOTES: Record<
@@ -156,5 +212,25 @@ export const ULTIMATE_QUOTES: Record<
     title: 'Fúria dos Cem Sóis',
     quote: 'Um centésimo golpe pela alvorada — sintam a palma celeste!',
     accent: '#fb923c',
+  },
+  execucao_sombria: {
+    title: 'Dança das Sombras',
+    quote: 'Um piscar de olhos — e a lâmina já selou o destino!',
+    accent: '#c084fc',
+  },
+  salva_canhao: {
+    title: 'Rajada de Canhões',
+    quote: 'Fogo nos pavios! Que a tempestade de pólvora varra os céus!',
+    accent: '#fb923c',
+  },
+  cataclismo_juno: {
+    title: 'Juízo dos Céus',
+    quote: 'Trovão e brasa obedecem à minha vontade — caiam perante Juno!',
+    accent: '#a78bfa',
+  },
+  grande_transmutacao: {
+    title: 'Grande Transmutação',
+    quote: 'Reação completa! O ouro da alquimia ilumina o campo de batalha!',
+    accent: '#10b981',
   },
 };

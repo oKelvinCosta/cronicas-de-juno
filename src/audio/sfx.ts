@@ -35,6 +35,20 @@ export class SoundEngine {
   private canPan = false;
 
   public muted = false;
+  private volume = 0.85;
+
+  setVolume(v: number): void {
+    this.volume = clamp(v, 0, 1);
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    const now = this.ctx.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+    this.masterGain.gain.linearRampToValueAtTime(this.volume, now + 0.05);
+  }
+
+  getVolume(): number {
+    return this.volume;
+  }
 
   unlock(): void {
     try {
@@ -66,7 +80,7 @@ export class SoundEngine {
     compressor.release.setValueAtTime(0.18, now);
 
     const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(1.0, now);
+    masterGain.gain.setValueAtTime(this.volume, now);
 
     const dryBus = ctx.createGain();
     dryBus.gain.setValueAtTime(1.0, now);
@@ -547,5 +561,29 @@ export class SoundEngine {
       filterFreq: 1400,
       jitter: 0.06,
     });
+  }
+
+  dodge(): void {
+    const pan = (Math.random() - 0.5) * 0.45;
+    this.noise(0.14, 0.09, 0, 1800, 420, { q: 1.9, pan, send: 0.18 });
+    this.tone(620, 1180, 0.1, 'sine', 0.045, 0.01, { pan, send: 0.22 });
+  }
+
+  fireCast(): void {
+    this.noise(0.28, 0.13, 0, 1600, 260, { q: 1.0, send: 0.3, attack: 0.02 });
+    this.tone(240, 92, 0.24, 'sawtooth', 0.062, 0, { filterFreq: 980, send: 0.24 });
+    this.tone(520, 210, 0.18, 'triangle', 0.04, 0.04, { send: 0.28 });
+  }
+
+  pistolShot(): void {
+    this.noise(0.11, 0.18, 0, 3200, 240, { q: 0.7, send: 0.28 });
+    this.tone(190, 46, 0.14, 'square', 0.095, 0, { filterFreq: 680, send: 0.2 });
+    this.noise(0.22, 0.08, 0.03, 900, 180, { filterType: 'lowpass', send: 0.34 });
+  }
+
+  vialSplash(): void {
+    this.noise(0.12, 0.11, 0, 4200, 1200, { q: 1.6, send: 0.3 });
+    this.tone(1680, 920, 0.08, 'triangle', 0.042, 0, { send: 0.26 });
+    this.noise(0.22, 0.07, 0.05, 1800, 520, { q: 2.2, send: 0.28 });
   }
 }
