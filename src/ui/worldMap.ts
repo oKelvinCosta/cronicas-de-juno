@@ -111,6 +111,12 @@ export class WorldMapUI {
   private customDialog: HTMLDialogElement | null = null;
   private optionsDialog: HTMLDialogElement | null = null;
 
+  // Bag minimalist UI state
+  private bagTab: 'all' | 'equip' | 'card' = 'all';
+  private bagKind: 'all' | 'weapon' | 'shield' | 'armor' = 'all';
+  private bagSelectedKey: string | null = null;
+  private docClickCleanup: (() => void) | null = null;
+
   // Touch pan & zoom state for the map surface
   private mapZoom = 1;
   private mapPanX = 0;
@@ -171,6 +177,8 @@ export class WorldMapUI {
     this.mapZoom = 1;
     this.mapPanX = 0;
     this.mapPanY = 0;
+    this.docClickCleanup?.();
+    this.docClickCleanup = null;
     this.closeAllDialogs();
     this.hub.classList.add('hidden');
   }
@@ -412,46 +420,44 @@ export class WorldMapUI {
       <div class="wmh-top">
         <div class="wmh-company-bar">
           <div class="wmh-company-name">
-            <strong>UNIÃO DE JUNO</strong>
-            <span>Nvl Médio ${avgLevel} • ${heroIds.length} Heróis</span>
+            <strong>JUNO</strong>
+            <span class="wmh-company-sub">Nvl ${avgLevel} • ${heroIds.length} Heróis</span>
           </div>
           <div class="wmh-gold-pill" title="Ouro acumulado">
-            <span>💰</span>
+            <span>🪙</span>
             <span>${save.gold}</span>
           </div>
           <div class="wmh-top-actions">
-            <div class="wmh-admin-wrap">
-              <button id="wmAdminBtn" type="button" class="wmh-util-btn" aria-haspopup="menu" aria-expanded="false" title="Ferramentas de Administração">
-                <span>⚙</span>
-                <span>Admin ▾</span>
-                ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
-              </button>
-              <div id="wmAdminDrop" class="wmh-admin-drop hidden" role="menu">
-                <button id="wmFlowBtn" type="button" class="wmh-util-btn" title="Fluxograma da Campanha &amp; Mapa">
-                  <span>◈</span>
-                  <span>Fluxograma</span>
-                </button>
-                <button id="wmEditorBtn" type="button" class="wmh-util-btn" title="Editor de Fases">
-                  <span>🛠</span>
-                  <span>Editor</span>
-                </button>
-                <button id="wmCustomBtn" type="button" class="wmh-util-btn" title="Fases Customizadas">
-                  <span>🗺</span>
-                  <span>Custom</span>
-                  ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
-                </button>
-              </div>
-            </div>
-            <button id="wmOptionsBtn" type="button" class="wmh-util-btn" title="Opções de Áudio &amp; Velocidade">
+            <button id="wmAdminBtn" type="button" class="wmh-util-btn" aria-haspopup="menu" aria-expanded="false" title="Ferramentas">
+              <span>⚙</span>
+              <span class="wmh-util-lbl">Admin</span>
+              ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+            </button>
+            <button id="wmOptionsBtn" type="button" class="wmh-util-btn" title="Opções">
               <span>♫</span>
-              <span>Opções</span>
+              <span class="wmh-util-lbl">Opções</span>
             </button>
-            <button id="wmTitleBtn" type="button" class="wmh-util-btn" title="Voltar para a Capa">
+            <button id="wmTitleBtn" type="button" class="wmh-util-btn" title="Capa">
               <span>←</span>
-              <span>Capa</span>
+              <span class="wmh-util-lbl">Capa</span>
             </button>
-            <button id="wmHelpBtn" type="button" class="wmh-help-btn" title="Guia Tático &amp; Atalhos (?)" aria-label="Guia Tático">?</button>
+            <button id="wmHelpBtn" type="button" class="wmh-help-btn" title="Guia Tático (?)" aria-label="Guia Tático">?</button>
           </div>
+        </div>
+        <div id="wmAdminDrop" class="wmh-admin-drop hidden" role="menu">
+          <button id="wmFlowBtn" type="button" class="wmh-util-btn" title="Fluxograma da Campanha &amp; Mapa">
+            <span>◈</span>
+            <span>Fluxograma</span>
+          </button>
+          <button id="wmEditorBtn" type="button" class="wmh-util-btn" title="Editor de Fases">
+            <span>🛠</span>
+            <span>Editor</span>
+          </button>
+          <button id="wmCustomBtn" type="button" class="wmh-util-btn" title="Fases Customizadas">
+            <span>🗺</span>
+            <span>Custom</span>
+            ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+          </button>
         </div>
       </div>
 
@@ -691,15 +697,28 @@ export class WorldMapUI {
     });
     const wmAdminBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmAdminBtn');
     const wmAdminDrop = this.stageLayer.querySelector<HTMLElement>('#wmAdminDrop');
+    this.docClickCleanup?.();
+    this.docClickCleanup = null;
+    const closeAdmin = () => {
+      wmAdminDrop?.classList.add('hidden');
+      wmAdminBtn?.setAttribute('aria-expanded', 'false');
+    };
     wmAdminBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       const open = wmAdminDrop?.classList.toggle('hidden') === false;
       wmAdminBtn.setAttribute('aria-expanded', String(open));
     });
-    const closeAdmin = () => {
-      wmAdminDrop?.classList.add('hidden');
-      wmAdminBtn?.setAttribute('aria-expanded', 'false');
+    const onDocClick = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (wmAdminDrop && !wmAdminDrop.classList.contains('hidden')) {
+        if (!wmAdminDrop.contains(target) && !wmAdminBtn?.contains(target)) {
+          closeAdmin();
+        }
+      }
     };
+    document.addEventListener('click', onDocClick);
+    this.docClickCleanup = () => document.removeEventListener('click', onDocClick);
     this.stageLayer.querySelector<HTMLButtonElement>('#wmFlowBtn')?.addEventListener('click', () => {
       closeAdmin();
       this.cb.onOpenCampaignFlow?.();
@@ -741,92 +760,214 @@ export class WorldMapUI {
   private populateBagDialog(dlg: HTMLDialogElement, engine: TacticalEngine): void {
     const save = engine.save;
 
-    const equipCardsHtml =
-      save.ownedEquipment.length === 0
-        ? '<div class="wmh-empty">Nenhum equipamento no baú.</div>'
-        : `<div class="wmh-inv-grid">${save.ownedEquipment
-            .map((owned) => {
-              const def = EQUIPMENT[owned.defId];
-              if (!def) return '';
-              const rarity: EquipRarity = owned.rarity;
-              const col = EQUIP_RARITY_COLOR[rarity] ?? '#cbd5e1';
-              const rLabel = EQUIP_RARITY_LABEL[rarity] ?? 'Comum';
-              const owner = findEquipmentOwner(save, owned.instanceId);
-              const ownerName = owner ? engine.getHeroClass(owner.heroId).shortName : null;
-              const ownerBadge = ownerName
-                ? `<span class="wmh-owner-tag">Com: ${escapeHtml(ownerName)}</span>`
-                : '<span class="wmh-owner-tag free">No Baú</span>';
-              const stats = formatStatBonuses(resolveEquipmentStats(def.id, rarity));
-              return `
-                <div class="wmh-inv-card" style="--rarity-col:${col}">
-                  <div class="wmh-inv-ico">${escapeHtml(def.icon)}</div>
-                  <div class="wmh-inv-meta">
-                    <div class="wmh-inv-name">${escapeHtml(def.name)}</div>
-                    <div class="wmh-inv-sub">
-                      <span>${escapeHtml(rLabel)} • ${escapeHtml(SLOT_LABEL[def.kind] ?? def.slot)}</span>
-                      ${ownerBadge}
-                    </div>
-                    <div class="wmh-inv-stats">${escapeHtml(stats.join(' • ') || def.desc)}</div>
-                  </div>
-                </div>
-              `;
-            })
-            .join('')}</div>`;
+    type BagItem = {
+      key: string;
+      cat: 'equip' | 'card';
+      kind: 'weapon' | 'shield' | 'armor' | 'card';
+      icon: string;
+      name: string;
+      rarity: EquipRarity;
+      color: string;
+      sub: string;
+      qty: number;
+      equipped: boolean;
+      ownerLabel: string;
+      stats: string[];
+    };
+
+    const items: BagItem[] = [];
+
+    for (const owned of save.ownedEquipment) {
+      const def = EQUIPMENT[owned.defId];
+      if (!def) continue;
+      const rarity: EquipRarity = owned.rarity;
+      const col = EQUIP_RARITY_COLOR[rarity] ?? '#94a3b8';
+      const owner = findEquipmentOwner(save, owned.instanceId);
+      const ownerName = owner ? engine.getHeroClass(owner.heroId).shortName : null;
+      const kind: BagItem['kind'] =
+        def.kind === 'weapon1h' || def.kind === 'weapon2h'
+          ? 'weapon'
+          : def.kind === 'shield'
+          ? 'shield'
+          : 'armor';
+      const stats = formatStatBonuses(resolveEquipmentStats(def.id, rarity));
+      items.push({
+        key: `eq:${owned.instanceId}`,
+        cat: 'equip',
+        kind,
+        icon: def.icon,
+        name: def.name,
+        rarity,
+        color: col,
+        sub: `${EQUIP_RARITY_LABEL[rarity] ?? 'Comum'} • ${SLOT_LABEL[def.kind] ?? def.slot}`,
+        qty: 1,
+        equipped: Boolean(ownerName),
+        ownerLabel: ownerName ? `Com: ${ownerName}` : 'No Baú',
+        stats: stats.length > 0 ? stats : [def.desc],
+      });
+    }
 
     const validCards = Object.entries(save.ownedCards ?? {}).filter(
       ([cid, qty]) => qty > 0 && Boolean(CARDS[cid])
     );
-    const cardsHtml =
-      validCards.length === 0
-        ? '<div class="wmh-empty">Nenhuma carta de monstro encontrada ainda.</div>'
-        : `<div class="wmh-inv-grid">${validCards
-            .map(([cid, qty]) => {
-              const card = CARDS[cid];
-              const col = EQUIP_RARITY_COLOR[card.rarity] ?? card.accent;
-              const used = getCardEquippedCount(save, cid);
-              const stats = formatStatBonuses(card.effects);
+    for (const [cid, qty] of validCards) {
+      const card = CARDS[cid];
+      const col = EQUIP_RARITY_COLOR[card.rarity] ?? '#d9a938';
+      const used = getCardEquippedCount(save, cid);
+      const stats = formatStatBonuses(card.effects);
+      items.push({
+        key: `cd:${cid}`,
+        cat: 'card',
+        kind: 'card',
+        // Regra do projeto: todas as cartas usam o mesmo ícone genérico.
+        icon: '🃏',
+        name: card.name,
+        rarity: card.rarity,
+        color: col,
+        sub: `${EQUIP_RARITY_LABEL[card.rarity]} • Carta Tática`,
+        qty,
+        equipped: used > 0,
+        ownerLabel: `Em uso: ${used}/${qty}`,
+        stats: stats.length > 0 ? stats : [card.desc],
+      });
+    }
+
+    const filtered = items.filter((it) => {
+      if (this.bagTab !== 'all' && it.cat !== this.bagTab) return false;
+      if (this.bagTab !== 'card' && this.bagKind !== 'all' && it.kind !== this.bagKind) return false;
+      return true;
+    });
+
+    if (
+      filtered.length > 0 &&
+      (!this.bagSelectedKey || !filtered.some((it) => it.key === this.bagSelectedKey))
+    ) {
+      this.bagSelectedKey = filtered[0].key;
+    }
+    const sel = filtered.find((it) => it.key === this.bagSelectedKey) ?? null;
+
+    const totalEquip = items.filter((i) => i.cat === 'equip').length;
+    const totalCards = validCards.reduce((a, [, q]) => a + q, 0);
+
+    const gridHtml =
+      filtered.length === 0
+        ? '<div class="wmh-empty">Nenhum item neste filtro.</div>'
+        : `<div class="wmh-bag-grid juno-scroll">${filtered
+            .map((it) => {
+              const active = sel?.key === it.key ? 'active' : '';
+              const pin = it.equipped ? '<span class="wmh-bag-pin" title="Equipado"></span>' : '';
+              const qty = it.qty > 1 ? `<span class="wmh-bag-qty">×${it.qty}</span>` : '';
               return `
-                <div class="wmh-inv-card" style="--rarity-col:${col}">
-                  <div class="wmh-inv-ico">${escapeHtml(card.icon)}</div>
-                  <div class="wmh-inv-meta">
-                    <div class="wmh-inv-name">${escapeHtml(card.name)} <span style="color:#fef08a">×${qty}</span></div>
-                    <div class="wmh-inv-sub">
-                      <span>${escapeHtml(EQUIP_RARITY_LABEL[card.rarity])} • ${escapeHtml(card.subtitle)}</span>
-                      <span class="wmh-owner-tag ${used === 0 ? 'free' : ''}">Em uso: ${used}/${qty}</span>
-                    </div>
-                    <div class="wmh-inv-stats">${escapeHtml(stats.join(' • ') || card.desc)}</div>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  class="wmh-bag-tile ${active}"
+                  style="--r-col:${escapeHtml(it.color)}"
+                  data-bag-key="${escapeHtml(it.key)}"
+                  aria-label="${escapeHtml(it.name)}"
+                >
+                  ${pin}
+                  <span class="wmh-bag-ico">${escapeHtml(it.icon)}</span>
+                  ${qty}
+                </button>
               `;
             })
             .join('')}</div>`;
 
+    const statRowsHtml = sel
+      ? sel.stats
+          .map((line) => {
+            const parts = line.match(/^([+-]\d+%?)\s+(.+)$/);
+            if (parts) {
+              return `<div class="wmh-det-row"><span>${escapeHtml(parts[2])}</span><b>${escapeHtml(parts[1])}</b></div>`;
+            }
+            return `<div class="wmh-det-note">${escapeHtml(line)}</div>`;
+          })
+          .join('')
+      : '';
+
+    const detailHtml = sel
+      ? `
+        <aside class="wmh-bag-detail" style="--r-col:${escapeHtml(sel.color)}">
+          <div class="wmh-det-crest">${escapeHtml(sel.icon)}</div>
+          <div class="wmh-det-name">${escapeHtml(sel.name)}</div>
+          <div class="wmh-det-sub">${escapeHtml(sel.sub)}</div>
+          <div class="wmh-det-stats">${statRowsHtml}</div>
+          <div class="wmh-det-owner ${sel.equipped ? 'used' : ''}">${escapeHtml(sel.ownerLabel)}</div>
+          <div class="wmh-det-actions">
+            <button type="button" class="juno-btn-gold wmh-det-btn" data-open-squad>Equipar na Equipe</button>
+          </div>
+        </aside>
+      `
+      : `
+        <aside class="wmh-bag-detail empty">
+          <div class="wmh-empty">Selecione um item para ver os atributos.</div>
+        </aside>
+      `;
+
+    const kindChipsHtml =
+      this.bagTab === 'card'
+        ? ''
+        : `
+          <div class="wmh-bag-kinds" role="group" aria-label="Filtrar por tipo">
+            <button type="button" class="wmh-kind-chip ${this.bagKind === 'all' ? 'active' : ''}" data-bag-kind="all" title="Todos">❖</button>
+            <button type="button" class="wmh-kind-chip ${this.bagKind === 'weapon' ? 'active' : ''}" data-bag-kind="weapon" title="Armas">⚔️</button>
+            <button type="button" class="wmh-kind-chip ${this.bagKind === 'shield' ? 'active' : ''}" data-bag-kind="shield" title="Escudos">🛡️</button>
+            <button type="button" class="wmh-kind-chip ${this.bagKind === 'armor' ? 'active' : ''}" data-bag-kind="armor" title="Armaduras">🥋</button>
+          </div>
+        `;
+
     dlg.innerHTML = `
-      <div class="wmh-dlg-body juno-scroll">
-        <div class="wmh-dlg-head">
-          <h1 id="wmhBagTitle" class="wmh-dlg-title">❖ Baú &amp; Cartas da Companhia</h1>
+      <div class="wmh-dlg-body wmh-bag-shell">
+        <div class="wmh-dlg-head wmh-bag-head">
+          <div class="wmh-bag-title-wrap">
+            <h1 id="wmhBagTitle" class="wmh-dlg-title">❖ Baú</h1>
+            <span class="wmh-bag-gold">🪙 ${save.gold}</span>
+          </div>
           <button type="button" class="wmh-dlg-close" aria-label="Fechar baú">×</button>
         </div>
 
-        <div>
-          <h2 class="wmh-sec-title">Equipamentos (${save.ownedEquipment.length})</h2>
-          ${equipCardsHtml}
+        <div class="wmh-bag-tabs-row">
+          <div class="wmh-bag-tabs" role="tablist" aria-label="Categorias do baú">
+            <button type="button" role="tab" aria-selected="${this.bagTab === 'all'}" class="wmh-bag-tab ${this.bagTab === 'all' ? 'active' : ''}" data-bag-tab="all">Todos (${items.length})</button>
+            <button type="button" role="tab" aria-selected="${this.bagTab === 'equip'}" class="wmh-bag-tab ${this.bagTab === 'equip' ? 'active' : ''}" data-bag-tab="equip">Equips (${totalEquip})</button>
+            <button type="button" role="tab" aria-selected="${this.bagTab === 'card'}" class="wmh-bag-tab ${this.bagTab === 'card' ? 'active' : ''}" data-bag-tab="card">Cartas (${totalCards})</button>
+          </div>
+          ${kindChipsHtml}
         </div>
 
-        <div>
-          <h2 class="wmh-sec-title">Cartas Táticas (${validCards.reduce((a, [, q]) => a + q, 0)} unid.)</h2>
-          ${cardsHtml}
-        </div>
-
-        <div class="wmh-dlg-foot">
-          <span style="font-size:11.5px;color:#fde68a;font-weight:700">💰 Ouro: ${save.gold}</span>
-          <button type="button" class="wmh-dlg-btn primary" data-close>Fechar</button>
+        <div class="wmh-bag-layout">
+          <div class="wmh-bag-grid-wrap">${gridHtml}</div>
+          ${detailHtml}
         </div>
       </div>
     `;
 
     dlg.querySelector('.wmh-dlg-close')?.addEventListener('click', () => dlg.close());
-    dlg.querySelector('[data-close]')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('[data-open-squad]')?.addEventListener('click', () => {
+      dlg.close();
+      if (this.cb.onOpenSquad) this.cb.onOpenSquad();
+      else this.cb.onOpenClasses?.();
+    });
+    dlg.querySelectorAll<HTMLButtonElement>('[data-bag-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.bagTab as 'all' | 'equip' | 'card';
+        this.bagTab = t;
+        if (t === 'card') this.bagKind = 'all';
+        this.populateBagDialog(dlg, engine);
+      });
+    });
+    dlg.querySelectorAll<HTMLButtonElement>('[data-bag-kind]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.bagKind = btn.dataset.bagKind as 'all' | 'weapon' | 'shield' | 'armor';
+        this.populateBagDialog(dlg, engine);
+      });
+    });
+    dlg.querySelectorAll<HTMLButtonElement>('[data-bag-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.bagSelectedKey = btn.dataset.bagKey ?? null;
+        this.populateBagDialog(dlg, engine);
+      });
+    });
   }
 
   private populateCustomDialog(
