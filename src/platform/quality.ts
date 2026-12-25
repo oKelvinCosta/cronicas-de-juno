@@ -33,6 +33,10 @@ function detectLow(): boolean {
   const cores = navigator.hardwareConcurrency;
   if (typeof mem === 'number' && mem > 0 && mem <= 4) return true;
   if (typeof cores === 'number' && cores > 0 && cores <= 4 && isTouchMode()) return true;
+  // Don't force low quality on flagship phones that report >= 6 GB RAM / > 4 cores.
+  const hasKnownGoodSpecs =
+    (typeof mem === 'number' && mem > 4) || (typeof cores === 'number' && cores > 4);
+  if (hasKnownGoodSpecs) return false;
   return isCompactTouch();
 }
 
@@ -45,7 +49,7 @@ export function isLowQuality(): boolean {
 }
 
 export function getMaxDpr(): number {
-  return detectLow() ? 1.5 : 2;
+  return detectLow() ? 2 : 3;
 }
 
 export function setQualityPref(next: QualityPref): void {

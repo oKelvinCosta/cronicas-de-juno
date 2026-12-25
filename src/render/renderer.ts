@@ -300,6 +300,8 @@ export class HD2DRenderer {
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = 'high';
     this.atmosphere.resize(this.width, this.height);
     this.recomputeTileSize();
     if (this.lastPaintedCfg) {
@@ -2016,6 +2018,8 @@ export class HD2DRenderer {
     ctx.translate(sx, pivotY);
     ctx.rotate(res.tilt + wingTilt);
     ctx.scale((flipX ? -1 : 1) * res.scaleX, res.scaleY);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(spr, -size / 2, -size * 0.88, size, size);
     if (res.flash > 0 && flCanvas) {
       ctx.globalAlpha = Math.min(0.92, res.flash * 4.2) * res.alpha;
