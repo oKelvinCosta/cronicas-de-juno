@@ -1,5 +1,5 @@
 /* Crônicas de Juno — Service Worker (offline cache + fast repeat loads) */
-const CACHE_NAME = 'juno-v1';
+const CACHE_NAME = 'juno-v2';
 
 const CORE_URLS = [
   './',
