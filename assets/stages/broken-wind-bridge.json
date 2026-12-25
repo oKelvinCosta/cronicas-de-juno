@@ -6,9 +6,9 @@
   "theme": "breezy",
   "turnLimit": 20,
   "gridSize": 16,
-  "skyBackgroundUrl": "./assets/bg/sky-breezy-juno.jpg",
+  "skyBackgroundUrl": "./assets/bg/sky-breezy-juno.webp",
   "paintedBackdrop": {
-    "imageUrl": "./assets/bg/stage2-ponte-clean.jpg",
+    "imageUrl": "./assets/bg/stage2-ponte-clean.webp",
     "imageAspect": 1.7777777777777777,
     "originU": 0.49513618677042803,
     "originV": 0.11305663640293996,

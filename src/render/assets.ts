@@ -1,4 +1,5 @@
 import type { PropType, SpriteId } from '../core/types.ts';
+import { resolveAssetUrl } from '../platform/quality.ts';
 
 export type TextureKey = 'stone' | 'grass' | 'sand' | 'water' | 'cliff';
 
@@ -15,56 +16,56 @@ export interface AssetBank {
   totalCount: number;
 }
 
-const SKY_DEFAULT_URL = './assets/bg/sky-clouds-juno.jpg';
+const SKY_DEFAULT_URL = './assets/bg/sky-clouds-juno.webp';
 
 const TITLE_BG_PATHS: readonly string[] = [
-  './assets/bg/title-mural-juno.jpg',
-  './assets/bg/world-map-juno.jpg',
+  './assets/bg/title-mural-juno.webp',
+  './assets/bg/world-map-juno.webp',
 ];
 
 const STAGE_BG_PATHS: readonly string[] = [
-  './assets/bg/stage1-penhasco-clean.jpg',
-  './assets/bg/stage2-ponte-clean.jpg',
-  './assets/bg/stage3-altar-clean.jpg',
-  './assets/bg/stage4-cidadela-clean.jpg',
-  './assets/bg/stage5-santuario-clean.jpg',
+  './assets/bg/stage1-penhasco-clean.webp',
+  './assets/bg/stage2-ponte-clean.webp',
+  './assets/bg/stage3-altar-clean.webp',
+  './assets/bg/stage4-cidadela-clean.webp',
+  './assets/bg/stage5-santuario-clean.webp',
 ];
 
 const TEXTURE_PATHS: Record<TextureKey, string> = {
-  stone: './assets/textures/stone-top.png',
-  grass: './assets/textures/grass-top.png',
-  sand: './assets/textures/sand-top.png',
-  water: './assets/textures/water-top.png',
-  cliff: './assets/textures/cliff-side.png',
+  stone: './assets/textures/stone-top.webp',
+  grass: './assets/textures/grass-top.webp',
+  sand: './assets/textures/sand-top.webp',
+  water: './assets/textures/water-top.webp',
+  cliff: './assets/textures/cliff-side.webp',
 };
 
 const ESSENTIAL_TEXTURES: readonly TextureKey[] = ['stone', 'grass', 'cliff'];
 
 export const SPRITE_URLS: Record<SpriteId, string> = {
-  knight: './assets/sprites/knight.png',
-  archer: './assets/sprites/archer.png',
-  priestess: './assets/sprites/priestess.png',
-  swordsman: './assets/sprites/swordsman.png',
-  'archer-novice': './assets/sprites/archer-novice.png',
-  acolyte: './assets/sprites/acolyte.png',
-  templar: './assets/sprites/templar.png',
-  monk: './assets/sprites/monk.png',
-  druid: './assets/sprites/druid.png',
-  'druid-wolf': './assets/sprites/druid-wolf.png',
-  'druid-bear': './assets/sprites/druid-bear.png',
-  thief: './assets/sprites/thief.png',
-  assassin: './assets/sprites/assassin.png',
-  corsair: './assets/sprites/corsair.png',
-  mage: './assets/sprites/mage.png',
-  wizard: './assets/sprites/wizard.png',
-  alchemist: './assets/sprites/alchemist.png',
-  'harpy-wind': './assets/sprites/harpy-wind.png',
-  'harpy-claw': './assets/sprites/harpy-claw.png',
-  'harpy-storm': './assets/sprites/harpy-storm.png',
-  'harpy-queen': './assets/sprites/harpy-queen.png',
-  'stone-golem': './assets/sprites/stone-golem.png',
-  'cloud-mage': './assets/sprites/cloud-mage.png',
-  'shield-warden': './assets/sprites/shield-warden.png',
+  knight: './assets/sprites/knight.webp',
+  archer: './assets/sprites/archer.webp',
+  priestess: './assets/sprites/priestess.webp',
+  swordsman: './assets/sprites/swordsman.webp',
+  'archer-novice': './assets/sprites/archer-novice.webp',
+  acolyte: './assets/sprites/acolyte.webp',
+  templar: './assets/sprites/templar.webp',
+  monk: './assets/sprites/monk.webp',
+  druid: './assets/sprites/druid.webp',
+  'druid-wolf': './assets/sprites/druid-wolf.webp',
+  'druid-bear': './assets/sprites/druid-bear.webp',
+  thief: './assets/sprites/thief.webp',
+  assassin: './assets/sprites/assassin.webp',
+  corsair: './assets/sprites/corsair.webp',
+  mage: './assets/sprites/mage.webp',
+  wizard: './assets/sprites/wizard.webp',
+  alchemist: './assets/sprites/alchemist.webp',
+  'harpy-wind': './assets/sprites/harpy-wind.webp',
+  'harpy-claw': './assets/sprites/harpy-claw.webp',
+  'harpy-storm': './assets/sprites/harpy-storm.webp',
+  'harpy-queen': './assets/sprites/harpy-queen.webp',
+  'stone-golem': './assets/sprites/stone-golem.webp',
+  'cloud-mage': './assets/sprites/cloud-mage.webp',
+  'shield-warden': './assets/sprites/shield-warden.webp',
 };
 
 const SPRITE_PATHS: Record<SpriteId, string> = SPRITE_URLS;
@@ -72,43 +73,43 @@ const SPRITE_PATHS: Record<SpriteId, string> = SPRITE_URLS;
 const ESSENTIAL_SPRITES: readonly SpriteId[] = ['swordsman', 'archer-novice', 'acolyte', 'thief', 'mage'];
 
 const PROP_PATHS: Record<PropType, string> = {
-  pillar: './assets/props/pillar.png',
-  'pillar-broken': './assets/props/pillar-broken.png',
-  crate: './assets/props/crate.png',
-  barrel: './assets/props/barrel.png',
-  'barrel-explosive': './assets/props/barrel-explosive.png',
-  'grass-tuft': './assets/props/grass-tuft.png',
-  boulder: './assets/props/boulder.png',
-  shrine: './assets/props/shrine.png',
+  pillar: './assets/props/pillar.webp',
+  'pillar-broken': './assets/props/pillar-broken.webp',
+  crate: './assets/props/crate.webp',
+  barrel: './assets/props/barrel.webp',
+  'barrel-explosive': './assets/props/barrel-explosive.webp',
+  'grass-tuft': './assets/props/grass-tuft.webp',
+  boulder: './assets/props/boulder.webp',
+  shrine: './assets/props/shrine.webp',
 };
 
 const ESSENTIAL_PROPS: readonly PropType[] = ['crate', 'barrel', 'barrel-explosive', 'shrine'];
 
 export const PORTRAIT_URLS: Record<SpriteId, string> = {
-  knight: './assets/portraits/knight.png',
-  archer: './assets/portraits/archer.png',
-  priestess: './assets/portraits/priestess.png',
-  swordsman: './assets/portraits/swordsman.png',
-  'archer-novice': './assets/portraits/archer-novice.png',
-  acolyte: './assets/portraits/acolyte.png',
-  templar: './assets/portraits/templar.png',
-  monk: './assets/portraits/monk.png',
-  druid: './assets/portraits/druid.png',
-  'druid-wolf': './assets/portraits/druid-wolf.png',
-  'druid-bear': './assets/portraits/druid-bear.png',
-  thief: './assets/portraits/thief.png',
-  assassin: './assets/portraits/assassin.png',
-  corsair: './assets/portraits/corsair.png',
-  mage: './assets/portraits/mage.png',
-  wizard: './assets/portraits/wizard.png',
-  alchemist: './assets/portraits/alchemist.png',
-  'harpy-wind': './assets/portraits/harpy-wind.png',
-  'harpy-claw': './assets/portraits/harpy-claw.png',
-  'harpy-storm': './assets/portraits/harpy-storm.png',
-  'harpy-queen': './assets/portraits/harpy-queen.png',
-  'stone-golem': './assets/portraits/stone-golem.png',
-  'cloud-mage': './assets/portraits/cloud-mage.png',
-  'shield-warden': './assets/portraits/shield-warden.png',
+  knight: './assets/portraits/knight.webp',
+  archer: './assets/portraits/archer.webp',
+  priestess: './assets/portraits/priestess.webp',
+  swordsman: './assets/portraits/swordsman.webp',
+  'archer-novice': './assets/portraits/archer-novice.webp',
+  acolyte: './assets/portraits/acolyte.webp',
+  templar: './assets/portraits/templar.webp',
+  monk: './assets/portraits/monk.webp',
+  druid: './assets/portraits/druid.webp',
+  'druid-wolf': './assets/portraits/druid-wolf.webp',
+  'druid-bear': './assets/portraits/druid-bear.webp',
+  thief: './assets/portraits/thief.webp',
+  assassin: './assets/portraits/assassin.webp',
+  corsair: './assets/portraits/corsair.webp',
+  mage: './assets/portraits/mage.webp',
+  wizard: './assets/portraits/wizard.webp',
+  alchemist: './assets/portraits/alchemist.webp',
+  'harpy-wind': './assets/portraits/harpy-wind.webp',
+  'harpy-claw': './assets/portraits/harpy-claw.webp',
+  'harpy-storm': './assets/portraits/harpy-storm.webp',
+  'harpy-queen': './assets/portraits/harpy-queen.webp',
+  'stone-golem': './assets/portraits/stone-golem.webp',
+  'cloud-mage': './assets/portraits/cloud-mage.webp',
+  'shield-warden': './assets/portraits/shield-warden.webp',
 };
 
 interface BankCacheState {
@@ -167,11 +168,20 @@ function makeFlashCanvas(img: HTMLImageElement): HTMLCanvasElement {
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
+  const resolved = resolveAssetUrl(src);
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(img); // Gracefully degrade if file missing
-    img.src = src;
+    img.onerror = () => {
+      if (resolved !== src) {
+        // Fallback to desktop asset if a mobile/4G variant is missing.
+        img.onerror = () => resolve(img);
+        img.src = src;
+      } else {
+        resolve(img); // Gracefully degrade if file missing
+      }
+    };
+    img.src = resolved;
   });
 }
 

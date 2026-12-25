@@ -25,9 +25,24 @@ function loadPref(): QualityPref {
   return 'auto';
 }
 
+type NetworkInfo = {
+  saveData?: boolean;
+  effectiveType?: string;
+};
+
+function getNetworkInfo(): NetworkInfo | null {
+  const nav = navigator as Navigator & { connection?: NetworkInfo };
+  return nav.connection ?? null;
+}
+
 function detectLow(): boolean {
   if (pref === 'low') return true;
   if (pref === 'high') return false;
+  const conn = getNetworkInfo();
+  if (conn?.saveData) return true;
+  if (conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g' || conn?.effectiveType === '3g') {
+    return true;
+  }
   const nav = navigator as Navigator & { deviceMemory?: number };
   const mem = nav.deviceMemory;
   const cores = navigator.hardwareConcurrency;
@@ -40,8 +55,24 @@ function detectLow(): boolean {
   return isCompactTouch();
 }
 
+export function syncQualityClass(): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('quality-4g', detectLow());
+}
+
 export function getQualityPref(): QualityPref {
   return pref;
+}
+
+export function getQualityLabel(target: QualityPref = pref): string {
+  switch (target) {
+    case 'high':
+      return 'Alta';
+    case 'low':
+      return '4G';
+    default:
+      return detectLow() ? 'Auto (4G)' : 'Auto (Alta)';
+  }
 }
 
 export function isLowQuality(): boolean {
@@ -52,6 +83,21 @@ export function getMaxDpr(): number {
   return detectLow() ? 2 : 3;
 }
 
+/**
+ * Resolves a runtime image path to `./assets-mobile/...` when active quality is `low` (4G),
+ * leaving external URLs, data URLs, and PWA icons untouched.
+ */
+export function resolveAssetUrl(url: string): string {
+  if (!url || !detectLow()) return url;
+  if (url.startsWith('./assets/') && !url.startsWith('./assets/icons/')) {
+    return url.replace('./assets/', './assets-mobile/');
+  }
+  if (url.startsWith('assets/') && !url.startsWith('assets/icons/')) {
+    return url.replace('assets/', 'assets-mobile/');
+  }
+  return url;
+}
+
 export function setQualityPref(next: QualityPref): void {
   pref = next;
   try {
@@ -59,8 +105,17 @@ export function setQualityPref(next: QualityPref): void {
   } catch {
     /* ignore */
   }
+  syncQualityClass();
   const low = detectLow();
   for (const fn of listeners) fn(low);
+}
+
+export function cycleQualityPref(): QualityPref {
+  const order: QualityPref[] = ['auto', 'high', 'low'];
+  const idx = order.indexOf(pref);
+  const next = order[(idx + 1) % order.length];
+  setQualityPref(next);
+  return next;
 }
 
 export function toggleQuality(): boolean {
@@ -73,3 +128,6 @@ export function onQualityChange(fn: (low: boolean) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
+
+// Keep root CSS class aligned on initial load.
+syncQualityClass();

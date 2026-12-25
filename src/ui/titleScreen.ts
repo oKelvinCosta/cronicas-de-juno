@@ -1,5 +1,6 @@
 import { enableDialogLightDismiss, ensureSharedUiStyles } from './sharedStyles.ts';
 import { APP_VERSION, enterImmersiveLandscape } from '../platform/device.ts';
+import { createQualityCycleButton } from './qualityToggle.ts';
 
 export interface TitleScreenCallbacks {
   onContinue: () => void;
@@ -75,10 +76,13 @@ const TITLE_CSS = `
 .jts-bg {
   position: absolute;
   inset: 0;
-  background: url('./assets/bg/title-mural-juno.jpg') center/cover no-repeat;
+  background: url('./assets/bg/title-mural-juno.webp') center/cover no-repeat;
   transform: scale(1.02);
   filter: saturate(1.05) contrast(1.03);
   pointer-events: none;
+}
+html.quality-4g .jts-bg {
+  background-image: url('./assets-mobile/bg/title-mural-juno.webp');
 }
 .jts-vignette {
   position: absolute;
@@ -1410,6 +1414,15 @@ export class TitleScreenUI {
     this.optSpeedBtn.addEventListener('click', () => this.cb.onToggleSpeed());
     spdRow.append(spdInfo, this.optSpeedBtn);
 
+    const qualRow = document.createElement('div');
+    qualRow.className = 'jts-opt-row';
+    const qualInfo = document.createElement('div');
+    qualInfo.className = 'jts-opt-info';
+    qualInfo.innerHTML =
+      '<strong>🖼 Qualidade de Imagem</strong><span>Auto (Alta no PC/S26), Alta ou 4G (econômica)</span>';
+    const qualBtn = createQualityCycleButton('jts-dlg-btn');
+    qualRow.append(qualInfo, qualBtn);
+
     const guideRow = document.createElement('div');
     guideRow.className = 'jts-opt-row';
     const guideInfo = document.createElement('div');
@@ -1425,7 +1438,7 @@ export class TitleScreenUI {
     });
     guideRow.append(guideInfo, guideBtn);
 
-    list.append(musicRow, sfxRow, spdRow, guideRow);
+    list.append(musicRow, sfxRow, spdRow, qualRow, guideRow);
 
     const foot = document.createElement('div');
     foot.className = 'jts-dlg-foot';

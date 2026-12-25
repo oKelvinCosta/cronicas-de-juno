@@ -13,6 +13,7 @@ import {
 } from '../data/equipment.ts';
 import { CARDS } from '../data/cards.ts';
 import { getCardEquippedCount, findEquipmentOwner } from '../core/progression.ts';
+import { createQualityCycleButton } from './qualityToggle.ts';
 import {
   cleanStageDisplayName,
   enableDialogLightDismiss,
@@ -45,11 +46,11 @@ const STYLE_ID = 'juno-world-map-css';
 const HUB_ID = 'worldMapHub';
 
 const OFFICIAL_THUMBS_BY_ID: Record<string, string> = {
-  'cliff-of-harpies': './assets/bg/stage1-penhasco-clean.jpg',
-  'broken-wind-bridge': './assets/bg/stage2-ponte-clean.jpg',
-  'shattered-sky-altar': './assets/bg/stage3-altar-clean.jpg',
-  'stage4-cidadela': './assets/bg/stage4-cidadela-clean.jpg',
-  'stage5-santuario': './assets/bg/stage5-santuario-clean.jpg',
+  'cliff-of-harpies': './assets/bg/stage1-penhasco-clean.webp',
+  'broken-wind-bridge': './assets/bg/stage2-ponte-clean.webp',
+  'shattered-sky-altar': './assets/bg/stage3-altar-clean.webp',
+  'stage4-cidadela': './assets/bg/stage4-cidadela-clean.webp',
+  'stage5-santuario': './assets/bg/stage5-santuario-clean.webp',
 };
 
 const SLOT_LABEL: Record<string, string> = {
@@ -113,8 +114,11 @@ const WORLD_MAP_CSS = `
 .wmh-bg {
   position: absolute;
   inset: 0;
-  background: url('./assets/bg/world-map-juno.jpg') center/cover no-repeat;
+  background: url('./assets/bg/world-map-juno.webp') center/cover no-repeat;
   pointer-events: none;
+}
+html.quality-4g .wmh-bg {
+  background-image: url('./assets-mobile/bg/world-map-juno.webp');
 }
 .wmh-vignette {
   position: absolute;
@@ -1349,7 +1353,7 @@ export class WorldMapUI {
       const thumb =
         st.paintedBackdrop?.imageUrl ||
         OFFICIAL_THUMBS_BY_ID[st.id] ||
-        './assets/bg/stage1-penhasco-clean.jpg';
+        './assets/bg/stage1-penhasco-clean.webp';
       return {
         idx,
         st,
@@ -1967,6 +1971,9 @@ export class WorldMapUI {
             <div><strong>⚡ Velocidade de Batalha</strong><span>Ritmo de IA e animações</span></div>
             <button id="wmhOptSpeed" type="button" class="wmh-dlg-btn"></button>
           </div>
+          <div class="wmh-opt-row" id="wmhOptQualityRow">
+            <div><strong>🖼 Qualidade de Imagem</strong><span>Auto (Alta no PC/S26), Alta ou 4G</span></div>
+          </div>
           <div class="wmh-opt-row">
             <div><strong>? Guia Tático &amp; Atalhos</strong><span>Regras e teclas de combate</span></div>
             <button id="wmhOptGuide" type="button" class="wmh-dlg-btn">Abrir Guia</button>
@@ -1978,6 +1985,11 @@ export class WorldMapUI {
         </div>
       </div>
     `;
+
+    const qualRow = dlg.querySelector('#wmhOptQualityRow');
+    if (qualRow) {
+      qualRow.appendChild(createQualityCycleButton('wmh-dlg-btn'));
+    }
 
     dlg.querySelector('.wmh-dlg-close')?.addEventListener('click', () => dlg.close());
     dlg.querySelector('[data-close]')?.addEventListener('click', () => dlg.close());

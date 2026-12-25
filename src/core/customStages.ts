@@ -560,7 +560,7 @@ export function createBlankStage(gridSize = 10): StageDef {
     theme: 'morning',
     turnLimit: 15,
     gridSize: size,
-    skyBackgroundUrl: './assets/bg/sky-clouds-juno.jpg',
+    skyBackgroundUrl: './assets/bg/sky-clouds-juno.webp',
     paintedBackdrop: {
       imageUrl: '',
       imageAspect: 16 / 9,
@@ -805,7 +805,7 @@ export function parseStageJson(raw: string): { stage?: StageDef; error?: string 
       theme: data.theme === 'breezy' || data.theme === 'sunset' ? data.theme : 'morning',
       turnLimit: typeof data.turnLimit === 'number' ? Math.max(5, Math.floor(data.turnLimit)) : 15,
       gridSize: Math.floor(data.gridSize),
-      skyBackgroundUrl: typeof data.skyBackgroundUrl === 'string' ? data.skyBackgroundUrl : './assets/bg/sky-clouds-juno.jpg',
+      skyBackgroundUrl: typeof data.skyBackgroundUrl === 'string' ? data.skyBackgroundUrl : './assets/bg/sky-clouds-juno.webp',
       paintedBackdrop: data.paintedBackdrop ? { ...data.paintedBackdrop } : undefined,
       blockedTiles: Array.isArray(data.blockedTiles) ? data.blockedTiles : [],
       floorNames: data.floorNames && typeof data.floorNames === 'object' ? { ...data.floorNames } : {},

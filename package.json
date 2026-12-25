@@ -8,6 +8,7 @@
     "dev": "node scripts/dev-server.mjs",
     "build": "esbuild src/main.ts --bundle --minify --format=iife --target=es2020 --outfile=dist/game.js && esbuild src/editor/editor.ts --bundle --minify --format=iife --target=es2020 --outfile=dist/editor.js",
     "typecheck": "tsc --noEmit",
+    "optimize:assets": "python3 scripts/optimize-assets.py",
     "test": "node --test tests/combat.test.ts tests/systems.test.ts tests/gestures.test.ts"
   },
   "devDependencies": {

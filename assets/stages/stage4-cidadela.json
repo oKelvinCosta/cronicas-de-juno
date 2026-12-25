@@ -6,9 +6,9 @@
   "theme": "breezy",
   "turnLimit": 18,
   "gridSize": 16,
-  "skyBackgroundUrl": "./assets/bg/sky-breezy-juno.jpg",
+  "skyBackgroundUrl": "./assets/bg/sky-breezy-juno.webp",
   "paintedBackdrop": {
-    "imageUrl": "./assets/bg/stage4-cidadela-clean.jpg",
+    "imageUrl": "./assets/bg/stage4-cidadela-clean.webp",
     "originU": 0.4156010230179028,
     "originV": 0.25504404660414887,
     "vxU": 0.0435,

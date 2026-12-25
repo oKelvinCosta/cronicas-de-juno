@@ -6,9 +6,9 @@
   "theme": "sunset",
   "turnLimit": 22,
   "gridSize": 16,
-  "skyBackgroundUrl": "./assets/bg/sky-sunset-juno.jpg",
+  "skyBackgroundUrl": "./assets/bg/sky-sunset-juno.webp",
   "paintedBackdrop": {
-    "imageUrl": "./assets/bg/stage3-altar-clean.jpg",
+    "imageUrl": "./assets/bg/stage3-altar-clean.webp",
     "imageAspect": 1.7777777777777777,
     "originU": 0.5170984350543771,
     "originV": 0.15012474550530128,

@@ -636,7 +636,10 @@ const CAMPAIGN_FLOW_CSS = `
   border: 1.5px solid rgba(223, 195, 125, 0.65);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.75);
   overflow: hidden;
-  background: #131c2e url('./assets/bg/world-map-juno.jpg') center/cover no-repeat;
+  background: #131c2e url('./assets/bg/world-map-juno.webp') center/cover no-repeat;
+}
+html.quality-4g .cfs-map-stage {
+  background-image: url('./assets-mobile/bg/world-map-juno.webp');
 }
 .cfs-map-routes {
   position: absolute;
@@ -1170,11 +1173,11 @@ export class CampaignFlowScreenUI {
   private getThumb(stage?: StageDef): string {
     if (stage?.paintedBackdrop?.imageUrl) return stage.paintedBackdrop.imageUrl;
     if (stage && OFFICIAL_STAGE_META[stage.id]) {
-      if (stage.id === 'cliff-of-harpies') return './assets/bg/stage1-penhasco-clean.jpg';
-      if (stage.id === 'broken-wind-bridge') return './assets/bg/stage2-ponte-clean.jpg';
-      if (stage.id === 'shattered-sky-altar') return './assets/bg/stage3-altar-clean.jpg';
+      if (stage.id === 'cliff-of-harpies') return './assets/bg/stage1-penhasco-clean.webp';
+      if (stage.id === 'broken-wind-bridge') return './assets/bg/stage2-ponte-clean.webp';
+      if (stage.id === 'shattered-sky-altar') return './assets/bg/stage3-altar-clean.webp';
     }
-    return './assets/bg/stage1-penhasco-clean.jpg';
+    return './assets/bg/stage1-penhasco-clean.webp';
   }
 
   private announce(msg: string): void {

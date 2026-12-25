@@ -10,7 +10,7 @@ const CUTIN_DURATION_MS = 1250;
 const BOSS_KILL_DURATION_MS = 1700;
 
 function portraitUrl(sprite: SpriteId): string {
-  return `./assets/portraits/${sprite}.png`;
+  return `./assets/portraits/${sprite}.webp`;
 }
 
 function sanitizeColor(color: string, fallback = '#fde047'): string {

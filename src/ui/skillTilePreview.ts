@@ -429,7 +429,7 @@ function getCachedPillarImage(onLoad: () => void): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   if (!PILLAR_IMAGE_CACHE) {
     PILLAR_IMAGE_CACHE = new Image();
-    PILLAR_IMAGE_CACHE.src = './assets/props/pillar.png';
+    PILLAR_IMAGE_CACHE.src = './assets/props/pillar.webp';
   }
   if (!PILLAR_IMAGE_CACHE.complete) {
     PILLAR_IMAGE_CACHE.addEventListener('load', onLoad, { once: true });

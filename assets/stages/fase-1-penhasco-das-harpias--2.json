@@ -6,9 +6,9 @@
   "theme": "morning",
   "turnLimit": 15,
   "gridSize": 16,
-  "skyBackgroundUrl": "./assets/bg/sky-clouds-juno.jpg",
+  "skyBackgroundUrl": "./assets/bg/sky-clouds-juno.webp",
   "paintedBackdrop": {
-    "imageUrl": "./assets/bg/stage1-penhasco-clean.jpg",
+    "imageUrl": "./assets/bg/stage1-penhasco-clean.webp",
     "imageAspect": 1.7777777777777777,
     "originU": 0.3561381074168798,
     "originV": -0.12233589087809034,

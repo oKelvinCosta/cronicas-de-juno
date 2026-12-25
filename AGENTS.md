@@ -18,7 +18,7 @@ Instruções curtas para economizar tokens e ir direto ao ponto. **Leia apenas o
 | Itens, cartas, drops, progressão, rank | `docs/gdd/03-itens-economia.md`, `docs/gdd/db-itens-cartas.md` | `src/data/equipment.ts`, `src/data/cards.ts`, `src/data/drops.ts`, `tests/systems.test.ts` |
 | Campanha, fases, diálogos, editor | `docs/gdd/04-campanha-fases.md` | `src/data/stages.ts`, `src/data/dialogue.ts`, `src/core/campaignGraph.ts`, `src/editor/` |
 | Fluxo de telas, HUD, botões, atalhos, mobile/PWA | `docs/gdd/05-ui-ux-mobile.md` | `src/ui/`, `src/input/gestures.ts`, `src/platform/`, `tests/gestures.test.ts` |
-| Cores por região, sprites, retratos, VFX, áudio | `docs/gdd/06-arte-audio.md`, `docs/gdd/db-regioes-arte.md` | `src/render/`, `src/audio/`, `assets/` |
+| Cores por região, sprites, retratos, VFX, áudio | `docs/gdd/06-arte-audio.md`, `docs/gdd/db-regioes-arte.md`, `docs/assets-webp.md` | `src/render/`, `src/audio/`, `assets/` |
 | Priorização / o que já está pronto | `docs/gdd/07-roadmap.md` | — |
 
 ## Arquivos Grandes (evitar ler inteiro sem necessidade)

@@ -229,7 +229,7 @@ function defaultBackdropForStage(stage: StageDef): void {
     stage.paintedBackdrop.floorOffsetY = stage.paintedBackdrop.floorOffsetY ?? 0;
     stage.paintedBackdrop.floorOpacity = stage.paintedBackdrop.floorOpacity ?? 1.0;
   }
-  if (!stage.skyBackgroundUrl) stage.skyBackgroundUrl = './assets/bg/sky-clouds-juno.jpg';
+  if (!stage.skyBackgroundUrl) stage.skyBackgroundUrl = './assets/bg/sky-clouds-juno.webp';
   if (!stage.blockedTiles) stage.blockedTiles = [];
   if (!stage.floorNames) stage.floorNames = {};
   ensureStageLayers(stage);
@@ -1121,7 +1121,7 @@ export async function mountStageEditor(
       const row = document.createElement('div');
       row.className = `spawn-row ${s.team}`;
       row.innerHTML = `
-        <img src="./assets/portraits/${s.sprite}.png" alt="${escHtml(s.name)}" />
+        <img src="./assets/portraits/${s.sprite}.webp" alt="${escHtml(s.name)}" />
         <div class="sr-meta">
           <strong>${escHtml(s.name)}${s.isBoss ? ' 👑' : ''} <span style="font-size:9.5px;color:#fde047">Nv ${s.lvl}</span></strong>
           <span>(${s.x}, ${s.y}) • Z${effZ}${layerTag} • Salto ${s.jump} • ${s.facing}</span>
@@ -2293,9 +2293,9 @@ export async function mountStageEditor(
   el('bgPresetBtn').onclick = async () => {
     pushUndo();
     const presets = [
-      './assets/bg/sky-clouds-juno.jpg',
-      './assets/bg/sky-breezy-juno.jpg',
-      './assets/bg/sky-sunset-juno.jpg',
+      './assets/bg/sky-clouds-juno.webp',
+      './assets/bg/sky-breezy-juno.webp',
+      './assets/bg/sky-sunset-juno.webp',
     ];
     const curIdx = presets.indexOf(stage.skyBackgroundUrl ?? '');
     const nextUrl = presets[(curIdx + 1) % presets.length];
@@ -2341,11 +2341,11 @@ export async function mountStageEditor(
   el('floorPresetBtn').onclick = async () => {
     pushUndo();
     const floors = [
-      { url: './assets/bg/stage1-penhasco-clean.jpg', label: 'Fase 1: Penhasco das Harpias' },
-      { url: './assets/bg/stage2-ponte-clean.jpg', label: 'Fase 2: Ponte dos Ventos' },
-      { url: './assets/bg/stage3-altar-clean.jpg', label: 'Fase 3: Altar do Céu Partido' },
-      { url: './assets/bg/stage4-cidadela-clean.jpg', label: 'Fase 4: Cidadela das Nuvens' },
-      { url: './assets/bg/stage5-santuario-clean.jpg', label: 'Fase 5: Santuário do Crepúsculo' },
+      { url: './assets/bg/stage1-penhasco-clean.webp', label: 'Fase 1: Penhasco das Harpias' },
+      { url: './assets/bg/stage2-ponte-clean.webp', label: 'Fase 2: Ponte dos Ventos' },
+      { url: './assets/bg/stage3-altar-clean.webp', label: 'Fase 3: Altar do Céu Partido' },
+      { url: './assets/bg/stage4-cidadela-clean.webp', label: 'Fase 4: Cidadela das Nuvens' },
+      { url: './assets/bg/stage5-santuario-clean.webp', label: 'Fase 5: Santuário do Crepúsculo' },
     ];
     const cur = floors.findIndex((f) => f.url === stage.paintedBackdrop!.imageUrl);
     const next = floors[(cur + 1) % floors.length];

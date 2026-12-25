@@ -7,9 +7,9 @@
   "musicTrack": "battle_boss",
   "turnLimit": 20,
   "gridSize": 12,
-  "skyBackgroundUrl": "./assets/bg/sky-sunset-juno.jpg",
+  "skyBackgroundUrl": "./assets/bg/sky-sunset-juno.webp",
   "paintedBackdrop": {
-    "imageUrl": "./assets/bg/stage5-santuario-clean.jpg",
+    "imageUrl": "./assets/bg/stage5-santuario-clean.webp",
     "originU": 0.618,
     "originV": 0.335,
     "vxU": 0.0435,
