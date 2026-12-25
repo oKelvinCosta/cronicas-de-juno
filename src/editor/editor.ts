@@ -1,3 +1,5 @@
+import '../styles/editor-base.css';
+import '../ui/sharedStyles.css';
 import type {
   Coord,
   Direction,
@@ -300,6 +302,7 @@ export async function mountStageEditor(
   const rootEl = options?.root ?? document.body;
   const hostId = options?.hostId || rootEl.id || 'junoStageEditorRoot';
   if (!rootEl.id) rootEl.id = hostId;
+  rootEl.classList.add('jse-host');
   ensureStageEditorStyles(hostId);
   rootEl.innerHTML = renderStageEditorMarkup(Boolean(options?.onBack));
 

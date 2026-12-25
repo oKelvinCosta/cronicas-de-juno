@@ -1,0 +1,310 @@
+/* ── Crônicas de Juno: Hover Skill Tooltip ─────────────────────────── */
+#junoSkillTooltip {
+  position: fixed;
+  z-index: 220;
+  width: min(336px, calc(100vw - 16px));
+  padding: 12px 13px 11px;
+  border-radius: 12px;
+  pointer-events: none;
+  color: var(--juno-text, #f8f5ec);
+  font-family: var(--juno-font-sans, "Segoe UI", "Inter", system-ui, -apple-system, sans-serif);
+  background: var(--juno-panel-elevated, linear-gradient(155deg, rgba(24, 35, 56, 0.98), rgba(11, 17, 30, 0.99)));
+  border: 1.5px solid var(--juno-border, rgba(229, 201, 132, 0.82));
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.72),
+    0 0 18px rgba(223, 195, 125, 0.14),
+    inset 0 1px 0 rgba(255, 246, 214, 0.16);
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition: opacity 0.14s ease-out, transform 0.14s ease-out;
+}
+#junoSkillTooltip.compact {
+  width: min(256px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border-radius: 10px;
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.74),
+    inset 0 1px 0 rgba(255, 246, 214, 0.14);
+}
+#junoSkillTooltip.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+#junoSkillTooltip.hidden {
+  display: none;
+}
+.jst-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.24);
+}
+#junoSkillTooltip.compact .jst-head {
+  gap: 8px;
+  padding-bottom: 6px;
+}
+.jst-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  flex-shrink: 0;
+  background: rgba(10, 16, 28, 0.92);
+  border: 1.5px solid var(--jst-accent, rgba(223, 195, 125, 0.75));
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.42);
+}
+#junoSkillTooltip.compact .jst-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  font-size: 15px;
+}
+.jst-head-meta {
+  flex: 1;
+  min-width: 0;
+}
+.jst-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.jst-name {
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--juno-gold-bright, #fae3a2);
+  line-height: 1.2;
+}
+#junoSkillTooltip.compact .jst-name {
+  font-size: 13px;
+}
+.jst-lvl {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(234, 179, 8, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+  white-space: nowrap;
+}
+#junoSkillTooltip.compact .jst-lvl {
+  font-size: 9.5px;
+  padding: 1px 5px;
+}
+.jst-lvl.unlearned {
+  background: rgba(51, 65, 85, 0.55);
+  border-color: rgba(148, 163, 184, 0.42);
+  color: #cbd5e1;
+}
+.jst-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+#junoSkillTooltip.compact .jst-badges {
+  margin-top: 4px;
+  gap: 3px;
+}
+.jst-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.25px;
+  border: 1px solid rgba(223, 195, 125, 0.35);
+  background: rgba(16, 24, 40, 0.88);
+  color: #e2e8f0;
+}
+#junoSkillTooltip.compact .jst-pill {
+  font-size: 9px;
+  padding: 1px 5px;
+}
+.jst-pill.kind-active { background: rgba(196, 134, 24, 0.25); border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
+.jst-pill.kind-passive { background: rgba(14, 116, 144, 0.32); border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
+.jst-pill.kind-ult { background: rgba(180, 83, 9, 0.42); border-color: #fde047; color: #fffbeb; }
+.jst-pill.equipped { background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.55); color: #a7f3d0; }
+
+.jst-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+#junoSkillTooltip.compact .jst-specs {
+  gap: 4px;
+  margin-top: 6px;
+}
+.jst-spec {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(10, 16, 28, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  color: #f8f5ec;
+}
+#junoSkillTooltip.compact .jst-spec {
+  font-size: 9.8px;
+  padding: 2px 5.5px;
+  border-radius: 5px;
+}
+.jst-spec.pa { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+.jst-spec.dmg { border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
+.jst-spec.heal { border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+.jst-spec.shield { border-color: rgba(125, 211, 252, 0.45); color: #e0f2fe; }
+.jst-spec.kb { border-color: rgba(251, 146, 60, 0.5); color: #fed7aa; }
+.jst-spec.extra { border-color: rgba(250, 204, 21, 0.4); color: #fef08a; }
+
+.jst-desc {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: #dce6f5;
+}
+#junoSkillTooltip.compact .jst-desc {
+  margin-top: 6px;
+  font-size: 10.8px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  overflow: clip;
+}
+.jst-levels {
+  margin-top: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(223, 195, 125, 0.2);
+}
+.jst-lvl-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  background: rgba(10, 15, 26, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  color: #9fb0c8;
+}
+.jst-lvl-row.current {
+  background: linear-gradient(90deg, rgba(164, 114, 24, 0.28), rgba(32, 46, 72, 0.85));
+  border-color: rgba(250, 224, 130, 0.72);
+  color: #fff8e6;
+  font-weight: 700;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.14);
+}
+.jst-lvl-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+.jst-lvl-row.current .jst-lvl-tag {
+  background: #facc15;
+  color: #17141d;
+}
+.jst-note {
+  margin-top: 7px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fde68a;
+  background: rgba(180, 120, 20, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+#junoSkillTooltip.compact .jst-note {
+  margin-top: 6px;
+  padding: 4px 7px;
+  font-size: 10px;
+}
+
+.jst-close {
+  display: none;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  margin: -4px -4px 0 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  background: rgba(14, 21, 36, 0.94);
+  color: #f8f5ec;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+#junoSkillTooltip.touch-open {
+  pointer-events: auto;
+}
+#junoSkillTooltip.touch-open .jst-close {
+  display: inline-flex;
+}
+
+/* Mobile bottom-sheet presentation when opened via touch on short/narrow screens */
+html.is-short #junoSkillTooltip.touch-open,
+html.is-narrow #junoSkillTooltip.touch-open {
+  left: 50% !important;
+  top: auto !important;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
+  width: min(520px, calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: calc(var(--app-h, 100dvh) - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px;
+  border-radius: 14px;
+  transform: translateX(-50%) translateY(8px);
+}
+html.is-short #junoSkillTooltip.touch-open.visible,
+html.is-narrow #junoSkillTooltip.touch-open.visible {
+  transform: translateX(-50%) translateY(0);
+}
+html.is-short #junoSkillTooltip.touch-open.compact,
+html.is-narrow #junoSkillTooltip.touch-open.compact {
+  width: min(460px, calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+}
+html.is-short #junoSkillTooltip.touch-open.compact .jst-desc,
+html.is-narrow #junoSkillTooltip.touch-open.compact .jst-desc {
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+html.is-short #junoSkillTooltip.touch-open .jst-close,
+html.is-narrow #junoSkillTooltip.touch-open .jst-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-height: 500px) {
+  #junoSkillTooltip {
+    max-height: calc(var(--app-h, 100dvh) - 16px);
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #junoSkillTooltip {
+    transition: none;
+  }
+}

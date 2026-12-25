@@ -1,3 +1,5 @@
+import './styles/game.css';
+import './ui/sharedStyles.css';
 import type { CombatEvent, DeploymentEntry, SpriteId, StageDef, TileRef } from './core/types.ts';
 import { createInitialState } from './core/combat.ts';
 import { TacticalEngine } from './core/engine.ts';

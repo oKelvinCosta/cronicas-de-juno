@@ -1,12 +1,14 @@
 /* Crônicas de Juno — Service Worker (offline cache + fast repeat loads) */
-const CACHE_NAME = 'juno-v8';
+const CACHE_NAME = 'juno-v9';
 
 const CORE_URLS = [
   './',
   './index.html',
   './editor.html',
   './manifest.webmanifest',
+  './dist/game.css',
   './dist/game.js',
+  './dist/editor.css',
   './dist/editor.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',

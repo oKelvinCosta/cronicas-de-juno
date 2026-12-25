@@ -1,3 +1,4 @@
+import './stageEditorScreen.css';
 import type { StageDef } from '../core/types.ts';
 import type { StageEditorController } from '../editor/stageEditorShell.ts';
 import { mountStageEditor } from '../editor/editor.ts';
@@ -10,7 +11,6 @@ export interface StageEditorScreenCallbacks {
   onTestStage: (stage: StageDef, withFury: boolean) => void;
 }
 
-const STYLE_ID = 'juno-stage-editor-overlay-css';
 const OVERLAY_ID = 'stageEditorOverlay';
 
 export class StageEditorScreenUI {
@@ -28,28 +28,7 @@ export class StageEditorScreenUI {
   }
 
   private ensureStyles(): void {
-    if (document.getElementById(STYLE_ID)) return;
-    const style = document.createElement('style');
-    style.id = STYLE_ID;
-    style.textContent = `
-      #${OVERLAY_ID} {
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: 100vh;
-        height: 100dvh;
-        height: var(--app-h, 100dvh);
-        z-index: 66;
-        overflow: hidden;
-        background: #0b0f1b;
-        pointer-events: auto;
-        overscroll-behavior: none;
-      }
-      #${OVERLAY_ID}.hidden {
-        display: none !important;
-      }
-    `;
-    document.head.appendChild(style);
+    // Styles are statically bundled via ./stageEditorScreen.css.
   }
 
   private buildOverlay(): HTMLElement {
