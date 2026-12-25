@@ -7,6 +7,7 @@ Instruções curtas para economizar tokens e ir direto ao ponto. **Leia apenas o
 - Idioma de UI e conteúdo: **PT-BR**.
 - Compatibilidade: build `iife` (`dist/game.js`, `dist/game.css`, `dist/editor.js`, `dist/editor.css`) funcionando em `http://` e `file://`, sem CDN externa em runtime.
 - Validação final (quando alterar código): `npm run typecheck && npm run build && npm test`.
+- **Versionamento obrigatório:** toda vez que começar uma alteração no projeto, incremente `APP_VERSION` (`src/platform/device.ts`), `"version"` (`package.json`) e `CACHE_NAME` (`sw.js`).
 - Não reintroduzir `Luz > Voador` (`[CORTADO]`). Classes base começam com **`2 PA`**. Todas as cartas usam o **mesmo ícone genérico de carta**.
 
 ## Roteamento (Assunto → Doc → Código)
