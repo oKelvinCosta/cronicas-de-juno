@@ -3,6 +3,7 @@ import type {
   CombatEvent,
   Coord,
   Direction,
+  PaintedBackdropConfig,
   PropType,
   ResolvedSkill,
   ResolvedTile,
@@ -41,6 +42,7 @@ import { VFXEngine } from './vfx.ts';
 import { getMaxDpr, isLowQuality } from '../platform/quality.ts';
 import {
   type CameraState,
+  clampCameraToPaintedRect,
   facingIsScreenRight,
   facingToScreenOffset,
   getPaintedRect,
@@ -203,6 +205,7 @@ export class HD2DRenderer {
   public width = 1280;
   public height = 720;
   private gridSize = 14;
+  private lastPaintedCfg: PaintedBackdropConfig | null = null;
 
   public cam: CameraState = {
     zoom: 1.0,
@@ -299,6 +302,9 @@ export class HD2DRenderer {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.atmosphere.resize(this.width, this.height);
     this.recomputeTileSize();
+    if (this.lastPaintedCfg) {
+      clampCameraToPaintedRect(this.lastPaintedCfg, this.cam, this.width, this.height);
+    }
   }
 
   private recomputeTileSize(): void {
@@ -341,11 +347,16 @@ export class HD2DRenderer {
     this.lastCasterId = null;
     this.lastCasterSkillId = null;
     this.invalidateCaches();
-    const isPainted = Boolean(this.getPaintedCfg(engine));
+    const paintedCfg = this.getPaintedCfg(engine);
+    this.lastPaintedCfg = paintedCfg;
+    const isPainted = Boolean(paintedCfg);
     this.cam.panX = this.getDefaultPanX(isPainted);
     this.cam.panY = this.getDefaultPanY(isPainted);
     this.cam.zoom = 1.0;
     this.cam.rotation = 0;
+    if (paintedCfg) {
+      clampCameraToPaintedRect(paintedCfg, this.cam, this.width, this.height);
+    }
     engine.state.units.forEach((u, i) => {
       this.ensureVisual(engine, u, i * 0.85);
     });
@@ -2398,6 +2409,10 @@ export class HD2DRenderer {
     const ctx = this.ctx;
     const pal = THEME_PALETTES[theme] ?? THEME_PALETTES.morning;
     const paintedCfg = this.getPaintedCfg(engine);
+    this.lastPaintedCfg = paintedCfg;
+    if (paintedCfg) {
+      clampCameraToPaintedRect(paintedCfg, this.cam, this.width, this.height);
+    }
     ctx.clearRect(0, 0, this.width, this.height);
 
     // Update living engines

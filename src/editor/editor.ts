@@ -50,6 +50,9 @@ import { STAGES } from '../data/stages.ts';
 import { ensureStageImage, loadAssetBank, type AssetBank } from '../render/assets.ts';
 import {
   type CameraState,
+  STANDARD_BOARD_IMAGE_ASPECT,
+  STANDARD_BOARD_IMAGE_HEIGHT,
+  STANDARD_BOARD_IMAGE_WIDTH,
   getPaintedRect,
   paintedProject,
   paintedScreenToTile,
@@ -2323,15 +2326,17 @@ export async function mountStageEditor(
   el<HTMLInputElement>('floorFileInput').onchange = async (e) => {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    const { dataUrl, aspect } = await readFileAsResizedDataUrl(file, 1500, true);
+    const { dataUrl, aspect } = await readFileAsResizedDataUrl(file, STANDARD_BOARD_IMAGE_WIDTH, true);
     pushUndo();
     stage.paintedBackdrop!.imageUrl = dataUrl;
     stage.paintedBackdrop!.imageAspect = aspect;
-    stage.paintedBackdrop!.fitMode = 'contain';
+    stage.paintedBackdrop!.fitMode = 'cover';
     await refreshStageImages();
     syncFormsFromStage();
     autoSave();
-    toast('PNG / Imagem do chão carregada!');
+    toast(
+      `Imagem do tabuleiro carregada! Padrão: ${STANDARD_BOARD_IMAGE_WIDTH}×${STANDARD_BOARD_IMAGE_HEIGHT} (16:9).`
+    );
   };
   el('floorPresetBtn').onclick = async () => {
     pushUndo();
@@ -2345,7 +2350,7 @@ export async function mountStageEditor(
     const cur = floors.findIndex((f) => f.url === stage.paintedBackdrop!.imageUrl);
     const next = floors[(cur + 1) % floors.length];
     stage.paintedBackdrop!.imageUrl = next.url;
-    stage.paintedBackdrop!.imageAspect = 16 / 9;
+    stage.paintedBackdrop!.imageAspect = STANDARD_BOARD_IMAGE_ASPECT;
     stage.paintedBackdrop!.fitMode = 'cover';
     await refreshStageImages();
     syncFormsFromStage();

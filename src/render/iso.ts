@@ -7,6 +7,11 @@ export interface PaintedRect {
   h: number;
 }
 
+/** Tamanho padrão oficial da imagem do tabuleiro (16:9) para zoom/enquadramento consistente entre fases. */
+export const STANDARD_BOARD_IMAGE_WIDTH = 1600;
+export const STANDARD_BOARD_IMAGE_HEIGHT = 900;
+export const STANDARD_BOARD_IMAGE_ASPECT = STANDARD_BOARD_IMAGE_WIDTH / STANDARD_BOARD_IMAGE_HEIGHT;
+
 export function getEffectiveZ(
   elev: number,
   cfg: PaintedBackdropConfig,
@@ -22,19 +27,26 @@ export function getEffectiveZ(
   return base + lvlOff + tileOff;
 }
 
+function getSafeAspect(cfg: PaintedBackdropConfig): number {
+  return cfg.imageAspect > 0 && Number.isFinite(cfg.imageAspect)
+    ? cfg.imageAspect
+    : STANDARD_BOARD_IMAGE_ASPECT;
+}
+
 export function getPaintedRect(
   cfg: PaintedBackdropConfig,
-  cam: CameraState,
+  cam: Pick<CameraState, 'zoom' | 'panX' | 'panY'>,
   canvasW: number,
   canvasH: number
 ): PaintedRect {
+  const aspect = getSafeAspect(cfg);
   const mode = cfg.fitMode ?? 'cover';
   const baseH =
     mode === 'contain'
-      ? Math.min(canvasH, canvasW / cfg.imageAspect)
-      : Math.max(canvasW / cfg.imageAspect, canvasH);
+      ? Math.min(canvasH, canvasW / aspect)
+      : Math.max(canvasW / aspect, canvasH);
   const scale = cfg.floorScale ?? 1.0;
-  const w = baseH * cfg.imageAspect * scale * cam.zoom;
+  const w = baseH * aspect * scale * cam.zoom;
   const h = baseH * scale * cam.zoom;
   const offX = (cfg.floorOffsetX ?? 0) * canvasW;
   const offY = (cfg.floorOffsetY ?? 0) * canvasH;
@@ -44,6 +56,66 @@ export function getPaintedRect(
     w,
     h,
   };
+}
+
+/**
+ * Returns the minimum zoom required so that the painted board image always covers
+ * the full viewport (no exposed edges outside the image).
+ */
+export function getPaintedMinZoom(
+  cfg: PaintedBackdropConfig,
+  canvasW: number,
+  canvasH: number
+): number {
+  if (canvasW <= 0 || canvasH <= 0) return 1.0;
+  const aspect = getSafeAspect(cfg);
+  const mode = cfg.fitMode ?? 'cover';
+  const baseH =
+    mode === 'contain'
+      ? Math.min(canvasH, canvasW / aspect)
+      : Math.max(canvasW / aspect, canvasH);
+  const scale = cfg.floorScale ?? 1.0;
+  const baseW = baseH * aspect * scale;
+  const scaledH = baseH * scale;
+  if (baseW <= 0 || scaledH <= 0) return 1.0;
+  return Math.max(canvasW / baseW, canvasH / scaledH);
+}
+
+/**
+ * Locks camera zoom and pan strictly inside the painted board image so the viewport
+ * never reveals space outside the board.
+ */
+export function clampCameraToPaintedRect(
+  cfg: PaintedBackdropConfig,
+  cam: Pick<CameraState, 'zoom' | 'panX' | 'panY'>,
+  canvasW: number,
+  canvasH: number,
+  maxZoom = 2.4
+): void {
+  if (canvasW <= 0 || canvasH <= 0) return;
+  const minZoom = getPaintedMinZoom(cfg, canvasW, canvasH);
+  const effectiveMax = Math.max(minZoom, maxZoom);
+  cam.zoom = Math.max(minZoom, Math.min(effectiveMax, cam.zoom));
+
+  const rect = getPaintedRect(cfg, cam, canvasW, canvasH);
+  const offX = (cfg.floorOffsetX ?? 0) * canvasW;
+  const offY = (cfg.floorOffsetY ?? 0) * canvasH;
+
+  if (rect.w <= canvasW) {
+    cam.panX = -offX;
+  } else {
+    const minPanX = (canvasW - rect.w) / 2 - offX;
+    const maxPanX = (rect.w - canvasW) / 2 - offX;
+    cam.panX = Math.max(minPanX, Math.min(maxPanX, cam.panX));
+  }
+
+  if (rect.h <= canvasH) {
+    cam.panY = -offY;
+  } else {
+    const minPanY = (canvasH - rect.h) / 2 - offY;
+    const maxPanY = (rect.h - canvasH) / 2 - offY;
+    cam.panY = Math.max(minPanY, Math.min(maxPanY, cam.panY));
+  }
 }
 
 export function paintedProject(

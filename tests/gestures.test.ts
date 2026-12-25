@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GestureRecognizer, zoomAroundPoint, type GestureCallbacks } from '../src/input/gestures.ts';
+import {
+  STANDARD_BOARD_IMAGE_ASPECT,
+  STANDARD_BOARD_IMAGE_HEIGHT,
+  STANDARD_BOARD_IMAGE_WIDTH,
+  clampCameraToPaintedRect,
+  getPaintedMinZoom,
+  getPaintedRect,
+} from '../src/render/iso.ts';
 
 function recorder(): { log: string[]; cb: GestureCallbacks } {
   const log: string[] = [];
@@ -112,4 +120,56 @@ test('zoomAroundPoint keeps the focal point fixed on screen', () => {
   assert.equal(cam.zoom, 2);
   assert.ok(Math.abs(screenAfter.x - screenBefore.x) < 1e-9);
   assert.ok(Math.abs(screenAfter.y - screenBefore.y) < 1e-9);
+});
+
+const basePaintedCfg = {
+  imageUrl: './assets/bg/stage1-penhasco-clean.jpg',
+  imageAspect: STANDARD_BOARD_IMAGE_ASPECT,
+  originU: 0.5,
+  originV: 0.5,
+  vxU: 0.05,
+  vxV: 0.03,
+  vyU: -0.05,
+  vyV: 0.03,
+  dzV: -0.05,
+  fitMode: 'cover' as const,
+  floorScale: 1,
+  floorOffsetX: 0,
+  floorOffsetY: 0,
+};
+
+test('standard board image size is 1600x900 (16:9)', () => {
+  assert.equal(STANDARD_BOARD_IMAGE_WIDTH, 1600);
+  assert.equal(STANDARD_BOARD_IMAGE_HEIGHT, 900);
+  assert.ok(Math.abs(STANDARD_BOARD_IMAGE_ASPECT - 16 / 9) < 1e-9);
+});
+
+test('clampCameraToPaintedRect prevents zooming out past board edges', () => {
+  const cam = { zoom: 0.4, panX: 500, panY: -500 };
+  clampCameraToPaintedRect(basePaintedCfg, cam, 1280, 720, 2.4);
+  assert.equal(cam.zoom, 1.0);
+  const rect = getPaintedRect(basePaintedCfg, cam, 1280, 720);
+  assert.ok(rect.x <= 1e-9 && rect.x + rect.w >= 1280 - 1e-9);
+  assert.ok(rect.y <= 1e-9 && rect.y + rect.h >= 720 - 1e-9);
+});
+
+test('clampCameraToPaintedRect locks pan strictly inside zoomed board image', () => {
+  const cam = { zoom: 2.0, panX: 9999, panY: -9999 };
+  clampCameraToPaintedRect(basePaintedCfg, cam, 1280, 720, 2.4);
+  const rect = getPaintedRect(basePaintedCfg, cam, 1280, 720);
+  assert.ok(Math.abs(rect.x) < 1e-9); // left edge flush with viewport
+  assert.ok(Math.abs(rect.y + rect.h - 720) < 1e-9); // bottom edge flush with viewport
+});
+
+test('getPaintedMinZoom lifts zoom when fitMode is contain or floorScale < 1', () => {
+  const containCfg = { ...basePaintedCfg, fitMode: 'contain' as const };
+  // On 4:3 viewport with 16:9 contain image, cover requires scaling up by (4/3)/(16/9) -> 16/9 / 4/3 = 4/3
+  const minZ = getPaintedMinZoom(containCfg, 1024, 768);
+  assert.ok(Math.abs(minZ - 4 / 3) < 1e-9);
+
+  const cam = { zoom: 1.0, panX: 0, panY: 0 };
+  clampCameraToPaintedRect(containCfg, cam, 1024, 768, 2.4);
+  const rect = getPaintedRect(containCfg, cam, 1024, 768);
+  assert.ok(rect.x <= 1e-9 && rect.x + rect.w >= 1024 - 1e-9);
+  assert.ok(rect.y <= 1e-9 && rect.y + rect.h >= 768 - 1e-9);
 });

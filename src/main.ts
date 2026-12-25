@@ -55,6 +55,7 @@ import { enterImmersiveLandscape, exitImmersive, haptic, initDevice } from './pl
 import { initPWA } from './platform/pwa.ts';
 import { onQualityChange, toggleQuality } from './platform/quality.ts';
 import { attachGestures, zoomAroundPoint } from './input/gestures.ts';
+import { clampCameraToPaintedRect, getPaintedMinZoom } from './render/iso.ts';
 
 type ScreenId = 'title' | 'map' | 'squad' | 'sheet' | 'preview' | 'battle' | 'flow' | 'editor';
 
@@ -1309,7 +1310,8 @@ async function bootstrap(): Promise<void> {
     onZoom: (delta) => {
       sfx.unlock();
       sfx.click();
-      const next = Math.max(MIN_BATTLE_ZOOM, Math.min(MAX_BATTLE_ZOOM, +(renderer.cam.zoom + delta).toFixed(3)));
+      const minZ = getMinBattleZoom();
+      const next = Math.max(minZ, Math.min(MAX_BATTLE_ZOOM, +(renderer.cam.zoom + delta).toFixed(3)));
       zoomAroundPoint(renderer.cam, next, renderer.width / 2, renderer.height / 2, renderer.width, renderer.height);
       clampCameraPan();
     },
@@ -1379,15 +1381,31 @@ async function bootstrap(): Promise<void> {
   const MIN_BATTLE_ZOOM = 0.5;
   const MAX_BATTLE_ZOOM = 2.4;
 
+  const getActivePaintedBackdrop = () => {
+    const cfg = engine.state.stage.paintedBackdrop;
+    return cfg && cfg.imageUrl && cfg.imageUrl.trim() ? cfg : null;
+  };
+
+  const getMinBattleZoom = () => {
+    const painted = getActivePaintedBackdrop();
+    return painted ? getPaintedMinZoom(painted, renderer.width, renderer.height) : MIN_BATTLE_ZOOM;
+  };
+
   const centerCamera = () => {
-    const isPainted = Boolean(engine.state.stage.paintedBackdrop);
+    const isPainted = Boolean(getActivePaintedBackdrop());
     renderer.cam.panX = renderer.getDefaultPanX(isPainted);
     renderer.cam.panY = renderer.getDefaultPanY(isPainted);
     renderer.cam.zoom = 1.0;
+    clampCameraPan();
     hud.toast('Câmera centralizada.', 1100);
   };
 
   const clampCameraPan = () => {
+    const painted = getActivePaintedBackdrop();
+    if (painted) {
+      clampCameraToPaintedRect(painted, renderer.cam, renderer.width, renderer.height, MAX_BATTLE_ZOOM);
+      return;
+    }
     const maxPanX = Math.max(360, renderer.width * 0.85 * Math.max(1, renderer.cam.zoom));
     const maxPanY = Math.max(300, renderer.height * 0.85 * Math.max(1, renderer.cam.zoom));
     renderer.cam.panX = Math.max(-maxPanX, Math.min(maxPanX, renderer.cam.panX));
@@ -1681,7 +1699,8 @@ async function bootstrap(): Promise<void> {
       },
       pinch: (info) => {
         if (currentScreen !== 'battle' && currentScreen !== 'preview') return;
-        const nextZoom = Math.max(MIN_BATTLE_ZOOM, Math.min(MAX_BATTLE_ZOOM, renderer.cam.zoom * info.dScale));
+        const minZ = getMinBattleZoom();
+        const nextZoom = Math.max(minZ, Math.min(MAX_BATTLE_ZOOM, renderer.cam.zoom * info.dScale));
         zoomAroundPoint(renderer.cam, nextZoom, info.cx, info.cy, renderer.width, renderer.height);
         renderer.cam.panX += info.dx;
         renderer.cam.panY += info.dy;
@@ -1728,7 +1747,8 @@ async function bootstrap(): Promise<void> {
     'wheel',
     (e) => {
       e.preventDefault();
-      const nextZoom = Math.max(MIN_BATTLE_ZOOM, Math.min(MAX_BATTLE_ZOOM, renderer.cam.zoom - e.deltaY * 0.0009));
+      const minZ = getMinBattleZoom();
+      const nextZoom = Math.max(minZ, Math.min(MAX_BATTLE_ZOOM, renderer.cam.zoom - e.deltaY * 0.0009));
       zoomAroundPoint(renderer.cam, nextZoom, e.clientX, e.clientY, renderer.width, renderer.height);
       clampCameraPan();
     },
@@ -1742,11 +1762,7 @@ async function bootstrap(): Promise<void> {
       if (e.key === 'h' || e.key === 'H' || e.key === '?') {
         cinematic.toggleHelpModal();
       } else if (e.key === 'r' || e.key === 'R') {
-        const isPainted = Boolean(engine.state.stage.paintedBackdrop);
-        renderer.cam.panX = renderer.getDefaultPanX(isPainted);
-        renderer.cam.panY = renderer.getDefaultPanY(isPainted);
-        renderer.cam.zoom = 1.0;
-        hud.toast('Câmera centralizada.', 1100);
+        centerCamera();
       } else if (e.key === 'q' || e.key === 'Q') {
         if (engine.state.stage.paintedBackdrop) {
           hud.toast('Ângulo fixo no cenário ilustrado.', 1500);
@@ -1775,11 +1791,7 @@ async function bootstrap(): Promise<void> {
       return;
     }
     if (e.key === 'r' || e.key === 'R') {
-      const isPainted = Boolean(engine.state.stage.paintedBackdrop);
-      renderer.cam.panX = renderer.getDefaultPanX(isPainted);
-      renderer.cam.panY = renderer.getDefaultPanY(isPainted);
-      renderer.cam.zoom = 1.0;
-      hud.toast('Câmera centralizada.', 1100);
+      centerCamera();
       return;
     }
     if (e.key === 'q' || e.key === 'Q') {
