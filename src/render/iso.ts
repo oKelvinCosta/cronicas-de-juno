@@ -7,9 +7,9 @@ export interface PaintedRect {
   h: number;
 }
 
-/** Tamanho padrão oficial da imagem do tabuleiro (16:9) para zoom/enquadramento consistente entre fases. */
-export const STANDARD_BOARD_IMAGE_WIDTH = 1600;
-export const STANDARD_BOARD_IMAGE_HEIGHT = 900;
+/** Tamanho padrão oficial da imagem do tabuleiro (16:9, alta resolução) para zoom/enquadramento consistente entre fases. */
+export const STANDARD_BOARD_IMAGE_WIDTH = 2688;
+export const STANDARD_BOARD_IMAGE_HEIGHT = 1512;
 export const STANDARD_BOARD_IMAGE_ASPECT = STANDARD_BOARD_IMAGE_WIDTH / STANDARD_BOARD_IMAGE_HEIGHT;
 
 export function getEffectiveZ(

@@ -977,7 +977,7 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
             <button id="floorClearBtn" type="button" class="btn btn-sm btn-danger">Limpar</button>
             <input id="floorFileInput" type="file" accept="image/*" class="hidden" />
           </div>
-          <div style="font-size:10.5px;color:var(--muted);margin-top:-2px">Tamanho padrão: <b>1600×900 (16:9)</b> — trava zoom e câmera dentro da imagem.</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:-2px">Tamanho padrão: <b>2688×1512 (16:9)</b> — trava zoom e câmera dentro da imagem.</div>
           <div class="field"><label>Caminho / URL</label><input id="floorUrlInp" type="text" class="txt-inp" /></div>
           <div class="row">
             <div class="field">

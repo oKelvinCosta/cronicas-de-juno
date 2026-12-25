@@ -138,9 +138,9 @@ const basePaintedCfg = {
   floorOffsetY: 0,
 };
 
-test('standard board image size is 1600x900 (16:9)', () => {
-  assert.equal(STANDARD_BOARD_IMAGE_WIDTH, 1600);
-  assert.equal(STANDARD_BOARD_IMAGE_HEIGHT, 900);
+test('standard board image size is 2688x1512 (16:9)', () => {
+  assert.equal(STANDARD_BOARD_IMAGE_WIDTH, 2688);
+  assert.equal(STANDARD_BOARD_IMAGE_HEIGHT, 1512);
   assert.ok(Math.abs(STANDARD_BOARD_IMAGE_ASPECT - 16 / 9) < 1e-9);
 });
 
