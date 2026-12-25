@@ -420,11 +420,20 @@ html, body {
   0%, 100% { filter: brightness(1.1) drop-shadow(0 0 12px rgba(250, 204, 21, 0.72)); transform: scale(1.0); }
   50% { filter: brightness(1.28) drop-shadow(0 0 22px rgba(254, 240, 138, 0.95)); transform: scale(1.06); }
 }
+@keyframes furyPulseLite {
+  0%, 100% { transform: scale(1.0); opacity: 0.92; }
+  50% { transform: scale(1.055); opacity: 1; }
+}
 .soc-diamond-btn.ult-btn.ready {
   background: linear-gradient(145deg, #fffbeb, #fde047 38%, #f59e0b 75%, #fde047);
   animation: furyPulse 1.5s ease-in-out infinite;
   opacity: 1 !important;
   cursor: pointer !important;
+}
+html.is-touch .soc-diamond-btn.ult-btn.ready,
+html.quality-4g .soc-diamond-btn.ult-btn.ready {
+  animation: furyPulseLite 1.5s ease-in-out infinite;
+  filter: none;
 }
 .soc-diamond-btn.ult-btn.ready > .inner {
   background: linear-gradient(145deg, rgba(168, 92, 16, 0.96), rgba(92, 36, 12, 0.98));

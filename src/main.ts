@@ -53,9 +53,9 @@ import { CampaignFlowScreenUI } from './ui/campaignFlowScreen.ts';
 import { StageEditorScreenUI } from './ui/stageEditorScreen.ts';
 import { hideSkillTooltip } from './ui/skillTooltip.ts';
 import { CinematicUI } from './ui/cutin.ts';
-import { enterImmersiveLandscape, exitImmersive, haptic, initDevice } from './platform/device.ts';
+import { enterImmersiveLandscape, exitImmersive, haptic, initDevice, isTouchMode } from './platform/device.ts';
 import { initPWA } from './platform/pwa.ts';
-import { onQualityChange, toggleQuality } from './platform/quality.ts';
+import { isLowQuality, onQualityChange, toggleQuality } from './platform/quality.ts';
 import { attachGestures, zoomAroundPoint } from './input/gestures.ts';
 import { clampCameraToPaintedRect, getPaintedMinZoom } from './render/iso.ts';
 
@@ -1866,7 +1866,12 @@ async function bootstrap(): Promise<void> {
 
   function frame(now: number): void {
     if (pageHidden) return;
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    const elapsed = now - last;
+    if ((isTouchMode() || isLowQuality()) && elapsed < 15.5) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    const dt = Math.min(0.05, Math.max(0, elapsed / 1000));
     last = now;
     if (currentScreen === 'battle' || currentScreen === 'preview') {
       const isPreview = currentScreen === 'preview' && stagePreview.isVisible();

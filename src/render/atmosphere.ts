@@ -1,4 +1,5 @@
 import type { StageTheme } from '../core/types.ts';
+import { isLowQuality } from '../platform/quality.ts';
 
 interface CloudLobe {
   ox: number; // normalized offset relative to bank width
@@ -988,7 +989,7 @@ export class AtmosphereEngine {
     }
 
     // 8. Sunset warm atmospheric rim glow creeping behind the island's sunward flank
-    if (theme === 'sunset') {
+    if (theme === 'sunset' && !isLowQuality()) {
       ctx.globalCompositeOperation = 'screen';
       ctx.globalAlpha = isPainted ? 0.55 : 0.85;
       ctx.fillStyle = grads.rimGlow;
@@ -1015,13 +1016,15 @@ export class AtmosphereEngine {
 
     // 1. Top-left radiant sun bloom + animated volumetric god rays (screen blend)
     ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    const bloomPulse = 0.90 + Math.sin(time * 0.55) * 0.10;
-    ctx.globalAlpha = bloomPulse;
-    ctx.fillStyle = grads.sunBloom;
-    ctx.fillRect(0, 0, w, h);
+    if (!isLowQuality()) {
+      ctx.globalCompositeOperation = 'screen';
+      const bloomPulse = 0.90 + Math.sin(time * 0.55) * 0.10;
+      ctx.globalAlpha = bloomPulse;
+      ctx.fillStyle = grads.sunBloom;
+      ctx.fillRect(0, 0, w, h);
+    }
 
-    if (stamps) {
+    if (stamps && !isLowQuality()) {
       const rayLen = Math.hypot(w, h) * 1.18;
       const themeRayGain = theme === 'sunset' ? 1.55 : theme === 'breezy' ? 1.15 : 1.32;
       const breezyFlashBoost = theme === 'breezy' ? this.lightningIntensity * 0.34 : 0;
@@ -1098,8 +1101,8 @@ export class AtmosphereEngine {
       if (p.kind === 'bokeh') {
         if (stamps) {
           ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          ctx.globalAlpha = p.alpha * pulse * (theme === 'sunset' ? 1.25 : 0.95);
+          if (!isLowQuality()) ctx.globalCompositeOperation = 'screen';
+          ctx.globalAlpha = p.alpha * pulse * (theme === 'sunset' ? 1.15 : 0.85);
           const d = p.size * (theme === 'sunset' ? 2.5 : 2.1);
           ctx.drawImage(stamps.bokeh, px - d * 0.5, py - d * 0.5, d, d);
           ctx.restore();
@@ -1124,15 +1127,15 @@ export class AtmosphereEngine {
           this.drawSunPetal(ctx, px, py, p.size, time * p.spinSpeed * 1.2 + p.phase, spec.petalColors[p.tintVariant], p.alpha * pulse, stamps);
         } else if (theme === 'morning' && stamps) {
           ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          ctx.globalAlpha = p.alpha * pulse * 0.85;
+          if (!isLowQuality()) ctx.globalCompositeOperation = 'screen';
+          ctx.globalAlpha = p.alpha * pulse * 0.78;
           const d = p.size * 2.2;
           ctx.drawImage(p.tintVariant === 0 ? stamps.moteAlt : stamps.mote, px - d * 0.5, py - d * 0.5, d, d);
           ctx.restore();
         } else if (theme === 'breezy' && stamps) {
           ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          ctx.globalAlpha = p.alpha * pulse * 0.55;
+          if (!isLowQuality()) ctx.globalCompositeOperation = 'screen';
+          ctx.globalAlpha = p.alpha * pulse * 0.52;
           const d = p.size * 2.0;
           ctx.drawImage(stamps.bokeh, px - d * 0.5, py - d * 0.5, d, d);
           ctx.restore();
@@ -1365,8 +1368,8 @@ export class AtmosphereEngine {
   ): void {
     ctx.save();
     if (stamps) {
-      ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = alpha * 0.58;
+      if (!isLowQuality()) ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = alpha * 0.52;
       const halo = size * 3.8;
       ctx.drawImage(stamps.moteAlt, x - halo * 0.5, y - halo * 0.5, halo, halo);
     }

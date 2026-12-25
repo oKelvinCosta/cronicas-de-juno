@@ -6,6 +6,8 @@
  * for crisp 60 FPS bloom with zero external dependencies.
  */
 
+import { isLowQuality } from '../platform/quality.ts';
+
 export type ParticleKind =
   | 'spark'
   | 'feather'
@@ -789,7 +791,7 @@ export class VFXEngine {
   // -------------------------------------------------------------------------
 
   private allocParticle(): Particle {
-    const n = this.particles.length;
+    const n = isLowQuality() ? Math.min(160, this.particles.length) : this.particles.length;
     // Prefer an inactive slot within a short window starting at cursor.
     const scan = Math.min(48, n);
     for (let i = 0; i < scan; i++) {
@@ -3130,12 +3132,21 @@ export class VFXEngine {
       const cx = w * 0.5;
       const cy = h * 0.5;
       const maxR = Math.hypot(cx, cy) * 1.15;
-      const count = Math.round(42 + sl.intensity * 26);
+      const lowQ = isLowQuality();
+      const count = lowQ
+        ? Math.round(16 + sl.intensity * 8)
+        : Math.round(30 + sl.intensity * 18);
       const tick = Math.floor(this.time * 24);
 
       ctx.save();
       ctx.translate(cx, cy);
       ctx.globalCompositeOperation = 'lighter';
+
+      // Reuse a SINGLE gradient across every line in the burst (avoids 40-78 allocations/frame).
+      const sharedGrad = ctx.createLinearGradient(maxR * 0.30, 0, maxR, 0);
+      sharedGrad.addColorStop(0, rgba(sl.rgb, 0));
+      sharedGrad.addColorStop(0.32, rgba(sl.rgb, 0.58));
+      sharedGrad.addColorStop(1, rgba([255, 255, 255], 1));
 
       for (let i = 0; i < count; i++) {
         const hash = Math.sin(i * 127.1 + sl.seed + tick * 19.7) * 43758.5453;
@@ -3152,8 +3163,9 @@ export class VFXEngine {
         ctx.rotate(ang);
 
         const lineA = a * (0.18 + frac * 0.34);
-        if (sl.chromatic && i % 4 === 0) {
+        if (!lowQ && sl.chromatic && i % 4 === 0) {
           // Subtle cyan/magenta edge separation for cinematic ultimate energy
+          ctx.globalAlpha = 1;
           ctx.fillStyle = rgba([103, 232, 249], lineA * 0.65);
           ctx.beginPath();
           ctx.moveTo(innerR, -halfW * 0.6);
@@ -3171,11 +3183,8 @@ export class VFXEngine {
           ctx.fill();
         }
 
-        const grad = ctx.createLinearGradient(innerR, 0, outerR, 0);
-        grad.addColorStop(0, rgba(sl.rgb, 0));
-        grad.addColorStop(0.28, rgba(sl.rgb, lineA * 0.55));
-        grad.addColorStop(1, rgba([255, 255, 255], lineA));
-        ctx.fillStyle = grad;
+        ctx.globalAlpha = lineA;
+        ctx.fillStyle = sharedGrad;
         ctx.beginPath();
         ctx.moveTo(innerR, 0);
         ctx.lineTo(outerR, -halfW);

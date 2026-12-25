@@ -80,7 +80,7 @@ export function isLowQuality(): boolean {
 }
 
 export function getMaxDpr(): number {
-  return detectLow() ? 2 : 3;
+  return detectLow() ? 1.25 : 2;
 }
 
 /**

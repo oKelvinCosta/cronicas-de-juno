@@ -590,6 +590,10 @@
   filter: drop-shadow(0 0 22px var(--jc-accent)) drop-shadow(0 12px 26px rgba(0, 0, 0, 0.72));
   animation: jc-cutin-portrait-in var(--jc-cutin-ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+html.is-touch .jc-cutin-portrait-shell,
+html.quality-4g .jc-cutin-portrait-shell {
+  filter: none;
+}
 
 .jc-cutin-portrait-inner {
   width: 100%;

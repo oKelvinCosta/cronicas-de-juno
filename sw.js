@@ -1,15 +1,15 @@
 /* Crônicas de Juno — Service Worker (offline cache + fast repeat loads) */
-const CACHE_NAME = 'juno-v12';
+const CACHE_NAME = 'juno-v13';
 
 const CORE_URLS = [
   './',
   './index.html',
   './editor.html',
   './manifest.webmanifest',
-  './dist/game.css?v=1.2.2',
-  './dist/game.js?v=1.2.2',
-  './dist/editor.css?v=1.2.2',
-  './dist/editor.js?v=1.2.2',
+  './dist/game.css?v=1.2.3',
+  './dist/game.js?v=1.2.3',
+  './dist/editor.css?v=1.2.3',
+  './dist/editor.js?v=1.2.3',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/apple-touch-icon.png',

@@ -1260,8 +1260,12 @@ function drawRingOutSkullBadge(
   ctx.stroke();
 
   ctx.scale(sc, sc);
-  ctx.shadowColor = '#ef4444';
-  ctx.shadowBlur = 10 * z;
+
+  // Soft outer glow ring (replaces expensive Canvas 2D shadowBlur on mobile)
+  ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 17 * z, 0, Math.PI * 2);
+  ctx.fill();
 
   // Crimson-gold medallion
   ctx.fillStyle = 'rgba(153, 27, 27, 0.96)';
@@ -1271,7 +1275,6 @@ function drawRingOutSkullBadge(
   ctx.arc(0, 0, 12.5 * z, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.shadowBlur = 0;
 
   // Vector skull icon (crisp across all OS fonts)
   ctx.fillStyle = '#fff7ed';
