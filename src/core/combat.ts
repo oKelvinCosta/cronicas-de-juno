@@ -57,7 +57,7 @@ import {
 } from './drops.ts';
 
 function buildHeroSpawnFallback(heroId: string, x: number, y: number, layerId?: string): StageUnitSpawn {
-  const baseStats = DEFAULT_HERO_SPAWN_BASE[heroId] ?? { maxHp: 110, maxPa: 3, maxPm: 4, spd: 13, jump: 1 };
+  const baseStats = DEFAULT_HERO_SPAWN_BASE[heroId] ?? { maxHp: 110, maxPa: 2, maxPm: 4, spd: 13, jump: 1 };
   const cls = HERO_CLASSES[HERO_BASE_CLASS[heroId] ?? 'swordsman'];
   return {
     id: heroId,
@@ -179,6 +179,9 @@ export function createInitialState(
       : null;
 
     const maxHp = derived ? derived.maxHp : s.maxHp + (classDef?.bonusHp ?? 0);
+    const maxPa = s.team === 'hero'
+      ? Math.max(1, s.maxPa + (classDef && classDef.tier >= 2 ? 1 : 0))
+      : s.maxPa;
     const maxPm = derived ? derived.maxPm : s.maxPm + (classDef?.bonusPm ?? 0);
     const spd = derived ? derived.spd : s.spd + (classDef?.bonusSpd ?? 0);
     const jump = derived ? derived.jump : s.jump + (classDef?.bonusJump ?? 0);
@@ -204,13 +207,14 @@ export function createInitialState(
       facing: s.facing,
       hp: maxHp,
       maxHp,
-      pa: s.maxPa,
-      maxPa: s.maxPa,
+      pa: maxPa,
+      maxPa,
       pm: maxPm,
       maxPm,
       spd,
       jump,
       flying: s.flying,
+      element: s.element,
       isBoss: s.isBoss,
       aiRole: s.team === 'hero' ? (heroProg?.aiRole ?? DEFAULT_HERO_AI_ROLES[s.id] ?? 'tactical') : undefined,
       skills: activeSkills,
@@ -264,7 +268,7 @@ export function createInitialState(
     fallKills: 0,
     collisionDamageTotal: 0,
     barrelExplosions: 0,
-    fury: 35, // Start demo at 35% so 2-3 bold tactical plays unlock the first Ultimate!
+    fury: 15, // Nerfed per GDD 01-combate.md so Fury builds steadily through bold tactical plays
     ultimatesUsed: 0,
     backstabsCount: 0,
     xpEarnedThisBattle: {},
@@ -392,7 +396,7 @@ function applyDamage(
   });
 
   if (dmg > 0 && target.team === 'hero') {
-    addFury(state, 7, events, 'dano', target);
+    addFury(state, 4, events, 'dano', target);
   }
 
   if (target.hp <= 0) {
@@ -685,7 +689,7 @@ function triggerBarrelExplosion(
   state.barrelExplosions++;
   events.push({ type: 'barrel-explode', at: { ...originRef } });
   events.push({ type: 'prop-destroy', at: { ...originRef }, prop: 'barrel-explosive' });
-  if (sourceTeam === 'hero') addFury(state, 15, events, 'barril', caster);
+  if (sourceTeam === 'hero') addFury(state, 10, events, 'barril', caster);
   if (caster && sourceTeam === 'hero') grantXp(state, caster, 18, events, save);
 
   const blast: TileRef[] = [originRef];
@@ -750,7 +754,7 @@ export function applyKnockback(
     events.push({ type: 'ringout', unitId: target.id, at: { ...pv.to } });
     events.push({ type: 'death', unitId: target.id, at: { ...pv.to }, ringout: true });
     if (sourceTeam === 'hero' && target.team === 'enemy') {
-      addFury(state, 28, events, 'ringout', caster);
+      addFury(state, 18, events, 'ringout', caster);
     }
     handleEnemyDefeat(state, target, caster, events, save, target.isBoss ? 90 : 65);
     return true;
@@ -797,7 +801,7 @@ export function applyKnockback(
       state.collisionDamageTotal += pv.collisionDmg;
     }
     if (caster && sourceTeam === 'hero') {
-      addFury(state, 12, events, 'colisao', caster);
+      addFury(state, 7, events, 'colisao', caster);
       grantXp(state, caster, 12, events, save);
     }
     return false;
@@ -827,7 +831,7 @@ export function applyKnockback(
       }
     }
     if (caster && sourceTeam === 'hero') {
-      addFury(state, 12, events, 'colisao', caster);
+      addFury(state, 7, events, 'colisao', caster);
       grantXp(state, caster, 12, events, save);
     }
     return false;
@@ -842,7 +846,7 @@ export function applyKnockback(
     events.push({ type: 'push', unitId: target.id, from, to: { ...pv.to }, kind: 'drop' });
     applyDamage(state, target, pv.fallDmg, '#fb923c', events, 'QUEDA', caster, save);
     if (caster && sourceTeam === 'hero') {
-      addFury(state, 12, events, 'queda', caster);
+      addFury(state, 7, events, 'queda', caster);
       grantXp(state, caster, 12, events, save);
     }
     return false;
@@ -953,7 +957,7 @@ export function executeSkill(
       caster.pm += sk.grantPm;
       events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
-    if (caster.team === 'hero') addFury(state, 5, events, 'metamorfose', caster);
+    if (caster.team === 'hero') addFury(state, 3, events, 'metamorfose', caster);
     grantXp(state, caster, 12, events, save);
     return events;
   }
@@ -968,7 +972,7 @@ export function executeSkill(
       label: sk.summonProp === 'barrel-explosive' ? 'BARRIL!' : 'ROCHA!',
       at: { ...resolvedTarget },
     });
-    if (caster.team === 'hero') addFury(state, 5, events, 'alquimia', caster);
+    if (caster.team === 'hero') addFury(state, 3, events, 'alquimia', caster);
     grantXp(state, caster, 14, events, save);
     return events;
   }
@@ -1042,7 +1046,7 @@ export function executeSkill(
       }
     }
     if (acted) {
-      if (!isUlt && caster.team === 'hero') addFury(state, 6, events, 'suporte', caster);
+      if (!isUlt && caster.team === 'hero') addFury(state, 3, events, 'suporte', caster);
       grantXp(state, caster, isUlt ? 28 : 18, events, save);
     }
     // Global support Ultimate (Hálito do Sol) also repels adjacent enemies!
@@ -1188,7 +1192,7 @@ export function executeSkill(
         at: { x: caster.x, y: caster.y, layerId: caster.layerId },
       });
     }
-    if (!isUlt && caster.team === 'hero') addFury(state, 9 + Math.min(18, bonusFury), events, 'golpe', caster);
+    if (!isUlt && caster.team === 'hero') addFury(state, 5 + Math.min(10, Math.round(bonusFury * 0.5)), events, 'golpe', caster);
     grantXp(state, caster, isUlt ? 32 : 18, events, save);
   }
 

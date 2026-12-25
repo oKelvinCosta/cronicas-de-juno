@@ -130,10 +130,9 @@ export const EQUIPMENT: Record<string, EquipmentDef> = {
     kind: 'weapon1h',
     slot: 'mainHand',
     allowedClasses: ['swordsman', 'knight', 'templar', 'acolyte', 'priestess', 'monk'],
-    desc: 'Maça consagrada (+3 ATK, +3 MATK e +5% vs Voador).',
+    desc: 'Maça consagrada (+3 ATK e +3 MATK).',
     price: 140,
     baseStats: { atk: 3, matk: 3 },
-    specialStats: { vsFlyingBonusPct: 5 },
   },
   cetro_juno: {
     id: 'cetro_juno',

@@ -363,9 +363,9 @@ test('equipment combat specificities apply in battle (+1 KB melee, +1 PM turn 1,
   startActiveTurn(state, save);
   assert.equal(h3.hp, h3.maxHp - 20);
 
-  // vsFlyingBonusPct from Maça Solar lights up lightBonus on physical hit vs flying enemy
+  // Maça Solar no longer grants vsFlyingBonusPct (Luz > Voador is [CORTADO] per GDD)
   const dmgCalc = calcSkillDamage(state, h1, e1, imp);
-  assert.equal(dmgCalc.lightBonus, true);
+  assert.equal(dmgCalc.lightBonus, false);
 
   // Deterministic crit (rng = 0) and evasion (rng = 0)
   h1.x = 4; h1.y = 4; h1.pa = 3;

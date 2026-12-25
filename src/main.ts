@@ -882,6 +882,29 @@ async function bootstrap(): Promise<void> {
     ui.mode = 'skill';
     ui.selectedSkillId = skillId;
     ui.pendingTargetTile = null;
+
+    // Auto-select nearest valid enemy target for faster UX (desktop & mobile)
+    if (sk.kind !== 'heal' && sk.kind !== 'buff' && sk.kind !== 'summon' && sk.kind !== 'leap') {
+      const validTiles = engine.getSkillTilesForActive(skillId);
+      let bestTile: TileRef | null = null;
+      let bestDist = Infinity;
+      for (const tc of validTiles) {
+        const occ = engine.state.units.find(
+          (u) => u.alive && !u.falling && u.x === tc.x && u.y === tc.y && (!tc.layerId || u.layerId === tc.layerId)
+        );
+        if (occ && occ.team !== act.team) {
+          const d = Math.abs(act.x - tc.x) + Math.abs(act.y - tc.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestTile = { x: tc.x, y: tc.y, layerId: tc.layerId };
+          }
+        }
+      }
+      if (bestTile) {
+        ui.pendingTargetTile = bestTile;
+      }
+    }
+
     hud.toast(`${sk.name} Lv${sk.level}: ${sk.summary}`, 2400);
     hud.update(engine, ui);
   }

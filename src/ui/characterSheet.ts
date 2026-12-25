@@ -105,8 +105,11 @@ const ATTR_SHORT_HINT: Record<RoAttrKey, string> = {
 const ELEMENT_META: Record<ElementType, { label: string; color: string }> = {
   physical: { label: 'Físico', color: '#cbd5e1' },
   light: { label: 'Luz', color: '#fde047' },
+  dark: { label: 'Trevas', color: '#c084fc' },
+  water: { label: 'Água', color: '#38bdf8' },
   wind: { label: 'Vento', color: '#86efac' },
   fire: { label: 'Fogo', color: '#fb923c' },
+  nature: { label: 'Natureza', color: '#4ade80' },
   storm: { label: 'Raio', color: '#93c5fd' },
 };
 

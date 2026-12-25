@@ -35,11 +35,11 @@ export const DEFAULT_HERO_SPAWN_BASE: Record<
   string,
   { maxHp: number; maxPa: number; maxPm: number; spd: number; jump: number }
 > = {
-  h1: { maxHp: 135, maxPa: 3, maxPm: 3, spd: 13, jump: 1 },
-  h2: { maxHp: 98, maxPa: 3, maxPm: 3, spd: 16, jump: 2 },
-  h3: { maxHp: 95, maxPa: 3, maxPm: 3, spd: 14, jump: 1 },
-  h4: { maxHp: 92, maxPa: 3, maxPm: 4, spd: 17, jump: 2 },
-  h5: { maxHp: 88, maxPa: 3, maxPm: 3, spd: 13, jump: 1 },
+  h1: { maxHp: 135, maxPa: 2, maxPm: 3, spd: 13, jump: 1 },
+  h2: { maxHp: 98, maxPa: 2, maxPm: 3, spd: 16, jump: 2 },
+  h3: { maxHp: 95, maxPa: 2, maxPm: 3, spd: 14, jump: 1 },
+  h4: { maxHp: 92, maxPa: 2, maxPm: 4, spd: 17, jump: 2 },
+  h5: { maxHp: 88, maxPa: 2, maxPm: 3, spd: 13, jump: 1 },
 };
 
 export function getBaseRoStatsForHero(heroId: string): RoStats {

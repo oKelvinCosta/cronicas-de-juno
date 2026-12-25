@@ -47,6 +47,24 @@ const ELEMENT_META: Record<ElementType, { label: string; color: string; bg: stri
     bg: 'rgba(37, 99, 235, 0.28)',
     border: 'rgba(96, 165, 250, 0.55)',
   },
+  dark: {
+    label: 'Trevas',
+    color: '#d8b4fe',
+    bg: 'rgba(88, 28, 135, 0.3)',
+    border: 'rgba(192, 132, 252, 0.55)',
+  },
+  water: {
+    label: 'Água',
+    color: '#7dd3fc',
+    bg: 'rgba(2, 132, 199, 0.28)',
+    border: 'rgba(56, 189, 248, 0.55)',
+  },
+  nature: {
+    label: 'Natureza',
+    color: '#86efac',
+    bg: 'rgba(21, 128, 61, 0.28)',
+    border: 'rgba(74, 222, 128, 0.55)',
+  },
 };
 
 const AOE_LABEL: Record<AoePattern, string> = {

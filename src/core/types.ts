@@ -74,7 +74,7 @@ export type HeroClassId =
 
 export type DruidForm = 'human' | 'wolf' | 'bear';
 
-export type ElementType = 'physical' | 'light' | 'wind' | 'fire' | 'storm';
+export type ElementType = 'physical' | 'light' | 'dark' | 'water' | 'fire' | 'nature' | 'wind' | 'storm';
 
 export type AoePattern = 'single' | 'cross' | 'cross2' | 'global';
 
@@ -394,6 +394,7 @@ export interface Unit {
   spd: number;
   jump: number;
   flying: boolean;
+  element?: ElementType;
   isBoss?: boolean;
   aiRole?: HeroAIRole;
   skills: string[];          // active skills currently equipped (Lv >= 1)
@@ -448,6 +449,7 @@ export interface StageUnitSpawn {
   spd: number;
   jump: number;
   flying: boolean;
+  element?: ElementType;
   atk?: number;
   matk?: number;
   rangedAtk?: number;

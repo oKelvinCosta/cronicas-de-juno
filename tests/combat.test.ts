@@ -642,10 +642,10 @@ function makeFlatStage(size: number, borderAbyss = true) {
   return st;
 }
 
-test('fury starts at 35, grows on hit/backstab/barrel/ring-out, and caps at 100', () => {
+test('fury starts at 15, grows on hit/backstab/barrel/ring-out, and caps at 100', () => {
   const st = makeFlatStage(10, true);
   const state = createInitialState(st, createDefaultSave());
-  assert.equal(state.fury, 35);
+  assert.equal(state.fury, 15);
 
   const knight = state.units.find((u) => u.id === 'h1')!;
   const archer = state.units.find((u) => u.id === 'h2')!;
@@ -659,26 +659,26 @@ test('fury starts at 35, grows on hit/backstab/barrel/ring-out, and caps at 100'
   e2.x = 7; e2.y = 7;
   e3.x = 7; e3.y = 6;
 
-  // Frontal hit: +9 fury (35 -> 44)
+  // Frontal hit: +5 fury (15 -> 20)
   knight.x = 3; knight.y = 4; knight.pa = 3;
   e1.x = 4; e1.y = 4; e1.facing = 'W'; e1.hp = 200;
   executeSkill(state, knight, resolveSkill(SKILLS.estocada, 1), { x: 4, y: 4 });
-  assert.equal(state.fury, 44);
+  assert.equal(state.fury, 20);
 
-  // Backstab hit: +9 + 10 = +19 fury (44 -> 63)
+  // Backstab hit: +5 + 5 = +10 fury (20 -> 30)
   e1.facing = 'E';
   executeSkill(state, knight, resolveSkill(SKILLS.estocada, 1), { x: 4, y: 4 });
-  assert.equal(state.fury, 63);
+  assert.equal(state.fury, 30);
   assert.equal(state.backstabsCount, 1);
 
-  // Explosive barrel via knockback: hit (+9) + barrel (+15) -> 87
+  // Explosive barrel via knockback: hit (+5) + barrel (+10)
   state.props['6,4'] = 'barrel-explosive';
   e1.x = 5; e1.y = 4; e1.facing = 'W'; e1.hp = 200;
   knight.x = 4; knight.y = 4; knight.pa = 3;
   const beforeBarrel = state.fury;
   const barrelEv = executeSkill(state, knight, resolveSkill(SKILLS.impacto, 1), { x: 5, y: 4 });
   assert.ok(barrelEv.some((e) => e.type === 'barrel-explode'));
-  assert.ok(state.fury > beforeBarrel + 15, `Expected fury gain from barrel + hit, got ${beforeBarrel} -> ${state.fury}`);
+  assert.ok(state.fury > beforeBarrel + 10, `Expected fury gain from barrel + hit, got ${beforeBarrel} -> ${state.fury}`);
   assert.equal(state.barrelExplosions, 1);
 
   // Ring-Out caps fury at 100 and emits ready: true
@@ -819,7 +819,7 @@ test('ultimate tempestade_plumas uses arcShot range 6 and KB 2 triggers Ring-Out
   assert.equal(e2.alive, false);
   assert.equal(state.fallKills, 2);
   assert.ok(ev.some((e) => e.type === 'fury' && e.amount === -100 && e.total === 0 && e.reason === 'ultimate'));
-  assert.ok(state.fury >= 56, 'Resets to 0 on cast, then 2 Ring-Outs grant Fury');
+  assert.ok(state.fury >= 36, 'Resets to 0 on cast, then 2 Ring-Outs grant Fury');
   assert.equal(state.ultimatesUsed, 1);
 });
 

@@ -2,6 +2,7 @@ import type {
   BridgeDef,
   Coord,
   Direction,
+  ElementType,
   GameState,
   KnockbackPreview,
   PropType,
@@ -532,6 +533,30 @@ function getDefenseStatForSkill(target: Unit, sk: ResolvedSkill): number {
   return target.def ?? 0;
 }
 
+export function getElementalModPct(atkElem: ElementType, defElem?: ElementType): number {
+  if (!defElem || atkElem === 'physical' || defElem === 'physical') return 0;
+  // Luz ↔ Trevas (vantagem mútua)
+  if ((atkElem === 'light' && defElem === 'dark') || (atkElem === 'dark' && defElem === 'light')) {
+    return 25;
+  }
+  // Triângulo Água > Fogo > Natureza > Água
+  if (
+    (atkElem === 'water' && defElem === 'fire') ||
+    (atkElem === 'fire' && defElem === 'nature') ||
+    (atkElem === 'nature' && defElem === 'water')
+  ) {
+    return 25;
+  }
+  if (
+    (atkElem === 'fire' && defElem === 'water') ||
+    (atkElem === 'nature' && defElem === 'fire') ||
+    (atkElem === 'water' && defElem === 'nature')
+  ) {
+    return -15;
+  }
+  return 0;
+}
+
 export function calcSkillDamage(
   state: GameState,
   caster: Unit,
@@ -580,9 +605,10 @@ export function calcSkillDamage(
     }
   }
 
-  // Light/anti-flying bonus + ally aura bonuses (Aura Celestial / Graça de Juno) + gear/card bonus
-  let flyingBonusPct = sk.bonusVsFlying && target.flying ? Math.round(sk.bonusVsFlying * 100) : 0;
-  if (target.flying) {
+  // Non-Light anti-flying bonuses (Light > Flying is [CORTADO] per GDD)
+  const isLightAttack = sk.element === 'light';
+  let flyingBonusPct = !isLightAttack && sk.bonusVsFlying && target.flying ? Math.round(sk.bonusVsFlying * 100) : 0;
+  if (target.flying && !isLightAttack) {
     if (caster.vsFlyingBonusPct) flyingBonusPct += caster.vsFlyingBonusPct;
     let bestAuraVsFlying = 0;
     for (const ally of state.units) {
@@ -597,7 +623,8 @@ export function calcSkillDamage(
     flyingBonusPct += bestAuraVsFlying;
   }
 
-  const elemBonusPct = sk.element !== 'physical' ? (caster.elemDmgPct ?? 0) : 0;
+  const elemMatchupPct = getElementalModPct(sk.element, target.element);
+  const elemBonusPct = (sk.element !== 'physical' ? (caster.elemDmgPct ?? 0) : 0) + elemMatchupPct;
   const vulnPct = target.statuses.vulnerable > 0 ? 25 : 0;
   const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct + elemBonusPct) / 100;
 
@@ -614,7 +641,7 @@ export function calcSkillDamage(
     elevModPct,
     facingTag: facing.tag,
     facingModPct,
-    lightBonus: flyingBonusPct > 0,
+    lightBonus: elemMatchupPct > 0 || flyingBonusPct > 0,
   };
 }
 

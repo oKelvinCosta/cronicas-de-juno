@@ -191,7 +191,12 @@ export function chooseBestAction(
 
   const moveCandidates: Array<TileRef | null> = [
     null,
-    ...getReachable(state, u).map((n) => ({ x: n.x, y: n.y, layerId: n.layerId })),
+    ...getReachable(state, u)
+      .filter((n) => {
+        const occ = getUnitAt(state, n.x, n.y, n.layerId);
+        return !occ || occ.id === u.id;
+      })
+      .map((n) => ({ x: n.x, y: n.y, layerId: n.layerId })),
   ];
 
   const skillList: ResolvedSkill[] = u.skills
@@ -434,7 +439,7 @@ export function chooseBestAction(
             }
           }
 
-          if (!hitAnyFoe && !pv.triggersBarrel) continue;
+          if (!hitAnyFoe && (u.team === 'enemy' || !pv.triggersBarrel)) continue;
 
           if (sk.isUltimate) {
             const safeBarrel = pv.triggersBarrel && barrelAllies.count === 0;
