@@ -4,15 +4,20 @@
 > **Regras e tipos:** `src/core/stats.ts`, `src/core/types.ts`
 
 ## Elenco de Heróis
-> **Regra geral:** classes base começam com **`2 PA`** por turno. Ao evoluir para a **classe 2**, ganham **`+1 PA`**, totalizando **`3 PA`**. (Bônus extras de PA podem vir de equipamentos, cartas ou buffs.)
-> *Nota: após o rebalanceamento, conferir valores exatos em `src/data/classes.ts` e `src/data/skills.ts` antes de alterar.*
+> **Regras gerais (v1.2.9):**
+> - **PA:** classes base começam com **`2 PA`**; ao evoluir para **Tier 2**, **todas** ficam com **`3 PA`**.
+> - **Evolução:** desbloqueada no **Nível 5** (`DEMO_EVOLUTION_LEVEL = 5`).
+> - **Progressão por nível:** Lv 1 começa com **0 AP**, **0 SP extras** e as 2 skills base já em Lv 1. Cada nível concede **`+3 AP`** e **`+1 SP`**.
+> - **Arcos (`arcShot`):** atingem até **`+2 células` extras** além do alcance normal com chance de erro (`25%` na +1, `45%` na +2), exibidas em cor âmbar distinta.
+> - **Vulnerável + Costas:** alvo `Vulnerável` sofre `+25%` dano normal e **`+25%` extra em ataques pelas costas (`backstab`)**.
 
-| Classe | Papel | Elemento / Foco | Arte Suprema (0 PA, 100% Fúria) | Status |
+| Linha | Base (Tier 1) | Evolução A (Tier 2) | Evolução B (Tier 2) | Status |
 |---|---|---|---|---|
-| **Cavaleiro Sagrado** | Guardião / Tank / Knockback | Aço / Luz | *Égide da Aurora* (`cross2`, dano solar, empurrão, escudo em aliados) | `[FEITO]` |
-| **Arqueiro Real** | Atirador / Altitude / Mobilidade | Arco / Vento | *Tempestade de Plumas* (`arcShot`, alcance longo, cruz, KB, Vulnerável) | `[FEITO]` |
-| **Sacerdotisa de Juno** | Suporte / Cura / Luz anti-voador | Cajado / Luz | *Hálito do Sol* (cura + escudo global, purifica queimadura, repele adjacentes) | `[FEITO]` |
-| **Classes H4 / H5** | Novas classes adicionadas recentemente | `[REVISAR]` | `[REVISAR]` preencher nome e papel | `[WIP]` |
+| **H1 Marcial** | **Espadachim** | **Lanceiro** (`knight`): linha reta perfurante (`aoe: 'line'`) + *Bandeira de Guerra* destrutível com área de buff (`+dano`/`+Esc`) | **Berserk** (`templar`): sacrifica HP (mín. 1 HP) por dano alto + passiva *Sangue Feroz* escalando com HP perdido | `[FEITO]` |
+| **H2 Floresta** | **Arqueiro** | **Caçador Real** (`hunter`): arco estendido +2 células com chance de erro | **Druida** (`druid`): formas Humano/Lobo/Urso (conversão 50% DIST) | `[FEITO]` |
+| **H3 Devota** | **Noviça** | **Sacerdotisa** (`priestess`): cura/escudo equilibrados + *Hálito do Sol* | **Monge Sagrado** (`monk`): rebalanceado (conversão 40% MATK, danos e stats reduzidos) | `[FEITO]` |
+| **H4 Sombras** | **Gatuno** | **Assassino** (`assassin`): *Troca Sombria* (troca posição com inimigo + Vuln) no lugar de *Vórtice de Fumaça*, foco em Vulnerável + Costas | **Corsário** (`corsair`): puxão (*Arpão*), pólvora e colisões | `[FEITO]` |
+| **H5 Arcana** | **Mago** | **Arcanista** (`wizard`): dano elemental em área linearizado | **Alquimista** (`alchemist`): barris explosivos e elixires | `[FEITO]` |
 
 ## Inimigos / Monstros
 | Unidade | Sprite / Tipo | Stats Base (`editor.ts` / Fases) | Skills (`src/data/skills.ts`) | Comportamento / Papel | Status |

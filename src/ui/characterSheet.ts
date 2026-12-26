@@ -413,8 +413,18 @@ export class CharacterSheetUI {
     return { baseClass, curClass, baseSkills, evoSkills, ultimateId, allSelectable };
   }
 
+  private suppressEntryAnim = false;
+
   private render(): void {
     if (!this.el || !this.engine) return;
+    const savedScrolls: Array<[string, number]> = [];
+    for (const sel of ['.jcs-drawer-body', '.jcs-overview', '.jcs-tree-canvas', '.jcs-inspector']) {
+      const node = this.el.querySelector(sel);
+      if (node && node.scrollTop > 0) savedScrolls.push([sel, node.scrollTop]);
+    }
+    const noAnim = this.suppressEntryAnim;
+    this.suppressEntryAnim = false;
+
     this.clearTooltips();
     hideSkillTooltip();
     if (this.previewWidget) {
@@ -438,7 +448,7 @@ export class CharacterSheetUI {
     const canEvolve = engine.canEvolve(this.heroId);
 
     const frame = document.createElement('div');
-    frame.className = 'jcs-frame jcs-overview-mode';
+    frame.className = noAnim ? 'jcs-frame jcs-overview-mode jcs-no-anim' : 'jcs-frame jcs-overview-mode';
 
     // Subtle Opção B atmospheric background elements
     const crestBg = document.createElement('div');
@@ -560,6 +570,10 @@ export class CharacterSheetUI {
 
     this.el.textContent = '';
     this.el.appendChild(frame);
+    for (const [sel, top] of savedScrolls) {
+      const node = this.el.querySelector(sel);
+      if (node) node.scrollTop = top;
+    }
   }
 
   private buildHeader(engine: TacticalEngine): HTMLElement {
@@ -984,12 +998,14 @@ export class CharacterSheetUI {
         if (!this.draftRoStats || this.draftRoStats[key] <= baseRo[key]) return;
         this.draftRoStats[key]--;
         this.cb.onPlaySfx?.('click');
+        this.suppressEntryAnim = true;
         this.render();
       };
       row.querySelector<HTMLButtonElement>('[data-op="+"]')!.onclick = () => {
         if (!this.draftRoStats || this.getDraftPointsRemaining(prog) <= 0) return;
         this.draftRoStats[key]++;
         this.cb.onPlaySfx?.('click');
+        this.suppressEntryAnim = true;
         this.render();
       };
       roList.appendChild(row);
@@ -1015,6 +1031,7 @@ export class CharacterSheetUI {
     undoBtn.onclick = () => {
       this.draftRoStats = { ...savedRo };
       this.cb.onPlaySfx?.('undo');
+      this.suppressEntryAnim = true;
       this.render();
     };
     const resetBtn = document.createElement('button');
@@ -1025,6 +1042,7 @@ export class CharacterSheetUI {
     resetBtn.onclick = () => {
       this.draftRoStats = { ...baseRo };
       this.cb.onPlaySfx?.('undo');
+      this.suppressEntryAnim = true;
       this.render();
     };
     leftBtns.append(undoBtn, resetBtn);
@@ -1043,6 +1061,7 @@ export class CharacterSheetUI {
         this.cb.onDataChanged();
         this.cb.onToast?.('Atributos salvos!');
         this.draftRoStats = { ...(engine.save.heroes[this.heroId].roStats) };
+        this.suppressEntryAnim = true;
         this.render();
       } else if (res.reason) {
         this.cb.onToast?.(res.reason);
@@ -1055,7 +1074,7 @@ export class CharacterSheetUI {
 
     // RIGHT COLUMN: Compact Resumo de Combate (6 hero numbers + collapsible Detalhes)
     const rightCol = document.createElement('div');
-    rightCol.className = 'jcs-card jcs-right-col juno-scroll';
+    rightCol.className = 'jcs-card jcs-right-col';
 
     const sumTitle = document.createElement('div');
     sumTitle.className = 'jcs-sec-title';

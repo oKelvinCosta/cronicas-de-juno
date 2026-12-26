@@ -35,7 +35,7 @@ export const MAX_SKILL_LEVEL = 3;
 export const MAX_EQUIPPED_SKILLS = 5;
 export const MAX_EQUIPPED_PASSIVES = 1;
 export const MAX_EQUIPPED_BOSS_CARDS = 1;
-export const STARTING_STAT_POINTS = 5;
+export const STARTING_STAT_POINTS = 0;
 export const STAT_POINTS_PER_LEVEL = 3;
 export const STARTING_GOLD = 150;
 export const FIRST_STAGE_ID = 'cliff-of-harpies';
@@ -128,7 +128,7 @@ export function createDefaultSave(): SaveData {
       xp: 0,
       statPoints: STARTING_STAT_POINTS,
       roStats: getBaseRoStatsForHero(heroId),
-      skillPoints: 2,
+      skillPoints: 0,
       skills: { ...INITIAL_HERO_SKILLS[heroId] },
       equippedSkills: getDefaultEquippedSkills(heroId),
       equipped: { ...eq },
@@ -280,6 +280,10 @@ export function loadSave(): SaveData {
       if (saved.skills && typeof saved.skills === 'object') {
         for (const [skId, lvl] of Object.entries(saved.skills)) {
           if (typeof lvl === 'number') {
+            if (skId === 'bomba_fumaca') {
+              if (lvl > 0) nextSkills['troca_sombria'] = Math.max(nextSkills['troca_sombria'] ?? 0, Math.min(MAX_SKILL_LEVEL, Math.floor(lvl)));
+              continue;
+            }
             nextSkills[skId] = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.floor(lvl)));
           }
         }
@@ -300,13 +304,15 @@ export function loadSave(): SaveData {
       const rawSavedEquipped = Array.isArray(saved.equippedSkills)
         ? Array.from(
             new Set(
-              saved.equippedSkills.filter(
-                (sid) =>
-                  typeof sid === 'string' &&
-                  Boolean(SKILLS[sid]) &&
-                  !SKILLS[sid].isUltimate &&
-                  (nextSkills[sid] ?? 0) >= 1
-              )
+              saved.equippedSkills
+                .map((sid) => (sid === 'bomba_fumaca' ? 'troca_sombria' : sid))
+                .filter(
+                  (sid) =>
+                    typeof sid === 'string' &&
+                    Boolean(SKILLS[sid]) &&
+                    !SKILLS[sid].isUltimate &&
+                    (nextSkills[sid] ?? 0) >= 1
+                )
             )
           )
         : fallbackEquippedSkills;
@@ -841,9 +847,7 @@ export function evolveHeroClass(save: SaveData, heroId: string, nextClassId: Her
   if (hp.level < DEMO_EVOLUTION_LEVEL) return false;
 
   const prevClass = HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]];
-  const wasTier1 = prevClass?.tier === 1;
-  const neverUnlockedNext = !nextDef.skills.some((sid) => (hp.skills[sid] ?? 0) >= 1) &&
-    (!nextDef.passiveId || (hp.skills[nextDef.passiveId] ?? 0) === 0);
+  void prevClass;
 
   hp.classId = nextClassId;
 
@@ -859,10 +863,6 @@ export function evolveHeroClass(save: SaveData, heroId: string, nextClassId: Her
     hp.skills[nextDef.passiveId] = 1;
     // Prioritize passive on newly unlocked auto-slot if space is limited
     newlyUnlocked.unshift(nextDef.passiveId);
-  }
-
-  if (wasTier1 && neverUnlockedNext) {
-    hp.skillPoints += 1;
   }
 
   if (!hp.equippedSkills) hp.equippedSkills = [];

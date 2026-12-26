@@ -72,6 +72,7 @@ const AOE_LABEL: Record<AoePattern, string> = {
   cross: 'Cruz',
   cross2: 'Grande Cruz',
   global: 'Global',
+  line: 'Linha Perfurante',
 };
 
 const FORM_LABEL: Record<'human' | 'wolf' | 'bear', string> = {

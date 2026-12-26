@@ -1084,125 +1084,97 @@ export function drawMoveBreadcrumbs(
   if (points.length === 0) return;
   const z = Math.max(0.4, zoom);
   const pulse = 0.5 + Math.sin(time * 5.2) * 0.5;
+  const start = points[0];
   const dest = points[points.length - 1];
 
   ctx.save();
 
   if (points.length >= 2) {
-    // Build smooth quadratic path through intermediate midpoints
-    const traceCurve = () => {
+    const dx = dest.sx - start.sx;
+    const dy = dest.sy - start.sy;
+    const dist = Math.hypot(dx, dy);
+    const arcLift = Math.min(115 * z, Math.max(36 * z, dist * 0.42));
+
+    // Quadratic Bézier arched upward from unit feet to target tile
+    const cx = (start.sx + dest.sx) * 0.5;
+    const cy = Math.min(start.sy, dest.sy) - arcLift;
+
+    const traceArc = () => {
       ctx.beginPath();
-      ctx.moveTo(points[0].sx, points[0].sy);
-      if (points.length === 2) {
-        ctx.lineTo(points[1].sx, points[1].sy);
-      } else {
-        for (let i = 1; i < points.length - 1; i++) {
-          const midX = (points[i].sx + points[i + 1].sx) * 0.5;
-          const midY = (points[i].sy + points[i + 1].sy) * 0.5;
-          ctx.quadraticCurveTo(points[i].sx, points[i].sy, midX, midY);
-        }
-        ctx.lineTo(dest.sx, dest.sy);
-      }
+      ctx.moveTo(start.sx, start.sy);
+      ctx.quadraticCurveTo(cx, cy, dest.sx, dest.sy);
     };
 
-    // Dark soft backing so line reads cleanly over bright stone & sunlit grass
-    traceCurve();
-    ctx.strokeStyle = 'rgba(12, 24, 38, 0.42)';
-    ctx.lineWidth = 6.2 * z;
+    // Subtle dark backing for contrast against sky and stone
+    traceArc();
+    ctx.strokeStyle = 'rgba(10, 18, 32, 0.45)';
+    ctx.lineWidth = 6.5 * z;
     ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
     ctx.stroke();
 
-    // Soft cyan-gold halo
-    const grad = ctx.createLinearGradient(points[0].sx, points[0].sy, dest.sx, dest.sy);
-    grad.addColorStop(0, 'rgba(125, 211, 252, 0.88)');
-    grad.addColorStop(0.55, 'rgba(186, 230, 253, 0.94)');
-    grad.addColorStop(1, 'rgba(254, 240, 138, 0.98)');
-
-    traceCurve();
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
-    ctx.lineWidth = 8.5 * z;
+    // Soft glowing outer halo
+    traceArc();
+    ctx.strokeStyle = `rgba(125, 211, 252, ${0.24 + pulse * 0.14})`;
+    ctx.lineWidth = 9.5 * z;
     ctx.stroke();
 
-    // Animated dashed golden-cyan line
-    traceCurve();
+    // Solid luminous cyan -> gold arch stroke
+    const grad = ctx.createLinearGradient(start.sx, start.sy - arcLift * 0.5, dest.sx, dest.sy);
+    grad.addColorStop(0, 'rgba(125, 211, 252, 0.85)');
+    grad.addColorStop(0.55, 'rgba(224, 242, 254, 0.96)');
+    grad.addColorStop(1, 'rgba(254, 240, 138, 1)');
+
+    traceArc();
     ctx.strokeStyle = grad;
-    ctx.lineWidth = 3.0 * z;
-    ctx.setLineDash([8 * z, 7 * z]);
-    ctx.lineDashOffset = -time * 38 * z;
+    ctx.lineWidth = 3.2 * z;
+    ctx.lineCap = 'round';
     ctx.stroke();
-    ctx.setLineDash([]);
 
-    // Stepping chevron dots along each segment
-    for (let i = 0; i < points.length - 1; i++) {
-      const a = points[i];
-      const b = points[i + 1];
-      const segDx = b.sx - a.sx;
-      const segDy = b.sy - a.sy;
-      const segLen = Math.hypot(segDx, segDy);
-      if (segLen < 2) continue;
+    // Arrowhead at the end of the arch, aligned with tangent at t = 1 (dest - control)
+    const tx = dest.sx - cx;
+    const ty = dest.sy - cy;
+    const ang = Math.atan2(ty, tx);
+    const headLen = 13 * z;
+    const headHalfW = 7.5 * z;
 
-      const ang = Math.atan2(segDy, segDx);
-      const tFlow = (time * 1.35 + i * 0.35) % 1;
-      const px = a.sx + segDx * tFlow;
-      const py = a.sy + segDy * tFlow;
-
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(ang);
-      ctx.fillStyle = i === points.length - 2 ? '#fef08a' : '#e0f2fe';
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
-      ctx.lineWidth = 1.0 * z;
-      ctx.beginPath();
-      ctx.moveTo(5.2 * z, 0);
-      ctx.lineTo(-3.2 * z, -3.6 * z);
-      ctx.lineTo(-1.4 * z, 0);
-      ctx.lineTo(-3.2 * z, 3.6 * z);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-
-      // Small waypoint anchor dot on intermediate tile centers
-      if (i > 0) {
-        ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
-        ctx.beginPath();
-        ctx.arc(a.sx, a.sy, 2.3 * z, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    ctx.save();
+    ctx.translate(dest.sx, dest.sy);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.moveTo(2 * z, 0);
+    ctx.lineTo(-headLen, -headHalfW);
+    ctx.lineTo(-headLen * 0.68, 0);
+    ctx.lineTo(-headLen, headHalfW);
+    ctx.closePath();
+    ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.lineWidth = 1.6 * z;
+    ctx.lineJoin = 'round';
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
-  // Destination pulsing isometric ring
-  const rx = (15 + pulse * 4.5) * z;
-  const ry = (8 + pulse * 2.3) * z;
+  // Destination pulsing isometric ring (clean target highlight)
+  const rx = (15 + pulse * 4) * z;
+  const ry = (8 + pulse * 2) * z;
 
-  ctx.strokeStyle = `rgba(254, 240, 138, ${0.42 + pulse * 0.36})`;
+  ctx.strokeStyle = `rgba(254, 240, 138, ${0.42 + pulse * 0.34})`;
   ctx.lineWidth = 2.0 * z;
   ctx.beginPath();
   ctx.ellipse(dest.sx, dest.sy, rx, ry, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = `rgba(125, 211, 252, ${0.22 + pulse * 0.14})`;
+  ctx.fillStyle = `rgba(125, 211, 252, ${0.18 + pulse * 0.1})`;
   ctx.beginPath();
-  ctx.ellipse(dest.sx, dest.sy, 11.5 * z, 6.2 * z, 0, 0, Math.PI * 2);
+  ctx.ellipse(dest.sx, dest.sy, 11 * z, 5.8 * z, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = '#fef08a';
   ctx.lineWidth = 1.8 * z;
   ctx.beginPath();
-  ctx.ellipse(dest.sx, dest.sy, 10.5 * z, 5.6 * z, 0, 0, Math.PI * 2);
+  ctx.ellipse(dest.sx, dest.sy, 10 * z, 5.4 * z, 0, 0, Math.PI * 2);
   ctx.stroke();
-
-  // Crisp center diamond marker
-  ctx.fillStyle = '#fffdf2';
-  ctx.beginPath();
-  ctx.moveTo(dest.sx, dest.sy - 3.6 * z);
-  ctx.lineTo(dest.sx + 4.2 * z, dest.sy);
-  ctx.lineTo(dest.sx, dest.sy + 3.6 * z);
-  ctx.lineTo(dest.sx - 4.2 * z, dest.sy);
-  ctx.closePath();
-  ctx.fill();
 
   ctx.restore();
 }

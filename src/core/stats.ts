@@ -171,16 +171,16 @@ export function computeHeroDerivedStats(
     if (def) addBonuses(out, def.effects, 1);
   }
 
-  // 4. Class Stat Synergy Conversions (prevents wasted Tier 1 stats when evolving!)
+  // 4. Class Stat Synergy Conversions (linear scaling when evolving)
   if (classDef.id === 'druid') {
-    const syn = Math.round(out.rangedAtk * 0.75);
+    const syn = Math.round(out.rangedAtk * 0.5);
     out.atk += syn;
     out.matk += syn;
   } else if (classDef.id === 'monk') {
-    const kiSyn = Math.round(out.matk * 0.75);
+    const kiSyn = Math.round(out.matk * 0.4);
     out.atk += kiSyn;
   } else if (classDef.id === 'thief' || classDef.id === 'assassin' || classDef.id === 'corsair') {
-    const dexSyn = Math.round(out.rangedAtk * 0.5);
+    const dexSyn = Math.round(out.rangedAtk * 0.35);
     out.atk += dexSyn;
   }
 

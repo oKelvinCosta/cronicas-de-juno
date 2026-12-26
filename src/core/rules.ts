@@ -378,6 +378,63 @@ export function hasLineOfSight(state: GameState, from: TileRef, to: TileRef): bo
   return true;
 }
 
+export function getBannerAt(
+  state: GameState,
+  x: number,
+  y: number,
+  layerId?: string
+) {
+  return (state.banners ?? []).find(
+    (b) => b.x === x && b.y === y && (!layerId || !b.layerId || b.layerId === layerId)
+  ) ?? null;
+}
+
+export function getAllyBannerDmgBonusPct(state: GameState, unit: Unit): number {
+  let best = 0;
+  for (const b of state.banners ?? []) {
+    if (b.team !== unit.team || b.hp <= 0) continue;
+    if (distM(b.x, b.y, unit.x, unit.y) <= b.radius) {
+      if (b.dmgBonusPct > best) best = b.dmgBonusPct;
+    }
+  }
+  return best;
+}
+
+export function getSkillHpCost(caster: Unit, sk: ResolvedSkill): number {
+  if (caster.hp <= 1) return 0;
+  let cost = 0;
+  if (sk.hpCostPct && sk.hpCostPct > 0) {
+    cost += Math.round((caster.maxHp * sk.hpCostPct) / 100);
+  }
+  if (sk.hpCostFlat && sk.hpCostFlat > 0) {
+    cost += sk.hpCostFlat;
+  }
+  if (cost <= 0) return 0;
+  return Math.min(caster.hp - 1, cost);
+}
+
+export function getBowExtendedRange(sk: ResolvedSkill): number {
+  if (!sk.arcShot) return 0;
+  if (sk.kind !== 'damage' || sk.selfCastOnly || sk.aoe === 'global') return 0;
+  return sk.arcExtendedBonus ?? 2;
+}
+
+export function getBowMissChancePct(
+  state: GameState,
+  caster: Unit,
+  sk: ResolvedSkill,
+  target: Coord
+): number {
+  const ext = getBowExtendedRange(sk);
+  if (ext <= 0) return 0;
+  const normalMax = getEffectiveMaxRange(state, caster, sk);
+  const d = distM(caster.x, caster.y, target.x, target.y);
+  const extra = d - normalMax;
+  if (extra <= 0) return 0;
+  if (extra === 1) return 25;
+  return 45;
+}
+
 export function getEffectiveMaxRange(state: GameState, caster: Unit, sk: ResolvedSkill): number {
   if (sk.maxRange <= 1 || sk.kind === 'heal' || sk.kind === 'buff' || sk.kind === 'leap') {
     return sk.maxRange;
@@ -402,7 +459,7 @@ export function getSkillTiles(state: GameState, caster: Unit, sk: ResolvedSkill)
   if (sk.selfCastOnly || (sk.minRange === 0 && sk.maxRange === 0)) {
     return [refOf(caster.x, caster.y, casterLayerId)];
   }
-  const maxR = getEffectiveMaxRange(state, caster, sk);
+  const maxR = getEffectiveMaxRange(state, caster, sk) + getBowExtendedRange(sk);
   const out: TileRef[] = [];
   const allTiles = getAllStageTiles(state.stage, state.elevMap);
 
@@ -421,7 +478,9 @@ export function getSkillTiles(state: GameState, caster: Unit, sk: ResolvedSkill)
         const my = caster.y + step.y * i;
         const midTile = pickStepTile(state, mx, my, casterElev, casterLayerId);
         const midLid = midTile?.layerId || undefined;
-        if (!midTile || isPropBlocking(state, mx, my, midLid) || getUnitAt(state, mx, my, midLid)) {
+        // Piercing line attacks pass straight through units (only blocked by terrain/props)
+        const blockUnit = sk.aoe !== 'line' && getUnitAt(state, mx, my, midLid);
+        if (!midTile || isPropBlocking(state, mx, my, midLid) || blockUnit) {
           blocked = true;
           break;
         }
@@ -431,6 +490,7 @@ export function getSkillTiles(state: GameState, caster: Unit, sk: ResolvedSkill)
 
     if (sk.kind === 'leap' || sk.kind === 'summon') {
       if (getUnitAt(state, x, y, lid) || isPropBlocking(state, x, y, lid)) continue;
+      if (getBannerAt(state, x, y, lid)) continue;
       if (sk.kind === 'summon' && getProp(state, x, y, lid)) continue;
       if (sk.kind === 'leap' && Math.abs(tile.elev - casterElev) > 2) continue;
     }
@@ -451,9 +511,38 @@ export function getSkillTiles(state: GameState, caster: Unit, sk: ResolvedSkill)
   return out;
 }
 
-export function getAffectedTiles(state: GameState, sk: ResolvedSkill, target: TileRef): TileRef[] {
+export function getSkillExtendedTiles(state: GameState, caster: Unit, sk: ResolvedSkill): TileRef[] {
+  const ext = getBowExtendedRange(sk);
+  if (ext <= 0) return [];
+  const normalMax = getEffectiveMaxRange(state, caster, sk);
+  return getSkillTiles(state, caster, sk).filter((t) => distM(caster.x, caster.y, t.x, t.y) > normalMax);
+}
+
+export function getAffectedTiles(state: GameState, sk: ResolvedSkill, target: TileRef, origin?: TileRef): TileRef[] {
   const targetTile = getTileAt(state, target.x, target.y, target.layerId);
   const tRef = refOf(target.x, target.y, (targetTile?.layerId ?? target.layerId) || undefined);
+  if (sk.aoe === 'line' && origin) {
+    const dir = kbVec(origin.x, origin.y, target.x, target.y);
+    if (dir.x === 0 && dir.y === 0) return [tRef];
+    const originTile = getTileAt(state, origin.x, origin.y, origin.layerId);
+    let curElev = originTile?.elev ?? targetTile?.elev ?? 0;
+    let curLid = (originTile?.layerId ?? origin.layerId) || undefined;
+    const len = Math.max(1, sk.lineLength ?? sk.maxRange);
+    const out: TileRef[] = [];
+    for (let i = 1; i <= len; i++) {
+      const nx = origin.x + dir.x * i;
+      const ny = origin.y + dir.y * i;
+      const nt = pickStepTile(state, nx, ny, curElev, curLid);
+      if (!nt) break;
+      const lid = nt.layerId || undefined;
+      out.push(refOf(nx, ny, lid));
+      // Stop piercing after hitting a solid tall obstacle (still includes tile if destructible crate/barrel)
+      if (isPropBlocking(state, nx, ny, lid)) break;
+      curElev = nt.elev;
+      curLid = lid;
+    }
+    return out.length > 0 ? out : [tRef];
+  }
   if (sk.aoe === 'global') {
     return getAllStageTiles(state.stage, state.elevMap).map((t) =>
       refOf(t.x, t.y, t.layerId || undefined)
@@ -625,8 +714,26 @@ export function calcSkillDamage(
 
   const elemMatchupPct = getElementalModPct(sk.element, target.element);
   const elemBonusPct = (sk.element !== 'physical' ? (caster.elemDmgPct ?? 0) : 0) + elemMatchupPct;
-  const vulnPct = target.statuses.vulnerable > 0 ? 25 : 0;
-  const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct + elemBonusPct) / 100;
+
+  // Vulnerable increases incoming damage (+25%), and dramatically amplifies backstabs (+25% extra!)
+  let vulnPct = target.statuses.vulnerable > 0 ? 25 : 0;
+  if (target.statuses.vulnerable > 0 && facing.tag === 'backstab') {
+    vulnPct += 25;
+  }
+
+  // Berserk passive: damage scales up with missing HP
+  let lowHpBonusPct = 0;
+  const missingRatio = Math.max(0, 1 - caster.hp / Math.max(1, caster.maxHp));
+  if (missingRatio > 0) {
+    for (const { spec } of casterPassives) {
+      if (spec.lowHpMaxBonusPct) lowHpBonusPct += Math.round(spec.lowHpMaxBonusPct * missingRatio);
+    }
+  }
+
+  // Lancer war banner buff aura
+  const bannerBonusPct = getAllyBannerDmgBonusPct(state, caster);
+
+  const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct + elemBonusPct + lowHpBonusPct + bannerBonusPct) / 100;
 
   let totalDmgRed = 0;
   for (const { spec } of getEquippedPassiveSpecs(target)) {
@@ -845,7 +952,11 @@ export function previewSkill(
   const inRange = validTiles.some(
     (t) => t.x === targetCoord.x && t.y === targetCoord.y && (!targetCoord.layerId || t.layerId === targetCoord.layerId)
   );
-  const affectedTiles = getAffectedTiles(state, sk, targetCoord);
+  const casterTileRef = refOf(caster.x, caster.y, getUnitTile(state, caster)?.layerId || undefined);
+  const affectedTiles = getAffectedTiles(state, sk, targetCoord, casterTileRef);
+  const missChancePct = getBowMissChancePct(state, caster, sk, targetCoord);
+  const hpCost = getSkillHpCost(caster, sk);
+  const swapTarget = Boolean(sk.swapWithTarget);
 
   if (!inRange) {
     return {
@@ -902,6 +1013,24 @@ export function previewSkill(
 
   const primaryUnit = getUnitAt(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
   const directBarrels = affectedTiles.filter((t) => getProp(state, t.x, t.y, t.layerId) === 'barrel-explosive');
+  const bannerHits: NonNullable<SkillPreview['bannerHits']> = [];
+  if (sk.kind === 'damage' || sk.kind === 'dash') {
+    const estBannerDmg = Math.max(6, Math.round((sk.dmg ?? 0) * (1 + getAllyBannerDmgBonusPct(state, caster) / 100)));
+    for (const t of affectedTiles) {
+      const b = getBannerAt(state, t.x, t.y, t.layerId);
+      if (b && b.team !== caster.team && b.hp > 0) {
+        bannerHits.push({
+          bannerId: b.id,
+          name: b.name,
+          hp: b.hp,
+          maxHp: b.maxHp,
+          dmg: estBannerDmg,
+          lethal: estBannerDmg >= b.hp,
+          at: refOf(b.x, b.y, b.layerId),
+        });
+      }
+    }
+  }
 
   const knockbacks: KnockbackPreview[] = [];
   const effectiveKb = getEffectiveKnockback(caster, sk);
@@ -930,6 +1059,12 @@ export function previewSkill(
         chainHitTargets: chainPreview.chainHitTargets,
       }
     : {};
+  const commonExtras = {
+    ...(hpCost > 0 ? { hpCost } : {}),
+    ...(missChancePct > 0 ? { missChancePct } : {}),
+    ...(swapTarget ? { swapTarget } : {}),
+    ...(bannerHits.length > 0 ? { bannerHits } : {}),
+  };
 
   if (sk.kind === 'damage' || sk.kind === 'dash') {
     if (sk.isUltimate && sk.selfCastOnly) {
@@ -945,6 +1080,7 @@ export function previewSkill(
         knockbacks,
         triggersBarrel,
         ...chainExtras,
+        ...commonExtras,
       };
     }
     if (primaryUnit && primaryUnit.team !== caster.team) {
@@ -960,11 +1096,13 @@ export function previewSkill(
         knockbacks,
         triggersBarrel,
         ...chainExtras,
+        ...commonExtras,
       };
     }
     return {
       valid:
         triggersBarrel ||
+        bannerHits.length > 0 ||
         affectedTiles.some((c) => {
           const u = getUnitAt(state, c.x, c.y, c.layerId);
           return u !== null && u.team !== caster.team;
@@ -982,6 +1120,7 @@ export function previewSkill(
       knockbacks,
       triggersBarrel,
       ...chainExtras,
+      ...commonExtras,
     };
   }
 
@@ -997,6 +1136,7 @@ export function previewSkill(
       lightBonus: false,
       knockbacks: [],
       triggersBarrel: false,
+      ...commonExtras,
     };
   }
 
@@ -1031,9 +1171,10 @@ export function previewSkill(
   if (sk.kind === 'summon') {
     const occ = getUnitAt(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
     const prop = getProp(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
+    const banner = getBannerAt(state, targetCoord.x, targetCoord.y, targetCoord.layerId);
     return {
-      valid: !occ && !prop,
-      reason: occ || prop ? 'Tile ocupado' : undefined,
+      valid: !occ && !prop && !banner,
+      reason: occ || prop || banner ? 'Tile ocupado' : undefined,
       affectedTiles: [targetCoord],
       elevModPct: 0,
       facingTag: 'frontal',

@@ -37,6 +37,7 @@ import {
   getElev,
   getProp,
   getReachable,
+  getSkillExtendedTiles,
   getSkillTiles,
   getTerrain,
   getUnitAt,
@@ -314,6 +315,14 @@ export class TacticalEngine {
     const sk = getUnitSkill(u, skillId, this.skills);
     if (!sk) return [];
     return getSkillTiles(this.state, u, sk);
+  }
+
+  getSkillExtendedTilesForActive(skillId: string): TileRef[] {
+    const u = this.getActive();
+    if (!u || this.state.ended) return [];
+    const sk = getUnitSkill(u, skillId, this.skills);
+    if (!sk) return [];
+    return getSkillExtendedTiles(this.state, u, sk);
   }
 
   preview(skillId: string, target: TileRef): SkillPreview | null {

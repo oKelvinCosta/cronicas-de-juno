@@ -76,7 +76,7 @@ export type DruidForm = 'human' | 'wolf' | 'bear';
 
 export type ElementType = 'physical' | 'light' | 'dark' | 'water' | 'fire' | 'nature' | 'wind' | 'storm';
 
-export type AoePattern = 'single' | 'cross' | 'cross2' | 'global';
+export type AoePattern = 'single' | 'cross' | 'cross2' | 'global' | 'line';
 
 export type SkillKind = 'damage' | 'heal' | 'buff' | 'dash' | 'leap' | 'passive' | 'transform' | 'summon';
 
@@ -130,6 +130,31 @@ export interface StatusEffects {
   bonusPm: number;    // extra PM granted this turn
 }
 
+export interface BannerSpec {
+  name: string;
+  hp: number;
+  radius: number;
+  dmgBonusPct: number;
+  shieldPerTurn: number;
+  turnsLeft: number;
+}
+
+export interface FieldBanner {
+  id: string;
+  name: string;
+  team: Team;
+  ownerId: string;
+  x: number;
+  y: number;
+  layerId?: string;
+  hp: number;
+  maxHp: number;
+  radius: number;
+  dmgBonusPct: number;
+  shieldPerTurn: number;
+  turnsLeft: number;
+}
+
 export interface SkillLevelSpec {
   pa: number;
   minRange: number;
@@ -141,10 +166,17 @@ export interface SkillLevelSpec {
   kb?: number;
   pull?: number;
   aoe?: AoePattern;
+  lineLength?: number;       // length of piercing line when aoe === 'line'
+  hpCostPct?: number;        // % of caster maxHp sacrificed (leaves at least 1 HP)
+  hpCostFlat?: number;       // flat HP sacrificed (leaves at least 1 HP)
+  lowHpMaxBonusPct?: number; // passive: max bonus % damage scaled by missing HP
   cleanseBurn?: boolean;
   appliesVulnerable?: number;
   appliesBurn?: number;
   summonProp?: PropType;
+  bannerSpec?: BannerSpec;   // summon a destructible buff banner on map
+  swapWithTarget?: boolean;  // swap positions with target unit
+  arcExtendedBonus?: number; // override extra bow cells (default 2 when arcShot)
   bonusVsFlying?: number; // multiplier e.g. 0.25
   extraElevPct?: number;  // archer passive extra high-ground %
   extraBackstabPct?: number;
@@ -303,6 +335,8 @@ export interface SkillDef {
   requiresLoS?: boolean;
   arcShot?: boolean;
   selfCastOnly?: boolean;
+  swapWithTarget?: boolean;
+  arcExtendedBonus?: number;
   color: string;
   desc: string;
   levels: [SkillLevelSpec, SkillLevelSpec, SkillLevelSpec];
@@ -328,13 +362,19 @@ export interface ResolvedSkill {
   kb?: number;
   pull?: number;
   aoe?: AoePattern;
+  lineLength?: number;
+  hpCostPct?: number;
+  hpCostFlat?: number;
   cleanseBurn?: boolean;
   appliesVulnerable?: number;
   appliesBurn?: number;
   summonProp?: PropType;
+  bannerSpec?: BannerSpec;
+  swapWithTarget?: boolean;
   requiresLine?: boolean;
   requiresLoS?: boolean;
   arcShot?: boolean;
+  arcExtendedBonus?: number;
   selfCastOnly?: boolean;
   bonusVsFlying?: number;
   transformsTo?: DruidForm;
@@ -574,6 +614,7 @@ export interface GameState {
   gridSize: number;
   elevMap: number[][];
   props: Record<string, PropType>;
+  banners: FieldBanner[];
   units: Unit[];
   turnOrder: string[];
   activeIdx: number;
@@ -614,6 +655,9 @@ export interface SkillPreview {
   dmg?: number;
   heal?: number;
   shield?: number;
+  hpCost?: number;
+  missChancePct?: number;
+  swapTarget?: boolean;
   elevModPct: number;
   facingTag: 'frontal' | 'flank' | 'backstab';
   facingModPct: number;
@@ -623,13 +667,16 @@ export interface SkillPreview {
   chainBarrelTiles?: TileRef[];
   chainBlastTiles?: TileRef[];
   chainHitTargets?: Array<{ unitId: string; dmg: number; at: TileRef }>;
+  bannerHits?: Array<{ bannerId: string; name: string; hp: number; maxHp: number; dmg: number; lethal: boolean; at: TileRef }>;
 }
 
 export type CombatEvent =
   | { type: 'move'; unitId: string; path: TileRef[]; facing: Direction }
   | { type: 'undo'; unitId: string; to: TileRef; facing: Direction }
+  | { type: 'swap'; unitId: string; targetId: string; from: TileRef; to: TileRef }
   | { type: 'attack'; casterId: string; skillId: string; targetCoord: TileRef; color: string }
   | { type: 'damage'; unitId: string; amount: number; absorbed: number; at: TileRef; color: string; tag?: string }
+  | { type: 'self-damage'; unitId: string; amount: number; at: TileRef; label?: string }
   | { type: 'heal'; unitId: string; amount: number; at: TileRef }
   | { type: 'shield'; unitId: string; amount: number; at: TileRef }
   | { type: 'status'; unitId: string; status: 'burn' | 'vulnerable' | 'pm' | 'cleanse'; label: string; at: TileRef }
@@ -638,6 +685,7 @@ export type CombatEvent =
   | { type: 'collision'; unitId: string; blockerId?: string; amount: number; at: TileRef }
   | { type: 'prop-destroy'; at: TileRef; prop: PropType }
   | { type: 'barrel-explode'; at: TileRef }
+  | { type: 'banner'; action: 'place' | 'hit' | 'destroy' | 'buff'; bannerId: string; name: string; team: Team; at: TileRef; hp?: number; maxHp?: number; amount?: number; label?: string }
   | { type: 'death'; unitId: string; at: TileRef; ringout: boolean }
   | { type: 'xp'; unitId: string; amount: number; newLevel: number; leveledUp: boolean; at: TileRef }
   | { type: 'fury'; amount: number; total: number; ready: boolean; reason?: string }

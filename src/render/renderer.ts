@@ -242,6 +242,7 @@ export class HD2DRenderer {
   private cachedMoveSet = new Set<string>();
   private cachedSkillTilesSig = '';
   private cachedAtkSet = new Set<string>();
+  private cachedAtkExtSet = new Set<string>();
   private lastHoverPreviewKey = '';
   private cachedHoverPreview: SkillPreview | null = null;
   private cachedPreviewAffectedKeys = new Set<string>();
@@ -399,6 +400,7 @@ export class HD2DRenderer {
     this.cachedMoveSet = new Set();
     this.cachedSkillTilesSig = '';
     this.cachedAtkSet = new Set();
+    this.cachedAtkExtSet = new Set();
     this.lastHoverPreviewKey = '';
     this.cachedHoverPreview = null;
     this.cachedPreviewAffectedKeys = new Set();
@@ -832,6 +834,39 @@ export class HD2DRenderer {
             const p = this.projectRef(engine, ev.at);
             this.vfx.playCrateBreak(p.sx, p.sy - 10, z);
           }
+          break;
+        }
+        case 'banner': {
+          const p = this.projectRef(engine, ev.at);
+          if (ev.action === 'place') {
+            this.pushFloat(p.sx, p.sy - p.tw * 0.9, `⚑ ${ev.name}`, '#fde047', 14, 1.2);
+            this.spawnSparks(p.sx, p.sy - 14, '#fde047', 12, 95);
+          } else if (ev.action === 'destroy') {
+            this.pushFloat(p.sx, p.sy - p.tw * 0.85, ev.label ?? 'BANDEIRA DESTRUÍDA!', '#fb923c', 13, 1.15);
+            this.spawnSparks(p.sx, p.sy - 10, '#f87171', 12, 110);
+          } else if (ev.action === 'hit') {
+            this.pushFloat(p.sx, p.sy - p.tw * 0.85, ev.label ?? `-${ev.amount ?? 0}`, '#fde68a', 14, 0.95);
+          } else if (ev.action === 'buff') {
+            this.pushFloat(p.sx, p.sy - p.tw * 0.95, `⚑ ${ev.label ?? ''}`, '#7dd3fc', 12, 0.9);
+          }
+          break;
+        }
+        case 'swap': {
+          const u1 = engine.state.units.find((x) => x.id === ev.unitId);
+          const u2 = engine.state.units.find((x) => x.id === ev.targetId);
+          if (u1) this.ensureVisual(engine, u1);
+          if (u2) this.ensureVisual(engine, u2);
+          const p1 = this.projectRef(engine, ev.from);
+          const p2 = this.projectRef(engine, ev.to);
+          this.pushFloat(p2.sx, p2.sy - p2.tw * 0.95, '⇄ TROCA!', '#d8b4fe', 14, 1.0);
+          this.spawnSparks(p1.sx, p1.sy - 10, '#c084fc', 10, 90);
+          this.spawnSparks(p2.sx, p2.sy - 10, '#c084fc', 10, 90);
+          break;
+        }
+        case 'self-damage': {
+          const p = this.projectRef(engine, ev.at);
+          this.pushFloat(p.sx, p.sy - p.tw * 0.85, ev.label ?? `-${ev.amount} HP`, '#f87171', 14, 0.95);
+          this.spawnSparks(p.sx, p.sy - 12, '#ef4444', 8, 80);
           break;
         }
         case 'death': {
@@ -1632,6 +1667,97 @@ export class HD2DRenderer {
     ctx.restore();
   }
 
+  private drawFieldBanners(engine: TacticalEngine, time: number): void {
+    const banners = engine.state.banners;
+    if (!banners || banners.length === 0) return;
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+
+    for (const b of banners) {
+      if (b.hp <= 0) continue;
+      const bp = this.projectRef(engine, { x: b.x, y: b.y, layerId: b.layerId });
+      const isAlly = b.team === 'hero';
+      const primary = isAlly ? '#38bdf8' : '#f87171';
+      const accent = isAlly ? '#fde047' : '#fca5a5';
+      const pulse = 0.5 + Math.sin(time * 3.8) * 0.5;
+
+      // Soft buff aura diamond overlay across affected Manhattan radius
+      ctx.save();
+      for (const tile of this.getStageTilesCached(engine).tiles) {
+        const d = Math.abs(tile.x - b.x) + Math.abs(tile.y - b.y);
+        if (d > b.radius) continue;
+        const tp = this.project(engine, tile.x, tile.y, tile.elev, tile.offsetZ);
+        const hw = tp.tw * 0.48;
+        const hh = tp.th * 0.48;
+        ctx.beginPath();
+        ctx.moveTo(tp.sx, tp.sy - hh);
+        ctx.lineTo(tp.sx + hw, tp.sy);
+        ctx.lineTo(tp.sx, tp.sy + hh);
+        ctx.lineTo(tp.sx - hw, tp.sy);
+        ctx.closePath();
+        ctx.fillStyle = isAlly
+          ? `rgba(56, 189, 248, ${0.08 + pulse * 0.05})`
+          : `rgba(248, 113, 113, ${0.08 + pulse * 0.05})`;
+        ctx.fill();
+        if (d === b.radius) {
+          ctx.strokeStyle = isAlly ? 'rgba(253, 224, 71, 0.35)' : 'rgba(252, 165, 165, 0.35)';
+          ctx.lineWidth = Math.max(1, 1.1 * z);
+          ctx.stroke();
+        }
+      }
+
+      // Ground pedestal shadow
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(bp.sx, bp.sy + 2 * z, 11 * z, 5.5 * z, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pole
+      const poleH = 44 * z;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.8 * z;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bp.sx, bp.sy);
+      ctx.lineTo(bp.sx, bp.sy - poleH);
+      ctx.stroke();
+
+      // Waving cloth pennant
+      const wave = Math.sin(time * 5.6 + b.x) * 3.5 * z;
+      const topY = bp.sy - poleH + 2 * z;
+      ctx.beginPath();
+      ctx.moveTo(bp.sx, topY);
+      ctx.quadraticCurveTo(bp.sx + 13 * z, topY + wave * 0.6, bp.sx + 24 * z, topY + 6 * z + wave);
+      ctx.lineTo(bp.sx + 18 * z, topY + 12 * z + wave * 0.8);
+      ctx.lineTo(bp.sx + 24 * z, topY + 18 * z + wave);
+      ctx.quadraticCurveTo(bp.sx + 12 * z, topY + 18 * z + wave * 0.4, bp.sx, topY + 20 * z);
+      ctx.closePath();
+      ctx.fillStyle = primary;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5 * z;
+      ctx.fill();
+      ctx.stroke();
+
+      // Gold finial orb
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(bp.sx, bp.sy - poleH, 3.2 * z, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Compact HP bar above banner
+      const barW = 30 * z;
+      const barH = 4.5 * z;
+      const bx = bp.sx - barW * 0.5;
+      const by = bp.sy - poleH - 11 * z;
+      const ratio = Math.max(0, Math.min(1, b.hp / Math.max(1, b.maxHp)));
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.85)';
+      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+      ctx.fillStyle = ratio > 0.45 ? accent : '#ef4444';
+      ctx.fillRect(bx, by, barW * ratio, barH);
+      ctx.restore();
+    }
+  }
+
   private drawProp(
     engine: TacticalEngine,
     x: number,
@@ -2280,6 +2406,8 @@ export class HD2DRenderer {
           else if (facingTag === 'flank') modTags.push('FLANCO');
           if (elevModPct > 0) modTags.push('↑ALT');
           if (lightBonus) modTags.push('✦VOA');
+          if (pv.missChancePct && pv.missChancePct > 0) modTags.push(`ERR ${pv.missChancePct}%`);
+          if (pv.swapTarget) modTags.push('⇄TROCA');
 
           const chainHit = chainDmgByUnit.get(u.id);
           const dmgText = chainHit ? `-${dmgVal} 🔥-${chainHit.dmg}` : `-${dmgVal}`;
@@ -2305,6 +2433,20 @@ export class HD2DRenderer {
               18
             );
           }
+        }
+      }
+      if (pv.bannerHits && pv.bannerHits.length > 0) {
+        for (const bh of pv.bannerHits) {
+          const bp = this.projectRef(engine, bh.at);
+          this.drawSinglePreviewPill(
+            bp.sx,
+            bp.sy - bp.tw * 1.12,
+            bh.lethal ? `⚑ DESTRUIR!` : `⚑ -${bh.dmg}`,
+            'rgba(30, 14, 14, 0.92)',
+            'rgba(251, 191, 36, 0.95)',
+            '#fde68a',
+            16
+          );
         }
       }
     }
@@ -2553,7 +2695,12 @@ export class HD2DRenderer {
           for (const t of engine.getSkillTilesForActive(activeSkill.id)) {
             nextAtk.add(tileKey(t.x, t.y, t.layerId));
           }
+          const nextExt = new Set<string>();
+          for (const t of engine.getSkillExtendedTilesForActive(activeSkill.id)) {
+            nextExt.add(tileKey(t.x, t.y, t.layerId));
+          }
           this.cachedAtkSet = nextAtk;
+          this.cachedAtkExtSet = nextExt;
         }
         atkSet = this.cachedAtkSet;
       }
@@ -2618,13 +2765,26 @@ export class HD2DRenderer {
             if (atkSet.has(tk) && activeSkill) {
               const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff' || activeSkill.kind === 'transform';
               const isLeap = activeSkill.kind === 'leap';
+              const isExtBow = this.cachedAtkExtSet.has(tk);
               this.drawPaintedTileQuad(
                 engine,
                 wx,
                 wy,
                 elev,
-                isHeal ? 'rgba(74, 222, 128, 0.32)' : isLeap ? 'rgba(56, 189, 248, 0.32)' : 'rgba(220, 74, 68, 0.36)',
-                isHeal ? 'rgba(187, 247, 208, 0.96)' : isLeap ? 'rgba(186, 230, 253, 0.96)' : 'rgba(254, 202, 202, 0.96)',
+                isExtBow
+                  ? 'rgba(245, 158, 11, 0.36)'
+                  : isHeal
+                    ? 'rgba(74, 222, 128, 0.32)'
+                    : isLeap
+                      ? 'rgba(56, 189, 248, 0.32)'
+                      : 'rgba(220, 74, 68, 0.36)',
+                isExtBow
+                  ? 'rgba(253, 224, 71, 0.96)'
+                  : isHeal
+                    ? 'rgba(187, 247, 208, 0.96)'
+                    : isLeap
+                      ? 'rgba(186, 230, 253, 0.96)'
+                      : 'rgba(254, 202, 202, 0.96)',
                 2.2 * this.cam.zoom,
                 0.88 + pulse * 0.025,
                 false,
@@ -2747,13 +2907,26 @@ export class HD2DRenderer {
           if (atkSet.has(k) && activeSkill) {
             const isHeal = activeSkill.kind === 'heal' || activeSkill.kind === 'buff' || activeSkill.kind === 'transform';
             const isLeap = activeSkill.kind === 'leap';
+            const isExtBow = this.cachedAtkExtSet.has(k);
             this.drawTileHighlight(
               p.sx,
               p.sy,
               p.tw,
               p.th,
-              isHeal ? 'rgba(74, 222, 128, 0.30)' : isLeap ? 'rgba(56, 189, 248, 0.30)' : 'rgba(220, 74, 68, 0.32)',
-              isHeal ? 'rgba(187, 247, 208, 0.92)' : isLeap ? 'rgba(186, 230, 253, 0.92)' : 'rgba(254, 202, 202, 0.94)',
+              isExtBow
+                ? 'rgba(245, 158, 11, 0.34)'
+                : isHeal
+                  ? 'rgba(74, 222, 128, 0.30)'
+                  : isLeap
+                    ? 'rgba(56, 189, 248, 0.30)'
+                    : 'rgba(220, 74, 68, 0.32)',
+              isExtBow
+                ? 'rgba(253, 224, 71, 0.96)'
+                : isHeal
+                  ? 'rgba(187, 247, 208, 0.92)'
+                  : isLeap
+                    ? 'rgba(186, 230, 253, 0.92)'
+                    : 'rgba(254, 202, 202, 0.94)',
               pulse
             );
           }
@@ -2816,6 +2989,9 @@ export class HD2DRenderer {
         }
       }
     }
+
+    // 2b. Destructible war banners (Lancer) with buff aura & HP bar
+    this.drawFieldBanners(engine, time);
 
     // 3. Movement path breadcrumbs on hover (using cached BFS reachability)
     if (canControlBattle && input.mode === 'move' && act.pm > 0 && input.hoverTile) {

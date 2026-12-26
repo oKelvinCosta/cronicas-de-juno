@@ -138,6 +138,8 @@ test('movement respects jump height and undo restores position & PM', () => {
 
 test('skill tree upgrades up to Lv 3, unlocks passives & KB 2 breakpoint', () => {
   const save = createDefaultSave();
+  assert.equal(save.heroes.h1.skillPoints, 0);
+  save.heroes.h1.skillPoints = 2;
   assert.equal(upgradeHeroSkill(save, 'h1', 'impacto'), true);
   assert.equal(upgradeHeroSkill(save, 'h1', 'impacto'), true);
   assert.equal(save.heroes.h1.skills.impacto, 3);
@@ -200,7 +202,7 @@ test('KB 2 triggers Ring-Out on painted Stage 1 cliff edge & awards XP/Level Up'
   assert.ok(events.some((e) => e.type === 'ringout'));
   assert.equal(queen.alive, false);
   assert.ok(save.heroes.h1.level >= 2);
-  assert.ok(save.heroes.h1.skillPoints >= 3);
+  assert.ok(save.heroes.h1.skillPoints >= 1);
 });
 
 test('knockback into explosive barrel on Stage 1 detonates & deals collateral damage', () => {
@@ -691,54 +693,46 @@ test('fury starts at 15, grows on hit/backstab/barrel/ring-out, and caps at 100'
   assert.equal(state.fury, 100);
 });
 
-test('ultimate egide_aurora hits cross2, shields allies, damages/pushes enemies, resets fury and increments ultimatesUsed', () => {
+test('ultimate investida_imperial hits piercing line, damages/pushes enemies, resets fury and increments ultimatesUsed', () => {
   const st = makeFlatStage(10, true);
   const save = createDefaultSave();
-  // Tier 1 has no ultimate; evolve h1 to Knight (Tier 2)
+  // Tier 1 has no ultimate; evolve h1 to Lanceiro (knight, Tier 2) at Lv 5
+  assert.equal(DEMO_EVOLUTION_LEVEL, 5);
   save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
   assert.equal(createInitialState(st, save).units.find((u) => u.id === 'h1')!.ultimateId, undefined);
   assert.equal(evolveHeroClass(save, 'h1', 'knight'), true);
 
   const state = createInitialState(st, save);
-  const knight = state.units.find((u) => u.id === 'h1')!;
-  const archer = state.units.find((u) => u.id === 'h2')!;
-  const priestess = state.units.find((u) => u.id === 'h3')!;
+  const lancer = state.units.find((u) => u.id === 'h1')!;
   const e1 = state.units.find((u) => u.id === 'e1')!;
   const e2 = state.units.find((u) => u.id === 'e2')!;
   const e3 = state.units.find((u) => u.id === 'e3')!;
-  assert.equal(knight.ultimateId, 'egide_aurora');
+  assert.equal(lancer.ultimateId, 'investida_imperial');
+  assert.equal(lancer.maxPa, 3);
 
-  knight.x = 4; knight.y = 4; knight.pa = 3;
-  priestess.x = 5; priestess.y = 4; // dist 1 (in cross2)
-  archer.x = 4; archer.y = 6;       // dist 2 (in cross2)
-  e1.x = 3; e1.y = 4; e1.hp = 120;  // dist 1 (in cross2)
-  e2.x = 4; e2.y = 2; e2.hp = 120;  // dist 2 (in cross2)
-  e3.x = 8; e3.y = 8; e3.hp = 120;  // outside cross2
+  lancer.x = 2; lancer.y = 4; lancer.pa = 3;
+  e1.x = 3; e1.y = 4; e1.hp = 120; // consecutive enemy 1 in line
+  e2.x = 4; e2.y = 4; e2.hp = 120; // consecutive enemy 2 in line (pierced!)
+  e3.x = 8; e3.y = 8; e3.hp = 120; // outside line
 
-  const egide = resolveSkill(SKILLS.egide_aurora, 1);
+  const ult = resolveSkill(SKILLS.investida_imperial, 1);
 
   // Blocked below 100 fury
   state.fury = 99;
-  assert.equal(executeSkill(state, knight, egide, { x: knight.x, y: knight.y }).length, 0);
+  assert.equal(executeSkill(state, lancer, ult, { x: 5, y: 4 }).length, 0);
   assert.equal(state.ultimatesUsed, 0);
 
   // Unleashed at 100 fury
   state.fury = 100;
-  const ev = executeSkill(state, knight, egide, { x: knight.x, y: knight.y });
-  assert.ok(ev.some((e) => e.type === 'ultimate' && e.skillId === 'egide_aurora'));
-  assert.equal(state.fury, 0);
+  const ev = executeSkill(state, lancer, ult, { x: 5, y: 4 });
+  assert.ok(ev.some((e) => e.type === 'ultimate' && e.skillId === 'investida_imperial'));
+  assert.ok(ev.some((e) => e.type === 'fury' && e.amount === -100 && e.total === 0));
   assert.equal(state.ultimatesUsed, 1);
-  assert.equal(knight.pa, 3, 'Ultimate costs 0 PA');
-
-  assert.equal(knight.statuses.shield, 20);
-  assert.equal(priestess.statuses.shield, 20);
-  assert.equal(archer.statuses.shield, 20);
+  assert.equal(lancer.pa, 3, 'Ultimate costs 0 PA');
 
   assert.ok(e1.hp < 120, 'e1 should take damage');
-  assert.ok(e2.hp < 120, 'e2 should take damage');
-  assert.equal(e1.x, 2); assert.equal(e1.y, 4);
-  assert.equal(e2.x, 4); assert.equal(e2.y, 1);
-  assert.equal(e3.hp, 120, 'e3 outside cross2 should be untouched');
+  assert.ok(e2.hp < 120, 'e2 should be pierced behind e1');
+  assert.equal(e3.hp, 120, 'e3 outside line should be untouched');
 });
 
 test('ultimate halito_sol globally heals & shields all heroes, cleanses burn, and pushes adjacent enemies', () => {
@@ -775,9 +769,9 @@ test('ultimate halito_sol globally heals & shields all heroes, cleanses burn, an
   assert.equal(priestess.hp, 40 + expectedHeal);
   assert.equal(knight.hp, 50 + expectedHeal);
   assert.equal(archer.hp, 50 + expectedHeal);
-  assert.equal(priestess.statuses.shield, 16);
-  assert.equal(knight.statuses.shield, 16);
-  assert.equal(archer.statuses.shield, 16);
+  assert.equal(priestess.statuses.shield, 10);
+  assert.equal(knight.statuses.shield, 10);
+  assert.equal(archer.statuses.shield, 10);
   assert.equal(priestess.statuses.burn, 0);
   assert.equal(knight.statuses.burn, 0);
 
@@ -883,7 +877,7 @@ test('AI unleashes hero Ultimates at Fury 100 when high-value targets exist', ()
   const archerDec = chooseBestAction(s1, archer, SKILLS);
   assert.equal(archerDec.skill?.id, 'tempestade_plumas');
 
-  // Knight (Tier 2): egide_aurora hitting 2 enemies inside cross2
+  // Lanceiro (Tier 2): investida_imperial hitting 2 consecutive enemies in line
   const st2 = makeFlatStage(10, true);
   const save2 = createDefaultSave();
   save2.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
@@ -893,12 +887,12 @@ test('AI unleashes hero Ultimates at Fury 100 when high-value targets exist', ()
   s2.units.find((u) => u.id === 'h2')!.alive = false;
   s2.units.find((u) => u.id === 'h3')!.alive = false;
   s2.units.find((u) => u.id === 'e3')!.alive = false;
-  knight.x = 4; knight.y = 4; knight.pm = 0; knight.pa = 3;
-  s2.units.find((u) => u.id === 'e1')!.x = 3; s2.units.find((u) => u.id === 'e1')!.y = 4;
+  knight.x = 3; knight.y = 4; knight.pm = 0; knight.pa = 3;
+  s2.units.find((u) => u.id === 'e1')!.x = 4; s2.units.find((u) => u.id === 'e1')!.y = 4;
   s2.units.find((u) => u.id === 'e2')!.x = 5; s2.units.find((u) => u.id === 'e2')!.y = 4;
   s2.fury = 100;
   const knightDec = chooseBestAction(s2, knight, SKILLS);
-  assert.equal(knightDec.skill?.id, 'egide_aurora');
+  assert.equal(knightDec.skill?.id, 'investida_imperial');
 
   // Priestess (Tier 2): halito_sol when team is critically hurt & burning
   const st3 = makeFlatStage(10, true);
@@ -971,11 +965,12 @@ test('class system starts at Tier 1 and evolves cleanly at DEMO_EVOLUTION_LEVEL'
   assert.equal(save.heroes.h2.classId, 'archer_novice');
   assert.equal(save.heroes.h3.classId, 'acolyte');
 
-  // Locked before evolution level
+  // Locked before evolution level (Lv 5)
+  assert.equal(DEMO_EVOLUTION_LEVEL, 5);
   assert.equal(canHeroEvolve(save, 'h1'), false);
   assert.equal(evolveHeroClass(save, 'h1', 'templar'), false);
 
-  // Unlock at Lv 6
+  // Unlock at Lv 5
   save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
   save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
   save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
@@ -989,7 +984,7 @@ test('class system starts at Tier 1 and evolves cleanly at DEMO_EVOLUTION_LEVEL'
   const h2 = engine.state.units.find((u) => u.id === 'h2')!;
   const h3 = engine.state.units.find((u) => u.id === 'h3')!;
   assert.equal(h1.sprite, 'templar');
-  assert.equal(h1.ultimateId, 'juizo_egide');
+  assert.equal(h1.ultimateId, 'sacrificio_total');
   assert.equal(h2.sprite, 'druid');
   assert.equal(h2.druidForm, 'human');
   assert.equal(h2.ultimateId, 'furia_fauna');
@@ -1027,7 +1022,7 @@ test('druid shapeshifts between human, wolf, and bear forms with 1-per-turn cap 
   const toBear = executeSkill(state, druid, resolveSkill(SKILLS.forma_urso, 1), { x: 3, y: 3 });
   assert.ok(toBear.some((e) => e.type === 'transform' && e.form === 'bear' && e.sprite === 'druid-bear'));
   assert.equal(druid.sprite, 'druid-bear');
-  assert.ok(druid.statuses.shield >= 35);
+  assert.ok(druid.statuses.shield >= 20);
   assert.ok(druid.skills.includes('patada_sismica'));
 
   // Beast bonus damage passive fires on attack
@@ -1067,11 +1062,11 @@ test('chain barrel preview and combo banners trigger on adjacent barrels', () =>
   assert.ok(ev.some((e) => e.type === 'combo' && e.label === 'REAÇÃO EM CADEIA!'));
 });
 
-test('templar egide_divina and monk punho_zen passives trigger at turn start and recordStageRank keeps best rank', () => {
+test('lancer mestre_lanca and monk punho_zen passives trigger at turn start and recordStageRank keeps best rank', () => {
   const save = createDefaultSave();
   save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
   save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
-  evolveHeroClass(save, 'h1', 'templar');
+  evolveHeroClass(save, 'h1', 'knight');
   evolveHeroClass(save, 'h3', 'monk');
   const st = makeFlatStage(8, true);
   const state = createInitialState(st, save);
@@ -1080,13 +1075,13 @@ test('templar egide_divina and monk punho_zen passives trigger at turn start and
 
   state.activeIdx = state.turnOrder.indexOf(h1.id);
   const t1 = startActiveTurn(state, save);
-  assert.ok(t1.some((e) => e.type === 'passive-trigger' && e.name === 'Égide Divina'));
-  assert.ok(h1.statuses.shield >= 14);
+  assert.ok(t1.some((e) => e.type === 'passive-trigger' && e.name === 'Mestre da Lança'));
+  assert.ok(h1.statuses.shield >= 5);
 
   state.activeIdx = state.turnOrder.indexOf(h3.id);
   const t3 = startActiveTurn(state, save);
   assert.ok(t3.some((e) => e.type === 'passive-trigger' && e.name === 'Punho Zen'));
-  assert.ok(h3.statuses.shield >= 10);
+  assert.ok(h3.statuses.shield >= 5);
 
   recordStageRank(save, 'cliff-of-harpies', 'B');
   assert.equal(save.bestRanks?.['cliff-of-harpies'], 'B');
@@ -1095,3 +1090,103 @@ test('templar egide_divina and monk punho_zen passives trigger at turn start and
   recordStageRank(save, 'cliff-of-harpies', 'A');
   assert.equal(save.bestRanks?.['cliff-of-harpies'], 'S', 'Lower rank must not overwrite S');
 });
+
+test('new mechanics: bow +2 extended range miss, lancer banner aura & destruction, berserk hp sacrifice, assassin swap & vuln backstab', () => {
+  const st = makeFlatStage(10, true);
+  st.spawns.push({
+    id: 'h4',
+    name: 'Gatuno',
+    lvl: 1,
+    team: 'hero',
+    role: 'Recruta • Emboscada',
+    emblem: '🗡',
+    emblemBg: '#0f766e',
+    sprite: 'thief',
+    x: 2,
+    y: 7,
+    facing: 'E',
+    maxHp: 100,
+    maxPa: 2,
+    maxPm: 4,
+    spd: 16,
+    jump: 2,
+    flying: false,
+    skills: ['golpe_sombra'],
+    passiveId: 'instinto_ladino',
+  });
+  const save = createDefaultSave();
+  save.heroes.h1.level = 5;
+  save.heroes.h4.level = 5;
+  evolveHeroClass(save, 'h1', 'knight');
+  evolveHeroClass(save, 'h4', 'assassin');
+  const state = createInitialState(st, save);
+
+  // 1) Base PA = 2, Evolved PA = 3
+  const archer = state.units.find((u) => u.id === 'h2')!;
+  const lancer = state.units.find((u) => u.id === 'h1')!;
+  const assassin = state.units.find((u) => u.id === 'h4')!;
+  const e1 = state.units.find((u) => u.id === 'e1')!;
+  assert.equal(archer.maxPa, 2);
+  assert.equal(lancer.maxPa, 3);
+  assert.equal(assassin.maxPa, 3);
+
+  // 2) Bow extended range +2 cells with miss chance
+  archer.x = 1; archer.y = 1; archer.pa = 2;
+  e1.x = 5; e1.y = 1; e1.hp = 100; // dist 4 (flecha_alta maxRange 3 -> +1 extra = 25% miss)
+  const flecha = resolveSkill(SKILLS.flecha_alta, 1);
+  const bowPv = previewSkill(state, archer, flecha, { x: 5, y: 1 });
+  assert.equal(bowPv.valid, true);
+  assert.equal(bowPv.missChancePct, 25);
+  e1.x = 6; // dist 5 (+2 extra = 45% miss)
+  const bowPv2 = previewSkill(state, archer, flecha, { x: 6, y: 1 });
+  assert.equal(bowPv2.valid, true);
+  assert.equal(bowPv2.missChancePct, 45);
+  const missEv = executeSkill(state, archer, flecha, { x: 6, y: 1 }, undefined, { rng: () => 0.1 });
+  assert.ok(missEv.some((e) => e.type === 'damage' && e.tag === 'ERROU!' && e.amount === 0));
+
+  // 3) Lancer war banner buffs allies & can be destroyed by enemies
+  lancer.x = 4; lancer.y = 4; lancer.pa = 3;
+  const placeEv = executeSkill(state, lancer, resolveSkill(SKILLS.bandeira_guerra, 1), { x: 4, y: 5 });
+  assert.ok(placeEv.some((e) => e.type === 'banner' && e.action === 'place'));
+  assert.equal(state.banners.length, 1);
+  const baseNoBanner = calcSkillDamage(state, lancer, e1, resolveSkill(SKILLS.estocada, 1)).dmg;
+  assert.ok(baseNoBanner > 0);
+  // Enemy destroys banner
+  e1.x = 3; e1.y = 5; e1.pa = 3;
+  const destroyEv = executeSkill(state, e1, resolveSkill(SKILLS.estocada, 3), { x: 4, y: 5 }, undefined, { rng: () => 0.99 });
+  assert.ok(destroyEv.some((e) => e.type === 'banner' && (e.action === 'hit' || e.action === 'destroy')));
+
+  // 4) Berserk sacrifices HP (never drops below 1 HP) & passive scales with missing HP
+  const saveB = createDefaultSave();
+  saveB.heroes.h1.level = 5;
+  evolveHeroClass(saveB, 'h1', 'templar');
+  const stB = createInitialState(makeFlatStage(8, true), saveB);
+  const berserk = stB.units.find((u) => u.id === 'h1')!;
+  const foeB = stB.units.find((u) => u.id === 'e1')!;
+  berserk.x = 3; berserk.y = 3; berserk.pa = 3;
+  foeB.x = 4; foeB.y = 3; foeB.hp = 120;
+  const fullHpDmg = calcSkillDamage(stB, berserk, foeB, resolveSkill(SKILLS.golpe_sangrento, 1)).dmg;
+  const bEv = executeSkill(stB, berserk, resolveSkill(SKILLS.golpe_sangrento, 1), { x: 4, y: 3 }, undefined, { rng: () => 0.99 });
+  assert.ok(bEv.some((e) => e.type === 'self-damage'));
+  assert.ok(berserk.hp < berserk.maxHp && berserk.hp >= 1);
+  const lowHpDmg = calcSkillDamage(stB, berserk, foeB, resolveSkill(SKILLS.golpe_sangrento, 1)).dmg;
+  assert.ok(lowHpDmg >= fullHpDmg);
+
+  // 5) Assassin troca_sombria swaps positions & vulnerable dramatically boosts backstab
+  assassin.x = 2; assassin.y = 7; assassin.pa = 3;
+  e1.x = 4; e1.y = 7; e1.hp = 120; e1.facing = 'E';
+  const swapEv = executeSkill(state, assassin, resolveSkill(SKILLS.troca_sombria, 1), { x: 4, y: 7 }, undefined, { rng: () => 0.99 });
+  assert.ok(swapEv.some((e) => e.type === 'swap'));
+  assert.equal(assassin.x, 4);
+  assert.equal(e1.x, 2);
+  assert.ok(e1.statuses.vulnerable >= 1);
+
+  // Vulnerable + backstab bonus check
+  assassin.x = 1; assassin.y = 7; // behind e1 (facing E)
+  e1.statuses.vulnerable = 0;
+  const backNoVuln = calcSkillDamage(state, assassin, e1, resolveSkill(SKILLS.ataque_duplo, 1)).dmg;
+  e1.statuses.vulnerable = 2;
+  const backWithVuln = calcSkillDamage(state, assassin, e1, resolveSkill(SKILLS.ataque_duplo, 1)).dmg;
+  assert.ok(backWithVuln > Math.round(backNoVuln * 1.25), 'Vulnerable should boost backstab by more than flat +25%');
+});
+

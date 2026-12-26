@@ -87,10 +87,10 @@ test('RO attributes start class-coherent, gain +3 statPoints per level, preview 
   const h2 = save.heroes.h2;
   const h3 = save.heroes.h3;
 
-  // Class-coherent starting RO stats + 5 free points
-  assert.equal(h1.statPoints, 5);
-  assert.equal(h2.statPoints, 5);
-  assert.equal(h3.statPoints, 5);
+  // Class-coherent starting RO stats + 0 free points at Lv 1
+  assert.equal(h1.statPoints, 0);
+  assert.equal(h2.statPoints, 0);
+  assert.equal(h3.statPoints, 0);
   assert.ok(h1.roStats.str > h2.roStats.str && h1.roStats.vit > h2.roStats.vit);
   assert.ok(h2.roStats.dex > h1.roStats.dex && h2.roStats.agi > h1.roStats.agi);
   assert.ok(h3.roStats.int > h1.roStats.int && h3.roStats.vit > h2.roStats.vit);
@@ -99,15 +99,15 @@ test('RO attributes start class-coherent, gain +3 statPoints per level, preview 
   const lvlRes = awardHeroXp(h1, 250); // Lv1->2 (100), Lv2->3 (140) => +2 levels
   assert.equal(lvlRes.levelsGained, 2);
   assert.equal(h1.level, 3);
-  assert.equal(h1.statPoints, 5 + 2 * 3);
-  assert.equal(h1.skillPoints, 2 + 2);
+  assert.equal(h1.statPoints, 2 * 3);
+  assert.equal(h1.skillPoints, 2);
 
   // Preview RO delta before confirming
   const draft = { ...h1.roStats, str: h1.roStats.str + 4, vit: h1.roStats.vit + 2 };
   const preview = previewRoStatsDelta('h1', h1, draft, undefined, save.ownedEquipment);
   assert.equal(preview.valid, true);
   assert.equal(preview.pointsCost, 6);
-  assert.equal(preview.remainingPoints, 5);
+  assert.equal(preview.remainingPoints, 0);
   assert.equal(preview.deltas.atk, 8);
   assert.equal(preview.deltas.maxHp, 4 + 2 * 3);
   assert.equal(preview.deltas.def, 2);
@@ -120,15 +120,15 @@ test('RO attributes start class-coherent, gain +3 statPoints per level, preview 
 
   // Confirm allocation & reset refunds all spent points
   assert.equal(applyRoStatsAllocation(save, 'h1', draft).ok, true);
-  assert.equal(h1.statPoints, 5);
+  assert.equal(h1.statPoints, 0);
   assert.equal(h1.roStats.str, BASE_HERO_RO_STATS.h1.str + 4);
 
-  assert.equal(allocateRoStat(save, 'h1', 'luk', 2), true);
-  assert.equal(h1.statPoints, 3);
+  assert.equal(allocateRoStat(save, 'h1', 'luk', 2), false);
+  assert.equal(h1.statPoints, 0);
 
   assert.equal(resetHeroRoStats(save, 'h1'), true);
   assert.deepEqual(h1.roStats, BASE_HERO_RO_STATS.h1);
-  assert.equal(h1.statPoints, 11);
+  assert.equal(h1.statPoints, 6);
 
   // Also works cleanly with 3-arg signature computeHeroDerivedStats(heroId, prog, spawnBase)
   const d3 = computeHeroDerivedStats('h1', h1, STAGES[0].spawns[0]);
@@ -277,8 +277,8 @@ test('Tier 1 has 2 base skills without ultimates; Tier 2 unlocks 4 new skills + 
     assert.equal(total, 4, `${t2} must have exactly 4 new skills`);
     assert.ok(HERO_CLASSES[t2].ultimateId, `${t2} must have an ultimateId`);
   }
-  assert.equal(HERO_CLASSES.knight.ultimateId, 'egide_aurora');
-  assert.equal(HERO_CLASSES.templar.ultimateId, 'juizo_egide');
+  assert.equal(HERO_CLASSES.knight.ultimateId, 'investida_imperial');
+  assert.equal(HERO_CLASSES.templar.ultimateId, 'sacrificio_total');
   assert.equal(HERO_CLASSES.hunter.ultimateId, 'tempestade_plumas');
   assert.equal(HERO_CLASSES.druid.ultimateId, 'furia_fauna');
   assert.equal(HERO_CLASSES.priestess.ultimateId, 'halito_sol');
@@ -291,41 +291,41 @@ test('Tier 1 has 2 base skills without ultimates; Tier 2 unlocks 4 new skills + 
   assert.equal(engTier1.state.units.find((u) => u.id === 'h1')!.ultimateId, undefined);
   assert.equal(engTier1.canCastUltimate(), false, 'Tier 1 cannot cast Ultimate even at 100% Fury');
 
-  // Evolve to Knight at Lv 6 -> keeps Tier 1 skills + unlocks Knight skills & voto_cavaleiro!
+  // Evolve to Lanceiro (knight) at Lv 5 -> keeps Tier 1 skills + unlocks Lanceiro skills & mestre_lanca!
   save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
   assert.equal(evolveHeroClass(save, 'h1', 'knight'), true);
   const pool = getHeroSkillPool(save, 'h1');
   assert.ok(pool.includes('estocada'));
   assert.ok(pool.includes('impacto'));
-  assert.ok(pool.includes('lanca_celeste'));
-  assert.ok(pool.includes('voto_cavaleiro'));
+  assert.ok(pool.includes('estocada_perfurante'));
+  assert.ok(pool.includes('mestre_lanca'));
 
   // Equip 5 slots with max 1 passive
-  const loadout5 = ['estocada', 'impacto', 'lanca_celeste', 'investida_solar', 'voto_cavaleiro'];
+  const loadout5 = ['estocada', 'impacto', 'estocada_perfurante', 'investida_lanca', 'mestre_lanca'];
   assert.equal(setEquippedSkills(save, 'h1', loadout5).ok, true);
   assert.equal(save.heroes.h1.equippedSkills.length, MAX_EQUIPPED_SKILLS);
 
   // Cannot equip a 6th skill or a 2nd passive
-  assert.equal(equipHeroSkill(save, 'h1', 'golpe_alado').ok, false);
+  assert.equal(equipHeroSkill(save, 'h1', 'bandeira_guerra').ok, false);
   save.heroes.h1.skills.baluarte_juno = 1;
-  assert.equal(setEquippedSkills(save, 'h1', ['estocada', 'impacto', 'lanca_celeste', 'baluarte_juno', 'voto_cavaleiro']).ok, false);
+  assert.equal(setEquippedSkills(save, 'h1', ['estocada', 'impacto', 'estocada_perfurante', 'baluarte_juno', 'mestre_lanca']).ok, false);
 
   const state = createInitialState(st, save);
   const knight = state.units.find((u) => u.id === 'h1')!;
-  assert.deepEqual(knight.skills, ['estocada', 'impacto', 'lanca_celeste', 'investida_solar']);
-  assert.deepEqual(knight.equippedPassives, ['voto_cavaleiro']);
-  assert.equal(knight.ultimateId, 'egide_aurora');
-  assert.ok(getPassiveSpec(knight, 'voto_cavaleiro'));
-  assert.equal(getPassiveSpec(knight, 'egide_divina'), null);
+  assert.deepEqual(knight.skills, ['estocada', 'impacto', 'estocada_perfurante', 'investida_lanca']);
+  assert.deepEqual(knight.equippedPassives, ['mestre_lanca']);
+  assert.equal(knight.ultimateId, 'investida_imperial');
+  assert.ok(getPassiveSpec(knight, 'mestre_lanca'));
+  assert.equal(getPassiveSpec(knight, 'sangue_feroz'), null);
 
-  // Equipped passive fires on turn start (+10 shield from Voto do Cavaleiro)
+  // Equipped passive fires on turn start (+5 shield from Mestre da Lança)
   state.activeIdx = state.turnOrder.indexOf('h1');
   const turnEvs = startActiveTurn(state, save);
-  assert.ok(turnEvs.some((e) => e.type === 'passive-trigger' && e.name === 'Voto do Cavaleiro'));
-  assert.equal(knight.statuses.shield, 10);
+  assert.ok(turnEvs.some((e) => e.type === 'passive-trigger' && e.name === 'Mestre da Lança'));
+  assert.equal(knight.statuses.shield, 5);
 
   // Unequipping a passive disables it in combat
-  assert.equal(unequipHeroSkill(save, 'h1', 'voto_cavaleiro'), true);
+  assert.equal(unequipHeroSkill(save, 'h1', 'mestre_lanca'), true);
   const state2 = createInitialState(st, save);
   const k2 = state2.units.find((u) => u.id === 'h1')!;
   assert.equal(getPassiveSpec(k2, 'voto_cavaleiro'), null);
@@ -552,10 +552,10 @@ test('new Tier 2 skills/passives execute properly and loadSave persists + migrat
   save.heroes.h1.skillPoints = 3;
   save.heroes.h2.skillPoints = 3;
   save.heroes.h3.skillPoints = 3;
-  upgradeHeroSkill(save, 'h1', 'golpe_alado');
+  upgradeHeroSkill(save, 'h1', 'bandeira_guerra');
   upgradeHeroSkill(save, 'h2', 'marca_cacador');
   upgradeHeroSkill(save, 'h3', 'chama_sacra');
-  setEquippedSkills(save, 'h1', ['golpe_alado', 'voto_cavaleiro']);
+  setEquippedSkills(save, 'h1', ['bandeira_guerra', 'mestre_lanca']);
   setEquippedSkills(save, 'h2', ['marca_cacador', 'mira_vento']);
   setEquippedSkills(save, 'h3', ['prece_aurora', 'chama_sacra', 'graca_juno']);
 
@@ -575,7 +575,7 @@ test('new Tier 2 skills/passives execute properly and loadSave persists + migrat
   state.activeIdx = state.turnOrder.indexOf('h3');
   const prTurn = startActiveTurn(state, save);
   assert.ok(prTurn.some((e) => e.type === 'passive-trigger' && e.name === 'Graça de Juno'));
-  assert.equal(k.statuses.shield, 8);
+  assert.equal(k.statuses.shield, 4);
   assert.ok(pr.hp > pr.maxHp - 30);
 
   // Priestess Chama Sacra deals light damage and applies burn
@@ -603,7 +603,7 @@ test('new Tier 2 skills/passives execute properly and loadSave persists + migrat
     persistSave(save);
     const loaded = loadSave();
     assert.equal(loaded.heroes.h1.classId, 'knight');
-    assert.deepEqual(loaded.heroes.h1.equippedSkills, ['golpe_alado', 'voto_cavaleiro']);
+    assert.deepEqual(loaded.heroes.h1.equippedSkills, ['bandeira_guerra', 'mestre_lanca']);
     assert.equal(loaded.gold, save.gold);
 
     // Legacy save lacking new fields migrates cleanly
@@ -617,7 +617,7 @@ test('new Tier 2 skills/passives execute properly and loadSave persists + migrat
     store.set(SAVE_KEY, JSON.stringify(legacy));
     const migrated = loadSave();
     assert.ok(migrated.unlockedStages.includes('broken-wind-bridge'));
-    assert.ok(migrated.heroes.h1.statPoints >= 5 + 6);
+    assert.ok(migrated.heroes.h1.statPoints >= 6);
     assert.ok(migrated.heroes.h1.equippedSkills.includes('estocada'));
     assert.equal(migrated.heroes.h4.classId, 'thief');
     assert.equal(migrated.heroes.h5.classId, 'mage');
@@ -640,15 +640,15 @@ test('all Tier 2 Ultimates produce valid tile-by-tile previews before confirmati
   const eng = new TacticalEngine(st, SKILLS, save);
   eng.setFury(100);
 
-  // Knight (egide_aurora - self-centered cross2)
+  // Lanceiro (investida_imperial - piercing straight line)
   const k = eng.state.units.find((u) => u.id === 'h1')!;
   const e1 = eng.state.units.find((u) => u.id === 'e1')!;
   k.x = 4; k.y = 4;
-  e1.x = 4; e1.y = 2; // distance 2 inside cross2!
+  e1.x = 4; e1.y = 2; // distance 2 along straight line!
   eng.state.activeIdx = eng.state.turnOrder.indexOf('h1');
   assert.equal(eng.canCastUltimate(), true);
   const kUlt = eng.getActiveUltimate()!;
-  const kPrev = eng.preview(kUlt.id, { x: k.x, y: k.y })!;
+  const kPrev = eng.preview(kUlt.id, { x: 4, y: 1 })!;
   assert.equal(kPrev.valid, true);
   assert.ok(kPrev.affectedTiles.some((t) => t.x === 4 && t.y === 2));
   assert.ok(kPrev.knockbacks.some((kb) => kb.targetId === 'e1'));
@@ -894,7 +894,8 @@ test('Gatuno (h4) dual-wield & Corsário pull, Alquimista (h5) barrel summon, an
   assert.ok(evKb1.length > 0);
   assert.equal(golem.x, 6, 'kbResist=1 should cancel KB 1 push');
 
-  const evKb2 = executeSkill(state, knight, resolveSkill(SKILLS.palma_espiritual, 1), { x: 6, y: 6 });
+  knight.pa = 4;
+  const evKb2 = executeSkill(state, knight, resolveSkill(SKILLS.palma_espiritual, 3), { x: 6, y: 6 });
   assert.ok(evKb2.length > 0);
   assert.equal(golem.x, 7, 'kbResist=1 should reduce KB 2 push to 1 tile');
 });

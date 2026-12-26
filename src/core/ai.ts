@@ -253,7 +253,14 @@ export function chooseBestAction(
         ? 8 + (1 - u.hp / u.maxHp) * 14
         : 0;
 
-    const basePosScore = myElev * w.elevWeight + distScore + allyScore + shrineScore;
+    let bannerScore = 0;
+    for (const b of state.banners ?? []) {
+      if (b.team === u.team && b.hp > 0 && distM(b.x, b.y, u.x, u.y) <= b.radius) {
+        bannerScore = Math.max(bannerScore, 8);
+      }
+    }
+
+    const basePosScore = myElev * w.elevWeight + distScore + allyScore + shrineScore + bannerScore;
 
     if (basePosScore > bestScore) {
       bestScore = basePosScore;
@@ -361,17 +368,28 @@ export function chooseBestAction(
             } else {
               continue;
             }
+          } else if (sk.bannerSpec) {
+            const hasOwnBanner = (state.banners ?? []).some((b) => b.ownerId === u.id && b.hp > 0);
+            if (hasOwnBanner) continue;
+            let covered = 0;
+            for (const a of [u, ...allies]) {
+              if (distM(tc.x, tc.y, a.x, a.y) <= sk.bannerSpec.radius) covered++;
+            }
+            if (covered >= 2) score += 28 + covered * 10;
+            else continue;
           } else {
             continue;
           }
         } else {
           let hitAnyFoe = false;
+          let hitAnyBanner = false;
           let enemiesHit = 0;
           let kills = 0;
           let hitBoss = false;
           let shieldedTeammates = 0;
           let hasWoundedShieldedAlly = false;
           let ringouts = 0;
+          const accMult = pv.missChancePct ? Math.max(0.25, 1 - pv.missChancePct / 100) : 1;
 
           for (const tile of pv.affectedTiles) {
             const occ = getUnitAt(state, tile.x, tile.y, tile.layerId);
@@ -383,10 +401,10 @@ export function chooseBestAction(
               const estDmg = sk.isUltimate
                 ? calcSkillDamage(state, u, occ, sk).dmg
                 : (pv.dmg ?? sk.dmg ?? 0);
-              score += estDmg * w.dmgMult;
+              score += estDmg * w.dmgMult * accMult;
               if (estDmg >= occ.hp) {
                 kills++;
-                score += w.killBonus;
+                score += w.killBonus * accMult;
               }
               if (pv.facingTag === 'backstab') score += w.backstabBonus;
               if (pv.elevModPct > 0) score += w.highGroundDmgBonus;
@@ -403,6 +421,13 @@ export function chooseBestAction(
               }
             } else if (!sk.isUltimate) {
               score -= 55;
+            }
+          }
+
+          if (pv.bannerHits && pv.bannerHits.length > 0) {
+            for (const bh of pv.bannerHits) {
+              hitAnyBanner = true;
+              score += (bh.lethal ? 55 : 28) + bh.dmg * 0.8;
             }
           }
 
@@ -439,7 +464,7 @@ export function chooseBestAction(
             }
           }
 
-          if (!hitAnyFoe && (u.team === 'enemy' || !pv.triggersBarrel)) continue;
+          if (!hitAnyFoe && !hitAnyBanner && (u.team === 'enemy' || !pv.triggersBarrel)) continue;
 
           if (sk.isUltimate) {
             const safeBarrel = pv.triggersBarrel && barrelAllies.count === 0;

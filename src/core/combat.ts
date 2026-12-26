@@ -1,6 +1,7 @@
 import type {
   CombatEvent,
   DeploymentEntry,
+  FieldBanner,
   GameState,
   ResolvedSkill,
   SaveData,
@@ -17,12 +18,16 @@ import {
   distM,
   getActiveUnit,
   getAffectedTiles,
+  getAllyBannerDmgBonusPct,
+  getBannerAt,
+  getBowMissChancePct,
   getCrossNeighbors,
   getEffectiveKnockback,
   getElev,
   getEquippedPassiveSpecs,
   getProp,
   getReachable,
+  getSkillHpCost,
   getSkillTiles,
   getTileAt,
   getUnitAt,
@@ -180,7 +185,7 @@ export function createInitialState(
 
     const maxHp = derived ? derived.maxHp : s.maxHp + (classDef?.bonusHp ?? 0);
     const maxPa = s.team === 'hero'
-      ? Math.max(1, s.maxPa + (classDef && classDef.tier >= 2 ? 1 : 0))
+      ? (classDef && classDef.tier >= 2 ? 3 : 2)
       : s.maxPa;
     const maxPm = derived ? derived.maxPm : s.maxPm + (classDef?.bonusPm ?? 0);
     const spd = derived ? derived.spd : s.spd + (classDef?.bonusSpd ?? 0);
@@ -261,6 +266,7 @@ export function createInitialState(
     gridSize: stage.gridSize,
     elevMap: stage.elevMap.map((row) => row.slice()),
     props: { ...stage.props },
+    banners: [],
     units,
     turnOrder,
     activeIdx: 0,
@@ -614,6 +620,50 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
     events.push({ type: 'heal', unitId: u.id, amount: amt, at: { x: u.x, y: u.y, layerId: u.layerId } });
   }
 
+  // Lancer war banner duration & area buff shield
+  if (state.banners && state.banners.length > 0) {
+    for (let i = state.banners.length - 1; i >= 0; i--) {
+      const b = state.banners[i];
+      if (b.ownerId === u.id) {
+        b.turnsLeft -= 1;
+        if (b.turnsLeft <= 0) {
+          events.push({
+            type: 'banner',
+            action: 'destroy',
+            bannerId: b.id,
+            name: b.name,
+            team: b.team,
+            at: { x: b.x, y: b.y, layerId: b.layerId },
+            label: 'EXPIRADA',
+          });
+          state.banners.splice(i, 1);
+        }
+      }
+    }
+    let bestBannerShield = 0;
+    let buffBanner: FieldBanner | null = null;
+    for (const b of state.banners) {
+      if (b.team !== u.team || b.hp <= 0) continue;
+      if (distM(b.x, b.y, u.x, u.y) <= b.radius && b.shieldPerTurn > bestBannerShield) {
+        bestBannerShield = b.shieldPerTurn;
+        buffBanner = b;
+      }
+    }
+    if (bestBannerShield > 0 && buffBanner) {
+      u.statuses.shield += bestBannerShield;
+      events.push({
+        type: 'banner',
+        action: 'buff',
+        bannerId: buffBanner.id,
+        name: buffBanner.name,
+        team: buffBanner.team,
+        at: { x: u.x, y: u.y, layerId: u.layerId },
+        amount: bestBannerShield,
+        label: `+${bestBannerShield} ESC`,
+      });
+    }
+  }
+
   return events;
 }
 
@@ -893,6 +943,19 @@ export function executeSkill(
     caster.facing = vecToDir(resolvedTarget.x - caster.x, resolvedTarget.y - caster.y, caster.facing);
   }
 
+  // HP sacrifice cost (Berserk skills leave caster with at least 1 HP)
+  const hpCost = getSkillHpCost(caster, sk);
+  if (hpCost > 0) {
+    caster.hp = Math.max(1, caster.hp - hpCost);
+    events.push({
+      type: 'self-damage',
+      unitId: caster.id,
+      amount: hpCost,
+      at: { x: caster.x, y: caster.y, layerId: caster.layerId },
+      label: `-${hpCost} HP`,
+    });
+  }
+
   events.push({
     type: 'attack',
     casterId: caster.id,
@@ -962,6 +1025,44 @@ export function executeSkill(
     return events;
   }
 
+  // SUMMON DESTRUCTIBLE BANNER (Lancer)
+  if (sk.kind === 'summon' && sk.bannerSpec) {
+    if (!state.banners) state.banners = [];
+    const prevIdx = state.banners.findIndex((b) => b.ownerId === caster.id);
+    if (prevIdx >= 0) state.banners.splice(prevIdx, 1);
+    const spec = sk.bannerSpec;
+    const banner: FieldBanner = {
+      id: `banner_${caster.id}_${state.turnNumber}_${resolvedTarget.x}_${resolvedTarget.y}`,
+      name: spec.name,
+      team: caster.team,
+      ownerId: caster.id,
+      x: resolvedTarget.x,
+      y: resolvedTarget.y,
+      layerId: resolvedTarget.layerId,
+      hp: spec.hp,
+      maxHp: spec.hp,
+      radius: spec.radius,
+      dmgBonusPct: spec.dmgBonusPct,
+      shieldPerTurn: spec.shieldPerTurn,
+      turnsLeft: spec.turnsLeft,
+    };
+    state.banners.push(banner);
+    events.push({
+      type: 'banner',
+      action: 'place',
+      bannerId: banner.id,
+      name: banner.name,
+      team: banner.team,
+      at: { ...resolvedTarget },
+      hp: banner.hp,
+      maxHp: banner.maxHp,
+      label: banner.name.toUpperCase(),
+    });
+    if (caster.team === 'hero') addFury(state, 3, events, 'bandeira', caster);
+    grantXp(state, caster, 14, events, save);
+    return events;
+  }
+
   if (sk.kind === 'summon' && sk.summonProp) {
     const key = tileKey(resolvedTarget.x, resolvedTarget.y, resolvedTarget.layerId);
     state.props[key] = sk.summonProp;
@@ -1017,7 +1118,7 @@ export function executeSkill(
     attackOrigin = { x: caster.x, y: caster.y, layerId: caster.layerId };
   }
 
-  const affected = getAffectedTiles(state, sk, resolvedTarget);
+  const affected = getAffectedTiles(state, sk, resolvedTarget, attackOrigin);
 
   // HEAL / BUFF
   if (sk.kind === 'heal' || sk.kind === 'buff') {
@@ -1100,9 +1201,26 @@ export function executeSkill(
   let backstabsInAction = 0;
   const effectiveKb = getEffectiveKnockback(caster, sk);
 
+  let swapTargetUnit: Unit | null = null;
+  const bowMissPct = getBowMissChancePct(state, caster, sk, resolvedTarget);
+
   for (const c of affected) {
     const target = getUnitAt(state, c.x, c.y, c.layerId);
     if (target && target.id !== caster.id && target.team !== caster.team) {
+      // Bow extended range (+1/+2 cells): roll miss chance
+      if (bowMissPct > 0 && rng() * 100 < bowMissPct) {
+        events.push({
+          type: 'damage',
+          unitId: target.id,
+          amount: 0,
+          absorbed: 0,
+          at: { x: target.x, y: target.y, layerId: target.layerId },
+          color: '#f59e0b',
+          tag: 'ERROU!',
+        });
+        continue;
+      }
+
       // Evasion only applies to non-ultimate, single-target or physical attacks (never dodges Ultimates or magic AoEs!)
       const isMagicAoe = Boolean(sk.aoe && sk.aoe !== 'single' && sk.element !== 'physical');
       const canEvade = !isUlt && !isMagicAoe && (target.evasionPct ?? 0) > 0;
@@ -1120,6 +1238,9 @@ export function executeSkill(
       }
 
       hitAny = true;
+      if (sk.swapWithTarget && !swapTargetUnit && c.x === resolvedTarget.x && c.y === resolvedTarget.y) {
+        swapTargetUnit = target;
+      }
       const calc = calcSkillDamage(state, caster, target, sk, attackOrigin);
       const tags: string[] = [];
       let finalDmg = calc.dmg;
@@ -1137,7 +1258,7 @@ export function executeSkill(
         }
       }
       if (calc.facingTag === 'backstab') {
-        tags.push('COSTAS!');
+        tags.push(target.statuses.vulnerable > 0 ? 'COSTAS!+' : 'COSTAS!');
         bonusFury += 10;
         state.backstabsCount++;
         backstabsInAction++;
@@ -1181,6 +1302,29 @@ export function executeSkill(
     }
   }
 
+  // Assassin Troca Sombria: swap positions with target enemy
+  if (sk.swapWithTarget && swapTargetUnit) {
+    const cFrom: TileRef = { x: caster.x, y: caster.y, layerId: caster.layerId };
+    const tFrom: TileRef = { x: swapTargetUnit.x, y: swapTargetUnit.y, layerId: swapTargetUnit.layerId };
+    caster.x = tFrom.x;
+    caster.y = tFrom.y;
+    caster.layerId = tFrom.layerId;
+    if (swapTargetUnit.alive) {
+      swapTargetUnit.x = cFrom.x;
+      swapTargetUnit.y = cFrom.y;
+      swapTargetUnit.layerId = cFrom.layerId;
+      // Keep enemy facing away? Face caster's previous direction toward the swapped target
+      caster.facing = vecToDir(cFrom.x - tFrom.x, cFrom.y - tFrom.y, caster.facing);
+    }
+    events.push({
+      type: 'swap',
+      unitId: caster.id,
+      targetId: swapTargetUnit.id,
+      from: cFrom,
+      to: tFrom,
+    });
+  }
+
   if (hitAny) {
     if (sk.grantPm && !ultGrantedPm) {
       caster.pm += sk.grantPm;
@@ -1198,12 +1342,46 @@ export function executeSkill(
 
   for (const c of affected) {
     const propMatch = getLayerProp(state.props, state.stage, c.x, c.y, c.layerId);
-    if (!propMatch) continue;
-    if (propMatch.prop === 'barrel-explosive') {
-      triggerBarrelExplosion(state, c, events, caster.team, visitedBarrels, caster, save);
-    } else if (propMatch.prop === 'crate' || propMatch.prop === 'barrel') {
-      delete state.props[propMatch.key];
-      events.push({ type: 'prop-destroy', at: { ...c }, prop: propMatch.prop });
+    if (propMatch) {
+      if (propMatch.prop === 'barrel-explosive') {
+        triggerBarrelExplosion(state, c, events, caster.team, visitedBarrels, caster, save);
+      } else if (propMatch.prop === 'crate' || propMatch.prop === 'barrel') {
+        delete state.props[propMatch.key];
+        events.push({ type: 'prop-destroy', at: { ...c }, prop: propMatch.prop });
+      }
+    }
+    // Damage enemy war banners inside the affected tiles
+    const banner = getBannerAt(state, c.x, c.y, c.layerId);
+    if (banner && banner.team !== caster.team && banner.hp > 0) {
+      const bDmg = Math.max(6, Math.round((sk.dmg ?? 10) * (1 + getAllyBannerDmgBonusPct(state, caster) / 100)));
+      banner.hp = Math.max(0, banner.hp - bDmg);
+      hitAny = true;
+      if (banner.hp <= 0) {
+        state.banners = state.banners.filter((b) => b.id !== banner.id);
+        events.push({
+          type: 'banner',
+          action: 'destroy',
+          bannerId: banner.id,
+          name: banner.name,
+          team: banner.team,
+          at: { x: banner.x, y: banner.y, layerId: banner.layerId },
+          amount: bDmg,
+          label: 'BANDEIRA DESTRUÍDA!',
+        });
+      } else {
+        events.push({
+          type: 'banner',
+          action: 'hit',
+          bannerId: banner.id,
+          name: banner.name,
+          team: banner.team,
+          at: { x: banner.x, y: banner.y, layerId: banner.layerId },
+          hp: banner.hp,
+          maxHp: banner.maxHp,
+          amount: bDmg,
+          label: `-${bDmg}`,
+        });
+      }
     }
   }
 

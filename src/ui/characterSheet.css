@@ -1601,6 +1601,20 @@ html.is-touch .jcs-toast {
   height: auto;
   min-height: 0;
 }
+/* Fix scroll trapped on right column: delegate scrolling cleanly to .jcs-drawer-body */
+.jcs-drawer-attrs .jcs-right-col {
+  overflow: visible;
+  overscroll-behavior: auto;
+  touch-action: pan-y;
+}
+/* Prevent entry fade animations from re-firing on internal state updates (+ / - attrs) */
+.jcs-no-anim .jcs-drawer,
+.jcs-no-anim .jcs-ov-hero-illus,
+.jcs-no-anim .jcs-ov-left,
+.jcs-no-anim .jcs-ov-right {
+  animation: none !important;
+  opacity: 1 !important;
+}
 
 /* ── Mobile Landscape (deitado, ≤ 500px altura) ────────────────────── */
 @media (max-height: 500px) {

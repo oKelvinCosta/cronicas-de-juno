@@ -514,11 +514,12 @@ export class SkillTilePreviewWidget {
     const hero = this.makeSimUnit('sim-hero', 'Herói de Juno', 'hero', this.heroSpriteId, HERO_COORD, 'E', false);
     const dummy = this.makeSimUnit('sim-dummy', 'Harpia Alvo', 'enemy', 'harpy-wind', this.dummyCoord, 'W', true);
 
-    this.simState = {
+    const simState = {
       stage,
       gridSize: GRID_SIZE,
       elevMap,
       props: { ...stage.props },
+      banners: [],
       units: [hero, dummy],
       turnOrder: [hero.id, dummy.id],
       activeIdx: 0,
@@ -536,11 +537,12 @@ export class SkillTilePreviewWidget {
       ended: false,
       winner: null,
     };
+    this.simState = simState;
 
     if (this.resolved.isPassive) {
       this.validTiles = [{ x: HERO_COORD.x, y: HERO_COORD.y }];
     } else {
-      this.validTiles = getSkillTiles(this.simState, hero, this.resolved);
+      this.validTiles = getSkillTiles(simState, hero, this.resolved);
     }
     this.validSet = new Set(this.validTiles.map((t) => coordKey(t.x, t.y)));
   }
