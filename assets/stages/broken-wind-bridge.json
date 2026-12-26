@@ -1,8 +1,8 @@
 {
   "id": "broken-wind-bridge",
-  "number": 2,
-  "name": "Fase 2: Ponte dos Ventos",
-  "subtitle": "Pontes Gêmeas • Céu Nublado",
+  "number": 8,
+  "name": "Ponte dos Ventos",
+  "subtitle": "Juno II • Desfiladeiro",
   "theme": "breezy",
   "turnLimit": 20,
   "gridSize": 16,
@@ -1147,7 +1147,7 @@
     {
       "id": "e2",
       "name": "Soberana Tempestade",
-      "lvl": 4,
+      "lvl": 6,
       "team": "enemy",
       "role": "Mini-Boss • Voador",
       "emblem": "👑",
@@ -1156,7 +1156,7 @@
       "x": 4,
       "y": 2,
       "facing": "W",
-      "maxHp": 162,
+      "maxHp": 235,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 10,
@@ -1168,15 +1168,15 @@
         "rajada_real",
         "garras"
       ],
-      "atk": 12,
-      "matk": 15,
-      "def": 7,
-      "mdef": 8
+      "atk": 19,
+      "matk": 23,
+      "def": 11,
+      "mdef": 12
     },
     {
       "id": "e1",
       "name": "Harpia Tempestade",
-      "lvl": 3,
+      "lvl": 6,
       "team": "enemy",
       "role": "Elite • Raio",
       "emblem": "👑",
@@ -1185,7 +1185,7 @@
       "x": 8,
       "y": 2,
       "facing": "W",
-      "maxHp": 118,
+      "maxHp": 158,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -1197,15 +1197,15 @@
         "raio_borrasca",
         "garras"
       ],
-      "atk": 9,
-      "matk": 12,
-      "def": 5,
-      "mdef": 6
+      "atk": 15,
+      "matk": 20,
+      "def": 10,
+      "mdef": 11
     },
     {
       "id": "e3",
       "name": "Harpia Tempestade",
-      "lvl": 3,
+      "lvl": 6,
       "team": "enemy",
       "role": "Elite • Raio",
       "emblem": "👑",
@@ -1214,7 +1214,7 @@
       "x": 1,
       "y": 0,
       "facing": "W",
-      "maxHp": 118,
+      "maxHp": 158,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -1226,15 +1226,15 @@
         "raio_borrasca",
         "garras"
       ],
-      "atk": 9,
-      "matk": 12,
-      "def": 5,
-      "mdef": 6
+      "atk": 15,
+      "matk": 20,
+      "def": 10,
+      "mdef": 11
     },
     {
       "id": "e4",
       "name": "Harpia Garra",
-      "lvl": 3,
+      "lvl": 6,
       "team": "enemy",
       "role": "Voador • Fera",
       "emblem": "👑",
@@ -1243,7 +1243,7 @@
       "x": 1,
       "y": 3,
       "facing": "W",
-      "maxHp": 98,
+      "maxHp": 138,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 15,
@@ -1255,15 +1255,15 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 12,
-      "matk": 8,
-      "def": 5,
-      "mdef": 4
+      "atk": 19,
+      "matk": 13,
+      "def": 9,
+      "mdef": 7
     },
     {
       "id": "e5",
       "name": "Harpia Vento",
-      "lvl": 2,
+      "lvl": 5,
       "team": "enemy",
       "role": "Voador • Vento",
       "emblem": "👑",
@@ -1272,7 +1272,7 @@
       "x": 5,
       "y": 1,
       "facing": "W",
-      "maxHp": 88,
+      "maxHp": 126,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 12,
@@ -1284,15 +1284,15 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 9,
-      "matk": 8,
-      "def": 4,
-      "mdef": 4
+      "atk": 17,
+      "matk": 15,
+      "def": 8,
+      "mdef": 8
     },
     {
       "id": "e6",
       "name": "Harpia Vento",
-      "lvl": 2,
+      "lvl": 5,
       "team": "enemy",
       "role": "Voador • Vento",
       "emblem": "👑",
@@ -1301,7 +1301,7 @@
       "x": 2,
       "y": 2,
       "facing": "W",
-      "maxHp": 88,
+      "maxHp": 126,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 12,
@@ -1313,10 +1313,10 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 9,
-      "matk": 8,
-      "def": 4,
-      "mdef": 4
+      "atk": 17,
+      "matk": 15,
+      "def": 8,
+      "mdef": 8
     },
     {
       "id": "h1",
@@ -1404,7 +1404,7 @@
     }
   ],
   "musicTrack": "battle_bridge",
-  "maxDeploy": 3,
+  "maxDeploy": 4,
   "deployTiles": [
     {
       "x": 5,
@@ -1436,5 +1436,6 @@
       "y": 9,
       "layerId": "layer-0"
     }
-  ]
+  ],
+  "regionId": "juno"
 }

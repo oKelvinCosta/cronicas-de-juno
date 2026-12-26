@@ -23,10 +23,27 @@
 .wmh-bg {
   position: absolute;
   inset: 0;
-  background: url('../assets/bg/world-map-juno.webp') center/cover no-repeat;
+  background: url('../assets/bg/world-map-hub.webp') center/cover no-repeat;
   pointer-events: none;
+  transition: opacity 0.28s ease;
 }
-html.quality-4g .wmh-bg {
+.wmh-bg.bg-hub {
+  background-image: url('../assets/bg/world-map-hub.webp');
+}
+.wmh-bg.bg-esgoto {
+  background-image: url('../assets/bg/world-map-esgoto.webp');
+}
+.wmh-bg.bg-juno {
+  background-image: url('../assets/bg/world-map-juno.webp');
+}
+html.quality-4g .wmh-bg,
+html.quality-4g .wmh-bg.bg-hub {
+  background-image: url('../assets-mobile/bg/world-map-hub.webp');
+}
+html.quality-4g .wmh-bg.bg-esgoto {
+  background-image: url('../assets-mobile/bg/world-map-esgoto.webp');
+}
+html.quality-4g .wmh-bg.bg-juno {
   background-image: url('../assets-mobile/bg/world-map-juno.webp');
 }
 .wmh-vignette {
@@ -1388,5 +1405,269 @@ html.is-touch .wmh-drawer-body {
   .wmh-node.active .wmh-node-ring,
   .wmh-gold-dot {
     animation: none !important;
+  }
+}
+
+/* ── Macro World Map Hub (Region Pins & Switcher) ───────────────────────── */
+.wmh-region-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(11, 14, 20, 0.8);
+  border: 1px solid rgba(217, 178, 94, 0.36);
+  backdrop-filter: blur(8px);
+}
+.wmh-region-tab {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(243, 237, 224, 0.78);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.wmh-region-tab:hover {
+  color: #fff5d6;
+  background: rgba(217, 178, 94, 0.14);
+}
+.wmh-region-tab.active {
+  color: #16120a;
+  background: linear-gradient(135deg, #f3d78a, #d9b25e);
+  border-color: #fff5d6;
+  box-shadow: 0 0 14px rgba(243, 215, 138, 0.35);
+}
+.wmh-region-tab.locked {
+  opacity: 0.62;
+}
+
+.wmh-region-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 6;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wmh-region-node:hover {
+  transform: translate(-50%, -54%) scale(1.06);
+}
+.wmh-region-node.active {
+  transform: translate(-50%, -55%) scale(1.08);
+  z-index: 9;
+}
+.wmh-region-medallion {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  padding: 4px;
+  background: linear-gradient(145deg, #fff5d6, #d9b25e 45%, #6b4f1b);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), 0 0 0 3px rgba(11, 14, 20, 0.85);
+}
+.wmh-region-node.esgoto .wmh-region-medallion {
+  background: linear-gradient(145deg, #a7f3d0, #34d399 45%, #115e59);
+}
+.wmh-region-node.locked .wmh-region-medallion {
+  filter: grayscale(0.72) brightness(0.76);
+  background: linear-gradient(145deg, #94a3b8, #475569);
+}
+.wmh-region-node.active .wmh-region-medallion {
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), 0 0 28px rgba(243, 215, 138, 0.65), 0 0 0 3px #fff5d6;
+}
+.wmh-region-node.esgoto.active .wmh-region-medallion {
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), 0 0 28px rgba(52, 211, 153, 0.55), 0 0 0 3px #d1fae5;
+}
+.wmh-region-medallion img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+.wmh-region-act {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #0f141e;
+  border: 1px solid #d9b25e;
+  color: #f3d78a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.wmh-region-node.esgoto .wmh-region-act {
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+.wmh-region-prog {
+  position: absolute;
+  bottom: -8px;
+  right: -4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #11151d;
+  border: 1px solid rgba(243, 215, 138, 0.65);
+  color: #fff5d6;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.wmh-region-lock {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(11, 14, 20, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.65);
+  font-size: 16px;
+}
+.wmh-region-title-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: rgba(11, 14, 20, 0.88);
+  border: 1px solid rgba(217, 178, 94, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+  min-width: 170px;
+}
+.wmh-region-node.esgoto .wmh-region-title-plate {
+  border-color: rgba(52, 211, 153, 0.55);
+}
+.wmh-region-title-plate strong {
+  color: #fff5d6;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.wmh-region-title-plate span {
+  color: #a6acb9;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wmh-evo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(245, 158, 11, 0.72);
+  color: #fde047;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.28);
+  white-space: nowrap;
+}
+.wmh-region-thumb {
+  width: 100%;
+  height: 118px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 178, 94, 0.36);
+  margin-bottom: 10px;
+  display: block;
+}
+.wmh-region-desc {
+  margin: 0 0 12px;
+  color: #cbd5e1;
+  font-size: 12.5px;
+  line-height: 1.48;
+}
+.wmh-meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.wmh-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f3ede0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(217, 178, 94, 0.28);
+}
+.wmh-meta-chip.evo {
+  color: #fde047;
+  border-color: rgba(245, 158, 11, 0.6);
+  background: rgba(245, 158, 11, 0.16);
+}
+.wmh-hub-hint {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(11, 14, 20, 0.8);
+  border: 1px solid rgba(217, 178, 94, 0.34);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px), (max-height: 500px) {
+  .wmh-region-medallion {
+    width: 74px;
+    height: 74px;
+  }
+  .wmh-region-title-plate {
+    min-width: 136px;
+    padding: 4px 10px;
+  }
+  .wmh-region-title-plate strong {
+    font-size: 11.5px;
+  }
+  .wmh-region-title-plate span {
+    font-size: 10px;
+  }
+  .wmh-region-tab {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+  .wmh-hub-hint {
+    bottom: 12px;
+    font-size: 11px;
+    max-width: 92vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

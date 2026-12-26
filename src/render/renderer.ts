@@ -182,6 +182,17 @@ const THEME_PALETTES: Record<StageTheme, ThemePalette> = {
     vigColor: 'rgba(30, 16, 36, 0.42)',
     dustColor: '#ffd99e',
   },
+  sewer: {
+    skyOverlay: 'rgba(14, 34, 38, 0.32)',
+    rayStart: 'rgba(142, 212, 216, 0.14)',
+    rayMid: 'rgba(82, 148, 152, 0.04)',
+    leftTint: ['rgba(164, 218, 206, 0.12)', 'rgba(24, 42, 46, 0.42)'],
+    rightTint: ['rgba(16, 32, 38, 0.50)', 'rgba(8, 18, 24, 0.72)'],
+    warmTop: 'rgba(255, 204, 128, 0.03)',
+    mistTint: 'rgba(86, 134, 134, 0.32)',
+    vigColor: 'rgba(6, 14, 18, 0.50)',
+    dustColor: '#a7f3d0',
+  },
 };
 
 export interface RenderInputState {

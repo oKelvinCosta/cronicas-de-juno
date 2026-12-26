@@ -16,8 +16,148 @@ export interface StageNarrative {
 }
 
 export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
+  'esgoto-1-grade': {
+    chapter: 'Esgoto I',
+    title: 'Grade de Entrada',
+    objective: 'Elimine a matilha inicial e teste as bordas do fosso',
+    lines: [
+      {
+        speaker: 'Espadachim',
+        role: 'Recruta • Aço',
+        sprite: 'swordsman',
+        side: 'left',
+        text: 'As grades da Capital de Baixo cederam. Usem o empurrão perto dos fossos — a queda resolve metade da luta!',
+      },
+      {
+        speaker: 'Arqueiro',
+        role: 'Recruta • Arco',
+        sprite: 'archer-novice',
+        side: 'left',
+        text: 'Vou subir no parapeito elevado. Lá de cima consigo cobrir a ponte inteira e acertar o barril.',
+      },
+      {
+        speaker: 'Noviça',
+        role: 'Recruta • Fé',
+        sprite: 'acolyte',
+        side: 'left',
+        text: 'Fiquem unidos. Sinto cheiro de lodo corrosivo adiante...',
+      },
+    ],
+  },
+  'esgoto-2-canal': {
+    chapter: 'Esgoto II',
+    title: 'Canal Submerso',
+    objective: 'Atravesse os aquedutos e derrote os saqueadores do canal',
+    lines: [
+      {
+        speaker: 'Arqueiro',
+        role: 'Recruta • Arco',
+        sprite: 'archer-novice',
+        side: 'left',
+        text: 'Três travessias estreitas sobre o canal... Cuidado com aquele goblin carregando bombas!',
+      },
+      {
+        speaker: 'Goblin Catador',
+        role: 'Terrestre • KB',
+        sprite: 'sewer-goblin',
+        side: 'right',
+        text: 'Ei, gente da superfície! Esse bueiro é nosso — preparem-se pra mergulhar!',
+      },
+    ],
+  },
+  'esgoto-3-comportas': {
+    chapter: 'Esgoto III',
+    title: 'Comportas de Bronze',
+    objective: 'Suba os terraços da represa e libere as comportas',
+    lines: [
+      {
+        speaker: 'Gatuno',
+        role: 'Recruta • Sombras',
+        sprite: 'thief',
+        side: 'left',
+        text: 'Espaço suficiente pra um quarto integrante! Cheguei bem na hora de flanquear esses goblins.',
+      },
+      {
+        speaker: 'Espadachim',
+        role: 'Recruta • Aço',
+        sprite: 'swordsman',
+        side: 'left',
+        text: 'Ótimo! Os barris no topo da comporta vão abrir caminho se soubermos provocar a detonação.',
+      },
+    ],
+  },
+  'esgoto-4-passarela': {
+    chapter: 'Esgoto IV',
+    title: 'Passarela das Sombras',
+    objective: 'Domine as passarelas suspensas sem cair no abismo',
+    lines: [
+      {
+        speaker: 'Gatuno',
+        role: 'Recruta • Sombras',
+        sprite: 'thief',
+        side: 'left',
+        text: 'Tábuas podres em cima de um buraco sem fundo... Cada golpe bem posicionado aqui é queda na certa.',
+      },
+      {
+        speaker: 'Noviça',
+        role: 'Recruta • Fé',
+        sprite: 'acolyte',
+        side: 'left',
+        text: 'Olhem para o mirante elevado! Quem dominar aquele canto controla toda a travessia.',
+      },
+    ],
+  },
+  'esgoto-5-cisterna': {
+    chapter: 'Esgoto V',
+    title: 'Cisterna dos Ratos',
+    objective: 'Tome o anel central e vença o Capataz da Cisterna',
+    lines: [
+      {
+        speaker: 'Espadachim',
+        role: 'Recruta • Aço',
+        sprite: 'swordsman',
+        side: 'left',
+        text: 'Fossos por fora e por dentro! Empurrem o inimigo em qualquer direção que ele desaparece.',
+      },
+      {
+        speaker: 'Capataz da Cisterna',
+        role: 'Mini-Boss • KB',
+        sprite: 'sewer-goblin',
+        side: 'right',
+        text: 'Ninguém chega ao trono do Rei! Acendam os pavios, rapazes!',
+      },
+    ],
+  },
+  'esgoto-6-fosso-hidra': {
+    chapter: 'Esgoto VI',
+    title: 'Fosso do Rei dos Esgotos',
+    objective: 'Derrote o Rei dos Esgotos para evoluir e ascender a Juno',
+    lines: [
+      {
+        speaker: 'Mago',
+        role: 'Recruta • Arcano',
+        sprite: 'mage',
+        side: 'left',
+        text: 'Esquadrão completo! Minhas chamas alcançam as pontes duplas e os barris dos balcões.',
+      },
+      {
+        speaker: 'Espadachim',
+        role: 'Recruta • Aço',
+        sprite: 'swordsman',
+        side: 'left',
+        text: 'Derrotar o Rei abre a subida para os Platôs de Juno — e desperta nossa verdadeira evolução!',
+      },
+      {
+        speaker: 'Rei dos Esgotos',
+        role: 'BOSS • Esgoto',
+        sprite: 'rat-king',
+        side: 'right',
+        text: 'Ratos, goblins, lodo... Tudo sob a minha coroa! Hoje esta câmara será o túmulo de vocês!',
+      },
+    ],
+  },
   'cliff-of-harpies': {
-    chapter: 'Capítulo I',
+    chapter: 'Juno I',
     title: 'Penhasco das Harpias',
     objective: 'Derrote a Harpia Rainha e sua revoada',
     lines: [

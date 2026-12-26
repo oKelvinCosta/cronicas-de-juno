@@ -20,10 +20,13 @@ const SKY_DEFAULT_URL = './assets/bg/sky-clouds-juno.webp';
 
 const TITLE_BG_PATHS: readonly string[] = [
   './assets/bg/title-mural-juno.webp',
+  './assets/bg/world-map-hub.webp',
+  './assets/bg/world-map-esgoto.webp',
   './assets/bg/world-map-juno.webp',
 ];
 
 const STAGE_BG_PATHS: readonly string[] = [
+  './assets/bg/sky-sewer-under.webp',
   './assets/bg/stage1-penhasco-clean.webp',
   './assets/bg/stage2-ponte-clean.webp',
   './assets/bg/stage3-altar-clean.webp',
@@ -66,6 +69,10 @@ export const SPRITE_URLS: Record<SpriteId, string> = {
   'stone-golem': './assets/sprites/stone-golem.webp',
   'cloud-mage': './assets/sprites/cloud-mage.webp',
   'shield-warden': './assets/sprites/shield-warden.webp',
+  'sewer-rat': './assets/sprites/sewer-rat.webp',
+  'sludge-slime': './assets/sprites/sludge-slime.webp',
+  'sewer-goblin': './assets/sprites/sewer-goblin.webp',
+  'rat-king': './assets/sprites/rat-king.webp',
 };
 
 const SPRITE_PATHS: Record<SpriteId, string> = SPRITE_URLS;
@@ -110,6 +117,10 @@ export const PORTRAIT_URLS: Record<SpriteId, string> = {
   'stone-golem': './assets/portraits/stone-golem.webp',
   'cloud-mage': './assets/portraits/cloud-mage.webp',
   'shield-warden': './assets/portraits/shield-warden.webp',
+  'sewer-rat': './assets/portraits/sewer-rat.webp',
+  'sludge-slime': './assets/portraits/sludge-slime.webp',
+  'sewer-goblin': './assets/portraits/sewer-goblin.webp',
+  'rat-king': './assets/portraits/rat-king.webp',
 };
 
 /** Full-body transparent illustrations used as background art on the character overview. */

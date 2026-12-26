@@ -1,0 +1,372 @@
+{
+  "id": "esgoto-1-grade",
+  "number": 1,
+  "name": "Grade de Entrada",
+  "subtitle": "Esgoto • Dreno Sul",
+  "regionId": "esgoto",
+  "theme": "sewer",
+  "musicTrack": "battle_sewer",
+  "turnLimit": 14,
+  "gridSize": 10,
+  "skyBackgroundUrl": "./assets/bg/sky-sewer-under.webp",
+  "blockedTiles": [],
+  "elevMap": [
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      2,
+      2,
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      1,
+      -1
+    ],
+    [
+      -1,
+      2,
+      2,
+      1,
+      -1,
+      1,
+      1,
+      1,
+      1,
+      -1
+    ],
+    [
+      -1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      1,
+      1,
+      0,
+      -1,
+      -1,
+      0,
+      1,
+      1,
+      -1
+    ],
+    [
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      -1
+    ],
+    [
+      -1,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      0,
+      0,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ]
+  ],
+  "waterTiles": [],
+  "bridges": [
+    {
+      "x": 4,
+      "y": 3,
+      "axis": "x",
+      "style": "stone"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "axis": "x",
+      "style": "stone"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "axis": "x",
+      "style": "stone"
+    }
+  ],
+  "stairs": [
+    {
+      "x": 3,
+      "y": 2,
+      "dir": "W"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "dir": "N"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "dir": "N"
+    }
+  ],
+  "walls": [],
+  "vines": [
+    {
+      "x": 1,
+      "y": 2
+    },
+    {
+      "x": 7,
+      "y": 4
+    }
+  ],
+  "waterfallEdges": [
+    {
+      "x": 4,
+      "y": 5,
+      "side": "right"
+    }
+  ],
+  "props": {
+    "5,3": "barrel-explosive",
+    "6,5": "barrel-explosive",
+    "2,7": "crate",
+    "7,2": "pillar-broken",
+    "8,4": "barrel"
+  },
+  "maxDeploy": 3,
+  "deployTiles": [
+    {
+      "x": 1,
+      "y": 5
+    },
+    {
+      "x": 1,
+      "y": 2
+    },
+    {
+      "x": 2,
+      "y": 5
+    },
+    {
+      "x": 2,
+      "y": 4
+    },
+    {
+      "x": 1,
+      "y": 4
+    },
+    {
+      "x": 2,
+      "y": 2
+    }
+  ],
+  "spawns": [
+    {
+      "id": "h1",
+      "name": "Espadachim",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Aço",
+      "emblem": "🛡",
+      "emblemBg": "#0369a1",
+      "sprite": "swordsman",
+      "facing": "E",
+      "maxHp": 135,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 13,
+      "jump": 1,
+      "flying": false,
+      "skills": [
+        "estocada",
+        "impacto"
+      ],
+      "x": 2,
+      "y": 5
+    },
+    {
+      "id": "h2",
+      "name": "Arqueiro",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Arco",
+      "emblem": "🏹",
+      "emblemBg": "#15803d",
+      "sprite": "archer-novice",
+      "facing": "E",
+      "maxHp": 98,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 16,
+      "jump": 2,
+      "flying": false,
+      "skills": [
+        "flecha_alta"
+      ],
+      "passiveId": "olho_altitude",
+      "x": 1,
+      "y": 2
+    },
+    {
+      "id": "h3",
+      "name": "Noviça",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Fé",
+      "emblem": "✚",
+      "emblemBg": "#a16207",
+      "sprite": "acolyte",
+      "facing": "E",
+      "maxHp": 95,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 14,
+      "jump": 1,
+      "flying": false,
+      "skills": [
+        "luz_curativa",
+        "onda_solar"
+      ],
+      "x": 1,
+      "y": 4
+    },
+    {
+      "id": "e1",
+      "name": "Rato de Esgoto",
+      "lvl": 1,
+      "team": "enemy",
+      "role": "Terrestre • Veloz",
+      "emblem": "🐀",
+      "emblemBg": "#57534e",
+      "sprite": "sewer-rat",
+      "x": 5,
+      "y": 5,
+      "facing": "W",
+      "maxHp": 44,
+      "maxPa": 2,
+      "maxPm": 4,
+      "spd": 15,
+      "jump": 2,
+      "flying": false,
+      "atk": 10,
+      "def": 3,
+      "mdef": 2,
+      "skills": [
+        "mordida_infecta"
+      ]
+    },
+    {
+      "id": "e2",
+      "name": "Rato de Esgoto",
+      "lvl": 1,
+      "team": "enemy",
+      "role": "Terrestre • Veloz",
+      "emblem": "🐀",
+      "emblemBg": "#57534e",
+      "sprite": "sewer-rat",
+      "x": 6,
+      "y": 3,
+      "facing": "W",
+      "maxHp": 44,
+      "maxPa": 2,
+      "maxPm": 4,
+      "spd": 14,
+      "jump": 2,
+      "flying": false,
+      "atk": 10,
+      "def": 3,
+      "mdef": 2,
+      "skills": [
+        "mordida_infecta"
+      ]
+    },
+    {
+      "id": "e3",
+      "name": "Lodo Tóxico",
+      "lvl": 1,
+      "team": "enemy",
+      "role": "Terrestre • Ácido",
+      "emblem": "🧪",
+      "emblemBg": "#15803d",
+      "sprite": "sludge-slime",
+      "x": 7,
+      "y": 1,
+      "facing": "W",
+      "maxHp": 58,
+      "maxPa": 2,
+      "maxPm": 2,
+      "spd": 9,
+      "jump": 1,
+      "flying": false,
+      "matk": 11,
+      "def": 5,
+      "mdef": 4,
+      "skills": [
+        "jato_acido",
+        "mordida_infecta"
+      ]
+    }
+  ]
+}

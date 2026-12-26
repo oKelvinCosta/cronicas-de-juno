@@ -13,7 +13,7 @@ import {
   upgradeHeroSkill,
 } from '../src/core/progression.ts';
 import { SKILLS, resolveSkill } from '../src/data/skills.ts';
-import { STAGES } from '../src/data/stages.ts';
+import { JUNO_STAGES, STAGES } from '../src/data/stages.ts';
 import {
   calcSkillDamage,
   calcSkillHeal,
@@ -50,17 +50,28 @@ import { chooseBestAction } from '../src/core/ai.ts';
 import { computeBattleRank } from '../src/core/ranks.ts';
 import { getEffectiveZ, paintedProject, paintedScreenToLayerTile, paintedTileCorners, getPaintedRect } from '../src/render/iso.ts';
 
-test('all 3 stages use painted backdrops (10x10 stage 1, 12x12 stages 2-3) with clean spawns', () => {
-  assert.equal(STAGES.length, 3);
-  const s1 = STAGES[0];
-  assert.equal(s1.gridSize, 10);
-  assert.ok(s1.paintedBackdrop, 'Stage 1 should use painted backdrop config');
-  assert.equal(s1.spawns.filter((u) => u.team === 'enemy').length, 3, 'Stage 1 must have exactly 3 harpies');
+test('all 9 built-in stages (6 Esgoto + 3 Juno) have valid maps, backdrops and clean spawns', () => {
+  assert.equal(STAGES.length, 9);
+  const esgoto = STAGES.filter((s) => s.regionId === 'esgoto');
+  assert.equal(esgoto.length, 6, 'Must have 6 Esgoto da Capital de Baixo stages');
+  assert.deepEqual(
+    esgoto.map((s) => s.maxDeploy),
+    [3, 3, 4, 4, 4, 5],
+    'Esgoto must scale party size from 3 to 5 heroes'
+  );
+  for (const st of esgoto) {
+    assert.ok(st.skyBackgroundUrl?.includes('sewer'), `${st.id} should use sewer cavern backdrop`);
+  }
 
-  assert.equal(STAGES[1].gridSize, 12);
-  assert.ok(STAGES[1].paintedBackdrop, 'Stage 2 should use painted backdrop config');
-  assert.equal(STAGES[2].gridSize, 12);
-  assert.ok(STAGES[2].paintedBackdrop, 'Stage 3 should use painted backdrop config');
+  const s1 = JUNO_STAGES[0];
+  assert.equal(s1.gridSize, 10);
+  assert.ok(s1.paintedBackdrop, 'Juno Stage 1 should use painted backdrop config');
+  assert.equal(s1.spawns.filter((u) => u.team === 'enemy').length, 3, 'Juno Stage 1 built-in must have 3 harpies');
+
+  assert.equal(JUNO_STAGES[1].gridSize, 12);
+  assert.ok(JUNO_STAGES[1].paintedBackdrop, 'Juno Stage 2 should use painted backdrop config');
+  assert.equal(JUNO_STAGES[2].gridSize, 12);
+  assert.ok(JUNO_STAGES[2].paintedBackdrop, 'Juno Stage 3 should use painted backdrop config');
 
   for (const st of STAGES) {
     assert.equal(st.elevMap.length, st.gridSize);
@@ -85,18 +96,18 @@ test('all 3 stages use painted backdrops (10x10 stage 1, 12x12 stages 2-3) with 
 });
 
 test('hero can cast a skill or pass turn immediately WITHOUT moving first', () => {
-  const eng = new TacticalEngine(STAGES[0], SKILLS, createDefaultSave());
+  const eng = new TacticalEngine(JUNO_STAGES[0], SKILLS, createDefaultSave());
   const archer = eng.getActive()!;
   assert.equal(archer.id, 'h2');
   const startPos = { x: archer.x, y: archer.y };
 
-  // Pass turn without moving -> advances to next unit (e2 Harpia Garra, spd 15)
+  // Pass turn without moving -> advances to next unit (e2 Harpia Garra)
   const evPass = eng.endTurn();
   assert.ok(evPass.some((e) => e.type === 'turn-start'));
   assert.notEqual(eng.getActive()?.id, 'h2');
 
   // Fresh stage: cast skill without moving first
-  eng.loadStage(STAGES[0]);
+  eng.loadStage(JUNO_STAGES[0]);
   const a2 = eng.getActive()!;
   const target = eng.state.units.find((u) => u.id === 'e1')!;
   target.x = a2.x - 2; // (0, 2) elev 2 — wide open empty tile!
@@ -165,7 +176,7 @@ test('archer passive Olho da Altitude boosts range & high-ground damage', () => 
   const save = createDefaultSave();
   save.heroes.h2.skills.olho_altitude = 3;
   equipHeroSkill(save, 'h2', 'olho_altitude');
-  const state = createInitialState(STAGES[0], save);
+  const state = createInitialState(JUNO_STAGES[0], save);
   const archer = state.units.find((u) => u.id === 'h2')!;
   const harpy = state.units.find((u) => u.id === 'e1')!;
 
@@ -183,7 +194,7 @@ test('archer passive Olho da Altitude boosts range & high-ground damage', () => 
 test('KB 2 triggers Ring-Out on painted Stage 1 cliff edge & awards XP/Level Up', () => {
   const save = createDefaultSave();
   save.heroes.h1.skills.impacto = 3; // KB 1 (put target right on edge at x=8!)
-  const state = createInitialState(STAGES[0], save);
+  const state = createInitialState(JUNO_STAGES[0], save);
   const knight = state.units.find((u) => u.id === 'h1')!;
   const queen = state.units.find((u) => u.id === 'e3')!;
 
@@ -207,7 +218,7 @@ test('KB 2 triggers Ring-Out on painted Stage 1 cliff edge & awards XP/Level Up'
 
 test('knockback into explosive barrel on Stage 1 detonates & deals collateral damage', () => {
   const save = createDefaultSave();
-  const state = createInitialState(STAGES[0], save);
+  const state = createInitialState(JUNO_STAGES[0], save);
   const knight = state.units.find((u) => u.id === 'h1')!;
   const harpy = state.units.find((u) => u.id === 'e1')!;
   // Stage 1 has '7,4': 'barrel-explosive'
@@ -635,7 +646,7 @@ function makeFlatStage(size: number, borderAbyss = true) {
   st.stairs = [];
   st.bridges = [];
   st.waterTiles = [];
-  st.spawns = STAGES[0].spawns.map((s) => ({ ...s, layerId: undefined }));
+  st.spawns = JUNO_STAGES[0].spawns.map((s) => ({ ...s, layerId: undefined }));
   st.elevMap = Array.from({ length: size }, (_, y) =>
     Array.from({ length: size }, (_, x) =>
       borderAbyss && (x === 0 || y === 0 || x === size - 1 || y === size - 1) ? -1 : 0

@@ -4,7 +4,7 @@ export type Direction = 'N' | 'E' | 'S' | 'W';
 
 export type TerrainType = 'abyss' | 'stone' | 'grass' | 'sand' | 'water' | 'bridge';
 
-export type StageTheme = 'morning' | 'breezy' | 'sunset';
+export type StageTheme = 'morning' | 'breezy' | 'sunset' | 'sewer';
 
 export type MusicTrackId =
   | 'title'
@@ -12,6 +12,7 @@ export type MusicTrackId =
   | 'morning'
   | 'breezy'
   | 'sunset'
+  | 'battle_sewer'
   | 'battle_cliff'
   | 'battle_bridge'
   | 'battle_altar'
@@ -53,7 +54,11 @@ export type SpriteId =
   | 'harpy-queen'
   | 'stone-golem'
   | 'cloud-mage'
-  | 'shield-warden';
+  | 'shield-warden'
+  | 'sewer-rat'
+  | 'sludge-slime'
+  | 'sewer-goblin'
+  | 'rat-king';
 
 export type HeroClassId =
   | 'swordsman'
@@ -548,11 +553,14 @@ export interface StageLayerDef {
   tiles: Record<string, StageLayerTile>; // keyed by "x,y" — independent per layer
 }
 
+export type RegionId = 'esgoto' | 'juno';
+
 export interface StageDef {
   id: string;
   number: number;
   name: string;
   subtitle: string;
+  regionId?: RegionId;
   theme: StageTheme;
   musicTrack?: MusicTrackId;
   turnLimit: number;
@@ -587,6 +595,7 @@ export interface CampaignNode {
   nextIds: string[];
   isStart?: boolean;
   region?: string;
+  regionId?: RegionId;
 }
 
 export interface CampaignGraph {

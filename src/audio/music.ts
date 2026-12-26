@@ -3,6 +3,7 @@ import type { MusicTrackId, StageTheme } from '../core/types.ts';
 export type MusicTrack = MusicTrackId;
 
 export function themeToBattleTrack(theme: StageTheme): MusicTrack {
+  if (theme === 'sewer') return 'battle_sewer';
   if (theme === 'breezy') return 'battle_bridge';
   if (theme === 'sunset') return 'battle_altar';
   return 'battle_cliff';
@@ -488,6 +489,9 @@ export class MusicEngine {
         break;
       case 'sunset':
         this.runSunset(session);
+        break;
+      case 'battle_sewer':
+        this.runBattleBridge(session);
         break;
       case 'battle_cliff':
         this.runBattleCliff(session);

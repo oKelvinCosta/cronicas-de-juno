@@ -6,6 +6,10 @@ export const CARD_IDS = [
   'card_harpy_storm',
   'card_stone_sentinel',
   'card_harpy_queen',
+  'card_sewer_rat',
+  'card_sludge_slime',
+  'card_sewer_goblin',
+  'card_rat_king',
 ] as const;
 
 export type CardId = (typeof CARD_IDS)[number];
@@ -75,6 +79,59 @@ export const CARDS: Record<string, CardDef> = {
       atk: 3,
       matk: 3,
       vsFlyingBonusPct: 5,
+    },
+  },
+  card_sewer_rat: {
+    id: 'card_sewer_rat',
+    name: 'Carta Rato de Esgoto',
+    subtitle: 'Fuga Pelos Dutos',
+    icon: '🃏',
+    rarity: 'common',
+    accent: '#a8a29e',
+    desc: 'Reflexos afiados dos túneis: +1 Vel e +2% Crítico.',
+    effects: {
+      spd: 1,
+      critPct: 2,
+    },
+  },
+  card_sludge_slime: {
+    id: 'card_sludge_slime',
+    name: 'Carta Lodo Tóxico',
+    subtitle: 'Carapaça Viscosa',
+    icon: '🃏',
+    rarity: 'common',
+    accent: '#4ade80',
+    desc: 'Resistência corrosiva: +8 HP e +2 DEFM.',
+    effects: {
+      maxHp: 8,
+      mdef: 2,
+    },
+  },
+  card_sewer_goblin: {
+    id: 'card_sewer_goblin',
+    name: 'Carta Goblin Catador',
+    subtitle: 'Truque de Sucata',
+    icon: '🃏',
+    rarity: 'uncommon',
+    accent: '#fb923c',
+    desc: 'Especialista em empurrões: +2 ATK e +8% dano de Colisão.',
+    effects: {
+      atk: 2,
+      collisionBonusPct: 8,
+    },
+  },
+  card_rat_king: {
+    id: 'card_rat_king',
+    name: 'Carta Rei dos Esgotos',
+    subtitle: 'Coroa Enferrujada',
+    icon: '🃏',
+    rarity: 'rare',
+    accent: '#10b981',
+    desc: 'Relíquia do subsolo (máx. 1 por herói): +12 HP, +3 ATK e +6% Colisão.',
+    effects: {
+      maxHp: 12,
+      atk: 3,
+      collisionBonusPct: 6,
     },
   },
 };

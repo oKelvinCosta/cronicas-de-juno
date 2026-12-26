@@ -1,0 +1,539 @@
+{
+  "id": "esgoto-4-passarela",
+  "number": 4,
+  "name": "Passarela das Sombras",
+  "subtitle": "Esgoto • Fosso Suspenso",
+  "regionId": "esgoto",
+  "theme": "sewer",
+  "musicTrack": "battle_sewer",
+  "turnLimit": 18,
+  "gridSize": 12,
+  "skyBackgroundUrl": "./assets/bg/sky-sewer-under.webp",
+  "blockedTiles": [],
+  "elevMap": [
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      2,
+      2,
+      -1,
+      -1,
+      -1,
+      -1,
+      3,
+      3,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      1,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      1,
+      1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      1,
+      2,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      1,
+      -1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      2,
+      1,
+      1,
+      1,
+      1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      1,
+      -1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      1,
+      1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      1,
+      1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      0,
+      0,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      0,
+      0,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ]
+  ],
+  "waterTiles": [],
+  "bridges": [
+    {
+      "x": 4,
+      "y": 2,
+      "axis": "x",
+      "style": "wood"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "axis": "x",
+      "style": "wood"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "axis": "x",
+      "style": "wood"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "axis": "x",
+      "style": "wood"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "axis": "x",
+      "style": "wood"
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "axis": "x",
+      "style": "wood"
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "axis": "x",
+      "style": "wood"
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "axis": "x",
+      "style": "wood"
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "axis": "x",
+      "style": "wood"
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "axis": "x",
+      "style": "wood"
+    }
+  ],
+  "stairs": [
+    {
+      "x": 2,
+      "y": 8,
+      "dir": "W"
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "dir": "N"
+    },
+    {
+      "x": 9,
+      "y": 3,
+      "dir": "N"
+    }
+  ],
+  "walls": [],
+  "vines": [
+    {
+      "x": 2,
+      "y": 2
+    },
+    {
+      "x": 9,
+      "y": 3
+    }
+  ],
+  "waterfallEdges": [
+    {
+      "x": 4,
+      "y": 5,
+      "side": "right"
+    }
+  ],
+  "props": {
+    "5,4": "barrel-explosive",
+    "5,6": "barrel-explosive",
+    "4,5": "barrel",
+    "6,5": "barrel",
+    "8,1": "shrine",
+    "2,2": "crate"
+  },
+  "maxDeploy": 4,
+  "deployTiles": [
+    {
+      "x": 1,
+      "y": 9
+    },
+    {
+      "x": 2,
+      "y": 9
+    },
+    {
+      "x": 3,
+      "y": 9
+    },
+    {
+      "x": 1,
+      "y": 10
+    },
+    {
+      "x": 2,
+      "y": 10
+    },
+    {
+      "x": 3,
+      "y": 10
+    }
+  ],
+  "spawns": [
+    {
+      "id": "h1",
+      "name": "Espadachim",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Aço",
+      "emblem": "🛡",
+      "emblemBg": "#0369a1",
+      "sprite": "swordsman",
+      "facing": "E",
+      "maxHp": 135,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 13,
+      "jump": 1,
+      "flying": false,
+      "skills": [
+        "estocada",
+        "impacto"
+      ],
+      "x": 2,
+      "y": 9
+    },
+    {
+      "id": "h2",
+      "name": "Arqueiro",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Arco",
+      "emblem": "🏹",
+      "emblemBg": "#15803d",
+      "sprite": "archer-novice",
+      "facing": "E",
+      "maxHp": 98,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 16,
+      "jump": 2,
+      "flying": false,
+      "skills": [
+        "flecha_alta"
+      ],
+      "passiveId": "olho_altitude",
+      "x": 1,
+      "y": 9
+    },
+    {
+      "id": "h3",
+      "name": "Noviça",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Fé",
+      "emblem": "✚",
+      "emblemBg": "#a16207",
+      "sprite": "acolyte",
+      "facing": "E",
+      "maxHp": 95,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 14,
+      "jump": 1,
+      "flying": false,
+      "skills": [
+        "luz_curativa",
+        "onda_solar"
+      ],
+      "x": 3,
+      "y": 9
+    },
+    {
+      "id": "h4",
+      "name": "Gatuno",
+      "lvl": 1,
+      "team": "hero",
+      "role": "Recruta • Sombras",
+      "emblem": "🗡",
+      "emblemBg": "#6d28d9",
+      "sprite": "thief",
+      "facing": "E",
+      "maxHp": 92,
+      "maxPa": 2,
+      "maxPm": 4,
+      "spd": 18,
+      "jump": 2,
+      "flying": false,
+      "skills": [
+        "golpe_sombra"
+      ],
+      "passiveId": "instinto_ladino",
+      "x": 2,
+      "y": 10
+    },
+    {
+      "id": "e1",
+      "name": "Rato de Esgoto",
+      "lvl": 4,
+      "team": "enemy",
+      "role": "Terrestre • Veloz",
+      "emblem": "🐀",
+      "emblemBg": "#57534e",
+      "sprite": "sewer-rat",
+      "x": 8,
+      "y": 8,
+      "facing": "W",
+      "maxHp": 64,
+      "maxPa": 2,
+      "maxPm": 4,
+      "spd": 17,
+      "jump": 2,
+      "flying": false,
+      "atk": 14,
+      "def": 6,
+      "mdef": 4,
+      "skills": [
+        "mordida_infecta"
+      ]
+    },
+    {
+      "id": "e2",
+      "name": "Lodo Tóxico",
+      "lvl": 4,
+      "team": "enemy",
+      "role": "Terrestre • Ácido",
+      "emblem": "🧪",
+      "emblemBg": "#15803d",
+      "sprite": "sludge-slime",
+      "x": 5,
+      "y": 5,
+      "facing": "S",
+      "maxHp": 82,
+      "maxPa": 2,
+      "maxPm": 2,
+      "spd": 10,
+      "jump": 1,
+      "flying": false,
+      "matk": 16,
+      "def": 8,
+      "mdef": 7,
+      "skills": [
+        "jato_acido",
+        "mordida_infecta"
+      ]
+    },
+    {
+      "id": "e3",
+      "name": "Goblin Catador",
+      "lvl": 4,
+      "team": "enemy",
+      "role": "Terrestre • KB",
+      "emblem": "💣",
+      "emblemBg": "#b45309",
+      "sprite": "sewer-goblin",
+      "x": 6,
+      "y": 2,
+      "facing": "S",
+      "maxHp": 70,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 14,
+      "jump": 2,
+      "flying": false,
+      "atk": 15,
+      "def": 7,
+      "mdef": 5,
+      "skills": [
+        "bomba_sucata",
+        "empurrao_cano"
+      ]
+    },
+    {
+      "id": "e4",
+      "name": "Goblin Catador",
+      "lvl": 4,
+      "team": "enemy",
+      "role": "Terrestre • KB",
+      "emblem": "💣",
+      "emblemBg": "#b45309",
+      "sprite": "sewer-goblin",
+      "x": 9,
+      "y": 1,
+      "facing": "S",
+      "maxHp": 70,
+      "maxPa": 2,
+      "maxPm": 3,
+      "spd": 15,
+      "jump": 2,
+      "flying": false,
+      "atk": 15,
+      "def": 7,
+      "mdef": 5,
+      "skills": [
+        "bomba_sucata",
+        "empurrao_cano"
+      ]
+    },
+    {
+      "id": "e5",
+      "name": "Lodo Tóxico",
+      "lvl": 4,
+      "team": "enemy",
+      "role": "Terrestre • Ácido",
+      "emblem": "🧪",
+      "emblemBg": "#15803d",
+      "sprite": "sludge-slime",
+      "x": 8,
+      "y": 5,
+      "facing": "W",
+      "maxHp": 82,
+      "maxPa": 2,
+      "maxPm": 2,
+      "spd": 9,
+      "jump": 1,
+      "flying": false,
+      "matk": 16,
+      "def": 8,
+      "mdef": 7,
+      "skills": [
+        "jato_acido",
+        "mordida_infecta"
+      ]
+    }
+  ]
+}

@@ -116,6 +116,7 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
                 <option value="morning">Manhã</option>
                 <option value="breezy">Vento</option>
                 <option value="sunset">Ocaso</option>
+                <option value="sewer">Esgoto</option>
               </select>
             </div>
           </div>
@@ -441,6 +442,10 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
             <button type="button" class="tool-btn" data-tool="spawn-stone-golem" data-spawn-team="enemy" data-spawn-move="ground" data-spawn-keywords="golem pedra tanque def resistencia kb sismo terrestre inimigo">🪨 Golem Pedra</button>
             <button type="button" class="tool-btn" data-tool="spawn-cloud-mage" data-spawn-team="enemy" data-spawn-move="flying" data-spawn-keywords="mago nuvens flutuante voador raio alcance inimigo">⚡ Mago Nuvens</button>
             <button type="button" class="tool-btn" data-tool="spawn-shield-warden" data-spawn-team="enemy" data-spawn-move="ground" data-spawn-boss="elite" data-spawn-keywords="sentinela blindado escudo elite kb guarda terrestre inimigo">🛡 Sentinela</button>
+            <button type="button" class="tool-btn" data-tool="spawn-sewer-rat" data-spawn-team="enemy" data-spawn-move="ground" data-spawn-keywords="rato esgoto veloz mordida terrestre inimigo">🐀 Rato Esgoto</button>
+            <button type="button" class="tool-btn" data-tool="spawn-sludge-slime" data-spawn-team="enemy" data-spawn-move="ground" data-spawn-keywords="lodo slime acido veneno esgoto terrestre inimigo">🧪 Lodo Tóxico</button>
+            <button type="button" class="tool-btn" data-tool="spawn-sewer-goblin" data-spawn-team="enemy" data-spawn-move="ground" data-spawn-keywords="goblin catador bomba kb esgoto terrestre inimigo">💣 Goblin Cat.</button>
+            <button type="button" class="tool-btn" data-tool="spawn-rat-king" data-spawn-team="enemy" data-spawn-move="ground" data-spawn-boss="boss" data-spawn-keywords="rei ratos esgoto boss chefe terrestre inimigo">👑 Rei Esgoto</button>
             <button type="button" class="tool-btn" data-tool="spawn-erase" data-spawn-keep="1">Apagar Unid.</button>
           </div>
           <p id="entFilterEmpty" class="ent-filter-empty hidden">Nenhuma entidade encontrada para este filtro.</p>

@@ -2,58 +2,135 @@
   "version": 1,
   "nodes": [
     {
-      "stageId": "cliff-of-harpies",
+      "stageId": "esgoto-1-grade",
       "flowX": 60,
+      "flowY": 230,
+      "mapX": 11,
+      "mapY": 72,
+      "nextIds": [
+        "esgoto-2-canal"
+      ],
+      "isStart": true,
+      "region": "Dreno Sul • Nvl 1",
+      "regionId": "esgoto"
+    },
+    {
+      "stageId": "esgoto-2-canal",
+      "flowX": 290,
+      "flowY": 230,
+      "mapX": 29,
+      "mapY": 66,
+      "nextIds": [
+        "esgoto-3-comportas"
+      ],
+      "region": "Aqueduto • Nvl 2",
+      "regionId": "esgoto"
+    },
+    {
+      "stageId": "esgoto-3-comportas",
+      "flowX": 520,
+      "flowY": 230,
+      "mapX": 33,
+      "mapY": 36,
+      "nextIds": [
+        "esgoto-4-passarela"
+      ],
+      "region": "Represa Alta • Nvl 3",
+      "regionId": "esgoto"
+    },
+    {
+      "stageId": "esgoto-4-passarela",
+      "flowX": 750,
+      "flowY": 230,
+      "mapX": 56,
+      "mapY": 22,
+      "nextIds": [
+        "esgoto-5-cisterna"
+      ],
+      "region": "Fosso Suspenso • Nvl 4",
+      "regionId": "esgoto"
+    },
+    {
+      "stageId": "esgoto-5-cisterna",
+      "flowX": 980,
+      "flowY": 230,
+      "mapX": 60,
+      "mapY": 57,
+      "nextIds": [
+        "esgoto-6-fosso-hidra"
+      ],
+      "region": "Anel da Cúpula • Nvl 4",
+      "regionId": "esgoto"
+    },
+    {
+      "stageId": "esgoto-6-fosso-hidra",
+      "flowX": 1210,
+      "flowY": 230,
+      "mapX": 83,
+      "mapY": 48,
+      "nextIds": [
+        "cliff-of-harpies"
+      ],
+      "region": "Câmara Real • Nvl 5",
+      "regionId": "esgoto"
+    },
+    {
+      "stageId": "cliff-of-harpies",
+      "flowX": 1460,
       "flowY": 230,
       "mapX": 16,
       "mapY": 62,
       "nextIds": [
         "broken-wind-bridge"
       ],
-      "isStart": true,
-      "region": "Borda Sul • Manhã"
+      "region": "Borda Sul • Nvl 5",
+      "regionId": "juno"
     },
     {
       "stageId": "broken-wind-bridge",
-      "flowX": 300,
+      "flowX": 1690,
       "flowY": 230,
       "mapX": 36,
       "mapY": 36,
       "nextIds": [
         "shattered-sky-altar"
       ],
-      "region": "Desfiladeiro • Vento"
+      "region": "Desfiladeiro • Nvl 6",
+      "regionId": "juno"
     },
     {
       "stageId": "shattered-sky-altar",
-      "flowX": 540,
+      "flowX": 1920,
       "flowY": 230,
       "mapX": 58,
       "mapY": 52,
       "nextIds": [
         "stage4-cidadela"
       ],
-      "region": "Cume Solar • Ocaso"
+      "region": "Cume Solar • Nvl 7",
+      "regionId": "juno"
     },
     {
       "stageId": "stage4-cidadela",
-      "flowX": 780,
+      "flowX": 2150,
       "flowY": 230,
       "mapX": 73,
       "mapY": 30,
       "nextIds": [
         "stage5-santuario"
       ],
-      "region": "Cidadela • Brisa"
+      "region": "Muralha Celeste • Nvl 8",
+      "regionId": "juno"
     },
     {
       "stageId": "stage5-santuario",
-      "flowX": 1020,
+      "flowX": 2380,
       "flowY": 230,
       "mapX": 84,
       "mapY": 60,
       "nextIds": [],
-      "region": "Santuário • Crepúsculo"
+      "region": "Disco Solar • Nvl 9",
+      "regionId": "juno"
     }
   ]
 }

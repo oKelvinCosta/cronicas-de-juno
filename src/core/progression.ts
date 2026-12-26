@@ -50,7 +50,7 @@ export const MAX_EQUIPPED_BOSS_CARDS = 1;
 export const STARTING_STAT_POINTS = 0;
 export const STAT_POINTS_PER_LEVEL = 3;
 export const STARTING_GOLD = 150;
-export const FIRST_STAGE_ID = 'cliff-of-harpies';
+export const FIRST_STAGE_ID = 'esgoto-1-grade';
 
 export const DEFAULT_HERO_AI_ROLES: Record<string, HeroAIRole> = {
   h1: 'guardian',

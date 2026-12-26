@@ -222,8 +222,8 @@ test('equipment hand rules: dual wield restriction, 2H auto-clear, off-hand 50% 
   assert.equal(save.heroes.h2.equipped.mainHand, null, 'Switching to Druid clears incompatible sabre_vento');
 });
 
-test('5 cards catalog, starter card inventory & repeatable 3-slot stacking', () => {
-  assert.equal(Object.keys(CARDS).length, 5);
+test('9 cards catalog (5 Juno + 4 Esgoto), starter card inventory & repeatable 3-slot stacking', () => {
+  assert.equal(Object.keys(CARDS).length, 9);
   for (const cid of CARD_IDS) {
     assert.ok(CARDS[cid], `Card ${cid} must exist`);
   }
@@ -405,13 +405,14 @@ test('drops system rolls enemy loot on kill/ring-out, delivers + saves on victor
   assert.deepEqual(queenLoot.cards, ['card_harpy_queen']);
 
   const clearS = rollStageClearBonus('cliff-of-harpies', 'S', () => 0.1);
-  assert.equal(clearS.gold, 105);
+  assert.equal(clearS.gold, 185);
   assert.deepEqual(clearS.cards, ['card_stone_sentinel']);
 
   // Victory flow: kills enemy -> pendingLoot -> win -> applied to save & returned by getLastBattleLoot()
+  const juno1 = STAGES.find((s) => s.id === 'cliff-of-harpies')!;
   const saveWin = createDefaultSave();
   const startGold = saveWin.gold;
-  const engWin = new TacticalEngine(STAGES[0], SKILLS, saveWin);
+  const engWin = new TacticalEngine(juno1, SKILLS, saveWin);
   const h1 = engWin.state.units.find((u) => u.id === 'h1')!;
   const e1 = engWin.state.units.find((u) => u.id === 'e1')!;
   engWin.state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
@@ -466,17 +467,23 @@ test('drops system rolls enemy loot on kill/ring-out, delivers + saves on victor
   assert.equal(saveLose.ownedCards.card_harpy_wind, (loseCardsBefore.card_harpy_wind ?? 0) + 1);
 });
 
-test('progressive stage unlocking and custom squad deployment across all 3 stages', () => {
+test('progressive stage unlocking and custom squad deployment across Esgoto and Juno', () => {
   const save = createDefaultSave();
-  assert.deepEqual(save.unlockedStages, ['cliff-of-harpies']);
-  assert.equal(isStageUnlocked(save, 'cliff-of-harpies'), true);
-  assert.equal(isStageUnlocked(save, 'broken-wind-bridge'), false);
-  assert.equal(isStageUnlocked(save, 'shattered-sky-altar'), false);
+  assert.deepEqual(save.unlockedStages, ['esgoto-1-grade']);
+  assert.equal(isStageUnlocked(save, 'esgoto-1-grade'), true);
+  assert.equal(isStageUnlocked(save, 'esgoto-2-canal'), false);
+  assert.equal(isStageUnlocked(save, 'cliff-of-harpies'), false);
 
-  // All 3 stages have maxDeploy: 3 and 5-6 valid, prop-free, enemy-free deployTiles
+  // All built-in stages have valid maxDeploy (3->4->5) and >= maxDeploy valid, prop-free, enemy-free deployTiles
   for (const st of STAGES) {
-    assert.equal(st.maxDeploy, 3, `${st.id} maxDeploy must be 3`);
-    assert.ok(st.deployTiles && st.deployTiles.length >= 5 && st.deployTiles.length <= 6, `${st.id} must have 5-6 deployTiles`);
+    assert.ok(
+      st.maxDeploy === 3 || st.maxDeploy === 4 || st.maxDeploy === 5,
+      `${st.id} maxDeploy must be 3..5 (got ${st.maxDeploy})`
+    );
+    assert.ok(
+      st.deployTiles && st.deployTiles.length >= st.maxDeploy && st.deployTiles.length <= 6,
+      `${st.id} must have enough deployTiles`
+    );
     const dummy = createInitialState(st, save);
     for (const dt of st.deployTiles) {
       assert.ok(st.elevMap[dt.y][dt.x] >= 0, `${st.id} deployTile (${dt.x},${dt.y}) must be walkable`);
@@ -486,8 +493,27 @@ test('progressive stage unlocking and custom squad deployment across all 3 stage
     }
   }
 
-  // Winning Stage 1 unlocks Stage 2
-  const eng1 = new TacticalEngine(STAGES[0], SKILLS, save);
+  // Winning Esgoto 1 unlocks Esgoto 2 (and awards reserve XP share to benched heroes!)
+  const engE1 = new TacticalEngine(STAGES[0], SKILLS, save);
+  const h1e1 = engE1.state.units.find((u) => u.id === 'h1')!;
+  const e1e1 = engE1.state.units.find((u) => u.id === 'e1')!;
+  engE1.state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
+  // esgoto-1-grade: (5,5)=0, (5,6)=-1 (abyss!)
+  h1e1.x = 5; h1e1.y = 4;
+  // Use (4,5)->(5,5) no, push S: wait (5,5)->(5,6) is abyss, (5,4) is abyss so push from (4,5) E hits (6,5) barrel — push from (5,5) N? Even simpler: direct kill at 1 HP!
+  h1e1.x = 4; h1e1.y = 5; h1e1.pa = 3;
+  e1e1.x = 5; e1e1.y = 5; e1e1.hp = 1;
+  engE1.state.activeIdx = engE1.state.turnOrder.indexOf('h1');
+  engE1.castSkill('estocada', { x: 5, y: 5 });
+
+  assert.equal(isStageUnlocked(save, 'esgoto-2-canal'), true);
+  assert.ok((save.heroes.h4.xp ?? 0) > 0, 'Reserve hero h4 should receive victory XP share');
+  assert.ok((save.heroes.h5.xp ?? 0) > 0, 'Reserve hero h5 should receive victory XP share');
+
+  // Winning Juno 1 unlocks Juno 2, and winning Juno 2 unlocks Juno 3
+  const juno1 = STAGES.find((s) => s.id === 'cliff-of-harpies')!;
+  const juno2 = STAGES.find((s) => s.id === 'broken-wind-bridge')!;
+  const eng1 = new TacticalEngine(juno1, SKILLS, save);
   const h1 = eng1.state.units.find((u) => u.id === 'h1')!;
   const e1 = eng1.state.units.find((u) => u.id === 'e1')!;
   eng1.state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
@@ -499,14 +525,11 @@ test('progressive stage unlocking and custom squad deployment across all 3 stage
   assert.equal(isStageUnlocked(save, 'broken-wind-bridge'), true);
   assert.equal(isStageUnlocked(save, 'shattered-sky-altar'), false);
 
-  // Winning Stage 2 unlocks Stage 3
-  const eng2 = new TacticalEngine(STAGES[1], SKILLS, save);
+  const eng2 = new TacticalEngine(juno2, SKILLS, save);
   const h1s2 = eng2.state.units.find((u) => u.id === 'h1')!;
   const e1s2 = eng2.state.units.find((u) => u.id === 'e1')!;
   eng2.state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
-  h1s2.x = 3; h1s2.y = 8; h1s2.pa = 3; // adjacent to abyss (4,8)
-  e1s2.x = 3; e1s2.y = 8; // wait: put h1s2 at (2,8) and e1s2 at (3,8) -> push into (4,8)=-1!
-  h1s2.x = 2; h1s2.y = 8;
+  h1s2.x = 2; h1s2.y = 8; h1s2.pa = 3;
   e1s2.x = 3; e1s2.y = 8; e1s2.hp = 100;
   eng2.state.activeIdx = eng2.state.turnOrder.indexOf('h1');
   eng2.castSkill('impacto', { x: 3, y: 8 });
@@ -522,8 +545,8 @@ test('progressive stage unlocking and custom squad deployment across all 3 stage
     { heroId: 'h3', x: 1, y: 3 },
     { heroId: 'h1', x: 3, y: 5 },
   ];
-  const engDeploy = new TacticalEngine(STAGES[0], SKILLS, save);
-  engDeploy.loadStage(STAGES[0], customDeploy);
+  const engDeploy = new TacticalEngine(juno1, SKILLS, save);
+  engDeploy.loadStage(juno1, customDeploy);
 
   const deployedHeroes = engDeploy.state.units.filter((u) => u.team === 'hero');
   assert.equal(deployedHeroes.length, 2);
@@ -691,16 +714,26 @@ test('campaignGraph orders stages topologically, blocks cycles, and unlocks bran
   const customB = { ...makeCleanArena(8), id: 'custom-cidadela', name: 'Cidadela Antiga', number: 99 };
   const allStages = [...STAGES, customA, customB];
 
-  // Default graph has the 3 official stages in order
+  // Default graph has the 6 Esgoto + 3 built-in Juno stages in order
   let graph = createDefaultCampaignGraph(STAGES);
   let ordered = resolveOrderedCampaignStages(graph, allStages);
   assert.deepEqual(
     ordered.map((e) => e.stage.id),
-    ['cliff-of-harpies', 'broken-wind-bridge', 'shattered-sky-altar']
+    [
+      'esgoto-1-grade',
+      'esgoto-2-canal',
+      'esgoto-3-comportas',
+      'esgoto-4-passarela',
+      'esgoto-5-cisterna',
+      'esgoto-6-fosso-hidra',
+      'cliff-of-harpies',
+      'broken-wind-bridge',
+      'shattered-sky-altar',
+    ]
   );
   assert.deepEqual(
     ordered.map((e) => e.roman),
-    ['I', 'II', 'III']
+    ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
   );
 
   // Branch customA right after cliff-of-harpies, then link customB after broken-wind-bridge
@@ -718,13 +751,13 @@ test('campaignGraph orders stages topologically, blocks cycles, and unlocks bran
   assert.ok(valeNode.flowX > startNode.flowX);
 
   ordered = resolveOrderedCampaignStages(laid, allStages);
-  assert.equal(ordered.length, 5);
-  assert.equal(ordered[0].stage.id, 'cliff-of-harpies');
-  assert.equal(ordered[4].roman, 'V');
+  assert.equal(ordered.length, 11);
+  assert.equal(ordered[0].stage.id, 'esgoto-1-grade');
+  assert.equal(ordered[10].roman, 'XI');
 
   // Graph-aware progression unlocks both branches upon completing cliff-of-harpies
   const save = createDefaultSave();
-  assert.equal(isStageUnlocked(save, 'cliff-of-harpies', laid), true);
+  assert.equal(isStageUnlocked(save, 'esgoto-1-grade', laid), true);
   assert.equal(isStageUnlocked(save, 'custom-vale', laid), false);
 
   const firstUnlocked = unlockNextCampaignStage(save, 'cliff-of-harpies', allStages, laid);

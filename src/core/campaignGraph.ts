@@ -18,33 +18,111 @@ export const OFFICIAL_STAGE_META: Record<
     flowX: number;
     flowY: number;
     region: string;
+    regionId: 'esgoto' | 'juno';
     nextIds: string[];
     isStart?: boolean;
   }
 > = {
-  'cliff-of-harpies': {
-    mapX: 20,
-    mapY: 62,
-    flowX: 70,
-    flowY: 165,
-    region: 'Borda Sul • Manhã',
-    nextIds: ['broken-wind-bridge'],
+  // ── ATO I: ESGOTO DA CAPITAL DE BAIXO (6 fases • Nvl 1 -> 5 • 3 -> 5 heróis) ──
+  'esgoto-1-grade': {
+    mapX: 11,
+    mapY: 72,
+    flowX: 60,
+    flowY: 230,
+    region: 'Dreno Sul • Nvl 1',
+    regionId: 'esgoto',
+    nextIds: ['esgoto-2-canal'],
     isStart: true,
   },
+  'esgoto-2-canal': {
+    mapX: 29,
+    mapY: 66,
+    flowX: 290,
+    flowY: 230,
+    region: 'Aqueduto • Nvl 2',
+    regionId: 'esgoto',
+    nextIds: ['esgoto-3-comportas'],
+  },
+  'esgoto-3-comportas': {
+    mapX: 33,
+    mapY: 36,
+    flowX: 520,
+    flowY: 230,
+    region: 'Represa Alta • Nvl 3',
+    regionId: 'esgoto',
+    nextIds: ['esgoto-4-passarela'],
+  },
+  'esgoto-4-passarela': {
+    mapX: 56,
+    mapY: 22,
+    flowX: 750,
+    flowY: 230,
+    region: 'Fosso Suspenso • Nvl 4',
+    regionId: 'esgoto',
+    nextIds: ['esgoto-5-cisterna'],
+  },
+  'esgoto-5-cisterna': {
+    mapX: 60,
+    mapY: 57,
+    flowX: 980,
+    flowY: 230,
+    region: 'Anel da Cúpula • Nvl 4',
+    regionId: 'esgoto',
+    nextIds: ['esgoto-6-fosso-hidra'],
+  },
+  'esgoto-6-fosso-hidra': {
+    mapX: 83,
+    mapY: 48,
+    flowX: 1210,
+    flowY: 230,
+    region: 'Câmara Real • Nvl 5',
+    regionId: 'esgoto',
+    nextIds: ['cliff-of-harpies'],
+  },
+  // ── ATO II: PLATÔS DE JUNO (5 fases • Nvl 5 -> 9 • 4 -> 5 heróis) ──
+  'cliff-of-harpies': {
+    mapX: 16,
+    mapY: 62,
+    flowX: 1460,
+    flowY: 230,
+    region: 'Borda Sul • Nvl 5',
+    regionId: 'juno',
+    nextIds: ['broken-wind-bridge'],
+  },
   'broken-wind-bridge': {
-    mapX: 50,
-    mapY: 31,
-    flowX: 370,
-    flowY: 165,
-    region: 'Desfiladeiro • Vento',
+    mapX: 36,
+    mapY: 36,
+    flowX: 1690,
+    flowY: 230,
+    region: 'Desfiladeiro • Nvl 6',
+    regionId: 'juno',
     nextIds: ['shattered-sky-altar'],
   },
   'shattered-sky-altar': {
-    mapX: 78,
-    mapY: 40,
-    flowX: 670,
-    flowY: 165,
-    region: 'Cume Solar • Ocaso',
+    mapX: 58,
+    mapY: 52,
+    flowX: 1920,
+    flowY: 230,
+    region: 'Cume Solar • Nvl 7',
+    regionId: 'juno',
+    nextIds: ['stage4-cidadela'],
+  },
+  'stage4-cidadela': {
+    mapX: 73,
+    mapY: 30,
+    flowX: 2150,
+    flowY: 230,
+    region: 'Muralha Celeste • Nvl 8',
+    regionId: 'juno',
+    nextIds: ['stage5-santuario'],
+  },
+  'stage5-santuario': {
+    mapX: 84,
+    mapY: 60,
+    flowX: 2380,
+    flowY: 230,
+    region: 'Disco Solar • Nvl 9',
+    regionId: 'juno',
     nextIds: [],
   },
 };
@@ -93,6 +171,7 @@ export function createDefaultCampaignGraph(stages: StageDef[] = STAGES): Campaig
   const nodes: CampaignNode[] = base.map((st, idx) => {
     const preset = OFFICIAL_STAGE_META[st.id];
     const nextStage = idx + 1 < base.length ? base[idx + 1].id : null;
+    const regionId = preset?.regionId ?? st.regionId;
     return {
       stageId: st.id,
       flowX: preset?.flowX ?? 70 + idx * 300,
@@ -106,6 +185,7 @@ export function createDefaultCampaignGraph(stages: StageDef[] = STAGES): Campaig
         : [],
       ...(idx === 0 || preset?.isStart ? { isStart: true } : {}),
       ...(preset?.region ? { region: preset.region } : {}),
+      ...(regionId ? { regionId } : {}),
     };
   });
   return { version: 1, nodes };
@@ -169,6 +249,10 @@ export function normalizeCampaignGraph(
       typeof rec.region === 'string' && rec.region.trim()
         ? rec.region.trim()
         : preset?.region;
+    const regionId =
+      rec.regionId === 'esgoto' || rec.regionId === 'juno'
+        ? rec.regionId
+        : preset?.regionId;
 
     rawNodes.push({
       stageId,
@@ -179,6 +263,7 @@ export function normalizeCampaignGraph(
       nextIds,
       ...(rec.isStart === true ? { isStart: true } : {}),
       ...(region ? { region } : {}),
+      ...(regionId ? { regionId } : {}),
     });
   }
 

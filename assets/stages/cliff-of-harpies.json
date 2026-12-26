@@ -1,10 +1,10 @@
 {
   "id": "cliff-of-harpies",
-  "number": 1,
-  "name": "Fase 1: Penhasco das Harpias v2",
-  "subtitle": "Fase 1: Penhasco das Harpias v2",
+  "number": 7,
+  "name": "Penhasco das Harpias",
+  "subtitle": "Juno I • Borda Sul",
   "theme": "morning",
-  "turnLimit": 15,
+  "turnLimit": 16,
   "gridSize": 16,
   "skyBackgroundUrl": "./assets/bg/sky-clouds-juno.webp",
   "paintedBackdrop": {
@@ -868,7 +868,7 @@
     {
       "id": "e1",
       "name": "Harpia Tempestade",
-      "lvl": 2,
+      "lvl": 5,
       "team": "enemy",
       "role": "Elite • Raio",
       "emblem": "🪶",
@@ -877,7 +877,7 @@
       "x": 14,
       "y": 5,
       "facing": "W",
-      "maxHp": 112,
+      "maxHp": 148,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -886,7 +886,11 @@
       "skills": [
         "raio_borrasca",
         "garras"
-      ]
+      ],
+      "atk": 14,
+      "matk": 19,
+      "def": 9,
+      "mdef": 10
     },
     {
       "id": "h1",
@@ -945,7 +949,7 @@
     {
       "id": "e2",
       "name": "Harpia Rainha",
-      "lvl": 2,
+      "lvl": 6,
       "team": "enemy",
       "role": "Mini-Boss • Voador",
       "emblem": "👑",
@@ -954,10 +958,10 @@
       "x": 15,
       "y": 2,
       "facing": "W",
-      "maxHp": 138,
+      "maxHp": 215,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 10,
+      "spd": 13,
       "jump": 2,
       "flying": true,
       "isBoss": true,
@@ -965,12 +969,16 @@
       "skills": [
         "rajada_real",
         "garras"
-      ]
+      ],
+      "atk": 19,
+      "matk": 21,
+      "def": 11,
+      "mdef": 11
     },
     {
       "id": "e3",
       "name": "Harpia Garra",
-      "lvl": 2,
+      "lvl": 5,
       "team": "enemy",
       "role": "Voador • Fera",
       "emblem": "🪶",
@@ -979,22 +987,26 @@
       "x": 15,
       "y": 7,
       "facing": "W",
-      "maxHp": 88,
+      "maxHp": 128,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 15,
+      "spd": 16,
       "jump": 2,
       "flying": true,
       "layerId": "layer-0",
       "skills": [
         "garras",
         "rajada_vento"
-      ]
+      ],
+      "atk": 18,
+      "matk": 12,
+      "def": 8,
+      "mdef": 7
     },
     {
       "id": "e4",
       "name": "Harpia Vento",
-      "lvl": 2,
+      "lvl": 5,
       "team": "enemy",
       "role": "Voador • Vento",
       "emblem": "🪶",
@@ -1003,20 +1015,24 @@
       "x": 12,
       "y": 11,
       "facing": "W",
-      "maxHp": 82,
+      "maxHp": 118,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 12,
+      "spd": 14,
       "jump": 2,
       "flying": true,
       "layerId": "layer-0",
       "skills": [
         "garras",
         "rajada_vento"
-      ]
+      ],
+      "atk": 16,
+      "matk": 14,
+      "def": 8,
+      "mdef": 7
     }
   ],
-  "maxDeploy": 3,
+  "maxDeploy": 4,
   "deployTiles": [
     {
       "x": 9,
@@ -1048,5 +1064,6 @@
       "y": 10,
       "layerId": "layer-1"
     }
-  ]
+  ],
+  "regionId": "juno"
 }

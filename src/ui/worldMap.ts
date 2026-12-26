@@ -1,10 +1,11 @@
 import './worldMap.css';
-import type { CampaignGraph, EquipRarity, HeroStatBonuses, StageDef } from '../core/types.ts';
+import type { CampaignGraph, EquipRarity, HeroStatBonuses, RegionId, StageDef } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
 import {
   createDefaultCampaignGraph,
   OFFICIAL_STAGE_META,
   resolveOrderedCampaignStages,
+  toRoman,
 } from '../core/campaignGraph.ts';
 import {
   EQUIP_RARITY_COLOR,
@@ -18,7 +19,7 @@ import {
   ENEMY_DROP_TABLES,
   STAGE_CLEAR_BONUS_BY_ID,
 } from '../data/drops.ts';
-import { getCardEquippedCount, findEquipmentOwner } from '../core/progression.ts';
+import { DEMO_EVOLUTION_LEVEL, getCardEquippedCount, findEquipmentOwner } from '../core/progression.ts';
 import { createQualityCycleButton } from './qualityToggle.ts';
 import {
   cleanStageDisplayName,
@@ -51,7 +52,56 @@ export interface WorldMapOptionsState {
 
 const HUB_ID = 'worldMapHub';
 
+interface RegionMeta {
+  id: RegionId;
+  actLabel: string;
+  shortName: string;
+  name: string;
+  levelRange: string;
+  squadRange: string;
+  desc: string;
+  mapThumb: string;
+  hubX: number;
+  hubY: number;
+  accent: string;
+}
+
+const REGION_META: Record<RegionId, RegionMeta> = {
+  esgoto: {
+    id: 'esgoto',
+    actLabel: 'ATO I',
+    shortName: 'Esgoto',
+    name: 'Esgoto da Capital de Baixo',
+    levelRange: 'Nvl 1–5',
+    squadRange: '3 → 5 heróis',
+    desc: 'Túneis alagados, comportas de bronze e passarelas sobre fossos profundos. Domine alturas e Ring-Outs até o Rei dos Esgotos para despertar a Evolução no Nível 5.',
+    mapThumb: './assets/bg/world-map-esgoto.webp',
+    hubX: 28,
+    hubY: 69,
+    accent: '#34d399',
+  },
+  juno: {
+    id: 'juno',
+    actLabel: 'ATO II',
+    shortName: 'Juno',
+    name: 'Platôs de Juno',
+    levelRange: 'Nvl 5–9',
+    squadRange: '4 → 5 heróis',
+    desc: 'Ilhas flutuantes banhadas por nuvens douradas, pontes partidas e o zigurate solar. Enfrente harpias, golens e o Soberano do Crepúsculo com heróis evoluídos.',
+    mapThumb: './assets/bg/world-map-juno.webp',
+    hubX: 74,
+    hubY: 31,
+    accent: '#f3d78a',
+  },
+};
+
 const OFFICIAL_THUMBS_BY_ID: Record<string, string> = {
+  'esgoto-1-grade': './assets/bg/sky-sewer-under.webp',
+  'esgoto-2-canal': './assets/bg/sky-sewer-under.webp',
+  'esgoto-3-comportas': './assets/bg/sky-sewer-under.webp',
+  'esgoto-4-passarela': './assets/bg/sky-sewer-under.webp',
+  'esgoto-5-cisterna': './assets/bg/sky-sewer-under.webp',
+  'esgoto-6-fosso-hidra': './assets/bg/sky-sewer-under.webp',
   'cliff-of-harpies': './assets/bg/stage1-penhasco-clean.webp',
   'broken-wind-bridge': './assets/bg/stage2-ponte-clean.webp',
   'shattered-sky-altar': './assets/bg/stage3-altar-clean.webp',
@@ -124,6 +174,12 @@ export class WorldMapUI {
   private docClickCleanup: (() => void) | null = null;
   private stageDrawerOpen = false;
 
+  // Macro World Map Hub state
+  private viewMode: 'hub' | 'region' = 'hub';
+  private activeRegionId: RegionId = 'esgoto';
+  private selectedHubRegion: RegionId = 'esgoto';
+  private regionDrawerOpen = false;
+
   // Touch pan & zoom state for the map surface
   private mapZoom = 1;
   private mapPanX = 0;
@@ -182,6 +238,7 @@ export class WorldMapUI {
   hide(): void {
     this.visible = false;
     this.stageDrawerOpen = false;
+    this.regionDrawerOpen = false;
     this.mapZoom = 1;
     this.mapPanX = 0;
     this.mapPanY = 0;
@@ -189,6 +246,32 @@ export class WorldMapUI {
     this.docClickCleanup = null;
     this.closeAllDialogs();
     this.hub.classList.add('hidden');
+  }
+
+  openHub(): void {
+    this.viewMode = 'hub';
+    this.stageDrawerOpen = false;
+    this.regionDrawerOpen = false;
+    this.mapZoom = 1;
+    this.mapPanX = 0;
+    this.mapPanY = 0;
+    if (this.lastEngine && this.lastStages.length > 0) {
+      this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
+    }
+  }
+
+  openRegion(regionId: RegionId): void {
+    this.activeRegionId = regionId;
+    this.selectedHubRegion = regionId;
+    this.viewMode = 'region';
+    this.stageDrawerOpen = false;
+    this.regionDrawerOpen = false;
+    this.mapZoom = 1;
+    this.mapPanX = 0;
+    this.mapPanY = 0;
+    if (this.lastEngine && this.lastStages.length > 0) {
+      this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
+    }
   }
 
   isVisible(): boolean {
@@ -344,6 +427,7 @@ export class WorldMapUI {
           )
         : 1;
 
+    const canAnyEvolve = heroIds.some((hid) => engine.canEvolve(hid));
     const hasPendingPoints = heroIds.some((hid) => {
       const h = save.heroes[hid];
       if (!h) return false;
@@ -353,13 +437,17 @@ export class WorldMapUI {
     const stageIdxById = new Map<string, number>();
     stages.forEach((st, idx) => stageIdxById.set(st.id, idx));
 
-    const mapNodes = orderedCampaign.map((entry) => {
+    const getStageRegionId = (st: StageDef, nodeRegionId?: RegionId): RegionId =>
+      nodeRegionId ?? st.regionId ?? OFFICIAL_STAGE_META[st.id]?.regionId ?? 'juno';
+
+    const allMapNodes = orderedCampaign.map((entry) => {
       const idx = stageIdxById.get(entry.stage.id) ?? 0;
       const st = entry.stage;
       const unlocked = engine.isStageUnlocked(st.id);
       const done = save.completedStages.includes(st.id);
       const rank = save.bestRanks?.[st.id];
       const metaRegion = entry.node.region || OFFICIAL_STAGE_META[st.id]?.region || st.subtitle;
+      const regionId = getStageRegionId(st, entry.node.regionId);
       const thumb =
         st.paintedBackdrop?.imageUrl ||
         OFFICIAL_THUMBS_BY_ID[st.id] ||
@@ -368,6 +456,7 @@ export class WorldMapUI {
         idx,
         st,
         node: entry.node,
+        regionId,
         roman: entry.roman,
         displayName: cleanStageDisplayName(st.name),
         x: entry.node.mapX,
@@ -379,32 +468,64 @@ export class WorldMapUI {
         rank,
       };
     });
+
+    const esgotoNodes = allMapNodes.filter((n) => n.regionId === 'esgoto');
+    const junoNodes = allMapNodes.filter((n) => n.regionId === 'juno');
+    const esgotoDone = esgotoNodes.filter((n) => n.done).length;
+    const junoDone = junoNodes.filter((n) => n.done).length;
+    const esgotoUnlocked = true;
+    const junoUnlocked =
+      save.completedStages.includes('esgoto-6-fosso-hidra') ||
+      junoNodes.some((n) => n.unlocked || n.done) ||
+      esgotoNodes.length === 0;
+
+    // Regional nodes with per-region Roman numerals (I..VI for Esgoto, I..V for Juno)
+    const regionNodesRaw =
+      this.activeRegionId === 'esgoto' ? esgotoNodes : junoNodes;
+    const mapNodes = regionNodesRaw.map((n, localIdx) => ({
+      ...n,
+      roman: toRoman(localIdx + 1),
+    }));
     const nodeById = new Map(mapNodes.map((n) => [n.st.id, n]));
 
     const customStages = this.getCustomStages();
+    const isHub = this.viewMode === 'hub';
 
     let routeSvg = '';
-    for (const fromNode of mapNodes) {
-      for (const nextId of fromNode.node.nextIds) {
-        const toNode = nodeById.get(nextId);
-        if (!toNode) continue;
-        const mx = (fromNode.x + toNode.x) / 2;
-        const my = Math.min(fromNode.y, toNode.y) - 9;
-        const lit = fromNode.done && toNode.unlocked;
-        routeSvg += `
-          <path d="M ${fromNode.x} ${fromNode.y} Q ${mx} ${my} ${toNode.x} ${toNode.y}" class="wmh-route-shadow" />
-          <path d="M ${fromNode.x} ${fromNode.y} Q ${mx} ${my} ${toNode.x} ${toNode.y}" class="wmh-route-line ${lit ? 'lit' : 'locked'}" />
-        `;
+    if (isHub) {
+      const e = REGION_META.esgoto;
+      const j = REGION_META.juno;
+      const mx = (e.hubX + j.hubX) / 2;
+      const my = Math.min(e.hubY, j.hubY) + 4;
+      routeSvg = `
+        <path d="M ${e.hubX} ${e.hubY} Q ${mx} ${my} ${j.hubX} ${j.hubY}" class="wmh-route-shadow" />
+        <path d="M ${e.hubX} ${e.hubY} Q ${mx} ${my} ${j.hubX} ${j.hubY}" class="wmh-route-line ${junoUnlocked ? 'lit' : 'locked'}" />
+      `;
+    } else {
+      for (const fromNode of mapNodes) {
+        for (const nextId of fromNode.node.nextIds) {
+          const toNode = nodeById.get(nextId);
+          if (!toNode) continue;
+          const mx = (fromNode.x + toNode.x) / 2;
+          const my = Math.min(fromNode.y, toNode.y) - 9;
+          const lit = fromNode.done && toNode.unlocked;
+          routeSvg += `
+            <path d="M ${fromNode.x} ${fromNode.y} Q ${mx} ${my} ${toNode.x} ${toNode.y}" class="wmh-route-shadow" />
+            <path d="M ${fromNode.x} ${fromNode.y} Q ${mx} ${my} ${toNode.x} ${toNode.y}" class="wmh-route-line ${lit ? 'lit' : 'locked'}" />
+          `;
+        }
       }
     }
 
+    const activeLocalIdx = mapNodes.findIndex((n) => n.st.id === activeStage.id);
     const activeRegion =
       activeCampaignEntry?.node.region ||
       OFFICIAL_STAGE_META[activeStage.id]?.region ||
       activeStage.subtitle;
     const activeChapterCode = activeIsCustom
       ? 'CUSTOM'
-      : `CAP. ${activeCampaignEntry?.roman ?? activeStage.number}`;
+      : `${REGION_META[getStageRegionId(activeStage, activeCampaignEntry?.node.regionId)].shortName.toUpperCase()} ${activeLocalIdx >= 0 ? toRoman(activeLocalIdx + 1) : (activeCampaignEntry?.roman ?? activeStage.number)}`;
+    const activeMaxDeploy = Math.max(1, activeStage.maxDeploy ?? 3);
 
     const starsHtml = [0, 1, 2]
       .map(
@@ -438,9 +559,208 @@ export class WorldMapUI {
       }
     `;
 
+    const bgClass = isHub ? 'bg-hub' : this.activeRegionId === 'esgoto' ? 'bg-esgoto' : 'bg-juno';
+
+    const hubNodesHtml = (['esgoto', 'juno'] as RegionId[])
+      .map((rid) => {
+        const meta = REGION_META[rid];
+        const unlocked = rid === 'esgoto' ? esgotoUnlocked : junoUnlocked;
+        const doneCount = rid === 'esgoto' ? esgotoDone : junoDone;
+        const totalCount = rid === 'esgoto' ? esgotoNodes.length : junoNodes.length;
+        const isSel = this.selectedHubRegion === rid;
+        const showEvo = rid === 'juno' && (canAnyEvolve || (unlocked && avgLevel >= DEMO_EVOLUTION_LEVEL));
+        return `
+          <button
+            type="button"
+            class="wmh-region-node ${rid} ${isSel ? 'active' : ''} ${unlocked ? '' : 'locked'}"
+            style="left:${meta.hubX}%;top:${meta.hubY}%"
+            data-hub-region="${rid}"
+            data-unlocked="${unlocked ? '1' : '0'}"
+            title="${escapeHtml(meta.name)}"
+            aria-label="${escapeHtml(meta.name)}${unlocked ? '' : ' — Conclua o Esgoto para liberar'}"
+          >
+            <div class="wmh-region-medallion">
+              <img src="${escapeHtml(meta.mapThumb)}" alt="${escapeHtml(meta.name)}" />
+              <span class="wmh-region-act">${escapeHtml(meta.actLabel)}</span>
+              <span class="wmh-region-prog">${doneCount}/${totalCount}</span>
+              ${unlocked ? '' : '<span class="wmh-region-lock" aria-hidden="true">🔒</span>'}
+            </div>
+            <div class="wmh-region-title-plate">
+              <strong>${escapeHtml(meta.name)}</strong>
+              <span>${escapeHtml(meta.levelRange)} • ${escapeHtml(meta.squadRange)}</span>
+            </div>
+            ${showEvo ? '<span class="wmh-evo-pill">★ Evolução Nvl 5</span>' : ''}
+          </button>
+        `;
+      })
+      .join('');
+
+    const regionPinsHtml = mapNodes
+      .map((n) => {
+        const isSelected = n.idx === this.selectedIdx;
+        const nStars =
+          n.rank === 'S' ? 3 : n.rank === 'A' ? 2 : n.done || n.rank === 'B' ? 1 : 0;
+        const miniStars = n.unlocked
+          ? `<span class="wmh-node-stars" aria-hidden="true">${[0, 1, 2]
+              .map((i) => `<i class="${i < nStars ? 'on' : ''}">★</i>`)
+              .join('')}</span>`
+          : '';
+        const pinHtml = !n.unlocked
+          ? '<span class="wmh-pin lock" aria-hidden="true">🔒</span>'
+          : n.rank
+          ? `<span class="wmh-pin ${escapeHtml(n.rank)}" title="Melhor Rank: ${escapeHtml(n.rank)}">${escapeHtml(n.rank)}</span>`
+          : n.done
+          ? '<span class="wmh-pin done" title="Concluída">✓</span>'
+          : '';
+        const bannerPin = isSelected && n.unlocked
+          ? '<span class="wmh-banner-pin" aria-hidden="true">⚔</span>'
+          : '';
+        const tip = n.unlocked
+          ? `${n.displayName} (${n.region})`
+          : 'Conclua a fase anterior para liberar';
+        return `
+          <button
+            type="button"
+            class="wmh-node ${isSelected ? 'active' : ''} ${n.done ? 'done' : ''} ${n.unlocked ? '' : 'locked'}"
+            style="left:${n.x}%;top:${n.y}%"
+            data-stage-idx="${n.idx}"
+            data-unlocked="${n.unlocked ? '1' : '0'}"
+            title="${escapeHtml(tip)}"
+            aria-label="${escapeHtml(n.displayName)}${n.unlocked ? '' : ' — Bloqueada: conclua a fase anterior para liberar'}"
+          >
+            <div class="wmh-node-ring">
+              <img src="${escapeHtml(n.thumb)}" alt="${escapeHtml(n.displayName)}" />
+              ${bannerPin}
+              ${pinHtml}
+            </div>
+            <div class="wmh-node-label">
+              <span class="wmh-node-roman">${escapeHtml(n.roman)}</span>
+              <span>${escapeHtml(n.displayName)}</span>
+            </div>
+            ${miniStars}
+          </button>
+        `;
+      })
+      .join('');
+
+    const selMeta = REGION_META[this.selectedHubRegion];
+    const selRegionUnlocked = this.selectedHubRegion === 'esgoto' ? esgotoUnlocked : junoUnlocked;
+    const selRegionDone = this.selectedHubRegion === 'esgoto' ? esgotoDone : junoDone;
+    const selRegionTotal = this.selectedHubRegion === 'esgoto' ? esgotoNodes.length : junoNodes.length;
+
+    const hubDrawerHtml =
+      isHub && this.regionDrawerOpen
+        ? `<aside class="wmh-drawer" aria-label="Detalhes da região ${escapeHtml(selMeta.name)}">
+            <div class="wmh-drawer-head">
+              <div class="wmh-drawer-kicker">
+                <span>${escapeHtml(selMeta.actLabel)} • ${escapeHtml(selMeta.levelRange)}</span>
+                <button id="wmDrawerCloseBtn" type="button" class="wmh-drawer-close" aria-label="Fechar painel">×</button>
+              </div>
+              <div class="wmh-drawer-title-row">
+                <span class="wmh-drawer-emblem" aria-hidden="true">${selMeta.id === 'esgoto' ? '🐀' : '☁'}</span>
+                <div class="wmh-drawer-title-meta">
+                  <h2 class="wmh-drawer-title">${escapeHtml(selMeta.name)}</h2>
+                  <div class="wmh-drawer-diff">
+                    <span>Progresso <strong>${selRegionDone}/${selRegionTotal}</strong></span>
+                    <span class="wmh-dot-sep">•</span>
+                    <span>${escapeHtml(selMeta.squadRange)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="wmh-drawer-body">
+              <img class="wmh-region-thumb" src="${escapeHtml(selMeta.mapThumb)}" alt="${escapeHtml(selMeta.name)}" />
+              <p class="wmh-region-desc">${escapeHtml(selMeta.desc)}</p>
+              <div class="wmh-meta-chips">
+                <span class="wmh-meta-chip">👥 ${escapeHtml(selMeta.squadRange)}</span>
+                <span class="wmh-meta-chip">🗺 ${selRegionTotal} fases</span>
+                ${selMeta.id === 'juno' ? `<span class="wmh-meta-chip evo">★ Evolução Nvl ${DEMO_EVOLUTION_LEVEL}</span>` : ''}
+              </div>
+            </div>
+            <div class="wmh-drawer-foot">
+              ${!selRegionUnlocked ? '<div class="wmh-drawer-lock">🔒 Conclua o Esgoto da Capital de Baixo para subir a Juno</div>' : ''}
+              <button
+                id="wmEnterRegionBtn"
+                type="button"
+                class="wmh-prep-btn juno-btn-gold"
+                data-enter-region="${selMeta.id}"
+                ${selRegionUnlocked ? '' : 'disabled title="Conclua as 6 fases do Esgoto para liberar"'}
+              >
+                🗺 EXPLORAR REGIÃO
+              </button>
+            </div>
+          </aside>`
+        : '';
+
+    const stageDrawerHtml =
+      !isHub && this.stageDrawerOpen
+        ? `<aside class="wmh-drawer" aria-label="Detalhes da fase ${escapeHtml(activeDisplayName)}">
+            <div class="wmh-drawer-head">
+              <div class="wmh-drawer-kicker">
+                <span>${escapeHtml(activeChapterCode)}${activeRegion ? ` • ${escapeHtml(activeRegion)}` : ''}</span>
+                <button id="wmDrawerCloseBtn" type="button" class="wmh-drawer-close" aria-label="Fechar painel">×</button>
+              </div>
+              <div class="wmh-drawer-title-row">
+                <span class="wmh-drawer-emblem" aria-hidden="true">⚔</span>
+                <div class="wmh-drawer-title-meta">
+                  <h2 class="wmh-drawer-title">${escapeHtml(activeDisplayName)}</h2>
+                  <div class="wmh-drawer-diff">
+                    <span>Nvl rec. <strong>${recLevel}</strong></span>
+                    <span class="wmh-dot-sep">•</span>
+                    <span>Poder <strong>${recPower}</strong></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="wmh-drawer-stars">
+              <span>Progresso</span>
+              <div class="wmh-stars-row" aria-label="${rankStars} de 3 estrelas">
+                ${starsHtml}
+                ${activeRank ? `<b class="wmh-rank-badge ${escapeHtml(activeRank)}">${escapeHtml(activeRank)}</b>` : ''}
+              </div>
+            </div>
+
+            <div class="wmh-drawer-body">
+              <div class="wmh-meta-chips">
+                <span class="wmh-meta-chip">👥 Até ${activeMaxDeploy} heróis</span>
+                ${activeStage.id === 'esgoto-6-fosso-hidra' ? `<span class="wmh-meta-chip evo">★ Marco: Evolução Nvl ${DEMO_EVOLUTION_LEVEL}</span>` : ''}
+                ${canAnyEvolve && activeStage.regionId === 'juno' ? '<span class="wmh-meta-chip evo">★ Evolução pendente na Equipe!</span>' : ''}
+              </div>
+              <div class="wmh-cond-card win">
+                <span class="wmh-cond-lbl">Vitória</span>
+                <span class="wmh-cond-txt">Derrotar todos os inimigos (${activeEnemies})${activeBoss?.isBoss ? ` • ${escapeHtml(activeBoss.name)}` : ''}</span>
+              </div>
+              <div class="wmh-cond-card loss">
+                <span class="wmh-cond-lbl">Derrota</span>
+                <span class="wmh-cond-txt">Aliados derrotados ou passar de ${activeStage.turnLimit} turnos</span>
+              </div>
+
+              <div class="wmh-rewards-sec">
+                <div class="wmh-rewards-lbl">Recompensas</div>
+                <div class="wmh-rewards-grid">
+                  ${rewardsHtml}
+                </div>
+              </div>
+            </div>
+
+            <div class="wmh-drawer-foot">
+              ${!activeUnlocked ? '<div class="wmh-drawer-lock">🔒 Conclua a fase anterior para liberar</div>' : ''}
+              <button
+                id="wmPrepBattleBtn"
+                type="button"
+                class="wmh-prep-btn juno-btn-gold"
+                ${activeUnlocked ? '' : 'disabled title="Conclua a fase anterior para liberar"'}
+              >
+                ⚔ INICIAR BATALHA
+              </button>
+            </div>
+          </aside>`
+        : '';
+
     this.stageLayer.innerHTML = `
       <div class="wmh-pan-surface" id="wmPanSurface">
-        <div class="wmh-bg" aria-hidden="true"></div>
+        <div class="wmh-bg ${bgClass}" aria-hidden="true"></div>
         <div class="wmh-vignette" aria-hidden="true"></div>
 
         <svg class="wmh-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -448,65 +768,37 @@ export class WorldMapUI {
         </svg>
 
         <div class="wmh-nodes">
-          ${mapNodes
-            .map((n) => {
-              const isSelected = n.idx === this.selectedIdx;
-              const nStars =
-                n.rank === 'S' ? 3 : n.rank === 'A' ? 2 : n.done || n.rank === 'B' ? 1 : 0;
-              const miniStars = n.unlocked
-                ? `<span class="wmh-node-stars" aria-hidden="true">${[0, 1, 2]
-                    .map((i) => `<i class="${i < nStars ? 'on' : ''}">★</i>`)
-                    .join('')}</span>`
-                : '';
-              const pinHtml = !n.unlocked
-                ? '<span class="wmh-pin lock" aria-hidden="true">🔒</span>'
-                : n.rank
-                ? `<span class="wmh-pin ${escapeHtml(n.rank)}" title="Melhor Rank: ${escapeHtml(n.rank)}">${escapeHtml(n.rank)}</span>`
-                : n.done
-                ? '<span class="wmh-pin done" title="Concluída">✓</span>'
-                : '';
-              const bannerPin = isSelected && n.unlocked
-                ? '<span class="wmh-banner-pin" aria-hidden="true">⚔</span>'
-                : '';
-              const tip = n.unlocked
-                ? `${n.displayName} (${n.region})`
-                : 'Conclua a fase anterior para liberar';
-              return `
-                <button
-                  type="button"
-                  class="wmh-node ${isSelected ? 'active' : ''} ${n.done ? 'done' : ''} ${n.unlocked ? '' : 'locked'}"
-                  style="left:${n.x}%;top:${n.y}%"
-                  data-stage-idx="${n.idx}"
-                  data-unlocked="${n.unlocked ? '1' : '0'}"
-                  title="${escapeHtml(tip)}"
-                  aria-label="${escapeHtml(n.displayName)}${n.unlocked ? '' : ' — Bloqueada: conclua a fase anterior para liberar'}"
-                >
-                  <div class="wmh-node-ring">
-                    <img src="${escapeHtml(n.thumb)}" alt="${escapeHtml(n.displayName)}" />
-                    ${bannerPin}
-                    ${pinHtml}
-                  </div>
-                  <div class="wmh-node-label">
-                    <span class="wmh-node-roman">${escapeHtml(n.roman)}</span>
-                    <span>${escapeHtml(n.displayName)}</span>
-                  </div>
-                  ${miniStars}
-                </button>
-              `;
-            })
-            .join('')}
+          ${isHub ? hubNodesHtml : regionPinsHtml}
         </div>
       </div>
 
+      ${isHub ? '<div class="wmh-hub-hint">Selecione uma região para explorar • Duplo clique entra direto</div>' : ''}
       <div class="wmh-warn-banner" role="status" aria-live="polite"></div>
 
       <header class="wmh-top">
         <div class="wmh-top-left">
-          <button id="wmTitleBtn" type="button" class="wmh-back-circle" title="Voltar para a Capa" aria-label="Voltar para a Capa">←</button>
-          <div class="wmh-brand-pill">
-            <strong>JUNO</strong>
-            <span class="wmh-company-sub">Nvl ${avgLevel}</span>
-          </div>
+          <button
+            id="wmTitleBtn"
+            type="button"
+            class="wmh-back-circle"
+            title="${isHub ? 'Voltar para a Capa' : 'Voltar ao Mapa Geral'}"
+            aria-label="${isHub ? 'Voltar para a Capa' : 'Voltar ao Mapa Geral'}"
+          >←</button>
+          ${
+            isHub
+              ? `<div class="wmh-brand-pill">
+                   <strong>MAPA MUNDI</strong>
+                   <span class="wmh-company-sub">Nvl ${avgLevel}${canAnyEvolve ? ' • ★' : ''}</span>
+                 </div>`
+              : `<nav class="wmh-region-tabs" aria-label="Trocar região">
+                   <button type="button" class="wmh-region-tab ${this.activeRegionId === 'esgoto' ? 'active' : ''}" data-switch-region="esgoto">
+                     Esgoto (${esgotoDone}/${esgotoNodes.length})
+                   </button>
+                   <button type="button" class="wmh-region-tab ${this.activeRegionId === 'juno' ? 'active' : ''} ${junoUnlocked ? '' : 'locked'}" data-switch-region="juno" data-unlocked="${junoUnlocked ? '1' : '0'}">
+                     ${junoUnlocked ? '' : '🔒 '}Juno (${junoDone}/${junoNodes.length})
+                   </button>
+                 </nav>`
+          }
         </div>
 
         <div class="wmh-top-right">
@@ -531,7 +823,7 @@ export class WorldMapUI {
         <div id="wmMenuDrop" class="wmh-menu-drop hidden" role="menu">
           <button id="wmSquadBtn" type="button" class="wmh-menu-item ${hasPendingPoints ? 'attention' : ''}" role="menuitem">
             <span>⚔</span>
-            <span>Equipe</span>
+            <span>Equipe${canAnyEvolve ? ' ★' : ''}</span>
             ${hasPendingPoints ? '<span class="wmh-gold-dot" aria-hidden="true"></span>' : ''}
           </button>
           <button id="wmBagBtn" type="button" class="wmh-menu-item" role="menuitem">
@@ -574,71 +866,63 @@ export class WorldMapUI {
         <button id="wmZoomResetBtn" type="button" class="wmh-cam-btn reset" aria-label="Centralizar mapa">⟲</button>
       </div>
 
-      ${
-        this.stageDrawerOpen
-          ? `<aside class="wmh-drawer" aria-label="Detalhes da fase ${escapeHtml(activeDisplayName)}">
-              <div class="wmh-drawer-head">
-                <div class="wmh-drawer-kicker">
-                  <span>${escapeHtml(activeChapterCode)}${activeRegion ? ` • ${escapeHtml(activeRegion)}` : ''}</span>
-                  <button id="wmDrawerCloseBtn" type="button" class="wmh-drawer-close" aria-label="Fechar painel">×</button>
-                </div>
-                <div class="wmh-drawer-title-row">
-                  <span class="wmh-drawer-emblem" aria-hidden="true">⚔</span>
-                  <div class="wmh-drawer-title-meta">
-                    <h2 class="wmh-drawer-title">${escapeHtml(activeDisplayName)}</h2>
-                    <div class="wmh-drawer-diff">
-                      <span>Nvl rec. <strong>${recLevel}</strong></span>
-                      <span class="wmh-dot-sep">•</span>
-                      <span>Poder <strong>${recPower}</strong></span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="wmh-drawer-stars">
-                <span>Progresso</span>
-                <div class="wmh-stars-row" aria-label="${rankStars} de 3 estrelas">
-                  ${starsHtml}
-                  ${activeRank ? `<b class="wmh-rank-badge ${escapeHtml(activeRank)}">${escapeHtml(activeRank)}</b>` : ''}
-                </div>
-              </div>
-
-              <div class="wmh-drawer-body">
-                <div class="wmh-cond-card win">
-                  <span class="wmh-cond-lbl">Vitória</span>
-                  <span class="wmh-cond-txt">Derrotar todos os inimigos (${activeEnemies})${activeBoss?.isBoss ? ` • ${escapeHtml(activeBoss.name)}` : ''}</span>
-                </div>
-                <div class="wmh-cond-card loss">
-                  <span class="wmh-cond-lbl">Derrota</span>
-                  <span class="wmh-cond-txt">Aliados derrotados ou passar de ${activeStage.turnLimit} turnos</span>
-                </div>
-
-                <div class="wmh-rewards-sec">
-                  <div class="wmh-rewards-lbl">Recompensas</div>
-                  <div class="wmh-rewards-grid">
-                    ${rewardsHtml}
-                  </div>
-                </div>
-              </div>
-
-              <div class="wmh-drawer-foot">
-                ${!activeUnlocked ? '<div class="wmh-drawer-lock">🔒 Conclua a fase anterior para liberar</div>' : ''}
-                <button
-                  id="wmPrepBattleBtn"
-                  type="button"
-                  class="wmh-prep-btn juno-btn-gold"
-                  ${activeUnlocked ? '' : 'disabled title="Conclua a fase anterior para liberar"'}
-                >
-                  ⚔ INICIAR BATALHA
-                </button>
-              </div>
-            </aside>`
-          : ''
-      }
+      ${hubDrawerHtml}${stageDrawerHtml}
     `;
 
-    // Node listeners
+    // Hub region node listeners
     let suppressNodeClick = false;
+    this.stageLayer.querySelectorAll<HTMLButtonElement>('[data-hub-region]').forEach((btn) => {
+      const rid = btn.dataset.hubRegion as RegionId;
+      const unlocked = btn.dataset.unlocked === '1';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (suppressNodeClick) {
+          suppressNodeClick = false;
+          return;
+        }
+        this.selectedHubRegion = rid;
+        this.regionDrawerOpen = true;
+        if (this.lastEngine) {
+          this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
+        }
+        if (!unlocked) {
+          this.showLockWarning('🔒 Conclua as 6 fases do Esgoto para liberar Juno');
+        }
+      });
+      btn.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        if (!unlocked) {
+          this.showLockWarning('🔒 Conclua as 6 fases do Esgoto para liberar Juno');
+          return;
+        }
+        this.openRegion(rid);
+      });
+    });
+
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmEnterRegionBtn')?.addEventListener('click', (e) => {
+      const rid = (e.currentTarget as HTMLButtonElement).dataset.enterRegion as RegionId | undefined;
+      if (!rid) return;
+      if (rid === 'juno' && !junoUnlocked) {
+        this.showLockWarning('🔒 Conclua as 6 fases do Esgoto para liberar Juno');
+        return;
+      }
+      this.openRegion(rid);
+    });
+
+    this.stageLayer.querySelectorAll<HTMLButtonElement>('[data-switch-region]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rid = btn.dataset.switchRegion as RegionId;
+        if (rid === 'juno' && !junoUnlocked) {
+          this.showLockWarning('🔒 Conclua as 6 fases do Esgoto para liberar Juno');
+          return;
+        }
+        if (rid !== this.activeRegionId) {
+          this.openRegion(rid);
+        }
+      });
+    });
+
+    // Stage Node listeners
     this.stageLayer.querySelectorAll<HTMLButtonElement>('.wmh-node').forEach((btn) => {
       const idx = Number(btn.dataset.stageIdx);
       const unlocked = btn.dataset.unlocked === '1';
@@ -804,9 +1088,10 @@ export class WorldMapUI {
       panSurface.addEventListener('click', (e) => {
         if (dragMoved || suppressNodeClick) return;
         const target = e.target as HTMLElement | null;
-        if (target?.closest('.wmh-node')) return;
-        if (this.stageDrawerOpen && this.lastEngine) {
+        if (target?.closest('.wmh-node') || target?.closest('.wmh-region-node')) return;
+        if ((this.stageDrawerOpen || this.regionDrawerOpen) && this.lastEngine) {
           this.stageDrawerOpen = false;
+          this.regionDrawerOpen = false;
           this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
         }
       });
@@ -826,6 +1111,7 @@ export class WorldMapUI {
     // Drawer close listener
     this.stageLayer.querySelector<HTMLButtonElement>('#wmDrawerCloseBtn')?.addEventListener('click', () => {
       this.stageDrawerOpen = false;
+      this.regionDrawerOpen = false;
       if (this.lastEngine) {
         this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
       }
@@ -892,7 +1178,11 @@ export class WorldMapUI {
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmTitleBtn')?.addEventListener('click', () => {
       closeMenu();
-      this.cb.onOpenTitle?.();
+      if (this.viewMode === 'region') {
+        this.openHub();
+      } else {
+        this.cb.onOpenTitle?.();
+      }
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmPrepBattleBtn')?.addEventListener('click', () => {
       if (!activeUnlocked) {

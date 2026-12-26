@@ -433,10 +433,26 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
       applyBattleLootToSave(save, state.pendingLoot);
       state.lootApplied = true;
     }
+    const deployedIds = new Set<string>();
     for (const h of state.units.filter((u) => u.team === 'hero')) {
-      grantXp(state, h, 90, events, save);
+      deployedIds.add(h.id);
+      grantXp(state, h, 95, events, save);
     }
-    if (save) persistSave(save);
+    // Share 75% of victory XP with reserve heroes so newly unlocked squad slots stay ready for evolution!
+    if (save) {
+      const benchXp = Math.round(95 * 0.75);
+      for (const hid of Object.keys(save.heroes)) {
+        if (deployedIds.has(hid)) continue;
+        const hp = save.heroes[hid];
+        if (!hp) continue;
+        const res = awardHeroXp(hp, benchXp);
+        state.xpEarnedThisBattle[hid] = (state.xpEarnedThisBattle[hid] ?? 0) + benchXp;
+        if (res.levelsGained > 0) {
+          state.levelsGainedThisBattle[hid] = (state.levelsGainedThisBattle[hid] ?? 0) + res.levelsGained;
+        }
+      }
+      persistSave(save);
+    }
     events.push({ type: 'end', winner: 'hero' });
     return 'hero';
   }

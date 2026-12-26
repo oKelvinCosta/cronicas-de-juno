@@ -95,6 +95,7 @@ type PaintTool =
   | 'spawn-h1' | 'spawn-h2' | 'spawn-h3' | 'spawn-h4' | 'spawn-h5'
   | 'spawn-harpy-wind' | 'spawn-harpy-claw' | 'spawn-harpy-storm' | 'spawn-harpy-queen'
   | 'spawn-stone-golem' | 'spawn-cloud-mage' | 'spawn-shield-warden'
+  | 'spawn-sewer-rat' | 'spawn-sludge-slime' | 'spawn-sewer-goblin' | 'spawn-rat-king'
   | 'spawn-erase'
   | 'deploy-tile'
   | 'deploy-erase';
@@ -1489,6 +1490,10 @@ export async function mountStageEditor(
       'spawn-stone-golem': { name: 'Golem de Pedra', sprite: 'stone-golem', role: 'Terrestre • Tanque', hp: 175, bg: '#475569', spd: 8, skills: ['esmagamento_sismico'], flying: false, emblem: '🪨', atk: 24, def: 16, mdef: 8, kbResist: 1 },
       'spawn-cloud-mage': { name: 'Mago das Nuvens', sprite: 'cloud-mage', role: 'Flutuante • Raio', hp: 96, bg: '#0284c7', spd: 14, skills: ['relampago_nuvem', 'rajada_vento'], flying: true, emblem: '⚡', matk: 26, def: 7, mdef: 14 },
       'spawn-shield-warden': { name: 'Sentinela Blindado', sprite: 'shield-warden', role: 'Elite • Escudo', hp: 148, bg: '#991b1b', spd: 10, skills: ['investida_escudo', 'garras'], flying: false, emblem: '🛡', atk: 22, def: 15, mdef: 10, kbResist: 1 },
+      'spawn-sewer-rat': { name: 'Rato de Esgoto', sprite: 'sewer-rat', role: 'Terrestre • Veloz', hp: 52, bg: '#57534e', spd: 16, skills: ['mordida_infecta'], flying: false, emblem: '🐀', atk: 12, def: 4, mdef: 3 },
+      'spawn-sludge-slime': { name: 'Lodo Tóxico', sprite: 'sludge-slime', role: 'Terrestre • Ácido', hp: 72, bg: '#15803d', spd: 9, skills: ['jato_acido', 'mordida_infecta'], flying: false, emblem: '🧪', matk: 14, def: 7, mdef: 6 },
+      'spawn-sewer-goblin': { name: 'Goblin Catador', sprite: 'sewer-goblin', role: 'Terrestre • KB', hp: 62, bg: '#b45309', spd: 14, skills: ['bomba_sucata', 'empurrao_cano'], flying: false, emblem: '💣', atk: 14, def: 6, mdef: 5 },
+      'spawn-rat-king': { name: 'Rei dos Esgotos', sprite: 'rat-king', role: 'BOSS • Esgoto', hp: 155, bg: '#7f1d1d', spd: 12, skills: ['rugido_esgoto', 'bomba_sucata', 'mordida_infecta'], flying: false, emblem: '👑', atk: 18, matk: 16, def: 10, mdef: 8, kbResist: 1, boss: true },
     };
     const e = enemyMap[toolId];
     if (!e) return;
@@ -1879,6 +1884,8 @@ export async function mountStageEditor(
             'spawn-harpy-storm': 'harpy-storm', 'spawn-harpy-queen': 'harpy-queen',
             'spawn-stone-golem': 'stone-golem', 'spawn-cloud-mage': 'cloud-mage',
             'spawn-shield-warden': 'shield-warden',
+            'spawn-sewer-rat': 'sewer-rat', 'spawn-sludge-slime': 'sludge-slime',
+            'spawn-sewer-goblin': 'sewer-goblin', 'spawn-rat-king': 'rat-king',
           };
           const spr = bank.sprites[spriteKey[tool]];
           if (spr) {
@@ -1967,6 +1974,10 @@ export async function mountStageEditor(
       'spawn-stone-golem': 1,
       'spawn-cloud-mage': 2,
       'spawn-shield-warden': 1,
+      'spawn-sewer-rat': 2,
+      'spawn-sludge-slime': 1,
+      'spawn-sewer-goblin': 2,
+      'spawn-rat-king': 2,
     };
     if (defaultJump[t] !== undefined) {
       spawnJump = defaultJump[t];
