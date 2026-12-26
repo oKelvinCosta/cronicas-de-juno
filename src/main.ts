@@ -1367,6 +1367,18 @@ async function bootstrap(): Promise<void> {
         beginActiveTurn(engine.endTurn());
       }
     },
+    onPassTurn: () => {
+      if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
+      const act = engine.getActive();
+      if (!act || act.team !== 'hero') return;
+      sfx.unlock();
+      sfx.click();
+      ui.mode = 'move';
+      ui.selectedSkillId = null;
+      ui.pendingTargetTile = null;
+      ui.showSkills = false;
+      beginActiveTurn(engine.endTurn());
+    },
   });
 
   if (wantDraft && draftStageId) {

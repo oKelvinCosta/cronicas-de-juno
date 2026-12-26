@@ -44,6 +44,7 @@ export interface HudCallbacks {
   onConfirmUltimate: () => void;
   onCancelUltimate: () => void;
   onReturnOrPass: () => void;
+  onPassTurn?: () => void;
 }
 
 export interface HudState {
@@ -158,6 +159,8 @@ export class GameHUD {
     el('ultConfirmBtn').onclick = () => this.cb.onConfirmUltimate();
     el('ultCancelBtn').onclick = () => this.cb.onCancelUltimate();
     el('returnBtn').onclick = () => this.cb.onReturnOrPass();
+    const passBtn = document.getElementById('passBtn');
+    if (passBtn) passBtn.onclick = () => this.cb.onPassTurn?.();
     attachSkillHoverTooltip(el('ultBtn'), () => this.ultTooltipData, 1000);
 
     document.addEventListener('click', (e) => {
@@ -558,15 +561,27 @@ export class GameHUD {
     }
 
     el<HTMLButtonElement>('returnBtn').disabled = !isHero;
+    const passBtnEl = document.getElementById('passBtn') as HTMLButtonElement | null;
     if (ui.mode === 'skill' || ui.showSkills) {
       el('returnLabel').textContent = 'Voltar';
       el('returnIcon').textContent = '↩';
+      if (passBtnEl) {
+        passBtnEl.classList.remove('hidden');
+        passBtnEl.disabled = !isHero;
+      }
     } else if (canUndo) {
       el('returnLabel').textContent = 'Desfazer';
       el('returnIcon').textContent = '↶';
+      if (passBtnEl) {
+        passBtnEl.classList.remove('hidden');
+        passBtnEl.disabled = !isHero;
+      }
     } else {
       el('returnLabel').textContent = 'Passar';
       el('returnIcon').textContent = '⏭';
+      if (passBtnEl) {
+        passBtnEl.classList.add('hidden');
+      }
     }
 
     // Skill menu (1..5 active equipped skills Lv >= 1; cached signature avoids destroying active hover timers)

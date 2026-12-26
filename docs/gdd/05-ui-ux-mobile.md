@@ -32,7 +32,7 @@
 - **Linguagem:** PT-BR direto, números tabulares e ícones legíveis antes de texto longo.
 - **Feedback claro:** sempre mostrar preview de movimento, alcance, dano/empurrão e alerta de **Ring-Out** antes de confirmar.
 - **Botões de ação (Batalha):**
-  - `[PLANEJADO]` **Separar `Voltar` e `Passar`:** quando o personagem apenas anda, o botão de passar não deve sumir/virar `Voltar` — manter um botão extra dedicado.
+  - `[FEITO]` **Separar `Voltar` e `Passar`:** quando o personagem apenas anda ou abre skills, um botão dedicado **`#passBtn` (`Passar`)** permanece visível ao lado de `Voltar / Desfazer`.
   - `[PLANEJADO]` **Botão único `Skill / Confirmar`:** o botão de confirmar skill deve ser o mesmo botão de `Skill`, trocando de rótulo/função conforme o estado atual.
 
 ## Atalhos de Batalha (Desktop)

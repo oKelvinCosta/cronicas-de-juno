@@ -50,7 +50,7 @@ import {
   resolveOwnedEquipmentRef,
 } from '../data/equipment.ts';
 import { SKILLS } from '../data/skills.ts';
-import { ILLUSTRATION_URLS, PORTRAIT_URLS, SPRITE_URLS } from '../render/assets.ts';
+import { ILLUSTRATION_LAYOUT, ILLUSTRATION_URLS, PORTRAIT_URLS, SPRITE_URLS } from '../render/assets.ts';
 import { resolveAssetUrl } from '../platform/quality.ts';
 import { ensureSharedUiStyles, escapeHtml } from './sharedStyles.ts';
 import { SkillTilePreviewWidget } from './skillTilePreview.ts';
@@ -452,6 +452,7 @@ export class CharacterSheetUI {
     // Full-body illustration layer (position: absolute, behind UI panels, cropped above knee)
     const rawIllusUrl = ILLUSTRATION_URLS[curCls.sprite] ?? ILLUSTRATION_URLS[curCls.portrait];
     if (rawIllusUrl) {
+      const layout = ILLUSTRATION_LAYOUT[curCls.sprite] ?? ILLUSTRATION_LAYOUT[curCls.portrait];
       const illusWrap = document.createElement('div');
       illusWrap.className = 'jcs-ov-hero-bg';
       illusWrap.setAttribute('aria-hidden', 'true');
@@ -460,9 +461,32 @@ export class CharacterSheetUI {
       illusImg.src = resolveAssetUrl(rawIllusUrl);
       illusImg.alt = '';
       illusImg.decoding = 'async';
+      if (layout?.top) illusImg.style.setProperty('--illus-top', layout.top);
+      if (layout?.scale !== undefined) illusImg.style.setProperty('--illus-scale', String(layout.scale));
+      if (layout?.offsetX) illusImg.style.setProperty('--illus-x', layout.offsetX);
       illusWrap.appendChild(illusImg);
       frame.appendChild(illusWrap);
       frame.classList.add('has-illus');
+    }
+
+    // Silent preload of neighboring heroes' full-body illustrations for smooth switching
+    const allHeroIds = Object.keys(engine.save.heroes);
+    const curIdx = allHeroIds.indexOf(this.heroId);
+    if (curIdx >= 0 && allHeroIds.length > 1) {
+      const neighborIds = [
+        allHeroIds[(curIdx - 1 + allHeroIds.length) % allHeroIds.length],
+        allHeroIds[(curIdx + 1) % allHeroIds.length],
+      ];
+      for (const nid of neighborIds) {
+        const nhp = engine.save.heroes[nid];
+        const ncls = HERO_CLASSES[nhp.classId ?? HERO_BASE_CLASS[nid]];
+        const nRaw = ncls ? (ILLUSTRATION_URLS[ncls.sprite] ?? ILLUSTRATION_URLS[ncls.portrait]) : undefined;
+        if (nRaw) {
+          const pre = new Image();
+          pre.decoding = 'async';
+          pre.src = resolveAssetUrl(nRaw);
+        }
+      }
     }
 
     // Header (SOMENTE botão Voltar + listagem de personagens — sem abas no topo)

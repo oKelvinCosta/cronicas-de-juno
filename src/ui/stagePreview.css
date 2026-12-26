@@ -38,11 +38,11 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 8px 13px;
+  padding: 7px 12px;
   border-radius: 13px;
-  background: linear-gradient(145deg, rgba(22, 33, 54, 0.92), rgba(11, 17, 30, 0.95));
-  border: 1.5px solid rgba(229, 201, 132, 0.76);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 245, 212, 0.16);
+  background: var(--juno-obs-900, rgba(17, 21, 29, 0.92));
+  border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.56));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 245, 212, 0.14);
 }
 .jsp-top-left {
   min-width: 0;
@@ -50,10 +50,10 @@
 .jsp-back-btn {
   height: 36px;
   padding: 0 13px;
-  border-radius: 10px;
-  border: 1px solid rgba(223, 195, 125, 0.65);
-  background: rgba(16, 24, 42, 0.92);
-  color: #faeed0;
+  border-radius: 999px;
+  border: 1.5px solid var(--juno-gold, #d9b25e);
+  background: rgba(20, 24, 34, 0.92);
+  color: var(--juno-gold-100, #fff5d6);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -63,8 +63,8 @@
   transition: filter 0.12s, border-color 0.12s, transform 0.12s;
 }
 .jsp-back-btn:hover {
-  border-color: #fef08a;
-  filter: brightness(1.14);
+  border-color: var(--juno-gold-bright, #f3d78a);
+  filter: brightness(1.12);
   transform: translateX(-2px);
 }
 .jsp-stage-info {
@@ -78,7 +78,7 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #bae6fd;
+  color: var(--juno-text-muted, #a6acb9);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -86,10 +86,10 @@
 }
 .jsp-stage-title {
   margin: 0;
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
   font-size: 19px;
   font-weight: 700;
-  color: #fae3a2;
+  color: var(--juno-gold-bright, #f3d78a);
   line-height: 1.15;
 }
 /* Top-right controls styled inside .jsp-top-right island */
@@ -103,26 +103,26 @@
   font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  background: rgba(14, 22, 38, 0.9);
-  border: 1px solid rgba(125, 211, 252, 0.55);
-  color: #e0f2fe;
+  background: rgba(14, 18, 25, 0.9);
+  border: 1px solid rgba(230, 195, 115, 0.42);
+  color: var(--juno-gold-100, #fff5d6);
 }
 .jsp-counter.full {
-  border-color: rgba(52, 211, 153, 0.75);
+  border-color: rgba(134, 239, 172, 0.72);
   color: #a7f3d0;
   background: rgba(6, 78, 59, 0.35);
 }
 .jsp-counter.empty {
-  border-color: rgba(251, 191, 36, 0.65);
+  border-color: rgba(243, 215, 138, 0.65);
   color: #fde68a;
 }
 .jsp-tool-btn {
   height: 34px;
   padding: 0 13px;
-  border-radius: 9px;
-  border: 1px solid rgba(223, 195, 125, 0.56);
-  background: rgba(20, 30, 50, 0.92);
-  color: #faeed0;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 195, 115, 0.44);
+  background: rgba(20, 24, 34, 0.92);
+  color: var(--juno-gold-100, #fff5d6);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -132,8 +132,8 @@
   transition: filter 0.12s, border-color 0.12s, transform 0.1s;
 }
 .jsp-tool-btn:hover:not(:disabled) {
-  border-color: #fef08a;
-  filter: brightness(1.14);
+  border-color: var(--juno-gold-bright, #f3d78a);
+  filter: brightness(1.12);
   transform: translateY(-1px);
 }
 .jsp-tool-btn:disabled {
@@ -141,9 +141,9 @@
   cursor: not-allowed;
 }
 .jsp-tool-btn.auto {
-  border-color: rgba(56, 189, 248, 0.68);
-  background: linear-gradient(145deg, rgba(14, 72, 112, 0.88), rgba(14, 34, 58, 0.95));
-  color: #e0f2fe;
+  border-color: rgba(243, 215, 138, 0.68);
+  background: linear-gradient(180deg, rgba(135, 101, 38, 0.72), rgba(54, 42, 22, 0.9));
+  color: var(--juno-gold-100, #fff5d6);
 }
 
 /* Bottom Dock */
@@ -158,11 +158,9 @@
   max-width: min(960px, 100%);
   padding: 10px 14px;
   border-radius: 14px;
-  background: linear-gradient(145deg, rgba(20, 29, 48, 0.94), rgba(10, 15, 27, 0.97));
-  border: 1.5px solid rgba(229, 201, 132, 0.78);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 245, 212, 0.16);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--juno-obs-900, rgba(17, 21, 29, 0.92));
+  border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.56));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 245, 212, 0.14);
 }
 .jsp-dock-body {
   display: flex;

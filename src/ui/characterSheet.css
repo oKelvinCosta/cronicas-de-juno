@@ -1030,17 +1030,43 @@ html.is-touch .jcs-toast {
 }
 .jcs-ov-hero-illus {
   position: relative;
-  top: clamp(32px, 6dvh, 56px);
+  top: var(--illus-top, clamp(32px, 6dvh, 56px));
   height: 132dvh;
   max-height: 1080px;
   width: auto;
   max-width: none;
   object-fit: contain;
   object-position: center top;
+  transform: translateX(var(--illus-x, 0%)) scale(var(--illus-scale, 1));
+  transform-origin: center top;
   filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
+  animation: jcsIllusIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .jcs-frame.has-illus .jcs-overview {
   z-index: 2;
+}
+@keyframes jcsIllusIn {
+  from { opacity: 0; transform: translateX(var(--illus-x, 0%)) scale(calc(var(--illus-scale, 1) * 0.975)) translateY(10px); }
+  to { opacity: 1; transform: translateX(var(--illus-x, 0%)) scale(var(--illus-scale, 1)) translateY(0); }
+}
+@keyframes jcsFadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.jcs-ov-left,
+.jcs-ov-right {
+  animation: jcsFadeUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.jcs-drawer {
+  animation: jcsFadeUp 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jcs-ov-hero-illus,
+  .jcs-ov-left,
+  .jcs-ov-right,
+  .jcs-drawer {
+    animation: none !important;
+  }
 }
 
 /* Header limpo: SOMENTE Voltar circular + listagem de heróis */

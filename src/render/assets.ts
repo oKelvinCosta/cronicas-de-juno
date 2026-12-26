@@ -123,6 +123,23 @@ export const ILLUSTRATION_URLS: Partial<Record<SpriteId, string>> = {
   druid: './assets/illustrations/druid.webp',
 };
 
+export interface IllustrationLayout {
+  top?: string;
+  scale?: number;
+  offsetX?: string;
+}
+
+/** Optional per-class framing tweaks for wide/open poses on the character overview. */
+export const ILLUSTRATION_LAYOUT: Partial<Record<SpriteId, IllustrationLayout>> = {
+  monk: { top: '5%', scale: 1.02, offsetX: '0%' },
+  'archer-novice': { top: '4%', scale: 1.0, offsetX: '2%' },
+  alchemist: { top: '4%', scale: 0.98, offsetX: '-2%' },
+  mage: { top: '4%', scale: 1.0, offsetX: '-4%' },
+  acolyte: { top: '5%', scale: 0.98, offsetX: '2%' },
+  wizard: { top: '3%', scale: 0.96, offsetX: '0%' },
+  druid: { top: '3%', scale: 0.96, offsetX: '1%' },
+};
+
 interface BankCacheState {
   stageInFlight: Map<string, Promise<HTMLImageElement>>;
   spriteInFlight: Map<SpriteId, Promise<HTMLImageElement>>;
