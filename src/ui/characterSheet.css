@@ -1007,6 +1007,42 @@ html.is-touch .jcs-toast {
   z-index: 1;
 }
 
+/* Ilustração full-body absoluta atrás das colunas (corte acima do joelho, estilo Sword of Convallaria) */
+.jcs-ov-hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.jcs-ov-hero-bg::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18%;
+  background: linear-gradient(180deg, rgba(13, 16, 22, 0), rgba(13, 16, 22, 0.78));
+  pointer-events: none;
+}
+.jcs-ov-hero-illus {
+  position: relative;
+  top: clamp(32px, 6dvh, 56px);
+  height: 132dvh;
+  max-height: 1080px;
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  object-position: center top;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
+}
+.jcs-frame.has-illus .jcs-overview {
+  z-index: 2;
+}
+
 /* Header limpo: SOMENTE Voltar circular + listagem de heróis */
 .jcs-header.jcs-header-clean {
   position: relative;
@@ -1547,6 +1583,11 @@ html.is-touch .jcs-toast {
     padding: max(4px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 4px max(10px, env(safe-area-inset-left, 0px));
     gap: 8px;
   }
+  .jcs-ov-hero-illus {
+    top: 38px;
+    height: 130dvh;
+    filter: none;
+  }
   .jcs-header-clean .jcs-back-btn { width: 32px; height: 32px; min-width: 32px; }
   .jcs-header-clean .jcs-hero-chip { height: 30px; font-size: 11px; }
   .jcs-header-clean .jcs-hero-chip img { width: 22px; height: 22px; }
@@ -1603,6 +1644,19 @@ html.is-touch .jcs-toast {
 @media (orientation: portrait) {
   .jcs-crest-bg { top: 24%; width: 220px; height: 220px; }
   .jcs-horizon-band { top: 38%; height: 36px; }
+  .jcs-ov-hero-bg {
+    bottom: auto;
+    height: 56dvh;
+  }
+  .jcs-ov-hero-illus {
+    top: 46px;
+    height: 68dvh;
+    max-height: 620px;
+    filter: none;
+  }
+  .jcs-frame.has-illus .jcs-ov-center {
+    min-height: 190px;
+  }
   .jcs-header.jcs-header-clean {
     padding: max(10px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
   }

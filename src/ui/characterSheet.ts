@@ -50,7 +50,8 @@ import {
   resolveOwnedEquipmentRef,
 } from '../data/equipment.ts';
 import { SKILLS } from '../data/skills.ts';
-import { PORTRAIT_URLS, SPRITE_URLS } from '../render/assets.ts';
+import { ILLUSTRATION_URLS, PORTRAIT_URLS, SPRITE_URLS } from '../render/assets.ts';
+import { resolveAssetUrl } from '../platform/quality.ts';
 import { ensureSharedUiStyles, escapeHtml } from './sharedStyles.ts';
 import { SkillTilePreviewWidget } from './skillTilePreview.ts';
 import { attachSkillHoverTooltip, hideSkillTooltip, type SkillTooltipData } from './skillTooltip.ts';
@@ -448,6 +449,22 @@ export class CharacterSheetUI {
     horizon.setAttribute('aria-hidden', 'true');
     frame.append(crestBg, horizon);
 
+    // Full-body illustration layer (position: absolute, behind UI panels, cropped above knee)
+    const rawIllusUrl = ILLUSTRATION_URLS[curCls.sprite] ?? ILLUSTRATION_URLS[curCls.portrait];
+    if (rawIllusUrl) {
+      const illusWrap = document.createElement('div');
+      illusWrap.className = 'jcs-ov-hero-bg';
+      illusWrap.setAttribute('aria-hidden', 'true');
+      const illusImg = document.createElement('img');
+      illusImg.className = 'jcs-ov-hero-illus';
+      illusImg.src = resolveAssetUrl(rawIllusUrl);
+      illusImg.alt = '';
+      illusImg.decoding = 'async';
+      illusWrap.appendChild(illusImg);
+      frame.appendChild(illusWrap);
+      frame.classList.add('has-illus');
+    }
+
     // Header (SOMENTE botão Voltar + listagem de personagens — sem abas no topo)
     const header = this.buildHeader(engine);
     frame.appendChild(header);
@@ -656,13 +673,14 @@ export class CharacterSheetUI {
     `;
 
     // ── COLUNA CENTRO ────────────────────────────────────────────────
+    const hasIllus = Boolean(ILLUSTRATION_URLS[curCls.sprite] ?? ILLUSTRATION_URLS[curCls.portrait]);
     const center = document.createElement('section');
     center.className = 'jcs-ov-center';
     center.innerHTML = `
       <div class="jcs-ov-art-wrap">
-        ${portraitUrl ? `<img class="jcs-ov-art" src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(curCls.name)}" />` : ''}
+        ${!hasIllus && portraitUrl ? `<img class="jcs-ov-art" src="${escapeHtml(portraitUrl)}" alt="${escapeHtml(curCls.name)}" />` : ''}
       </div>
-      <div class="jcs-ov-shadow" aria-hidden="true"></div>
+      ${!hasIllus ? '<div class="jcs-ov-shadow" aria-hidden="true"></div>' : ''}
       <div class="jcs-ov-center-actions">
         ${
           canEvolve || curCls.tier >= 2

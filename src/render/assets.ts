@@ -112,6 +112,12 @@ export const PORTRAIT_URLS: Record<SpriteId, string> = {
   'shield-warden': './assets/portraits/shield-warden.webp',
 };
 
+/** Full-body transparent illustrations used as background art on the character overview. */
+export const ILLUSTRATION_URLS: Partial<Record<SpriteId, string>> = {
+  monk: './assets/illustrations/monk.webp',
+  'archer-novice': './assets/illustrations/archer-novice.webp',
+};
+
 interface BankCacheState {
   stageInFlight: Map<string, Promise<HTMLImageElement>>;
   spriteInFlight: Map<SpriteId, Promise<HTMLImageElement>>;
