@@ -116,6 +116,11 @@ export const PORTRAIT_URLS: Record<SpriteId, string> = {
 export const ILLUSTRATION_URLS: Partial<Record<SpriteId, string>> = {
   monk: './assets/illustrations/monk.webp',
   'archer-novice': './assets/illustrations/archer-novice.webp',
+  alchemist: './assets/illustrations/alchemist.webp',
+  mage: './assets/illustrations/mage.webp',
+  acolyte: './assets/illustrations/acolyte.webp',
+  wizard: './assets/illustrations/wizard.webp',
+  druid: './assets/illustrations/druid.webp',
 };
 
 interface BankCacheState {
