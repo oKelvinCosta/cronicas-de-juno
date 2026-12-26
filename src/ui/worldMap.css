@@ -327,76 +327,114 @@ html.quality-4g .wmh-bg {
   color: #cbd5e1;
   font-weight: 700;
 }
-.wmh-company-bar {
+.wmh-top-right {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
   flex-wrap: nowrap;
-  padding: 4px 6px;
-  border-radius: 999px;
-  background: linear-gradient(155deg, rgba(17, 21, 29, 0.92), rgba(11, 14, 20, 0.96));
-  border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.52));
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 245, 212, 0.1);
 }
-.wmh-gold-pill {
+.wmh-gold-bare {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: rgba(135, 101, 38, 0.24);
-  border: 1px solid rgba(230, 195, 115, 0.46);
-  font-size: 12px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0 2px;
+  font-size: 14px;
   font-weight: 800;
-  color: var(--juno-gold-bright, #f3d78a);
+  color: var(--juno-gold-100, #fff5d6);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.88);
 }
-.wmh-admin-drop {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 16px;
-  min-width: 170px;
-  padding: 6px;
-  border-radius: 10px;
-  background: linear-gradient(160deg, rgba(20, 24, 34, 0.98), rgba(11, 14, 20, 0.99));
-  border: 1px solid rgba(230, 195, 115, 0.62);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  z-index: 40;
-  pointer-events: auto;
+.wmh-gold-bare strong {
+  color: var(--juno-gold-bright, #f3d78a);
+  letter-spacing: 0.02em;
 }
-.wmh-admin-drop.hidden { display: none; }
-.wmh-admin-drop .wmh-util-btn { width: 100%; justify-content: flex-start; }
-.wmh-util-btn {
+.wmh-menu-btn {
   position: relative;
-  height: 30px;
-  padding: 0 10px;
+  height: 36px;
+  padding: 0 13px;
   border-radius: 999px;
-  border: 1px solid rgba(230, 195, 115, 0.36);
-  background: rgba(20, 24, 34, 0.88);
-  color: var(--juno-text, #f8f5ec);
-  font-size: 11.5px;
-  font-weight: 700;
+  border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.68));
+  background: linear-gradient(155deg, rgba(20, 24, 34, 0.94), rgba(11, 14, 20, 0.96));
+  color: var(--juno-gold-100, #fff5d6);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   white-space: nowrap;
-  transition: filter 0.12s, border-color 0.12s, background 0.12s;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  transition: filter 0.12s, border-color 0.12s;
 }
-.wmh-util-btn:hover {
+.wmh-menu-btn:hover {
   border-color: var(--juno-gold-bright, #f3d78a);
-  background: rgba(36, 40, 52, 0.96);
-  filter: brightness(1.08);
+  filter: brightness(1.1);
 }
-.wmh-util-btn.attention {
-  border-color: rgba(243, 215, 138, 0.78);
-  box-shadow: 0 0 12px rgba(243, 215, 138, 0.2);
+.wmh-menu-btn.attention {
+  border-color: rgba(250, 204, 21, 0.82);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 12px rgba(243, 215, 138, 0.25);
+}
+.wmh-menu-drop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 16px;
+  min-width: 184px;
+  padding: 6px;
+  border-radius: 12px;
+  background: linear-gradient(170deg, rgba(20, 24, 34, 0.98), rgba(11, 14, 20, 0.99));
+  border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.66));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 40;
+  pointer-events: auto;
+}
+.wmh-menu-drop.hidden { display: none; }
+.wmh-menu-item {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--juno-text, #f8f5ec);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s;
+}
+.wmh-menu-item > span:first-child {
+  width: 18px;
+  text-align: center;
+  color: var(--juno-gold-bright, #f3d78a);
+}
+.wmh-menu-item > .wmh-gold-dot,
+.wmh-menu-item > .wmh-custom-dot {
+  margin-left: auto;
+}
+.wmh-menu-item:hover {
+  background: rgba(230, 195, 115, 0.12);
+  border-color: rgba(230, 195, 115, 0.34);
+}
+.wmh-menu-item.attention {
+  color: var(--juno-gold-100, #fff5d6);
+}
+.wmh-menu-sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: rgba(230, 195, 115, 0.22);
 }
 .wmh-custom-dot {
   width: 6px;
@@ -417,23 +455,6 @@ html.quality-4g .wmh-bg {
   0%, 100% { transform: scale(1); opacity: 1; }
   50% { transform: scale(1.32); opacity: 0.72; }
 }
-.wmh-help-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  border: 1px solid rgba(230, 195, 115, 0.52);
-  background: rgba(20, 24, 34, 0.92);
-  color: var(--juno-gold-100, #fff5d6);
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: filter 0.12s, border-color 0.12s;
-}
-.wmh-help-btn:hover { filter: brightness(1.16); border-color: var(--juno-gold-bright, #f3d78a); }
 
 /* Node Mini Stars */
 .wmh-node-stars {
@@ -450,24 +471,6 @@ html.quality-4g .wmh-bg {
 }
 .wmh-node-stars i.on {
   color: #facc15;
-}
-
-/* Subtle Hint Pill when Drawer is Closed */
-.wmh-map-hint {
-  position: fixed;
-  left: 50%;
-  bottom: max(14px, env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 12;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: rgba(11, 14, 20, 0.72);
-  border: 1px solid rgba(230, 195, 115, 0.28);
-  color: #cbd5e1;
-  font-size: 11px;
-  font-weight: 600;
-  pointer-events: none;
-  white-space: nowrap;
 }
 
 /* Right-Side Stage Info Drawer (Ref 1, Opção B) */
@@ -709,8 +712,8 @@ html.quality-4g .wmh-bg {
 .wmh-back-circle:focus-visible,
 .wmh-drawer-close:focus-visible,
 .wmh-prep-btn:focus-visible,
-.wmh-util-btn:focus-visible,
-.wmh-help-btn:focus-visible,
+.wmh-menu-btn:focus-visible,
+.wmh-menu-item:focus-visible,
 .wmh-dlg-close:focus-visible,
 .wmh-dlg-btn:focus-visible {
   outline: 2px solid #fef08a;
@@ -1158,16 +1161,17 @@ dialog.wmh-dialog::backdrop {
 .wmh-cam-controls {
   position: absolute;
   left: max(12px, env(safe-area-inset-left, 0px));
-  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
   z-index: 20;
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
   pointer-events: auto;
 }
 .wmh-cam-btn {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border-radius: 50%;
   border: 1px solid rgba(230, 195, 115, 0.56);
@@ -1188,19 +1192,20 @@ dialog.wmh-dialog::backdrop {
 .wmh-cam-btn.reset.dim { opacity: 0.45; }
 .wmh-zoom-pct {
   text-align: center;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   color: var(--juno-gold-bright);
   background: rgba(11, 14, 20, 0.85);
   border: 1px solid rgba(230, 195, 115, 0.34);
   border-radius: 999px;
-  padding: 1px 4px;
+  padding: 2px 7px;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
 }
 
 /* ── Touch Targets ─────────────────────────────────────────────────── */
-html.is-touch .wmh-util-btn,
+html.is-touch .wmh-menu-btn,
+html.is-touch .wmh-menu-item,
 html.is-touch .wmh-prep-btn,
 html.is-touch .wmh-dlg-btn,
 html.is-touch .wmh-kind-chip,
@@ -1208,7 +1213,6 @@ html.is-touch .wmh-det-btn {
   min-height: 44px;
 }
 html.is-touch .wmh-back-circle,
-html.is-touch .wmh-help-btn,
 html.is-touch .wmh-dlg-close {
   width: 44px;
   height: 44px;
@@ -1249,11 +1253,11 @@ html.is-touch .wmh-drawer-body {
   .wmh-back-circle { width: 32px; height: 32px; font-size: 14px; }
   .wmh-brand-pill { height: 30px; padding: 0 10px; }
   .wmh-company-sub { display: none; }
-  .wmh-company-bar { padding: 3px 5px; gap: 5px; }
-  .wmh-gold-pill { height: 28px; font-size: 11px; padding: 0 8px; }
-  .wmh-util-btn { height: 28px; min-height: 30px !important; padding: 0 8px; font-size: 11px; }
-  .wmh-help-btn { width: 28px; height: 28px; font-size: 12px; }
-  .wmh-admin-drop { right: max(8px, env(safe-area-inset-right, 0px)); }
+  .wmh-top-right { gap: 10px; }
+  .wmh-gold-bare { font-size: 12.5px; }
+  .wmh-menu-btn { height: 30px; min-height: 32px !important; padding: 0 10px; font-size: 11px; }
+  .wmh-menu-drop { right: max(8px, env(safe-area-inset-right, 0px)); }
+  .wmh-menu-item { height: 32px; min-height: 34px !important; font-size: 11.5px; }
   .wmh-node-ring { width: 48px; height: 48px; padding: 2px; }
   .wmh-node { gap: 3px; }
   .wmh-node-label { padding: 2px 7px; font-size: 10px; }
@@ -1263,9 +1267,9 @@ html.is-touch .wmh-drawer-body {
   .wmh-cam-controls {
     left: max(8px, env(safe-area-inset-left, 0px));
     bottom: max(8px, env(safe-area-inset-bottom, 0px));
-    gap: 4px;
+    gap: 5px;
   }
-  .wmh-cam-btn { width: 32px; height: 32px; font-size: 15px; }
+  .wmh-cam-btn { width: 30px; height: 30px; font-size: 14px; }
   .wmh-drawer {
     top: max(40px, calc(env(safe-area-inset-top, 0px) + 36px));
     bottom: max(8px, env(safe-area-inset-bottom, 0px));
@@ -1297,22 +1301,11 @@ html.is-touch .wmh-drawer-body {
 @media (orientation: portrait) {
   .wmh-top {
     padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
-    gap: 6px;
+    gap: 8px;
   }
-  .wmh-brand-pill,
-  .wmh-company-sub,
-  .wmh-util-lbl { display: none; }
-  .wmh-company-bar {
-    flex: 1 1 auto;
-    justify-content: flex-end;
-    padding: 4px 5px;
-    gap: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .wmh-company-bar::-webkit-scrollbar { display: none; }
-  .wmh-util-btn { padding: 0 8px; min-width: 34px; justify-content: center; }
-  .wmh-admin-drop { right: max(10px, env(safe-area-inset-right, 0px)); }
+  .wmh-company-sub { display: none; }
+  .wmh-top-right { gap: 10px; }
+  .wmh-menu-drop { right: max(10px, env(safe-area-inset-right, 0px)); }
   .wmh-node-ring { width: 56px; height: 56px; }
   .wmh-node-label {
     font-size: 9.5px;
@@ -1328,17 +1321,7 @@ html.is-touch .wmh-drawer-body {
   }
   .wmh-cam-controls {
     left: max(10px, env(safe-area-inset-left, 0px));
-    bottom: max(14px, env(safe-area-inset-bottom, 0px));
-  }
-  .wmh-map-hint {
-    bottom: max(14px, env(safe-area-inset-bottom, 0px));
-    left: auto;
-    right: max(10px, env(safe-area-inset-right, 0px));
-    transform: none;
-    font-size: 10px;
-    max-width: calc(100vw - 72px);
-    overflow: hidden;
-    text-overflow: ellipsis;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
 
   /* Stage Info Drawer as Bottom Sheet on Portrait */

@@ -7,9 +7,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 12px 16px 14px;
   color: #f8f5ec;
-  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  font-family: var(--juno-font-sans, "Segoe UI", "Inter", system-ui, -apple-system, sans-serif);
 }
 #stagePreviewOverlay.hidden {
   display: none !important;
@@ -22,48 +21,45 @@
   outline-offset: 2px;
 }
 
-/* Top Corner Islands (keeps top-center sky open over deployed units) */
+/* Top Bar — Minimalist Corners matching Ref */
 .jsp-top {
   pointer-events: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+  padding:
+    max(12px, env(safe-area-inset-top, 0px))
+    max(14px, env(safe-area-inset-right, 0px))
+    0
+    max(14px, env(safe-area-inset-left, 0px));
 }
 .jsp-top-left,
 .jsp-top-right {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.jsp-top-right {
-  padding: 5px 8px;
-  border-radius: 999px;
-  background: var(--juno-obs-900, rgba(17, 21, 29, 0.9));
-  border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.52));
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  gap: 10px;
+  position: relative;
 }
 .jsp-top-left {
   min-width: 0;
 }
 .jsp-back-circle {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 1.5px solid var(--juno-gold, #d9b25e);
   background: linear-gradient(155deg, rgba(20, 24, 34, 0.94), rgba(11, 14, 20, 0.96));
   color: var(--juno-gold-bright, #f3d78a);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
   transition: filter 0.12s, border-color 0.12s, transform 0.12s;
   flex-shrink: 0;
 }
@@ -77,12 +73,12 @@
   flex-direction: column;
   gap: 1px;
   min-width: 0;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 3px rgba(0, 0, 0, 0.85);
 }
 .jsp-stage-title {
   margin: 0;
   font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--juno-gold-100, #fff5d6);
   line-height: 1.1;
@@ -91,181 +87,333 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--juno-gold-bright, #f3d78a);
-  opacity: 0.9;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Top-right controls styled inside .jsp-top-right island */
-.jsp-counter {
-  height: 34px;
-  padding: 0 12px;
+
+/* Top-Right Menu Button & Dropdown */
+.jsp-menu-btn {
+  height: 36px;
+  padding: 0 14px;
   border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.68));
+  background: linear-gradient(155deg, rgba(20, 24, 34, 0.94), rgba(11, 14, 20, 0.96));
+  color: var(--juno-gold-100, #fff5d6);
   font-size: 12px;
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  background: rgba(14, 18, 25, 0.9);
-  border: 1px solid rgba(230, 195, 115, 0.42);
-  color: var(--juno-gold-100, #fff5d6);
-}
-.jsp-counter.full {
-  border-color: rgba(134, 239, 172, 0.72);
-  color: #a7f3d0;
-  background: rgba(6, 78, 59, 0.35);
-}
-.jsp-counter.empty {
-  border-color: rgba(243, 215, 138, 0.65);
-  color: #fde68a;
-}
-.jsp-tool-btn {
-  height: 34px;
-  padding: 0 13px;
-  border-radius: 999px;
-  border: 1px solid rgba(230, 195, 115, 0.44);
-  background: rgba(20, 24, 34, 0.92);
-  color: var(--juno-gold-100, #fff5d6);
-  font-size: 12px;
-  font-weight: 700;
+  letter-spacing: 0.04em;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  transition: filter 0.12s, border-color 0.12s, transform 0.1s;
+  gap: 7px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  transition: filter 0.12s, border-color 0.12s;
 }
-.jsp-tool-btn:hover:not(:disabled) {
+.jsp-menu-btn:hover {
   border-color: var(--juno-gold-bright, #f3d78a);
-  filter: brightness(1.12);
-  transform: translateY(-1px);
+  filter: brightness(1.1);
 }
-.jsp-tool-btn:disabled {
+.jsp-menu-drop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 12px;
+  background: linear-gradient(170deg, rgba(20, 24, 34, 0.98), rgba(11, 14, 20, 0.99));
+  border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.66));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 40;
+}
+.jsp-menu-drop.hidden {
+  display: none;
+}
+.jsp-menu-item {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--juno-text, #f8f5ec);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s;
+}
+.jsp-menu-item > span:first-child {
+  width: 18px;
+  text-align: center;
+  color: var(--juno-gold-bright, #f3d78a);
+}
+.jsp-menu-item:hover:not(:disabled) {
+  background: rgba(230, 195, 115, 0.12);
+  border-color: rgba(230, 195, 115, 0.34);
+}
+.jsp-menu-item:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
-.jsp-tool-btn.auto {
-  border-color: rgba(243, 215, 138, 0.68);
-  background: linear-gradient(180deg, rgba(135, 101, 38, 0.72), rgba(54, 42, 22, 0.9));
-  color: var(--juno-gold-100, #fff5d6);
+
+/* Full-Width Bottom Sprite Strip (NO cards around characters!) */
+.jsp-strip {
+  pointer-events: auto;
+  position: relative;
+  width: 100%;
+  height: 118px;
+  display: flex;
+  align-items: flex-end;
+  padding:
+    0
+    max(14px, env(safe-area-inset-right, 0px))
+    max(8px, env(safe-area-inset-bottom, 0px))
+    max(10px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(16, 20, 28, 0.94), rgba(9, 12, 18, 0.98));
+  border-top: 1.5px solid rgba(230, 195, 115, 0.58);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.62);
+  gap: 4px;
 }
 
-/* Bottom Dock */
-.jsp-dock-wrap {
-  pointer-events: none;
-  display: flex;
-  justify-content: center;
-}
-.jsp-dock {
-  pointer-events: auto;
-  width: fit-content;
-  max-width: min(960px, 100%);
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: var(--juno-obs-900, rgba(17, 21, 29, 0.92));
-  border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.56));
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 245, 212, 0.14);
-}
-.jsp-dock-body {
-  display: flex;
+.jsp-strip-arrow {
+  flex: 0 0 28px;
+  height: 54px;
+  margin-bottom: 24px;
+  border: none;
+  background: transparent;
+  color: rgba(243, 215, 138, 0.78);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  transition: color 0.12s, transform 0.12s;
 }
+.jsp-strip-arrow:hover {
+  color: #fff5d6;
+  transform: scale(1.12);
+}
+
 .jsp-heroes {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 14px;
   overflow-x: auto;
-  padding: 2px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(223, 195, 125, 0.5) rgba(11, 17, 30, 0.6);
+  overflow-y: visible;
+  padding: 26px 8px 2px;
+  margin-top: -28px;
+  scrollbar-width: none;
 }
+.jsp-heroes::-webkit-scrollbar {
+  display: none;
+}
+
+/* Frameless Character Slot (Sprite on Isometric Pedestal) */
 .jsp-hero-card {
   position: relative;
-  width: 72px;
-  height: 82px;
-  flex: 0 0 72px;
-  padding: 2px 2px 15px;
-  border-radius: 10px;
-  background: linear-gradient(155deg, rgba(28, 34, 48, 0.94), rgba(11, 14, 20, 0.98));
-  border: 2px solid rgba(230, 195, 115, 0.42);
+  flex: 0 0 82px;
+  width: 82px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: transparent;
+  border: none;
+  padding: 0 2px;
   cursor: grab;
   overflow: visible;
-  transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s, opacity 0.14s;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+  user-select: none;
 }
 .jsp-hero-card:hover {
-  border-color: rgba(250, 227, 162, 0.9);
-  transform: translateY(-2px);
-}
-.jsp-hero-card.placed {
-  border-color: #38bdf8;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.34);
+  transform: translateY(-3px);
 }
 .jsp-hero-card.selected {
-  border-color: var(--juno-gold-bright, #f3d78a);
-  box-shadow: 0 0 18px rgba(243, 215, 138, 0.56);
-  transform: translateY(-2px);
+  transform: translateY(-5px);
 }
 .jsp-hero-card.dragging {
-  opacity: 0.58;
+  opacity: 0.55;
   cursor: grabbing;
 }
-.jsp-card-visual {
+
+.jsp-sprite-stage {
   position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 7px;
-  overflow: hidden;
-  background: #141a26;
+  width: 72px;
+  height: 76px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
 }
-.jsp-portrait {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.jsp-card-lvl {
+
+/* Subtle aura glow for placed/selected units */
+.jsp-hero-card.placed .jsp-sprite-stage::before {
+  content: "";
   position: absolute;
-  left: 3px;
-  bottom: 3px;
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: rgba(9, 13, 24, 0.92);
-  border: 1px solid rgba(229, 201, 132, 0.65);
-  color: #fae3a2;
-  line-height: 1.2;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: 62px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.48), transparent 72%);
   pointer-events: none;
 }
-.jsp-card-name {
+.jsp-hero-card.selected .jsp-sprite-stage::before {
+  content: "";
   position: absolute;
-  left: 2px;
-  right: 2px;
-  bottom: 1px;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: 66px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(243, 215, 138, 0.62), transparent 72%);
+  pointer-events: none;
+}
+
+/* Small Class Diamond Badge */
+.jsp-cls-gem {
+  position: absolute;
+  top: 16px;
+  left: 4px;
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  background: var(--cls-accent, #d9b25e);
+  border: 1.5px solid #fff5d6;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72);
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Isometric Pedestal Block with Level on front face */
+.jsp-pedestal {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 50px;
+  height: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  z-index: 1;
+}
+.jsp-ped-top {
+  width: 48px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #4b5568, #2b3344);
+  border: 1px solid rgba(230, 195, 115, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+.jsp-ped-front {
+  margin-top: -5px;
+  width: 34px;
+  height: 17px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(180deg, #323a4c, #181e2a);
+  border: 1px solid rgba(230, 195, 115, 0.4);
+  border-top: none;
+  color: var(--juno-gold-100, #fff5d6);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
   text-align: center;
-  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.72);
+}
+.jsp-hero-card.placed .jsp-ped-top {
+  background: linear-gradient(180deg, #f3d78a, #9e7426);
+  border-color: #fff5d6;
+}
+.jsp-hero-card.placed .jsp-ped-front {
+  background: linear-gradient(180deg, #8c6622, #4d3712);
+  border-color: rgba(255, 245, 214, 0.65);
+}
+.jsp-hero-card.selected .jsp-ped-top {
+  border-color: #fef08a;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.65);
+}
+
+/* Full-body Sprite standing on pedestal */
+.jsp-sprite-img {
+  position: relative;
+  z-index: 2;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 14px;
+  object-fit: contain;
+  image-rendering: auto;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.72));
+  pointer-events: none;
+}
+
+/* Deployed Pill overlaid at base of sprite */
+.jsp-deployed-tag {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.78);
+  color: #bae6fd;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72);
+}
+
+.jsp-card-name {
+  margin-top: 3px;
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
   font-weight: 700;
-  color: #e2e8f0;
+  color: #f8f5ec;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.15;
   pointer-events: none;
 }
+.jsp-card-power {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--juno-gold-bright, #f3d78a);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  pointer-events: none;
+}
+
 .jsp-remove-btn {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  z-index: 2;
-  width: 19px;
-  height: 19px;
+  top: 10px;
+  right: 0;
+  z-index: 5;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
-  border: 1px solid rgba(248, 113, 113, 0.8);
-  background: rgba(127, 29, 29, 0.92);
+  border: 1px solid rgba(248, 113, 113, 0.85);
+  background: rgba(127, 29, 29, 0.94);
   color: #fee2e2;
   font-size: 12px;
   font-weight: 800;
@@ -274,7 +422,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
   transition: filter 0.12s, transform 0.1s;
 }
 .jsp-remove-btn:hover {
@@ -282,16 +430,101 @@
   transform: scale(1.08);
 }
 
-/* Right-Side Hero Inspection Panel (Ref 2, Opção B) */
+/* Far-Right Diamond "Iniciar" CTA + Counter (Ref 1 style) */
+.jsp-start-wrap {
+  position: relative;
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: 4px;
+  padding-bottom: 2px;
+}
+.jsp-play-diamond {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: #1a1408;
+  transition: transform 0.14s ease, filter 0.14s ease;
+  z-index: 2;
+  margin-top: -36px;
+}
+.jsp-play-diamond::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  transform: rotate(45deg);
+  border-radius: 10px;
+  border: 2px solid #fef3c7;
+  background: linear-gradient(135deg, #fff4c4 0%, #e5b042 46%, #a66f14 100%);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.7),
+    0 0 20px rgba(243, 215, 138, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  z-index: -1;
+}
+.jsp-play-diamond:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.04);
+  filter: brightness(1.07);
+}
+.jsp-play-diamond:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+  filter: grayscale(0.75);
+}
+.jsp-play-ico {
+  font-size: 22px;
+  line-height: 1;
+}
+.jsp-play-txt {
+  font-family: var(--juno-font-title, Georgia, "Cinzel", "Times New Roman", serif);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.jsp-counter {
+  margin-top: 2px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(11, 14, 20, 0.92);
+  border: 1px solid rgba(230, 195, 115, 0.48);
+  color: var(--juno-gold-100, #fff5d6);
+}
+.jsp-counter.full {
+  border-color: rgba(134, 239, 172, 0.72);
+  color: #a7f3d0;
+}
+.jsp-counter.empty {
+  border-color: rgba(243, 215, 138, 0.65);
+  color: #fde68a;
+}
+
+/* Right-Side Hero Inspection Panel (when a hero is selected) */
 .jsp-inspector {
   position: fixed;
   top: 62px;
   right: max(12px, env(safe-area-inset-right, 0px));
-  width: min(278px, 38vw);
-  max-height: calc(var(--app-h, 100dvh) - 180px);
+  width: min(272px, 38vw);
+  max-height: calc(var(--app-h, 100dvh) - 210px);
   overflow-y: auto;
   pointer-events: auto;
-  z-index: 10;
+  z-index: 15;
   border-radius: 13px;
   background: linear-gradient(175deg, rgba(17, 21, 29, 0.95), rgba(11, 14, 20, 0.98));
   border: 1.5px solid var(--juno-border, rgba(230, 195, 115, 0.68));
@@ -308,7 +541,7 @@
 }
 .jsp-insp-head {
   display: grid;
-  grid-template-columns: 1fr 62px;
+  grid-template-columns: 1fr 58px;
   gap: 8px;
   align-items: center;
 }
@@ -386,8 +619,8 @@
   text-overflow: ellipsis;
 }
 .jsp-insp-portrait {
-  width: 62px;
-  height: 62px;
+  width: 58px;
+  height: 58px;
   border-radius: 9px;
   object-fit: cover;
   border: 1.5px solid rgba(230, 195, 115, 0.56);
@@ -444,14 +677,14 @@
   gap: 6px;
 }
 .jsp-eq-slot {
-  height: 36px;
+  height: 34px;
   border-radius: 8px;
   background: rgba(20, 24, 34, 0.72);
   border: 1px dashed rgba(230, 195, 115, 0.28);
   color: rgba(166, 172, 185, 0.55);
   display: grid;
   place-items: center;
-  font-size: 16px;
+  font-size: 15px;
 }
 .jsp-eq-slot.filled {
   border-style: solid;
@@ -475,14 +708,14 @@
   flex-wrap: wrap;
 }
 .jsp-sk-orb {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(54, 46, 30, 0.9), rgba(14, 18, 25, 0.96));
   border: 1.5px solid rgba(230, 195, 115, 0.62);
   display: grid;
   place-items: center;
-  font-size: 16px;
+  font-size: 15px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
 }
 .jsp-insp-sk-lbl {
@@ -493,120 +726,99 @@
   color: #a6acb9;
 }
 
-.jsp-play-btn {
-  height: 54px;
-  min-width: 172px;
-  padding: 0 22px;
-  border-radius: 12px;
-  border: 1px solid #fef3c7;
-  background: linear-gradient(110deg, #fae094 0%, #e2a732 45%, #fff5c8 55%, #bd7d14 100%);
-  background-size: 220% 100%;
-  color: #17141d;
-  font-family: Georgia, "Cinzel", "Times New Roman", serif;
-  font-size: 14.5px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  flex-shrink: 0;
-  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.44);
-  transition: filter 0.12s, transform 0.12s;
-}
-.jsp-play-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
-}
-.jsp-play-btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-  filter: grayscale(0.75);
-  box-shadow: none;
-  background: rgba(51, 65, 85, 0.85);
-  border-color: rgba(148, 163, 184, 0.45);
-  color: #cbd5e1;
-}
-
-@media (max-width: 820px) {
-  #stagePreviewOverlay { padding: 8px 10px 10px; }
-  .jsp-dock-body { flex-direction: column; align-items: stretch; }
-  .jsp-play-btn { width: 100%; height: 44px; }
-}
-
-/* Safe-area & mobile landscape/touch adaptation */
-#stagePreviewOverlay {
-  padding:
-    max(10px, env(safe-area-inset-top, 0px))
-    max(12px, env(safe-area-inset-right, 0px))
-    max(10px, env(safe-area-inset-bottom, 0px))
-    max(12px, env(safe-area-inset-left, 0px));
-}
+/* ── Touch Targets ─────────────────────────────────────────────────── */
 @media (pointer: coarse) {
   .jsp-back-circle { width: 42px; height: 42px; }
-  .jsp-tool-btn { min-height: 40px; padding: 0 12px; }
-  .jsp-remove-btn { width: 24px; height: 24px; font-size: 14px; }
-  .jsp-remove-btn::after { content: ""; position: absolute; inset: -10px; }
+  .jsp-menu-btn,
+  .jsp-menu-item { min-height: 40px; }
+  .jsp-remove-btn { width: 22px; height: 22px; font-size: 13px; }
+  .jsp-remove-btn::after { content: ""; position: absolute; inset: -8px; }
   .jsp-heroes { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 }
-html.is-touch .jsp-tool-btn { min-height: 40px; }
-html.is-touch .jsp-remove-btn { width: 24px; height: 24px; font-size: 14px; }
-html.is-touch .jsp-remove-btn::after { content: ""; position: absolute; inset: -10px; }
+html.is-touch .jsp-menu-btn,
+html.is-touch .jsp-menu-item { min-height: 40px; }
+html.is-touch .jsp-remove-btn { width: 22px; height: 22px; font-size: 13px; }
+html.is-touch .jsp-remove-btn::after { content: ""; position: absolute; inset: -8px; }
 
+/* ── Compact Landscape Phones (≤ 500px altura) ─────────────────────── */
 @media (max-height: 500px) {
-  #stagePreviewOverlay {
+  .jsp-top {
     padding:
       max(5px, env(safe-area-inset-top, 0px))
-      max(8px, env(safe-area-inset-right, 0px))
-      max(5px, env(safe-area-inset-bottom, 0px))
-      max(8px, env(safe-area-inset-left, 0px));
+      max(10px, env(safe-area-inset-right, 0px))
+      0
+      max(10px, env(safe-area-inset-left, 0px));
   }
-  .jsp-top { gap: 8px; flex-wrap: nowrap; }
-  .jsp-top-right { padding: 3px 6px; gap: 5px; flex-wrap: nowrap; }
   .jsp-back-circle { width: 32px; height: 32px; font-size: 14px; }
-  .jsp-stage-title { font-size: 14px; white-space: nowrap; }
+  .jsp-stage-title { font-size: 15px; }
   .jsp-stage-sub { font-size: 9.5px; }
-  .jsp-tool-btn,
-  .jsp-counter { height: 28px; min-height: 30px; font-size: 11px; padding: 0 9px; }
+  .jsp-menu-btn { height: 30px; min-height: 32px; font-size: 11px; padding: 0 11px; }
+  .jsp-strip {
+    height: 92px;
+    padding-bottom: max(5px, env(safe-area-inset-bottom, 0px));
+  }
+  .jsp-strip-arrow { flex-basis: 22px; font-size: 22px; margin-bottom: 18px; }
+  .jsp-heroes { gap: 8px; padding-top: 22px; margin-top: -22px; }
+  .jsp-hero-card { flex: 0 0 68px; width: 68px; }
+  .jsp-sprite-stage { width: 60px; height: 60px; }
+  .jsp-sprite-img { width: 52px; height: 52px; margin-bottom: 12px; }
+  .jsp-pedestal { width: 42px; height: 20px; }
+  .jsp-ped-top { width: 40px; height: 8px; }
+  .jsp-ped-front { width: 28px; height: 14px; font-size: 9px; line-height: 13px; }
+  .jsp-deployed-tag { font-size: 7.5px; padding: 0 5px; }
+  .jsp-card-name { font-size: 9.5px; }
+  .jsp-card-power { font-size: 9px; }
+  .jsp-start-wrap { flex: 0 0 86px; }
+  .jsp-play-diamond { width: 64px; height: 64px; margin-top: -28px; }
+  .jsp-play-diamond::before { inset: 5px; }
+  .jsp-play-ico { font-size: 18px; }
+  .jsp-play-txt { font-size: 9.5px; }
+  .jsp-counter { font-size: 10px; padding: 1px 8px; }
   .jsp-inspector {
     top: max(42px, calc(env(safe-area-inset-top, 0px) + 38px));
     right: max(8px, env(safe-area-inset-right, 0px));
-    width: min(232px, 34vw);
-    max-height: calc(var(--app-h, 100dvh) - 118px);
+    width: min(226px, 34vw);
+    max-height: calc(var(--app-h, 100dvh) - 166px);
     padding: 7px 8px;
     gap: 5px;
   }
-  .jsp-insp-portrait { width: 46px; height: 46px; }
-  .jsp-insp-head { grid-template-columns: 1fr 46px; gap: 6px; }
+  .jsp-insp-portrait { width: 44px; height: 44px; }
+  .jsp-insp-head { grid-template-columns: 1fr 44px; gap: 6px; }
   .jsp-insp-name { font-size: 12.5px; }
   .jsp-stat-pill { padding: 2px 6px; font-size: 9.5px; }
   .jsp-eq-slot { height: 28px; font-size: 13px; }
   .jsp-sk-orb { width: 28px; height: 28px; font-size: 14px; }
-  .jsp-dock { padding: 5px 8px; border-radius: 12px; }
-  .jsp-dock-body { flex-direction: row; align-items: center; gap: 8px; }
-  .jsp-heroes { gap: 7px; }
-  .jsp-hero-card { width: 54px; height: 64px; flex: 0 0 54px; padding-bottom: 13px; }
-  .jsp-card-lvl { font-size: 8.5px; padding: 1px 4px; }
-  .jsp-card-name { font-size: 8px; }
-  .jsp-play-btn { width: auto; min-width: 136px; height: 44px; font-size: 12.5px; padding: 0 14px; }
 }
-html.is-short .jsp-top { gap: 8px; flex-wrap: nowrap; }
-html.is-short .jsp-stage-title { font-size: 14px; }
-html.is-short .jsp-dock-body { flex-direction: row; align-items: center; gap: 8px; }
-html.is-short .jsp-hero-card { width: 54px; height: 64px; flex: 0 0 54px; }
-html.is-short .jsp-play-btn { width: auto; min-width: 136px; height: 44px; font-size: 12.5px; }
+
+/* ── Portrait Phones (em pé) ───────────────────────────────────────── */
 @media (max-width: 600px) and (orientation: portrait) {
-  .jsp-top { flex-direction: column; align-items: stretch; gap: 6px; }
-  .jsp-top-right { justify-content: space-between; border-radius: 12px; }
-  .jsp-stage-title { font-size: 15px; }
-  .jsp-inspector {
-    position: relative;
-    top: auto;
-    right: auto;
-    width: 100%;
-    max-height: 230px;
-    margin-top: auto;
-    margin-bottom: 6px;
+  .jsp-top {
+    padding:
+      max(10px, env(safe-area-inset-top, 0px))
+      max(10px, env(safe-area-inset-right, 0px))
+      0
+      max(10px, env(safe-area-inset-left, 0px));
   }
-  .jsp-dock { width: 100%; padding: 8px; }
-  .jsp-dock-body { flex-direction: column; align-items: stretch; gap: 8px; }
-  .jsp-hero-card { width: 58px; height: 68px; flex: 0 0 58px; }
-  .jsp-play-btn { width: 100%; height: 46px; }
+  .jsp-stage-title { font-size: 16px; }
+  .jsp-strip {
+    height: 108px;
+    padding: 0 6px max(8px, env(safe-area-inset-bottom, 0px));
+  }
+  .jsp-strip-arrow { display: none; }
+  .jsp-heroes { gap: 8px; padding: 24px 4px 2px; margin-top: -24px; }
+  .jsp-hero-card { flex: 0 0 68px; width: 68px; }
+  .jsp-sprite-stage { width: 60px; height: 64px; }
+  .jsp-sprite-img { width: 54px; height: 54px; margin-bottom: 12px; }
+  .jsp-start-wrap { flex: 0 0 78px; }
+  .jsp-play-diamond { width: 66px; height: 66px; margin-top: -28px; }
+  .jsp-play-txt { font-size: 9.5px; }
+  .jsp-inspector {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 126px;
+    width: auto;
+    max-height: 220px;
+  }
 }

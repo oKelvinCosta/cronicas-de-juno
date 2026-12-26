@@ -508,47 +508,53 @@ export class WorldMapUI {
           </div>
         </div>
 
-        <div class="wmh-company-bar">
-          <div class="wmh-gold-pill" title="Ouro acumulado">
-            <span>🪙</span>
-            <span>${save.gold}</span>
+        <div class="wmh-top-right">
+          <div class="wmh-gold-bare" title="Ouro acumulado">
+            <span aria-hidden="true">🪙</span>
+            <strong>${save.gold}</strong>
           </div>
           <button
-            id="wmSquadBtn"
+            id="wmMenuBtn"
             type="button"
-            class="wmh-util-btn ${hasPendingPoints ? 'attention' : ''}"
-            title="${hasPendingPoints ? 'Pontos disponíveis na equipe' : 'Gerenciar Equipe'}"
+            class="wmh-menu-btn ${hasPendingPoints ? 'attention' : ''}"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            title="Abrir Menu"
           >
-            <span>⚔</span>
-            <span class="wmh-util-lbl">Equipe</span>
-            ${hasPendingPoints ? '<span class="wmh-gold-dot" aria-hidden="true"></span>' : ''}
+            <span aria-hidden="true">☰</span>
+            <span>Menu</span>
+            ${hasPendingPoints ? '<span class="wmh-gold-dot" aria-hidden="true"></span>' : customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
           </button>
-          <button id="wmBagBtn" type="button" class="wmh-util-btn" title="Baú / Inventário">
-            <span>❖</span>
-            <span class="wmh-util-lbl">Baú</span>
-          </button>
-          <button id="wmOptionsBtn" type="button" class="wmh-util-btn" title="Opções">
-            <span>♫</span>
-            <span class="wmh-util-lbl">Opções</span>
-          </button>
-          <button id="wmAdminBtn" type="button" class="wmh-util-btn" aria-haspopup="menu" aria-expanded="false" title="Ferramentas">
-            <span>⚙</span>
-            <span class="wmh-util-lbl">Admin</span>
-            ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
-          </button>
-          <button id="wmHelpBtn" type="button" class="wmh-help-btn" title="Guia Tático (?)" aria-label="Guia Tático">?</button>
         </div>
 
-        <div id="wmAdminDrop" class="wmh-admin-drop hidden" role="menu">
-          <button id="wmFlowBtn" type="button" class="wmh-util-btn" title="Fluxograma da Campanha &amp; Mapa">
+        <div id="wmMenuDrop" class="wmh-menu-drop hidden" role="menu">
+          <button id="wmSquadBtn" type="button" class="wmh-menu-item ${hasPendingPoints ? 'attention' : ''}" role="menuitem">
+            <span>⚔</span>
+            <span>Equipe</span>
+            ${hasPendingPoints ? '<span class="wmh-gold-dot" aria-hidden="true"></span>' : ''}
+          </button>
+          <button id="wmBagBtn" type="button" class="wmh-menu-item" role="menuitem">
+            <span>❖</span>
+            <span>Baú</span>
+          </button>
+          <button id="wmOptionsBtn" type="button" class="wmh-menu-item" role="menuitem">
+            <span>♫</span>
+            <span>Opções</span>
+          </button>
+          <button id="wmHelpBtn" type="button" class="wmh-menu-item" role="menuitem">
+            <span>?</span>
+            <span>Guia Tático</span>
+          </button>
+          <div class="wmh-menu-sep" role="separator"></div>
+          <button id="wmFlowBtn" type="button" class="wmh-menu-item" role="menuitem">
             <span>◈</span>
             <span>Fluxograma</span>
           </button>
-          <button id="wmEditorBtn" type="button" class="wmh-util-btn" title="Editor de Fases">
+          <button id="wmEditorBtn" type="button" class="wmh-menu-item" role="menuitem">
             <span>🛠</span>
             <span>Editor</span>
           </button>
-          <button id="wmCustomBtn" type="button" class="wmh-util-btn" title="Fases Customizadas">
+          <button id="wmCustomBtn" type="button" class="wmh-menu-item" role="menuitem">
             <span>🗺</span>
             <span>Custom</span>
             ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
@@ -557,9 +563,9 @@ export class WorldMapUI {
       </header>
 
       <div class="wmh-cam-controls" aria-label="Controles de zoom do mapa">
-        <button id="wmZoomInBtn" type="button" class="wmh-cam-btn" aria-label="Aproximar mapa">+</button>
-        <span id="wmZoomPct" class="wmh-zoom-pct">100%</span>
         <button id="wmZoomOutBtn" type="button" class="wmh-cam-btn" aria-label="Afastar mapa">−</button>
+        <span id="wmZoomPct" class="wmh-zoom-pct">100%</span>
+        <button id="wmZoomInBtn" type="button" class="wmh-cam-btn" aria-label="Aproximar mapa">+</button>
         <button id="wmZoomResetBtn" type="button" class="wmh-cam-btn reset" aria-label="Centralizar mapa">⟲</button>
       </div>
 
@@ -622,7 +628,7 @@ export class WorldMapUI {
                 </button>
               </div>
             </aside>`
-          : `<div class="wmh-map-hint" aria-hidden="true">Toque em uma fase no mapa para ver detalhes</div>`
+          : ''
       }
     `;
 
@@ -820,57 +826,63 @@ export class WorldMapUI {
       }
     });
 
-    // Top bar listeners
-    this.stageLayer.querySelector<HTMLButtonElement>('#wmHelpBtn')?.addEventListener('click', () => {
-      this.cb.onOpenGuide?.();
-    });
-    this.stageLayer.querySelector<HTMLButtonElement>('#wmSquadBtn')?.addEventListener('click', () => {
-      if (this.cb.onOpenSquad) this.cb.onOpenSquad();
-      else this.cb.onOpenClasses?.();
-    });
-    this.stageLayer.querySelector<HTMLButtonElement>('#wmBagBtn')?.addEventListener('click', () => {
-      this.openBagModal();
-    });
-    const wmAdminBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmAdminBtn');
-    const wmAdminDrop = this.stageLayer.querySelector<HTMLElement>('#wmAdminDrop');
+    // Top bar & unified Menu listeners
+    const wmMenuBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmMenuBtn');
+    const wmMenuDrop = this.stageLayer.querySelector<HTMLElement>('#wmMenuDrop');
     this.docClickCleanup?.();
     this.docClickCleanup = null;
-    const closeAdmin = () => {
-      wmAdminDrop?.classList.add('hidden');
-      wmAdminBtn?.setAttribute('aria-expanded', 'false');
+    const closeMenu = () => {
+      wmMenuDrop?.classList.add('hidden');
+      wmMenuBtn?.setAttribute('aria-expanded', 'false');
     };
-    wmAdminBtn?.addEventListener('click', (e) => {
+    wmMenuBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
-      const open = wmAdminDrop?.classList.toggle('hidden') === false;
-      wmAdminBtn.setAttribute('aria-expanded', String(open));
+      const open = wmMenuDrop?.classList.toggle('hidden') === false;
+      wmMenuBtn.setAttribute('aria-expanded', String(open));
     });
     const onDocClick = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
-      if (wmAdminDrop && !wmAdminDrop.classList.contains('hidden')) {
-        if (!wmAdminDrop.contains(target) && !wmAdminBtn?.contains(target)) {
-          closeAdmin();
+      if (wmMenuDrop && !wmMenuDrop.classList.contains('hidden')) {
+        if (!wmMenuDrop.contains(target) && !wmMenuBtn?.contains(target)) {
+          closeMenu();
         }
       }
     };
     document.addEventListener('click', onDocClick);
     this.docClickCleanup = () => document.removeEventListener('click', onDocClick);
+
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmSquadBtn')?.addEventListener('click', () => {
+      closeMenu();
+      if (this.cb.onOpenSquad) this.cb.onOpenSquad();
+      else this.cb.onOpenClasses?.();
+    });
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmBagBtn')?.addEventListener('click', () => {
+      closeMenu();
+      this.openBagModal();
+    });
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmOptionsBtn')?.addEventListener('click', () => {
+      closeMenu();
+      this.openOptionsModal();
+    });
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmHelpBtn')?.addEventListener('click', () => {
+      closeMenu();
+      this.cb.onOpenGuide?.();
+    });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmFlowBtn')?.addEventListener('click', () => {
-      closeAdmin();
+      closeMenu();
       this.cb.onOpenCampaignFlow?.();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmEditorBtn')?.addEventListener('click', () => {
-      closeAdmin();
+      closeMenu();
       this.cb.onOpenEditor?.(activeStage.id);
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmCustomBtn')?.addEventListener('click', () => {
-      closeAdmin();
+      closeMenu();
       this.openCustomModal();
     });
-    this.stageLayer.querySelector<HTMLButtonElement>('#wmOptionsBtn')?.addEventListener('click', () => {
-      this.openOptionsModal();
-    });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmTitleBtn')?.addEventListener('click', () => {
+      closeMenu();
       this.cb.onOpenTitle?.();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmPrepBattleBtn')?.addEventListener('click', () => {

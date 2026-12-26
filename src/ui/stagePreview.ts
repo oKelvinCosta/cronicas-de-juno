@@ -3,9 +3,9 @@ import type { DeploymentEntry, HeroProgress, StageDef, TileRef } from '../core/t
 import type { TacticalEngine } from '../core/engine.ts';
 import { resolveStageTile, tileKey } from '../core/customStages.ts';
 import { computeHeroDerivedStats } from '../core/stats.ts';
-import { EQUIPMENT, resolveOwnedEquipmentRef } from '../data/equipment.ts';
+import { resolveOwnedEquipmentRef } from '../data/equipment.ts';
 import { SKILLS } from '../data/skills.ts';
-import { PORTRAIT_URLS } from '../render/assets.ts';
+import { PORTRAIT_URLS, SPRITE_URLS } from '../render/assets.ts';
 import { cleanStageDisplayName, ensureSharedUiStyles, escapeHtml } from './sharedStyles.ts';
 import { isTouchMode } from '../platform/device.ts';
 
@@ -49,6 +49,7 @@ export class StagePreviewUI {
   private selectedHeroId: string | null = null;
   private draggedHeroId: string | null = null;
   private keyBound = false;
+  private menuDocCleanup: (() => void) | null = null;
 
   private readonly onWindowKeyDown = (e: KeyboardEvent): void => {
     if (!this.visible) return;
@@ -196,6 +197,8 @@ export class StagePreviewUI {
   hide(): void {
     this.visible = false;
     this.draggedHeroId = null;
+    this.menuDocCleanup?.();
+    this.menuDocCleanup = null;
     this.overlay.classList.add('hidden');
     this.bindKeys(false);
   }
@@ -446,12 +449,27 @@ export class StagePreviewUI {
     const counterCls =
       placedCount === 0 ? 'empty' : placedCount >= this.maxDeploy ? 'full' : '';
 
+    const computeHeroPower = (hid: string): number => {
+      const prog = save.heroes[hid];
+      const derived = computeHeroDerivedStats(hid, prog, undefined, save);
+      return Math.max(
+        10,
+        Math.round(
+          derived.maxHp * 0.45 +
+            (derived.atk + derived.matk + derived.rangedAtk) * 1.1 +
+            (derived.def + derived.mdef) * 0.9 +
+            derived.spd * 2
+        )
+      );
+    };
+
     const cardsHtml = roster
       .map((hid) => {
         const prog = save.heroes[hid];
         const cls = engine.getHeroClass(hid);
         const isPlaced = this.deployment.some((d) => d.heroId === hid);
         const isSelected = this.selectedHeroId === hid;
+        const heroPower = computeHeroPower(hid);
         const statusAria = isPlaced
           ? isSelected
             ? 'Em campo, selecionado'
@@ -469,19 +487,25 @@ export class StagePreviewUI {
             tabindex="0"
             aria-pressed="${isSelected ? 'true' : 'false'}"
             aria-label="${escapeHtml(`${cls.name} LV ${prog.level} — ${statusAria}`)}"
-            title="${escapeHtml(`${cls.name} • LV ${prog.level}`)}"
+            title="${escapeHtml(`${cls.name} • LV ${prog.level} • Poder ${heroPower}`)}"
             style="--cls-accent:${escapeHtml(cls.accent)}"
           >
-            <div class="jsp-card-visual">
-              <img class="jsp-portrait" src="${escapeHtml(PORTRAIT_URLS[cls.portrait])}" alt="${escapeHtml(cls.name)}" draggable="false" />
-              <span class="jsp-card-lvl">${prog.level}</span>
+            <div class="jsp-sprite-stage">
+              <span class="jsp-cls-gem" aria-hidden="true"></span>
+              <div class="jsp-pedestal" aria-hidden="true">
+                <span class="jsp-ped-top"></span>
+                <span class="jsp-ped-front">${prog.level}</span>
+              </div>
+              <img class="jsp-sprite-img" src="${escapeHtml(SPRITE_URLS[cls.sprite])}" alt="${escapeHtml(cls.name)}" draggable="false" />
+              ${isPlaced ? '<span class="jsp-deployed-tag">Em campo</span>' : ''}
+              ${
+                isPlaced
+                  ? `<button type="button" class="jsp-remove-btn" data-remove-hero="${escapeHtml(hid)}" aria-label="Remover ${escapeHtml(cls.name)} do campo" title="Remover do campo">×</button>`
+                  : ''
+              }
             </div>
             <span class="jsp-card-name">${escapeHtml(cls.shortName)}</span>
-            ${
-              isPlaced
-                ? `<button type="button" class="jsp-remove-btn" data-remove-hero="${escapeHtml(hid)}" aria-label="Remover ${escapeHtml(cls.name)} do campo" title="Remover do campo">×</button>`
-                : ''
-            }
+            <span class="jsp-card-power">⚡ ${heroPower}</span>
           </div>
         `;
       })
@@ -494,10 +518,7 @@ export class StagePreviewUI {
       const prog = save.heroes[inspectedId];
       const cls = engine.getHeroClass(inspectedId);
       const derived = computeHeroDerivedStats(inspectedId, prog, undefined, save);
-      const heroPower = Math.max(
-        10,
-        Math.round(derived.maxHp * 0.45 + (derived.atk + derived.matk + derived.rangedAtk) * 1.1 + (derived.def + derived.mdef) * 0.9 + derived.spd * 2)
-      );
+      const heroPower = computeHeroPower(inspectedId);
 
       const equipSlots: Array<{ label: string; emptyIco: string; id?: string | null }> = [
         { label: 'Arma', emptyIco: '⚔', id: prog.equipped.mainHand },
@@ -584,40 +605,44 @@ export class StagePreviewUI {
         </div>
 
         <div class="jsp-top-right">
-          <div class="jsp-counter ${counterCls}" aria-live="polite">
-            <strong>${placedCount}/${this.maxDeploy}</strong>
+          <button id="jspMenuBtn" type="button" class="jsp-menu-btn" aria-haspopup="menu" aria-expanded="false" title="Menu">
+            <span aria-hidden="true">☰</span>
+            <span>Menu</span>
+          </button>
+          <div id="jspMenuDrop" class="jsp-menu-drop hidden" role="menu">
+            ${this.cb.onOpenSquad ? `<button id="jspSquadBtn" type="button" class="jsp-menu-item" role="menuitem"><span>✦</span><span>Equipe / Ficha</span></button>` : ''}
+            <button id="jspAutoBtn" type="button" class="jsp-menu-item" role="menuitem"><span>↻</span><span>Auto-posicionar</span></button>
+            <button id="jspClearBtn" type="button" class="jsp-menu-item" role="menuitem" ${placedCount === 0 ? 'disabled' : ''}><span>✕</span><span>Limpar campo</span></button>
           </div>
-          ${this.cb.onOpenSquad ? `<button id="jspSquadBtn" type="button" class="jsp-tool-btn auto" title="Abrir Equipe e Ficha de Personagem"><span>✦</span><span>Equipe</span></button>` : ''}
-          <button id="jspClearBtn" type="button" class="jsp-tool-btn" ${placedCount === 0 ? 'disabled' : ''}>
-            <span>✕</span>
-            <span>Limpar</span>
-          </button>
-          <button id="jspAutoBtn" type="button" class="jsp-tool-btn auto" title="Preencher posições automaticamente">
-            <span>✦</span>
-            <span>Auto</span>
-          </button>
         </div>
       </header>
 
       ${inspectorHtml}
 
-      <div class="jsp-dock-wrap">
-        <section class="jsp-dock" aria-label="Escolha sua formação">
-          <div class="jsp-dock-body">
-            <div class="jsp-heroes juno-scroll">
-              ${cardsHtml}
-            </div>
-            <button
-              id="jspPlayBtn"
-              type="button"
-              class="jsp-play-btn"
-              ${placedCount === 0 ? 'disabled' : ''}
-            >
-              ⚔ JOGAR (${placedCount}/${this.maxDeploy})
-            </button>
+      <section class="jsp-strip" aria-label="Escolha sua formação">
+        <button id="jspScrollLeftBtn" type="button" class="jsp-strip-arrow left" aria-label="Rolar para esquerda">‹</button>
+        <div class="jsp-heroes juno-scroll" id="jspHeroesTrack">
+          ${cardsHtml}
+        </div>
+        <button id="jspScrollRightBtn" type="button" class="jsp-strip-arrow right" aria-label="Rolar para direita">›</button>
+
+        <div class="jsp-start-wrap">
+          <button
+            id="jspPlayBtn"
+            type="button"
+            class="jsp-play-diamond"
+            ${placedCount === 0 ? 'disabled' : ''}
+            aria-label="Iniciar Batalha (${placedCount}/${this.maxDeploy})"
+          >
+            <span class="jsp-play-ico" aria-hidden="true">⚔</span>
+            <span class="jsp-play-txt">Iniciar</span>
+          </button>
+          <div class="jsp-counter ${counterCls}" aria-live="polite">
+            <span aria-hidden="true">♟</span>
+            <strong>${placedCount}/${this.maxDeploy}</strong>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
     `;
 
     this.overlay.querySelector<HTMLButtonElement>('#jspBackBtn')?.addEventListener('click', () => {
@@ -625,7 +650,33 @@ export class StagePreviewUI {
       this.cb.onBackToMap();
     });
 
+    const menuBtn = this.overlay.querySelector<HTMLButtonElement>('#jspMenuBtn');
+    const menuDrop = this.overlay.querySelector<HTMLElement>('#jspMenuDrop');
+    this.menuDocCleanup?.();
+    this.menuDocCleanup = null;
+    const closeMenu = () => {
+      menuDrop?.classList.add('hidden');
+      menuBtn?.setAttribute('aria-expanded', 'false');
+    };
+    menuBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = menuDrop?.classList.toggle('hidden') === false;
+      menuBtn.setAttribute('aria-expanded', String(open));
+    });
+    const onDocClick = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (menuDrop && !menuDrop.classList.contains('hidden')) {
+        if (!menuDrop.contains(target) && !menuBtn?.contains(target)) {
+          closeMenu();
+        }
+      }
+    };
+    document.addEventListener('click', onDocClick);
+    this.menuDocCleanup = () => document.removeEventListener('click', onDocClick);
+
     this.overlay.querySelector<HTMLButtonElement>('#jspSquadBtn')?.addEventListener('click', () => {
+      closeMenu();
       this.cb.onPlaySfx?.('click');
       this.cb.onOpenSquad?.();
     });
@@ -643,11 +694,21 @@ export class StagePreviewUI {
     });
 
     this.overlay.querySelector<HTMLButtonElement>('#jspClearBtn')?.addEventListener('click', () => {
+      closeMenu();
       this.clearDeployment();
     });
 
     this.overlay.querySelector<HTMLButtonElement>('#jspAutoBtn')?.addEventListener('click', () => {
+      closeMenu();
       this.applyAutoDeployment();
+    });
+
+    const track = this.overlay.querySelector<HTMLElement>('#jspHeroesTrack');
+    this.overlay.querySelector<HTMLButtonElement>('#jspScrollLeftBtn')?.addEventListener('click', () => {
+      track?.scrollBy({ left: -220, behavior: 'smooth' });
+    });
+    this.overlay.querySelector<HTMLButtonElement>('#jspScrollRightBtn')?.addEventListener('click', () => {
+      track?.scrollBy({ left: 220, behavior: 'smooth' });
     });
 
     this.overlay.querySelector<HTMLButtonElement>('#jspPlayBtn')?.addEventListener('click', () => {
