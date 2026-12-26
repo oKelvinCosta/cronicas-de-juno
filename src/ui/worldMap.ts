@@ -32,6 +32,7 @@ export interface WorldMapCallbacks {
   onSelectStage: (idx: number) => void;
   onStartStage: (idx: number) => void; // abre Preview da Fase!
   onOpenSquad?: () => void;
+  onOpenShop?: () => void;
   onOpenCampaignFlow?: () => void;
   onOpenEditor?: (stageId?: string) => void;
   onOpenTitle?: () => void;
@@ -537,6 +538,10 @@ export class WorldMapUI {
             <span>❖</span>
             <span>Baú</span>
           </button>
+          <button id="wmShopBtn" type="button" class="wmh-menu-item" role="menuitem">
+            <span>🏪</span>
+            <span>Loja &amp; Ferreiro</span>
+          </button>
           <button id="wmOptionsBtn" type="button" class="wmh-menu-item" role="menuitem">
             <span>♫</span>
             <span>Opções</span>
@@ -860,6 +865,10 @@ export class WorldMapUI {
     this.stageLayer.querySelector<HTMLButtonElement>('#wmBagBtn')?.addEventListener('click', () => {
       closeMenu();
       this.openBagModal();
+    });
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmShopBtn')?.addEventListener('click', () => {
+      closeMenu();
+      this.cb.onOpenShop?.();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmOptionsBtn')?.addEventListener('click', () => {
       closeMenu();

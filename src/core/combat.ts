@@ -470,6 +470,13 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
   u.statuses.bonusPm = 0;
   u.statuses.shield = 0;
   u.transformedThisTurn = false;
+  if (u.skillCooldowns) {
+    for (const [sid, turns] of Object.entries(u.skillCooldowns)) {
+      const next = turns - 1;
+      if (next <= 0) delete u.skillCooldowns[sid];
+      else u.skillCooldowns[sid] = next;
+    }
+  }
   state.undoStack = [];
 
   events.push({ type: 'turn-start', unitId: u.id, turnNumber: state.turnNumber });
@@ -924,6 +931,7 @@ export function executeSkill(
   );
   if (!matched) return events;
   const isUlt = Boolean(sk.isUltimate);
+  if ((caster.skillCooldowns?.[sk.id] ?? 0) > 0) return events;
   if (sk.kind === 'transform' && caster.transformedThisTurn) return events;
   if (isUlt) {
     if (state.fury < 100) return events;
@@ -934,6 +942,9 @@ export function executeSkill(
   } else {
     if (caster.pa < sk.pa) return events;
     caster.pa -= sk.pa;
+  }
+  if (sk.cooldown && sk.cooldown > 0) {
+    caster.skillCooldowns = { ...(caster.skillCooldowns ?? {}), [sk.id]: sk.cooldown };
   }
   const resolvedTarget: TileRef = { x: matched.x, y: matched.y, layerId: matched.layerId };
   const casterTile = getUnitTile(state, caster);

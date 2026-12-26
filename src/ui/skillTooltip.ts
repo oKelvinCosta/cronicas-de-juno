@@ -218,6 +218,7 @@ function buildSpecChips(
     }
   }
 
+  if (spec.cooldown && spec.cooldown > 0) chips.push({ text: `⏳ Recarga ${spec.cooldown}t`, cls: 'extra' });
   if (spec.appliesVulnerable) chips.push({ text: `⚠ Vulnerável (${spec.appliesVulnerable}t)`, cls: 'extra' });
   if (spec.appliesBurn) chips.push({ text: `🔥 Queimadura (${spec.appliesBurn}t)`, cls: 'kb' });
   if (spec.cleanseBurn) chips.push({ text: '✨ Purifica', cls: 'heal' });

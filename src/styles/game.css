@@ -320,6 +320,7 @@ html, body {
 .badge.kb { background: rgba(234, 88, 12, 0.85); color: #fff; }
 .badge.aoe { background: rgba(168, 85, 247, 0.78); color: #fff; }
 .badge.light { background: rgba(202, 138, 4, 0.85); color: #fffde6; }
+.badge.cd { background: rgba(71, 85, 105, 0.92); color: #fef08a; border: 1px solid rgba(254, 240, 138, 0.45); }
 
 /* BOTTOM RIGHT: UNIT CARD + 2 SPACIOUS NON-OVERLAPPING DIAMOND BUTTONS */
 #bottomRightHud {

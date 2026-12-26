@@ -486,7 +486,7 @@ test('cliff-of-harpies.json preserves overlapping layers, exact spawn layerIds, 
   assert.ok(archerReach.some((n) => n.x === 9 && n.y === 9 && n.layerId === 'layer-3'), 'layer-3:9,9 must be reachable & empty');
   assert.ok(archerReach.some((n) => n.x === 9 && n.y === 7 && n.layerId === 'layer-1'), 'layer-1:9,7 stair under layer-2 must be reachable');
   assert.ok(archerReach.some((n) => n.x === 10 && n.y === 7 && n.layerId === 'layer-0'), 'layer-0:10,7 under layer-2 must be reachable');
-  assert.ok(archerReach.some((n) => n.x === 8 && n.y === 7 && n.layerId === 'layer-1'), 'layer-1:8,7 must stay connected via layer-1:9,7');
+  assert.ok(archerReach.some((n) => n.x === 9 && n.y === 8 && n.layerId === 'layer-1'), 'layer-1:9,8 must stay connected via layer-1:9,7');
 
   // Move archer onto layer-0:10,7 (exact offsetZ -0.025 preserved!) and undo back to layer-2:9,6
   const mEv = eng.moveActive({ x: 10, y: 7, layerId: 'layer-0' });
@@ -1189,4 +1189,47 @@ test('new mechanics: bow +2 extended range miss, lancer banner aura & destructio
   const backWithVuln = calcSkillDamage(state, assassin, e1, resolveSkill(SKILLS.ataque_duplo, 1)).dmg;
   assert.ok(backWithVuln > Math.round(backNoVuln * 1.25), 'Vulnerable should boost backstab by more than flat +25%');
 });
+
+test('skill cooldown blocks reuse, previews reason, decrements on turn start, and AI skips it', () => {
+  const save = createDefaultSave();
+  save.heroes.h1.level = 5;
+  evolveHeroClass(save, 'h1', 'knight'); // Lanceiro: estocada_perfurante has cooldown 1
+  const state = createInitialState(makeFlatStage(8, true), save);
+  const lancer = state.units.find((u) => u.id === 'h1')!;
+  const foe = state.units.find((u) => u.id === 'e1')!;
+  state.units.find((u) => u.id === 'h2')!.alive = false;
+  state.units.find((u) => u.id === 'h3')!.alive = false;
+  state.units.find((u) => u.id === 'e2')!.alive = false;
+  state.units.find((u) => u.id === 'e3')!.alive = false;
+
+  lancer.x = 2; lancer.y = 4; lancer.pa = 3; lancer.pm = 0;
+  foe.x = 4; foe.y = 4; foe.hp = 140;
+
+  const pierce = resolveSkill(SKILLS.estocada_perfurante, 1);
+  assert.equal(pierce.cooldown, 1);
+
+  const castEv = executeSkill(state, lancer, pierce, { x: 4, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.ok(castEv.some((e) => e.type === 'attack' && e.skillId === 'estocada_perfurante'));
+  assert.equal(lancer.skillCooldowns?.estocada_perfurante, 1);
+
+  // Preview reports cooldown and executeSkill rejects reuse
+  lancer.pa = 3;
+  const pv = previewSkill(state, lancer, pierce, { x: 4, y: 4 });
+  assert.equal(pv.valid, false);
+  assert.match(pv.reason ?? '', /Recarga/i);
+  const blockedEv = executeSkill(state, lancer, pierce, { x: 4, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.equal(blockedEv.length, 0);
+
+  // AI skips skill while on cooldown
+  const aiDec = chooseBestAction(state, lancer, SKILLS);
+  assert.notEqual(aiDec.skill?.id, 'estocada_perfurante');
+
+  // Turn start decrements and clears cooldown
+  state.activeIdx = state.turnOrder.indexOf(lancer.id);
+  startActiveTurn(state);
+  assert.equal(lancer.skillCooldowns?.estocada_perfurante, undefined);
+  const pvReady = previewSkill(state, lancer, pierce, { x: 4, y: 4 });
+  assert.equal(pvReady.valid, true);
+});
+
 

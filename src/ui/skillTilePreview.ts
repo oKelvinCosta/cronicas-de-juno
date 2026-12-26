@@ -14,6 +14,7 @@ import {
   distM,
   getAffectedTiles,
   getEffectiveKnockback,
+  getSkillExtendedTiles,
   getSkillTiles,
   hasLineOfSight,
   kbVec,
@@ -125,6 +126,7 @@ export class SkillTilePreviewWidget {
   private simState: GameState | null = null;
   private validTiles: TileRef[] = [];
   private validSet = new Set<string>();
+  private extendedSet = new Set<string>();
   private hoverTile: Coord | null = null;
   private hoverBlockedLoS = false;
   private hoverOutOfRange = false;
@@ -541,8 +543,10 @@ export class SkillTilePreviewWidget {
 
     if (this.resolved.isPassive) {
       this.validTiles = [{ x: HERO_COORD.x, y: HERO_COORD.y }];
+      this.extendedSet = new Set();
     } else {
       this.validTiles = getSkillTiles(simState, hero, this.resolved);
+      this.extendedSet = new Set(getSkillExtendedTiles(simState, hero, this.resolved).map((t) => coordKey(t.x, t.y)));
     }
     this.validSet = new Set(this.validTiles.map((t) => coordKey(t.x, t.y)));
   }
@@ -643,7 +647,19 @@ export class SkillTilePreviewWidget {
       }
       return [{ x: HERO_COORD.x, y: HERO_COORD.y }];
     }
-    return getAffectedTiles(this.simState, this.resolved, target);
+    if (this.resolved.bannerSpec) {
+      const r = this.resolved.bannerSpec.radius;
+      const out: TileRef[] = [];
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          if (this.getSimElev(x, y) >= 0 && distM(target.x, target.y, x, y) <= r) {
+            out.push({ x, y });
+          }
+        }
+      }
+      return out;
+    }
+    return getAffectedTiles(this.simState, this.resolved, target, HERO_COORD);
   }
 
   private computePreviewKnockbacks(target: Coord, affected: TileRef[]): KnockbackPreview[] {
@@ -1156,6 +1172,7 @@ export class SkillTilePreviewWidget {
         const p = isoProject(x, y, elev, GRID_SIZE, this.cam, this.width, this.height);
         const k = coordKey(x, y);
         const inValid = this.validSet.has(k);
+        const inExtended = this.extendedSet.has(k);
         const inAffected = affectedSet.has(k);
 
         if (inValid) {
@@ -1164,8 +1181,16 @@ export class SkillTilePreviewWidget {
             p.sy,
             p.tw * 0.86,
             p.th * 0.86,
-            support ? 'rgba(74, 222, 128, 0.30)' : 'rgba(56, 189, 248, 0.32)',
-            support ? 'rgba(187, 247, 208, 0.92)' : 'rgba(186, 230, 253, 0.92)',
+            support
+              ? 'rgba(74, 222, 128, 0.30)'
+              : inExtended
+              ? 'rgba(245, 158, 11, 0.32)'
+              : 'rgba(56, 189, 248, 0.32)',
+            support
+              ? 'rgba(187, 247, 208, 0.92)'
+              : inExtended
+              ? 'rgba(253, 224, 71, 0.92)'
+              : 'rgba(186, 230, 253, 0.92)',
             1.4
           );
         }

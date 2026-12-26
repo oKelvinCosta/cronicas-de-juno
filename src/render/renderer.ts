@@ -724,7 +724,12 @@ export class HD2DRenderer {
               this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.6, '#fde047', 1.6);
               break;
             default:
-              this.vfx.playSlash(tp.sx, tp.sy - tp.tw * 0.36, ev.color, z, isHeavy);
+              if (sk.levels.some((l) => l.aoe === 'line')) {
+                this.vfx.playSolarBeam(cp.sx, cp.sy - cp.tw * 0.34, tp.sx, tp.sy - tp.tw * 0.34, z * 0.92);
+                this.spawnSparks(tp.sx, tp.sy - tp.tw * 0.3, sk.color, 10, 120);
+              } else {
+                this.vfx.playSlash(tp.sx, tp.sy - tp.tw * 0.36, ev.color, z, isHeavy);
+              }
               break;
           }
           break;
@@ -858,15 +863,26 @@ export class HD2DRenderer {
           if (u2) this.ensureVisual(engine, u2);
           const p1 = this.projectRef(engine, ev.from);
           const p2 = this.projectRef(engine, ev.to);
+          this.vfx.playSolarDash(p1.sx, p1.sy - p1.tw * 0.28, p2.sx, p2.sy - p2.tw * 0.28, z);
+          this.vfx.playWindVortex(p1.sx, p1.sy, z, 0.52);
+          this.vfx.playWindVortex(p2.sx, p2.sy, z, 0.52);
           this.pushFloat(p2.sx, p2.sy - p2.tw * 0.95, '⇄ TROCA!', '#d8b4fe', 14, 1.0);
           this.spawnSparks(p1.sx, p1.sy - 10, '#c084fc', 10, 90);
           this.spawnSparks(p2.sx, p2.sy - 10, '#c084fc', 10, 90);
           break;
         }
         case 'self-damage': {
+          const u = engine.state.units.find((x) => x.id === ev.unitId);
+          if (u) {
+            const v = this.ensureVisual(engine, u);
+            v.flash = 0.2;
+            this.animator.triggerHurt(u.id, 0, -1, false);
+          }
           const p = this.projectRef(engine, ev.at);
+          this.vfx.addGroundRune(p.sx, p.sy, p.tw * 0.62, '#ef4444', 0.55);
+          this.triggerCameraPulse(p.sx, p.sy, 0.014);
           this.pushFloat(p.sx, p.sy - p.tw * 0.85, ev.label ?? `-${ev.amount} HP`, '#f87171', 14, 0.95);
-          this.spawnSparks(p.sx, p.sy - 12, '#ef4444', 8, 80);
+          this.spawnSparks(p.sx, p.sy - 12, '#ef4444', 10, 90);
           break;
         }
         case 'death': {

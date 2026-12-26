@@ -972,6 +972,20 @@ export function previewSkill(
     };
   }
 
+  const cdLeft = caster.skillCooldowns?.[sk.id] ?? 0;
+  if (cdLeft > 0) {
+    return {
+      valid: false,
+      reason: `Recarga (${cdLeft}t)`,
+      affectedTiles,
+      elevModPct: 0,
+      facingTag: 'frontal',
+      facingModPct: 0,
+      lightBonus: false,
+      knockbacks: [],
+      triggersBarrel: false,
+    };
+  }
   if (caster.pa < sk.pa && !sk.isUltimate) {
     return {
       valid: false,

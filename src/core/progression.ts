@@ -1,5 +1,6 @@
 import type {
   DeploymentEntry,
+  EquipRarity,
   EquipSlot,
   HeroAIRole,
   HeroClassId,
@@ -31,6 +32,17 @@ import { RO_ATTR_KEYS, getBaseRoStatsForHero } from './stats.ts';
 export { DEMO_EVOLUTION_LEVEL, RECOMMENDED_EVOLUTION_LEVEL, canClassDualWield };
 
 export const SAVE_KEY = 'cronicas-de-juno-save-v1';
+export const SANDBOX_SAVE_KEY = 'cronicas-de-juno-save-sandbox-v1';
+let activeSaveKey: string = SAVE_KEY;
+
+export function isSandboxMode(): boolean {
+  return activeSaveKey === SANDBOX_SAVE_KEY;
+}
+
+export function setSandboxMode(enabled: boolean): void {
+  activeSaveKey = enabled ? SANDBOX_SAVE_KEY : SAVE_KEY;
+}
+
 export const MAX_SKILL_LEVEL = 3;
 export const MAX_EQUIPPED_SKILLS = 5;
 export const MAX_EQUIPPED_PASSIVES = 1;
@@ -218,7 +230,7 @@ function sanitizeHeroEquippedForClass(save: SaveData, heroId: string): void {
 export function loadSave(): SaveData {
   try {
     if (typeof localStorage === 'undefined') return createDefaultSave();
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(activeSaveKey);
     if (!raw) return createDefaultSave();
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     if (!parsed || parsed.version !== 1 || !parsed.heroes) return createDefaultSave();
@@ -426,7 +438,7 @@ export function loadSave(): SaveData {
 export function persistSave(save: SaveData): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    localStorage.setItem(activeSaveKey, JSON.stringify(save));
   } catch {
     // Ignore storage errors in restricted environments
   }
@@ -435,7 +447,7 @@ export function persistSave(save: SaveData): void {
 export function hasSavedProgress(): boolean {
   try {
     if (typeof localStorage === 'undefined') return false;
-    return Boolean(localStorage.getItem(SAVE_KEY));
+    return Boolean(localStorage.getItem(activeSaveKey));
   } catch {
     return false;
   }
@@ -974,3 +986,219 @@ export function awardHeroXp(
   }
   return { levelsGained, newLevel: hp.level };
 }
+
+/**
+ * Sandbox helper: sets a hero's level cleanly, keeping linear AP (+3/lv) and SP (+1/lv).
+ * If dropping below the hero's evolution level (5), resets class/skills back to Tier 1 base.
+ */
+export function setHeroLevel(save: SaveData, heroId: string, targetLevel: number): boolean {
+  const hp = save.heroes[heroId];
+  if (!hp) return false;
+  const clamped = Math.max(1, Math.min(30, Math.floor(targetLevel)));
+  if (clamped === hp.level) return true;
+
+  if (clamped > hp.level) {
+    const diff = clamped - hp.level;
+    hp.level = clamped;
+    hp.xp = 0;
+    hp.statPoints = (hp.statPoints ?? 0) + diff * STAT_POINTS_PER_LEVEL;
+    hp.skillPoints = (hp.skillPoints ?? 0) + diff;
+  } else {
+    hp.level = clamped;
+    hp.xp = 0;
+    hp.roStats = getBaseRoStatsForHero(heroId);
+    hp.statPoints = Math.max(0, (clamped - 1) * STAT_POINTS_PER_LEVEL);
+    hp.skillPoints = Math.max(0, clamped - 1);
+    const keepClass = clamped >= DEMO_EVOLUTION_LEVEL && hp.classId && HERO_CLASSES[hp.classId]?.tier === 2;
+    if (!keepClass) {
+      hp.classId = HERO_BASE_CLASS[heroId];
+      hp.skills = { ...INITIAL_HERO_SKILLS[heroId] };
+      hp.equippedSkills = getDefaultEquippedSkills(heroId);
+      sanitizeHeroEquippedForClass(save, heroId);
+    }
+  }
+  persistSave(save);
+  return true;
+}
+
+export function unlockAllStagesInSave(save: SaveData, stageIds: string[]): void {
+  const set = new Set(save.unlockedStages ?? [FIRST_STAGE_ID]);
+  for (const s of STAGES) set.add(s.id);
+  for (const id of stageIds) {
+    if (id && id.trim()) set.add(id);
+  }
+  save.unlockedStages = Array.from(set);
+  persistSave(save);
+}
+
+export function grantSandboxGear(save: SaveData): void {
+  save.gold = Math.max(save.gold, 2500);
+  const pack: Array<{ defId: string; rarity: 'uncommon' | 'rare' }> = [
+    { defId: 'lanca_aurora', rarity: 'rare' },
+    { defId: 'montante_calcario', rarity: 'rare' },
+    { defId: 'arco_vento', rarity: 'rare' },
+    { defId: 'katar_carmesim', rarity: 'rare' },
+    { defId: 'cajado_ancestral', rarity: 'rare' },
+    { defId: 'punho_bronze', rarity: 'rare' },
+    { defId: 'egide_solar', rarity: 'rare' },
+    { defId: 'cota_alvorada', rarity: 'rare' },
+    { defId: 'veste_oraculo', rarity: 'rare' },
+    { defId: 'manto_penhasco', rarity: 'uncommon' },
+  ];
+  for (const item of pack) {
+    const instanceId = `${item.defId}__${item.rarity}__sandbox`;
+    if (!save.ownedEquipment.some((eq) => eq.instanceId === instanceId)) {
+      save.ownedEquipment.push({ instanceId, defId: item.defId, rarity: item.rarity });
+    }
+  }
+  if (!save.ownedCards) save.ownedCards = {};
+  for (const cid of ['card_harpy_wind', 'card_harpy_claw', 'card_harpy_storm', 'card_stone_sentinel', 'card_harpy_queen']) {
+    save.ownedCards[cid] = Math.max(save.ownedCards[cid] ?? 0, 3);
+  }
+  persistSave(save);
+}
+
+// ── RESPEC DE PONTOS DE HABILIDADE (SP) ─────────────────────────────────────
+export function getHeroBaseFreeSkills(save: SaveData, heroId: string): Record<string, number> {
+  const base: Record<string, number> = { ...(INITIAL_HERO_SKILLS[heroId] ?? {}) };
+  const hp = save.heroes[heroId];
+  const curClass = hp ? HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]] : undefined;
+  if (curClass && curClass.tier === 2) {
+    curClass.skills.forEach((sid, idx) => {
+      if (idx < 2) base[sid] = Math.max(base[sid] ?? 0, 1);
+    });
+    if (curClass.passiveId) {
+      base[curClass.passiveId] = Math.max(base[curClass.passiveId] ?? 0, 1);
+    }
+  }
+  return base;
+}
+
+export function resetHeroSkills(save: SaveData, heroId: string): boolean {
+  const hp = save.heroes[heroId];
+  if (!hp) return false;
+  const base = getHeroBaseFreeSkills(save, heroId);
+  let refund = 0;
+  for (const [sid, rawLvl] of Object.entries(hp.skills ?? {})) {
+    const lvl = Math.max(0, Math.floor(rawLvl));
+    const freeLvl = base[sid] ?? 0;
+    if (lvl > freeLvl) refund += lvl - freeLvl;
+  }
+  if (refund <= 0) return false;
+
+  hp.skills = { ...base };
+  hp.skillPoints = (hp.skillPoints ?? 0) + refund;
+
+  const validEquipped: string[] = [];
+  let passiveCount = 0;
+  for (const sid of hp.equippedSkills ?? []) {
+    if ((base[sid] ?? 0) < 1) continue;
+    const def = SKILLS[sid];
+    if (!def || def.isUltimate) continue;
+    if (def.isPassive) {
+      if (passiveCount >= MAX_EQUIPPED_PASSIVES) continue;
+      passiveCount++;
+    }
+    if (!validEquipped.includes(sid) && validEquipped.length < MAX_EQUIPPED_SKILLS) {
+      validEquipped.push(sid);
+    }
+  }
+  for (const sid of Object.keys(base)) {
+    if (validEquipped.length >= MAX_EQUIPPED_SKILLS) break;
+    if (validEquipped.includes(sid)) continue;
+    const def = SKILLS[sid];
+    if (!def || def.isUltimate) continue;
+    if (def.isPassive) {
+      if (passiveCount >= MAX_EQUIPPED_PASSIVES) continue;
+      passiveCount++;
+    }
+    validEquipped.push(sid);
+  }
+  hp.equippedSkills = validEquipped;
+  persistSave(save);
+  return true;
+}
+
+// ── LOJA & FERREIRO ─────────────────────────────────────────────────────────
+export const SHOP_CARD_PRICES: Record<string, number> = {
+  card_stone_sentinel: 90,
+  card_harpy_wind: 130,
+  card_harpy_claw: 145,
+  card_harpy_storm: 210,
+  card_harpy_queen: 360,
+};
+
+export const BLACKSMITH_UPGRADE_COST: Partial<Record<EquipRarity, { next: EquipRarity; cost: number }>> = {
+  common: { next: 'uncommon', cost: 95 },
+  uncommon: { next: 'rare', cost: 185 },
+};
+
+export function getEquipmentUpgradeInfo(rarity: EquipRarity): { next: EquipRarity; cost: number } | null {
+  return BLACKSMITH_UPGRADE_COST[rarity] ?? null;
+}
+
+export function getShopEquipmentIds(): string[] {
+  return Object.keys(EQUIPMENT);
+}
+
+export function getShopCardIds(): string[] {
+  return Object.keys(CARDS).filter((id) => typeof SHOP_CARD_PRICES[id] === 'number');
+}
+
+export function buyEquipment(
+  save: SaveData,
+  defId: string,
+  rarity: EquipRarity = 'common'
+): { ok: boolean; item?: OwnedEquipment; cost?: number; reason?: string } {
+  const def = EQUIPMENT[defId];
+  if (!def) return { ok: false, reason: 'Item inválido.' };
+  const basePrice = Math.max(20, def.price ?? 100);
+  const mult = rarity === 'rare' ? 2.2 : rarity === 'uncommon' ? 1.5 : 1;
+  const cost = Math.round(basePrice * mult);
+  if ((save.gold ?? 0) < cost) return { ok: false, cost, reason: 'Ouro insuficiente.' };
+
+  const uniqueSuffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const item: OwnedEquipment = {
+    instanceId: `${defId}__${rarity}__shop_${uniqueSuffix}`,
+    defId,
+    rarity,
+  };
+  save.gold -= cost;
+  save.ownedEquipment.push(item);
+  persistSave(save);
+  return { ok: true, item, cost };
+}
+
+export function buyCard(
+  save: SaveData,
+  cardId: string
+): { ok: boolean; cost?: number; reason?: string } {
+  const def = CARDS[cardId];
+  const cost = SHOP_CARD_PRICES[cardId];
+  if (!def || typeof cost !== 'number') return { ok: false, reason: 'Carta inválida.' };
+  if ((save.gold ?? 0) < cost) return { ok: false, cost, reason: 'Ouro insuficiente.' };
+
+  save.gold -= cost;
+  if (!save.ownedCards) save.ownedCards = {};
+  save.ownedCards[cardId] = (save.ownedCards[cardId] ?? 0) + 1;
+  persistSave(save);
+  return { ok: true, cost };
+}
+
+export function upgradeEquipmentRarity(
+  save: SaveData,
+  instanceId: string
+): { ok: boolean; nextRarity?: EquipRarity; cost?: number; reason?: string } {
+  const eq = save.ownedEquipment.find((e) => e.instanceId === instanceId);
+  if (!eq) return { ok: false, reason: 'Equipamento não encontrado.' };
+  const info = getEquipmentUpgradeInfo(eq.rarity);
+  if (!info) return { ok: false, reason: 'Raridade máxima atingida.' };
+  if ((save.gold ?? 0) < info.cost) return { ok: false, cost: info.cost, reason: 'Ouro insuficiente.' };
+
+  save.gold -= info.cost;
+  // Keep instanceId stable so equipped references remain intact
+  eq.rarity = info.next;
+  persistSave(save);
+  return { ok: true, nextRarity: info.next, cost: info.cost };
+}
+

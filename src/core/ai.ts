@@ -202,7 +202,7 @@ export function chooseBestAction(
   const skillList: ResolvedSkill[] = u.skills
     .map((id) => getUnitSkill(u, id, skillsMap))
     .filter((s): s is ResolvedSkill => s !== null)
-    .filter((s) => !s.isPassive && s.pa <= u.pa && s.kind !== 'leap');
+    .filter((s) => !s.isPassive && s.pa <= u.pa && s.kind !== 'leap' && (u.skillCooldowns?.[s.id] ?? 0) <= 0);
 
   if (u.team === 'hero' && state.fury >= 100 && u.ultimateId) {
     const ult = getUnitSkill(u, u.ultimateId, skillsMap);

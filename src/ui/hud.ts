@@ -594,7 +594,7 @@ export class GameHUD {
         sk: engine.getActiveSkill(sid),
       }));
       const skillMenuSig = `${act.id}|form=${act.druidForm ?? ''}|pa=${act.pa}|sel=${ui.selectedSkillId ?? ''}|sk=${resolvedSkills
-        .map(({ sid, sk }) => (sk ? `${sk.id}:${sk.level}:${sk.pa}` : `${sid}:-`))
+        .map(({ sid, sk }) => (sk ? `${sk.id}:${sk.level}:${sk.pa}:cd${act.skillCooldowns?.[sk.id] ?? 0}` : `${sid}:-`))
         .join(',')}`;
 
       if (skillMenuSig !== this.lastSkillMenuSig) {
@@ -608,7 +608,13 @@ export class GameHUD {
           const btn = this.makeSkillButton(sk, act, ui.selectedSkillId === sid, idx + 1);
           const def = engine.getSkillDef(sk.id);
           if (def) {
-            const note = act.pa < sk.pa ? `PA insuficiente (${act.pa}/${sk.pa} PA)` : undefined;
+            const cdLeft = act.skillCooldowns?.[sk.id] ?? 0;
+            const note =
+              cdLeft > 0
+                ? `Em recarga (${cdLeft} ${cdLeft === 1 ? 'turno' : 'turnos'})`
+                : act.pa < sk.pa
+                ? `PA insuficiente (${act.pa}/${sk.pa} PA)`
+                : undefined;
             const dispose = attachSkillHoverTooltip(
               btn,
               () => ({
@@ -698,23 +704,27 @@ export class GameHUD {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `soc-skill-pill ${selected ? 'active' : ''}`;
+    const cdLeft = act.skillCooldowns?.[sk.id] ?? 0;
+    const onCooldown = cdLeft > 0;
     const insufficientPa = act.pa < sk.pa;
+    const unavailable = onCooldown || insufficientPa;
     b.disabled = false;
-    b.setAttribute('aria-disabled', String(insufficientPa));
+    b.setAttribute('aria-disabled', String(unavailable));
     const badges: string[] = [];
+    if (onCooldown) badges.push(`<span class="badge cd">CD ${cdLeft}t</span>`);
     if (sk.kb) badges.push(`<span class="badge kb">⇄ KB${sk.kb}</span>`);
-    if (sk.aoe === 'cross' || sk.aoe === 'cross2' || sk.aoe === 'global') badges.push('<span class="badge aoe">AoE</span>');
+    if (sk.aoe === 'cross' || sk.aoe === 'cross2' || sk.aoe === 'global' || sk.aoe === 'line') badges.push('<span class="badge aoe">AoE</span>');
     if (sk.element === 'light') badges.push('<span class="badge light">Luz</span>');
     b.innerHTML = `
       <span class="sk-icon">${sk.icon}</span>
       <span class="sk-meta">
         <span class="sk-name">${isTouchMode() ? '' : `[${hotkey}] `}${sk.name} <em class="sk-lvl-em">Lv${sk.level}</em></span>
-        <span class="sk-sub">${sk.pa} PA • Alc ${sk.minRange}–${sk.maxRange}</span>
+        <span class="sk-sub">${sk.pa} PA • Alc ${sk.minRange}–${sk.maxRange}${sk.cooldown ? ` • CD ${sk.cooldown}t` : ''}</span>
       </span>
       <span class="sk-badges">${badges.join('')}</span>
     `;
     b.onclick = () => {
-      if (act.pa < sk.pa) return;
+      if (unavailable) return;
       this.cb.onSelectSkill(sk.id);
     };
     return b;

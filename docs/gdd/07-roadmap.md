@@ -10,19 +10,22 @@
 - [x] Fases 1–5 e editor de fases com fluxograma e presets.
 - [x] UI de ficha (Conceitos A+B), retratos, VFX, animações e trilha/SFX procedurais.
 - [x] Suporte mobile/PWA (`v1.2.0-mobile`): toque, gestos, HUD compacto, zoom/pan, editor mobile.
+- [x] Rebalanceamento linear (`v1.2.9-mobile`): classes base `2 PA`, Tier 2 `3 PA` no Lv 5, Lanceiro/Berserk, Assassino (`Troca Sombria`), alcance estendido do arco e arco de movimento.
+- [x] Modo Sandbox isolado & Arena de Treino (`v1.2.10-mobile`).
+- [x] Cooldowns de skills, Respec SP, troca rápida Tier 2 no Sandbox, Loja & Ferreiro, Log de Combate recolhível, polish de preview/VFX e correções de mapas (`v1.2.11-mobile`).
 
 ## Tarefas Leves (boas para fazer com modelo econômico / Helium Low) `[PLANEJADO]`
 - [ ] Preencher os detalhes `[REVISAR]` das Fases 4–5 em [04-campanha-fases.md](./04-campanha-fases.md).
 - [ ] Preencher os nomes/papéis das classes H4/H5 e novos monstros em [02-classes-skills.md](./02-classes-skills.md).
-- [ ] Atualizar `README.md` para refletir Fases 4–5 e `v1.2.0-mobile`.
+- [x] Atualizar `README.md` para refletir estado atual (`v1.2.11-mobile`).
 - [ ] Revisar/arquivar `HANDOFF.md.txt` (ainda aponta para a fase inicial de protótipo).
 - [ ] Revisar diálogos das fases e tooltips PT-BR (`src/data/dialogue.ts`, `src/ui/skillTooltip.ts`).
-- [ ] Adicionar testes unitários pontuais para edge cases em `tests/combat.test.ts` e `tests/systems.test.ts`.
+- [x] Adicionar testes unitários para cooldown, respec SP, Sandbox e Loja/Ferreiro.
 
 ## Tarefas Maiores (melhor fazer com cota cheia) `[PLANEJADO]`
-- [ ] Novas mecânicas complexas que cruzem `combat.ts`, `ai.ts`, `renderer.ts` e `hud.ts`.
 - [ ] Refatoração/modularização de arquivos grandes (`src/main.ts`, `src/ui/characterSheet.ts`, `src/core/combat.ts`).
-- [ ] Novos sistemas de meta-jogo (ex.: loja, craft, modo desafio/endless).
+- [ ] Modo desafio / endless e novos capítulos da campanha.
 
 ## Histórico Rápido de Decisões
 - **GDD modular:** substituímos um único documento gigante por `docs/GDD.md` + `docs/gdd/*.md` para facilitar leitura humana e reduzir uso de tokens da IA.
+- **Loja & Ferreiro (`v1.2.11`):** forja aprimora raridade `common → uncommon → rare` preservando `instanceId`, mantendo itens equipados intactos e épicos exclusivos de drops/bosses.

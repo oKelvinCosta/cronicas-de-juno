@@ -8,10 +8,10 @@ function makeHeroes(
   return [
     {
       id: 'h1',
-      name: 'Cavaleiro Sagrado',
+      name: 'Espadachim',
       lvl: 1,
       team: 'hero',
-      role: 'Guardião • Luz',
+      role: 'Recruta • Aço',
       emblem: '🛡',
       emblemBg: '#0369a1',
       sprite: 'knight',

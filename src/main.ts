@@ -1,14 +1,16 @@
 import './styles/game.css';
 import './ui/sharedStyles.css';
 import type { CombatEvent, DeploymentEntry, SpriteId, StageDef, TileRef } from './core/types.ts';
-import { createInitialState } from './core/combat.ts';
+import { checkBattleEnd, createInitialState } from './core/combat.ts';
 import { TacticalEngine } from './core/engine.ts';
 import {
   hasSavedProgress,
+  isSandboxMode,
   loadSave,
   persistSave,
   resetSave,
   setLastDeployment,
+  setSandboxMode,
 } from './core/progression.ts';
 import {
   clearCustomStages,
@@ -33,6 +35,7 @@ import { loadCampaignGraph, resetCampaignGraphStorage } from './core/campaignSto
 import type { CampaignGraph } from './core/types.ts';
 import { SKILLS } from './data/skills.ts';
 import { STAGES } from './data/stages.ts';
+import { TRAINING_ARENA_STAGE } from './data/trainingStage.ts';
 import { STAGE_NARRATIVES, ULTIMATE_QUOTES } from './data/dialogue.ts';
 import { SoundEngine } from './audio/sfx.ts';
 import { MusicEngine, themeToBattleTrack, type MusicTrack } from './audio/music.ts';
@@ -51,6 +54,9 @@ import { CharacterSheetUI } from './ui/characterSheet.ts';
 import { StagePreviewUI } from './ui/stagePreview.ts';
 import { CampaignFlowScreenUI } from './ui/campaignFlowScreen.ts';
 import { StageEditorScreenUI } from './ui/stageEditorScreen.ts';
+import { SandboxPanelUI } from './ui/sandboxPanel.ts';
+import { ShopModalUI } from './ui/shopModal.ts';
+import { BattleLogUI } from './ui/battleLog.ts';
 import { hideSkillTooltip } from './ui/skillTooltip.ts';
 import { CinematicUI } from './ui/cutin.ts';
 import { enterImmersiveLandscape, exitImmersive, haptic, initDevice, isTouchMode } from './platform/device.ts';
@@ -116,6 +122,9 @@ async function bootstrap(): Promise<void> {
 
   let stageIdx = wantDraft && draftStageId ? stagesRef.findIndex((s) => s.id === draftStageId) : 0;
   if (stageIdx < 0) stageIdx = 0;
+
+  const wantSandbox = params.get('test') === '1' || params.get('sandbox') === '1';
+  if (wantSandbox) setSandboxMode(true);
 
   const save = loadSave();
   const engine = new TacticalEngine(stagesRef[stageIdx], SKILLS, save, undefined, campaignGraph);
@@ -242,6 +251,15 @@ async function bootstrap(): Promise<void> {
     await Promise.all(tasks);
   }
 
+  const battleLog = new BattleLogUI();
+  const shopModal = new ShopModalUI({
+    onMutated: (msg) => {
+      sfx.click();
+      refreshActiveUiAfterSandboxChange();
+      hud.toast(msg, 2200);
+    },
+  });
+
   function playEventsAudio(events: CombatEvent[]): void {
     for (const ev of events) {
       switch (ev.type) {
@@ -324,6 +342,7 @@ async function bootstrap(): Promise<void> {
 
   function applyEvents(events: CombatEvent[]): void {
     playEventsAudio(events);
+    battleLog.recordEvents(engine.state, events);
     renderer.handleEvents(engine, events, (unitId) => {
       engine.completeFall(unitId);
       hud.update(engine, ui);
@@ -541,6 +560,8 @@ async function bootstrap(): Promise<void> {
     stageEditorScreen.hide();
     hud.hideEndModal();
     hud.hideTargetHUD();
+    shopModal.hide();
+    battleLog.setVisible(false);
     hideSkillTooltip();
     ui.hoverTile = null;
     lastHoverKey = '';
@@ -705,6 +726,8 @@ async function bootstrap(): Promise<void> {
     unlockAudioAndPlay(getBattleTrack(stage));
     ui.started = true;
     hud.showBattleHUD(true);
+    battleLog.clear();
+    battleLog.setVisible(true);
 
     const narrative = STAGE_NARRATIVES[stage.id];
     const adaptedLines = narrative
@@ -995,6 +1018,11 @@ async function bootstrap(): Promise<void> {
       sfx.click();
       openSquad();
     },
+    onOpenShop: () => {
+      sfx.unlock();
+      sfx.click();
+      shopModal.show(engine);
+    },
     onOpenCampaignFlow: () => {
       sfx.unlock();
       sfx.click();
@@ -1198,9 +1226,135 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  function startTrainingArena(): void {
+    aiToken++;
+    cinematic.dismissAll();
+    hud.setDialogueHidden(false);
+    lastTurnTeam = null;
+    currentBattleDeployment = [];
+    ui.stageIndex = stageIdx;
+    ui.totalStages = stagesRef.length;
+    ui.busy = false;
+    ui.autoMode = false;
+    ui.mode = 'move';
+    ui.selectedSkillId = null;
+    ui.pendingTargetTile = null;
+    ui.showSkills = false;
+    ui.hoverTile = null;
+    hideAllScreens();
+    currentScreen = 'battle';
+    last = performance.now();
+
+    const events = engine.loadStage(TRAINING_ARENA_STAGE);
+    renderer.resetVisuals(engine);
+    refreshStageChips();
+    void preloadStageAssets(TRAINING_ARENA_STAGE);
+    unlockAudioAndPlay(getBattleTrack(TRAINING_ARENA_STAGE));
+    ui.started = true;
+    hud.showBattleHUD(true);
+    battleLog.clear();
+    battleLog.setVisible(true);
+    applyEvents(events);
+    hud.update(engine, ui);
+    hud.toast('🏟 Arena de Treino — Teste classes, linha reta, troca, abismo e arco!', 3000);
+  }
+
+  function refreshActiveUiAfterSandboxChange(): void {
+    refreshWorldMap();
+    hud.updateTitlePointsBadge(engine);
+    if (currentScreen === 'squad') squadScreen.show(engine);
+    else if (currentScreen === 'sheet') {
+      const firstId = engine.save.heroes.h1 ? 'h1' : Object.keys(engine.save.heroes)[0];
+      if (firstId) characterSheet.show(engine, firstId);
+    } else if (currentScreen === 'battle' && ui.started) {
+      hud.update(engine, ui);
+    }
+  }
+
+  const sandboxPanel = new SandboxPanelUI({
+    getEngine: () => engine,
+    isInBattle: () => currentScreen === 'battle' && ui.started,
+    getAllStageIds: () => stagesRef.map((s) => s.id),
+    onEnterSandbox: (openArena) => {
+      setSandboxMode(true);
+      engine.replaceSave(loadSave());
+      refreshActiveUiAfterSandboxChange();
+      hud.toast('🧪 Modo Sandbox ativo! Seu save real está intacto.', 2600);
+      if (openArena) startTrainingArena();
+    },
+    onExitSandbox: () => {
+      setSandboxMode(false);
+      engine.replaceSave(loadSave());
+      if (engine.state.stage.id === TRAINING_ARENA_STAGE.id) {
+        openWorldMap();
+      } else {
+        refreshActiveUiAfterSandboxChange();
+      }
+      hud.toast('Voltou para a campanha normal.', 2200);
+    },
+    onStartTrainingArena: () => {
+      if (!isSandboxMode()) {
+        setSandboxMode(true);
+        engine.replaceSave(loadSave());
+      }
+      startTrainingArena();
+    },
+    onSaveMutated: (msg) => {
+      refreshActiveUiAfterSandboxChange();
+      hud.toast(msg, 2200);
+    },
+    onBattleFillFury: () => {
+      engine.setFury(100);
+      hud.update(engine, ui);
+      hud.toast('🔥 Fúria de Juno em 100%!', 1800);
+    },
+    onBattleRestoreActive: () => {
+      const act = engine.getActive();
+      if (!act) return;
+      act.hp = act.maxHp;
+      act.pa = act.maxPa;
+      act.pm = act.maxPm;
+      act.statuses.burn = 0;
+      hud.update(engine, ui);
+      hud.toast(`✨ ${act.name} restaurado (HP/PA/PM)!`, 1800);
+    },
+    onBattleRestoreAll: () => {
+      for (const u of engine.state.units) {
+        if (u.team === 'hero' && u.alive) {
+          u.hp = u.maxHp;
+          u.pa = u.maxPa;
+          u.pm = u.maxPm;
+          u.statuses.burn = 0;
+        }
+      }
+      hud.update(engine, ui);
+      hud.toast('👥 Todos os heróis restaurados!', 1800);
+    },
+    onBattleRestart: () => {
+      if (engine.state.stage.id === TRAINING_ARENA_STAGE.id) startTrainingArena();
+      else startBattle(stageIdx, currentBattleDeployment, false);
+    },
+    onBattleWinNow: () => {
+      if (engine.state.ended) return;
+      for (const u of engine.state.units) {
+        if (u.team === 'enemy' && u.alive) {
+          u.hp = 0;
+          u.alive = false;
+        }
+      }
+      const ev: CombatEvent[] = [];
+      checkBattleEnd(engine.state, ev, engine.save);
+      applyEvents(ev);
+      hud.update(engine, ui);
+    },
+  });
+  void sandboxPanel;
+
   const hud = new GameHUD({
     onResetStage: () => {
-      if (engine.state.ended) {
+      if (engine.state.stage.id === TRAINING_ARENA_STAGE.id) {
+        startTrainingArena();
+      } else if (engine.state.ended) {
         openStagePreview(stageIdx);
       } else {
         startBattle(stageIdx, currentBattleDeployment, false);

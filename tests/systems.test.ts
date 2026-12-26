@@ -968,3 +968,145 @@ test('rebalance invariants: boss card cap, crit/evasion caps, escudo_juizo shiel
   assert.ok(seenSprites.has('shield-warden'), 'shield-warden must appear in campaign stages');
   assert.ok(seenSprites.has('cloud-mage'), 'cloud-mage must appear in campaign stages');
 });
+
+test('sandbox mode isolates save key, adjusts hero levels cleanly, grants gear and validates Training Arena', async () => {
+  const {
+    SANDBOX_SAVE_KEY,
+    isSandboxMode,
+    setSandboxMode,
+    setHeroLevel,
+    grantSandboxGear,
+    unlockAllStagesInSave,
+  } = await import('../src/core/progression.ts');
+  const { TRAINING_ARENA_STAGE } = await import('../src/data/trainingStage.ts');
+  const { validateStage } = await import('../src/core/customStages.ts');
+
+  // 1) Training Arena is valid with all 5 heroes and training dummies
+  const report = validateStage(TRAINING_ARENA_STAGE);
+  assert.equal(report.errors.length, 0, `Training arena invalid: ${report.errors.join('; ')}`);
+  assert.equal(TRAINING_ARENA_STAGE.spawns.filter((s) => s.team === 'hero').length, 5);
+  assert.ok(TRAINING_ARENA_STAGE.spawns.filter((s) => s.team === 'enemy').length >= 4);
+
+  // 2) Sandbox save is strictly isolated from campaign save
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, val: string) => { store.set(key, val); },
+    removeItem: (key: string) => { store.delete(key); },
+    clear: () => { store.clear(); },
+  };
+  try {
+    setSandboxMode(false);
+    const campaign = createDefaultSave();
+    campaign.gold = 777;
+    persistSave(campaign);
+
+    setSandboxMode(true);
+    assert.equal(isSandboxMode(), true);
+    const sb = loadSave();
+    assert.equal(sb.gold, 150, 'Sandbox starts fresh without touching campaign');
+
+    // Raise hero h1 to Lv 5 (+12 AP, +4 SP), evolve to Lanceiro, then raise to Lv 10
+    assert.equal(setHeroLevel(sb, 'h1', 5), true);
+    assert.equal(sb.heroes.h1.level, 5);
+    assert.equal(sb.heroes.h1.statPoints, 12);
+    assert.equal(sb.heroes.h1.skillPoints, 4);
+    assert.equal(evolveHeroClass(sb, 'h1', 'knight'), true);
+    assert.equal(setHeroLevel(sb, 'h1', 10), true);
+    assert.equal(sb.heroes.h1.statPoints, 27);
+    assert.equal(sb.heroes.h1.skillPoints, 9);
+
+    // Grant gear & unlock stages inside sandbox
+    grantSandboxGear(sb);
+    unlockAllStagesInSave(sb, ['stage5-santuario']);
+    assert.ok(sb.gold >= 2500);
+    assert.ok(sb.unlockedStages.includes('stage5-santuario'));
+
+    // Reset hero back to Lv 1 resets class to swordsman and points to 0
+    assert.equal(setHeroLevel(sb, 'h1', 1), true);
+    assert.equal(sb.heroes.h1.classId, 'swordsman');
+    assert.equal(sb.heroes.h1.statPoints, 0);
+    assert.equal(sb.heroes.h1.skillPoints, 0);
+
+    // Campaign save remains completely untouched
+    assert.ok(store.has(SANDBOX_SAVE_KEY));
+    setSandboxMode(false);
+    const reloadedCampaign = loadSave();
+    assert.equal(reloadedCampaign.gold, 777);
+    assert.equal(reloadedCampaign.heroes.h1.level, 1);
+  } finally {
+    setSandboxMode(false);
+    (globalThis as { localStorage?: unknown }).localStorage = prevStorage;
+  }
+});
+
+test('SP respec refunds spent points and Shop/Blacksmith buys & upgrades safely', async () => {
+  const {
+    resetHeroSkills,
+    buyEquipment,
+    buyCard,
+    upgradeEquipmentRarity,
+    upgradeHeroSkill,
+    equipItem,
+    setHeroLevel,
+  } = await import('../src/core/progression.ts');
+
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, val: string) => { store.set(key, val); },
+    removeItem: (key: string) => { store.delete(key); },
+    clear: () => { store.clear(); },
+  };
+  try {
+    const save = createDefaultSave();
+    setHeroLevel(save, 'h1', 4); // +3 SP
+    assert.equal(save.heroes.h1.skillPoints, 3);
+    assert.equal(upgradeHeroSkill(save, 'h1', 'estocada'), true); // Lv 1 -> 2
+    assert.equal(upgradeHeroSkill(save, 'h1', 'impacto'), true); // Lv 1 -> 2
+    assert.equal(save.heroes.h1.skillPoints, 1);
+
+    // Respec refunds both spent points cleanly
+    assert.equal(resetHeroSkills(save, 'h1'), true);
+    assert.equal(save.heroes.h1.skillPoints, 3);
+    assert.equal(save.heroes.h1.skills.estocada, 1);
+    assert.equal(save.heroes.h1.skills.impacto, 1);
+    assert.equal(resetHeroSkills(save, 'h1'), false, 'Nothing left to refund');
+
+    // Shop rejects purchase when gold is insufficient
+    save.gold = 30;
+    assert.equal(buyEquipment(save, 'espada_curta').ok, false);
+    assert.equal(buyCard(save, 'card_stone_sentinel').ok, false);
+
+    // Buy equipment & card with enough gold
+    save.gold = 500;
+    const eqRes = buyEquipment(save, 'espada_curta', 'common');
+    assert.equal(eqRes.ok, true);
+    assert.ok(eqRes.item);
+    const cardsBefore = save.ownedCards?.card_stone_sentinel ?? 0;
+    assert.equal(buyCard(save, 'card_stone_sentinel').ok, true);
+    assert.equal(save.ownedCards?.card_stone_sentinel, cardsBefore + 1);
+
+    // Equip bought sword, upgrade common -> uncommon -> rare preserving instanceId
+    assert.equal(equipItem(save, 'h1', eqRes.item!.instanceId, 'mainHand').ok, true);
+    const up1 = upgradeEquipmentRarity(save, eqRes.item!.instanceId);
+    assert.equal(up1.ok, true);
+    assert.equal(up1.nextRarity, 'uncommon');
+    assert.equal(save.heroes.h1.equipped.mainHand, eqRes.item!.instanceId);
+
+    const up2 = upgradeEquipmentRarity(save, eqRes.item!.instanceId);
+    assert.equal(up2.ok, true);
+    assert.equal(up2.nextRarity, 'rare');
+    assert.equal(save.heroes.h1.equipped.mainHand, eqRes.item!.instanceId);
+
+    // Blacksmith stops at rare
+    const up3 = upgradeEquipmentRarity(save, eqRes.item!.instanceId);
+    assert.equal(up3.ok, false);
+  } finally {
+    (globalThis as { localStorage?: unknown }).localStorage = prevStorage;
+  }
+});
+
+

@@ -64,7 +64,7 @@ export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
         text: 'Três pontes estreitas sobre o vazio... Um tiro bem dado e elas despencam antes de reagir.',
       },
       {
-        speaker: 'Cavaleiro Sagrado',
+        speaker: 'Espadachim',
         role: 'Guardião • Luz',
         sprite: 'knight',
         side: 'left',
@@ -99,7 +99,7 @@ export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
         text: 'O crepúsculo arde sobre o Altar de Juno... É aqui que a tirania das asas termina.',
       },
       {
-        speaker: 'Cavaleiro Sagrado',
+        speaker: 'Espadachim',
         role: 'Guardião • Luz',
         sprite: 'knight',
         side: 'left',
@@ -127,7 +127,7 @@ export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
     objective: 'Rompa a muralha de pedra e derrote o Arquimago das Nuvens',
     lines: [
       {
-        speaker: 'Cavaleiro Sagrado',
+        speaker: 'Espadachim',
         role: 'Guardião • Luz',
         sprite: 'knight',
         side: 'left',
@@ -162,7 +162,7 @@ export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
         text: 'O coração dourado de Juno pulsa sobre o precipício... Tudo o que lutamos nos trouxe até aqui.',
       },
       {
-        speaker: 'Cavaleiro Sagrado',
+        speaker: 'Espadachim',
         role: 'Guardião • Luz',
         sprite: 'knight',
         side: 'left',

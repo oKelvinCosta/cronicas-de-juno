@@ -157,6 +157,7 @@ export interface FieldBanner {
 
 export interface SkillLevelSpec {
   pa: number;
+  cooldown?: number;         // turns before skill can be cast again
   minRange: number;
   maxRange: number;
   dmg?: number;
@@ -353,6 +354,7 @@ export interface ResolvedSkill {
   isUltimate?: boolean;
   level: number; // 1..3
   pa: number;
+  cooldown?: number;
   minRange: number;
   maxRange: number;
   dmg?: number;
@@ -446,6 +448,7 @@ export interface Unit {
   transformedThisTurn?: boolean; // Cap Druid shapeshift to 1 per turn
   baseSkills?: string[];     // Saved human skills while transformed
   skillLevels: Record<string, number>; // skillId -> 0..3
+  skillCooldowns?: Record<string, number>; // skillId -> turns remaining
   atk?: number;
   matk?: number;
   rangedAtk?: number;

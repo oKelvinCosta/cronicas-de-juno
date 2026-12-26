@@ -59,9 +59,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#fde047',
     desc: 'Avança em linha reta e golpeia com Luz (bônus contra Voadores).',
     levels: [
-      { pa: 2, minRange: 2, maxRange: 3, dmg: 24, bonusVsFlying: 0.2, summary: '24 Luz • Alc 2–3' },
-      { pa: 2, minRange: 2, maxRange: 3, dmg: 30, bonusVsFlying: 0.25, summary: '30 Luz • Alc 2–3 (+25% Voador)' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 36, bonusVsFlying: 0.3, appliesVulnerable: 1, summary: '36 Luz • Alc 2–4 + Vuln' },
+      { pa: 2, minRange: 2, maxRange: 3, dmg: 24, summary: '24 Luz • Alc 2–3' },
+      { pa: 2, minRange: 2, maxRange: 3, dmg: 30, summary: '30 Luz • Alc 2–3' },
+      { pa: 2, minRange: 2, maxRange: 4, dmg: 36, appliesVulnerable: 1, summary: '36 Luz • Alc 2–4 + Vuln' },
     ],
   },
   bastiao: {
@@ -186,9 +186,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#fde047',
     desc: 'Feixe de Luz focalizado com bônus contra inimigos voadores.',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 20, bonusVsFlying: 0.2, summary: '20 Luz • Alc 1–3 (+20% Voador)' },
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 26, bonusVsFlying: 0.25, summary: '26 Luz • Alc 1–3 (+25% Voador)' },
-      { pa: 2, minRange: 1, maxRange: 4, dmg: 32, bonusVsFlying: 0.3, summary: '32 Luz • Alc 1–4 (+30% Voador)' },
+      { pa: 2, minRange: 1, maxRange: 3, dmg: 20, summary: '20 Luz • Alc 1–3' },
+      { pa: 2, minRange: 1, maxRange: 3, dmg: 26, summary: '26 Luz • Alc 1–3' },
+      { pa: 2, minRange: 1, maxRange: 4, dmg: 32, summary: '32 Luz • Alc 1–4' },
     ],
   },
   luz_curativa: {
@@ -217,9 +217,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#fef08a',
     desc: 'Luz sagrada em cruz que fragiliza os inimigos atingidos.',
     levels: [
-      { pa: 2, minRange: 2, maxRange: 3, dmg: 20, aoe: 'cross', appliesVulnerable: 1, bonusVsFlying: 0.2, summary: '20 AoE Luz + Vuln (1t)' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 26, aoe: 'cross', appliesVulnerable: 2, bonusVsFlying: 0.25, summary: '26 AoE Luz + Vuln (2t)' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 32, aoe: 'cross', appliesVulnerable: 2, appliesBurn: 2, bonusVsFlying: 0.3, summary: '32 AoE + Vuln + Queimar' },
+      { pa: 2, minRange: 2, maxRange: 3, dmg: 20, aoe: 'cross', appliesVulnerable: 1, summary: '20 AoE Luz + Vuln (1t)' },
+      { pa: 2, minRange: 2, maxRange: 4, dmg: 26, aoe: 'cross', appliesVulnerable: 2, summary: '26 AoE Luz + Vuln (2t)' },
+      { pa: 2, minRange: 2, maxRange: 4, dmg: 32, aoe: 'cross', appliesVulnerable: 2, appliesBurn: 2, summary: '32 AoE + Vuln + Queimar' },
     ],
   },
   bencao_celeste: {
@@ -380,9 +380,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#38bdf8',
     desc: 'Estocada em média distância que perfura todos os inimigos consecutivos em linha reta!',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 22, aoe: 'line', lineLength: 3, summary: '22 dano • Linha reta 3 (perfura)' },
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 27, aoe: 'line', lineLength: 3, summary: '27 dano • Linha reta 3 (perfura)' },
-      { pa: 2, minRange: 1, maxRange: 4, dmg: 32, aoe: 'line', lineLength: 4, appliesVulnerable: 1, summary: '32 dano • Linha 4 + Vuln (1t)' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 22, aoe: 'line', lineLength: 3, summary: '22 dano • Linha reta 3 • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 27, aoe: 'line', lineLength: 3, summary: '27 dano • Linha reta 3 • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 4, dmg: 32, aoe: 'line', lineLength: 4, appliesVulnerable: 1, summary: '32 dano • Linha 4 + Vuln • CD 1t' },
     ],
   },
   investida_lanca: {
@@ -412,24 +412,27 @@ export const SKILLS: Record<string, SkillDef> = {
     levels: [
       {
         pa: 1,
+        cooldown: 2,
         minRange: 1,
         maxRange: 2,
         bannerSpec: { name: 'Bandeira de Guerra', hp: 35, radius: 2, dmgBonusPct: 15, shieldPerTurn: 6, turnsLeft: 3 },
-        summary: 'Área r=2 • +15% dano • +6 Esc/t (35 HP)',
+        summary: 'Área r=2 • +15% dano • +6 Esc/t • CD 2t',
       },
       {
         pa: 1,
+        cooldown: 2,
         minRange: 1,
         maxRange: 3,
         bannerSpec: { name: 'Bandeira de Guerra', hp: 50, radius: 2, dmgBonusPct: 20, shieldPerTurn: 9, turnsLeft: 4 },
-        summary: 'Área r=2 • +20% dano • +9 Esc/t (50 HP)',
+        summary: 'Área r=2 • +20% dano • +9 Esc/t • CD 2t',
       },
       {
         pa: 1,
+        cooldown: 2,
         minRange: 1,
         maxRange: 3,
         bannerSpec: { name: 'Bandeira Real', hp: 65, radius: 2, dmgBonusPct: 25, shieldPerTurn: 12, turnsLeft: 4 },
-        summary: 'Área r=2 • +25% dano • +12 Esc/t (65 HP)',
+        summary: 'Área r=2 • +25% dano • +12 Esc/t • CD 2t',
       },
     ],
   },
@@ -492,9 +495,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#dc2626',
     desc: 'Desfere um golpe furioso consumindo grande parte do HP para empurrar e quebrar a guarda.',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 1, dmg: 28, kb: 1, hpCostPct: 16, appliesVulnerable: 1, summary: '28 dano • 16% HP • KB 1 + Vuln' },
-      { pa: 2, minRange: 1, maxRange: 1, dmg: 34, kb: 1, hpCostPct: 16, appliesVulnerable: 2, summary: '34 dano • 16% HP • KB 1 + Vuln' },
-      { pa: 2, minRange: 1, maxRange: 1, dmg: 40, kb: 2, hpCostPct: 18, appliesVulnerable: 2, summary: '40 dano • 18% HP • KB 2 + Vuln' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 28, kb: 1, hpCostPct: 16, appliesVulnerable: 1, summary: '28 dano • 16% HP • KB 1 • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 34, kb: 1, hpCostPct: 16, appliesVulnerable: 2, summary: '34 dano • 16% HP • KB 1 • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 40, kb: 2, hpCostPct: 18, appliesVulnerable: 2, summary: '40 dano • 18% HP • KB 2 • CD 1t' },
     ],
   },
   onda_colera: {
@@ -508,9 +511,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#f97316',
     desc: 'Libera a própria dor em uma onda ao redor (cruz) que empurra inimigos próximos.',
     levels: [
-      { pa: 2, minRange: 0, maxRange: 0, dmg: 22, kb: 1, aoe: 'cross', hpCostPct: 12, summary: '22 AoE cruz • 12% HP • KB 1' },
-      { pa: 2, minRange: 0, maxRange: 0, dmg: 27, kb: 1, aoe: 'cross', hpCostPct: 14, summary: '27 AoE cruz • 14% HP • KB 1' },
-      { pa: 2, minRange: 0, maxRange: 0, dmg: 32, kb: 2, aoe: 'cross', hpCostPct: 15, summary: '32 AoE cruz • 15% HP • KB 2' },
+      { pa: 2, cooldown: 2, minRange: 0, maxRange: 0, dmg: 22, kb: 1, aoe: 'cross', hpCostPct: 12, summary: '22 AoE cruz • 12% HP • CD 2t' },
+      { pa: 2, cooldown: 2, minRange: 0, maxRange: 0, dmg: 27, kb: 1, aoe: 'cross', hpCostPct: 14, summary: '27 AoE cruz • 14% HP • CD 2t' },
+      { pa: 2, cooldown: 2, minRange: 0, maxRange: 0, dmg: 32, kb: 2, aoe: 'cross', hpCostPct: 15, summary: '32 AoE cruz • 15% HP • CD 2t' },
     ],
   },
   sangue_feroz: {
@@ -558,9 +561,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#7dd3fc',
     desc: 'Estocada de longo alcance em linha reta que perfura e empurra o alvo.',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 26, kb: 1, bonusVsFlying: 0.2, summary: '26 Luz • Alc 1–2 • KB 1' },
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 32, kb: 1, bonusVsFlying: 0.25, summary: '32 Luz • Alc 1–2 • KB 1' },
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 38, kb: 1, bonusVsFlying: 0.3, summary: '38 Luz • Alc 1–3 • KB 1' },
+      { pa: 2, minRange: 1, maxRange: 2, dmg: 26, kb: 1, summary: '26 Luz • Alc 1–2 • KB 1' },
+      { pa: 2, minRange: 1, maxRange: 2, dmg: 32, kb: 1, summary: '32 Luz • Alc 1–2 • KB 1' },
+      { pa: 2, minRange: 1, maxRange: 3, dmg: 38, kb: 1, summary: '38 Luz • Alc 1–3 • KB 1' },
     ],
   },
   escudo_juizo: {
@@ -588,9 +591,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#fef08a',
     desc: 'Ondas sagradas em cruz que punem inimigos voadores.',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 24, aoe: 'cross', bonusVsFlying: 0.3, summary: '24 AoE Luz (+30% Voador)' },
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 32, aoe: 'cross', bonusVsFlying: 0.3, appliesVulnerable: 1, summary: '32 AoE Luz + Vuln (1t)' },
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 40, aoe: 'cross', bonusVsFlying: 0.35, appliesVulnerable: 2, summary: '40 AoE Luz + Vuln (2t)' },
+      { pa: 2, minRange: 1, maxRange: 2, dmg: 24, aoe: 'cross', summary: '24 AoE Luz' },
+      { pa: 2, minRange: 1, maxRange: 3, dmg: 32, aoe: 'cross', appliesVulnerable: 1, summary: '32 AoE Luz + Vuln (1t)' },
+      { pa: 2, minRange: 1, maxRange: 3, dmg: 40, aoe: 'cross', appliesVulnerable: 2, summary: '40 AoE Luz + Vuln (2t)' },
     ],
   },
   protecao_real: {
@@ -616,7 +619,7 @@ export const SKILLS: Record<string, SkillDef> = {
     element: 'light',
     isPassive: true,
     color: '#fbbf24',
-    desc: 'Passiva do Templário: barreira sagrada contínua e redução de dano elevada.',
+    desc: 'Passiva legada (Berserk/Guardião): barreira sagrada contínua e redução de dano elevada.',
     levels: [
       { pa: 0, minRange: 0, maxRange: 0, dmgReductionPct: 18, turnStartShield: 14, summary: '-18% dano • +14 Esc/turno' },
       { pa: 0, minRange: 0, maxRange: 0, dmgReductionPct: 24, turnStartShield: 20, summary: '-24% dano • +20 Esc/turno' },
@@ -633,11 +636,11 @@ export const SKILLS: Record<string, SkillDef> = {
     isUltimate: true,
     selfCastOnly: true,
     color: '#f59e0b',
-    desc: 'Arte Suprema do Templário: explosão sagrada em grande cruz + escudo aos aliados!',
+    desc: 'Arte Suprema legada (Berserk/Guardião): explosão sagrada em grande cruz + escudo aos aliados!',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 42, kb: 1, aoe: 'cross2', shield: 45, bonusVsFlying: 0.35, summary: '42 Luz AoE++ • KB 1 • +45 Esc aliados' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 52, kb: 2, aoe: 'cross2', shield: 55, bonusVsFlying: 0.4, summary: '52 Luz AoE++ • KB 2 • +55 Esc aliados' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 64, kb: 2, aoe: 'cross2', shield: 65, bonusVsFlying: 0.45, summary: '64 Luz AoE++ • KB 2 • +65 Esc aliados' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 42, kb: 1, aoe: 'cross2', shield: 45, summary: '42 Luz AoE++ • KB 1 • +45 Esc aliados' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 52, kb: 2, aoe: 'cross2', shield: 55, summary: '52 Luz AoE++ • KB 2 • +55 Esc aliados' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 64, kb: 2, aoe: 'cross2', shield: 65, summary: '64 Luz AoE++ • KB 2 • +65 Esc aliados' },
     ],
   },
   forma_lobo: {
@@ -836,9 +839,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#fde047',
     desc: 'Onda de ki sagrado em linha reta com empurrão.',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 22, kb: 1, appliesVulnerable: 1, summary: '22 Luz • KB 1 + Vuln (1t)' },
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 27, kb: 1, appliesVulnerable: 2, summary: '27 Luz • KB 1 + Vuln (2t)' },
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 33, kb: 2, appliesVulnerable: 2, summary: '33 Luz • Alc 1–3 • KB 2' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 2, dmg: 22, kb: 1, appliesVulnerable: 1, summary: '22 Luz • KB 1 + Vuln • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 2, dmg: 27, kb: 1, appliesVulnerable: 2, summary: '27 Luz • KB 1 + Vuln • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 33, kb: 2, appliesVulnerable: 2, summary: '33 Luz • Alc 1–3 • KB 2 • CD 1t' },
     ],
   },
   passo_relampago: {
@@ -850,9 +853,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#fef08a',
     desc: 'Salta até 2–3 tiles para reposicionamento tático.',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 2, summary: 'Salta até 2 tiles (1 PA)' },
-      { pa: 1, minRange: 1, maxRange: 2, shield: 6, summary: 'Salta 2 + 6 Esc' },
-      { pa: 1, minRange: 1, maxRange: 3, shield: 10, summary: 'Salta 3 + 10 Esc' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 2, summary: 'Salta até 2 tiles • CD 1t' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 2, shield: 6, summary: 'Salta 2 + 6 Esc • CD 1t' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, shield: 10, summary: 'Salta 3 + 10 Esc • CD 1t' },
     ],
   },
   meditacao_solar: {
@@ -914,9 +917,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#38bdf8',
     desc: 'Corte solar em cruz próximo ao Cavaleiro com repulsão contra voadores.',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 1, dmg: 30, kb: 1, aoe: 'cross', bonusVsFlying: 0.25, summary: '30 Luz AoE cruz • KB 1' },
-      { pa: 2, minRange: 1, maxRange: 1, dmg: 38, kb: 1, aoe: 'cross', bonusVsFlying: 0.3, summary: '38 Luz AoE cruz • KB 1' },
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 46, kb: 2, aoe: 'cross', bonusVsFlying: 0.35, summary: '46 Luz AoE • Alc 1–2 • KB 2!' },
+      { pa: 2, minRange: 1, maxRange: 1, dmg: 30, kb: 1, aoe: 'cross', summary: '30 Luz AoE cruz • KB 1' },
+      { pa: 2, minRange: 1, maxRange: 1, dmg: 38, kb: 1, aoe: 'cross', summary: '38 Luz AoE cruz • KB 1' },
+      { pa: 2, minRange: 1, maxRange: 2, dmg: 46, kb: 2, aoe: 'cross', summary: '46 Luz AoE • Alc 1–2 • KB 2!' },
     ],
   },
   voto_cavaleiro: {
@@ -1101,9 +1104,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#c084fc',
     desc: 'Dois golpes simultâneos que destroçam a guarda e deixam o inimigo Vulnerável (+25% extra pelas costas).',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 1, dmg: 24, appliesVulnerable: 2, summary: '24 dano • +Vuln (2t)' },
-      { pa: 2, minRange: 1, maxRange: 1, dmg: 30, appliesVulnerable: 2, grantPm: 1, summary: '30 dano • +Vuln + 1 PM' },
-      { pa: 2, minRange: 1, maxRange: 1, dmg: 36, appliesVulnerable: 2, grantPm: 1, summary: '36 dano • +Vuln + 1 PM' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 24, appliesVulnerable: 2, summary: '24 dano • +Vuln (2t) • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 30, appliesVulnerable: 2, grantPm: 1, summary: '30 dano • +Vuln + 1 PM • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 36, appliesVulnerable: 2, grantPm: 1, summary: '36 dano • +Vuln + 1 PM • CD 1t' },
     ],
   },
   laminas_venenosas: {
@@ -1132,9 +1135,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#a855f7',
     desc: 'Troca de lugar instantaneamente com um inimigo, deixando-o exposto e Vulnerável!',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 3, dmg: 10, swapWithTarget: true, appliesVulnerable: 1, summary: '10 dano • Troca pos. + Vuln (1t)' },
-      { pa: 1, minRange: 1, maxRange: 3, dmg: 14, swapWithTarget: true, appliesVulnerable: 2, summary: '14 dano • Troca pos. + Vuln (2t)' },
-      { pa: 1, minRange: 1, maxRange: 4, dmg: 18, swapWithTarget: true, appliesVulnerable: 2, summary: '18 dano • Troca 1–4 + Vuln (2t)' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, dmg: 10, swapWithTarget: true, appliesVulnerable: 1, summary: '10 dano • Troca + Vuln • CD 1t' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, dmg: 14, swapWithTarget: true, appliesVulnerable: 2, summary: '14 dano • Troca + Vuln • CD 1t' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, dmg: 18, swapWithTarget: true, appliesVulnerable: 2, summary: '18 dano • Troca 1–4 + Vuln • CD 1t' },
     ],
   },
   olho_letal: {
@@ -1353,9 +1356,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#a78bfa',
     desc: 'Teleporta-se pelo espaço até 3 tiles para ganhar altura ou fugir do cerco.',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 3, shield: 8, summary: 'Teleporta até 3 tiles + 8 Esc' },
-      { pa: 1, minRange: 1, maxRange: 3, shield: 12, summary: 'Teleporta até 3 tiles + 12 Esc' },
-      { pa: 1, minRange: 1, maxRange: 4, shield: 16, summary: 'Teleporta 4 + 16 Esc' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, shield: 8, summary: 'Teleporta até 3 tiles + 8 Esc' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, shield: 12, summary: 'Teleporta até 3 tiles + 12 Esc' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, shield: 16, summary: 'Teleporta 4 + 16 Esc' },
     ],
   },
   coracao_arcano: {
@@ -1400,9 +1403,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#10b981',
     desc: 'Cria um Barril Explosivo em qualquer tile livre até 3 de alcance para armar combos!',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 3, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–3)' },
-      { pa: 1, minRange: 1, maxRange: 4, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–4)' },
-      { pa: 1, minRange: 1, maxRange: 4, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–4)' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–3)' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–4)' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–4)' },
     ],
   },
   frasco_corrosivo: {
@@ -1532,6 +1535,7 @@ export function resolveSkill(def: SkillDef, level = 1): ResolvedSkill {
     isUltimate: Boolean(def.isUltimate),
     level: clamped,
     pa: spec.pa,
+    cooldown: spec.cooldown,
     minRange: spec.minRange,
     maxRange: spec.maxRange,
     dmg: spec.dmg,
