@@ -9,6 +9,24 @@
   "turnLimit": 18,
   "gridSize": 12,
   "skyBackgroundUrl": "./assets/bg/sky-sewer-under.webp",
+  "paintedBackdrop": {
+    "imageUrl": "./assets/bg/esgoto-4-passarela-clean.webp",
+    "imageAspect": 1.7777777777777777,
+    "originU": 0.51854,
+    "originV": 0.11901,
+    "vxU": 0.03709,
+    "vxV": 0.03297,
+    "vyU": -0.03709,
+    "vyV": 0.03297,
+    "dzV": -0.04747,
+    "fitMode": "cover",
+    "floorScale": 1,
+    "floorOffsetX": 0,
+    "floorOffsetY": 0,
+    "floorOpacity": 1,
+    "elevOffsets": {},
+    "tileHeightOffsets": {}
+  },
   "blockedTiles": [],
   "elevMap": [
     [

@@ -9,6 +9,24 @@
   "turnLimit": 22,
   "gridSize": 12,
   "skyBackgroundUrl": "./assets/bg/sky-sewer-under.webp",
+  "paintedBackdrop": {
+    "imageUrl": "./assets/bg/esgoto-6-fosso-hidra-clean.webp",
+    "imageAspect": 1.7777777777777777,
+    "originU": 0.5193,
+    "originV": 0.08588,
+    "vxU": 0.0386,
+    "vxV": 0.03431,
+    "vyU": -0.0386,
+    "vyV": 0.03431,
+    "dzV": -0.04941,
+    "fitMode": "cover",
+    "floorScale": 1,
+    "floorOffsetX": 0,
+    "floorOffsetY": 0,
+    "floorOpacity": 1,
+    "elevOffsets": {},
+    "tileHeightOffsets": {}
+  },
   "blockedTiles": [],
   "elevMap": [
     [

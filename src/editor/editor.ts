@@ -2355,11 +2355,17 @@ export async function mountStageEditor(
   el('floorPresetBtn').onclick = async () => {
     pushUndo();
     const floors = [
-      { url: './assets/bg/stage1-penhasco-clean.webp', label: 'Fase 1: Penhasco das Harpias' },
-      { url: './assets/bg/stage2-ponte-clean.webp', label: 'Fase 2: Ponte dos Ventos' },
-      { url: './assets/bg/stage3-altar-clean.webp', label: 'Fase 3: Altar do Céu Partido' },
-      { url: './assets/bg/stage4-cidadela-clean.webp', label: 'Fase 4: Cidadela das Nuvens' },
-      { url: './assets/bg/stage5-santuario-clean.webp', label: 'Fase 5: Santuário do Crepúsculo' },
+      { url: './assets/bg/esgoto-1-grade-clean.webp', label: 'Esgoto 1: Grade de Entrada (Tutorial)' },
+      { url: './assets/bg/esgoto-2-canal-clean.webp', label: 'Esgoto 2: Canal Submerso (Tutorial)' },
+      { url: './assets/bg/esgoto-3-comportas-clean.webp', label: 'Esgoto 3: Comportas de Bronze' },
+      { url: './assets/bg/esgoto-4-passarela-clean.webp', label: 'Esgoto 4: Passarela das Sombras' },
+      { url: './assets/bg/esgoto-5-cisterna-clean.webp', label: 'Esgoto 5: Cisterna dos Ratos' },
+      { url: './assets/bg/esgoto-6-fosso-hidra-clean.webp', label: 'Esgoto 6: Fosso do Rei dos Esgotos' },
+      { url: './assets/bg/stage1-penhasco-clean.webp', label: 'Juno 1: Penhasco das Harpias' },
+      { url: './assets/bg/stage2-ponte-clean.webp', label: 'Juno 2: Ponte dos Ventos' },
+      { url: './assets/bg/stage3-altar-clean.webp', label: 'Juno 3: Altar do Céu Partido' },
+      { url: './assets/bg/stage4-cidadela-clean.webp', label: 'Juno 4: Cidadela das Nuvens' },
+      { url: './assets/bg/stage5-santuario-clean.webp', label: 'Juno 5: Santuário do Crepúsculo' },
     ];
     const cur = floors.findIndex((f) => f.url === stage.paintedBackdrop!.imageUrl);
     const next = floors[(cur + 1) % floors.length];

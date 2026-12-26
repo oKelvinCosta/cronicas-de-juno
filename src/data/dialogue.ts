@@ -17,51 +17,51 @@ export interface StageNarrative {
 
 export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
   'esgoto-1-grade': {
-    chapter: 'Esgoto I',
+    chapter: 'Tutorial I • Esgoto',
     title: 'Grade de Entrada',
-    objective: 'Elimine a matilha inicial e teste as bordas do fosso',
+    objective: 'TUTORIAL: Use altura, barril explosivo e empurre inimigos no fosso!',
     lines: [
       {
         speaker: 'Espadachim',
         role: 'Recruta • Aço',
         sprite: 'swordsman',
         side: 'left',
-        text: 'As grades da Capital de Baixo cederam. Usem o empurrão perto dos fossos — a queda resolve metade da luta!',
+        text: '[Tutorial] Bem-vindo! Use Impacto de Escudo perto dos fossos para derrubar inimigos (Ring-Out) com morte instantânea.',
       },
       {
         speaker: 'Arqueiro',
         role: 'Recruta • Arco',
         sprite: 'archer-novice',
         side: 'left',
-        text: 'Vou subir no parapeito elevado. Lá de cima consigo cobrir a ponte inteira e acertar o barril.',
+        text: '[Tutorial] Atacar de cima dá mais dano e alcance! E acertar o barril vermelho explode os inimigos ao redor.',
       },
       {
         speaker: 'Noviça',
         role: 'Recruta • Fé',
         sprite: 'acolyte',
         side: 'left',
-        text: 'Fiquem unidos. Sinto cheiro de lodo corrosivo adiante...',
+        text: 'Essa primeira patrulha é leve — ótimo para testar movimento, altura e empurrões sem pressa.',
       },
     ],
   },
   'esgoto-2-canal': {
-    chapter: 'Esgoto II',
+    chapter: 'Tutorial II • Esgoto',
     title: 'Canal Submerso',
-    objective: 'Atravesse os aquedutos e derrote os saqueadores do canal',
+    objective: 'TUTORIAL: Controle as pontes e cuidado com o empurrão do Goblin!',
     lines: [
       {
         speaker: 'Arqueiro',
         role: 'Recruta • Arco',
         sprite: 'archer-novice',
         side: 'left',
-        text: 'Três travessias estreitas sobre o canal... Cuidado com aquele goblin carregando bombas!',
+        text: '[Tutorial] Pontes estreitas são perfeitas para segurar a passagem e empurrar inimigos para os lados.',
       },
       {
         speaker: 'Goblin Catador',
         role: 'Terrestre • KB',
         sprite: 'sewer-goblin',
         side: 'right',
-        text: 'Ei, gente da superfície! Esse bueiro é nosso — preparem-se pra mergulhar!',
+        text: 'Cuidado com minhas bombas! Elas também empurram — não fiquem de costas pro buraco!',
       },
     ],
   },

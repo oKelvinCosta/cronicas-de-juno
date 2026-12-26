@@ -27,6 +27,12 @@ const TITLE_BG_PATHS: readonly string[] = [
 
 const STAGE_BG_PATHS: readonly string[] = [
   './assets/bg/sky-sewer-under.webp',
+  './assets/bg/esgoto-1-grade-clean.webp',
+  './assets/bg/esgoto-2-canal-clean.webp',
+  './assets/bg/esgoto-3-comportas-clean.webp',
+  './assets/bg/esgoto-4-passarela-clean.webp',
+  './assets/bg/esgoto-5-cisterna-clean.webp',
+  './assets/bg/esgoto-6-fosso-hidra-clean.webp',
   './assets/bg/stage1-penhasco-clean.webp',
   './assets/bg/stage2-ponte-clean.webp',
   './assets/bg/stage3-altar-clean.webp',

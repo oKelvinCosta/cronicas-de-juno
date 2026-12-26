@@ -96,12 +96,12 @@ const REGION_META: Record<RegionId, RegionMeta> = {
 };
 
 const OFFICIAL_THUMBS_BY_ID: Record<string, string> = {
-  'esgoto-1-grade': './assets/bg/sky-sewer-under.webp',
-  'esgoto-2-canal': './assets/bg/sky-sewer-under.webp',
-  'esgoto-3-comportas': './assets/bg/sky-sewer-under.webp',
-  'esgoto-4-passarela': './assets/bg/sky-sewer-under.webp',
-  'esgoto-5-cisterna': './assets/bg/sky-sewer-under.webp',
-  'esgoto-6-fosso-hidra': './assets/bg/sky-sewer-under.webp',
+  'esgoto-1-grade': './assets/bg/esgoto-1-grade-clean.webp',
+  'esgoto-2-canal': './assets/bg/esgoto-2-canal-clean.webp',
+  'esgoto-3-comportas': './assets/bg/esgoto-3-comportas-clean.webp',
+  'esgoto-4-passarela': './assets/bg/esgoto-4-passarela-clean.webp',
+  'esgoto-5-cisterna': './assets/bg/esgoto-5-cisterna-clean.webp',
+  'esgoto-6-fosso-hidra': './assets/bg/esgoto-6-fosso-hidra-clean.webp',
   'cliff-of-harpies': './assets/bg/stage1-penhasco-clean.webp',
   'broken-wind-bridge': './assets/bg/stage2-ponte-clean.webp',
   'shattered-sky-altar': './assets/bg/stage3-altar-clean.webp',
