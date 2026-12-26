@@ -863,31 +863,8 @@ export function evolveHeroClass(save: SaveData, heroId: string, nextClassId: Her
 
   hp.classId = nextClassId;
 
-  // Keep all Tier 1 unlocked skills intact, and unlock starter Tier 2 skills + passive!
-  const newlyUnlocked: string[] = [];
-  nextDef.skills.forEach((sid, idx) => {
-    if ((hp.skills[sid] ?? 0) === 0 && idx < 2) {
-      hp.skills[sid] = 1;
-      newlyUnlocked.push(sid);
-    }
-  });
-  if (nextDef.passiveId && (hp.skills[nextDef.passiveId] ?? 0) === 0) {
-    hp.skills[nextDef.passiveId] = 1;
-    // Prioritize passive on newly unlocked auto-slot if space is limited
-    newlyUnlocked.unshift(nextDef.passiveId);
-  }
-
+  // All Tier 2 skills (including passive) start at 0 points — player invests SP freely.
   if (!hp.equippedSkills) hp.equippedSkills = [];
-  for (const sid of newlyUnlocked) {
-    if (hp.equippedSkills.length >= MAX_EQUIPPED_SKILLS) break;
-    if (SKILLS[sid]?.isPassive) {
-      const curPassives = hp.equippedSkills.filter((s) => SKILLS[s]?.isPassive).length;
-      if (curPassives >= MAX_EQUIPPED_PASSIVES) continue;
-    }
-    if (!hp.equippedSkills.includes(sid)) {
-      hp.equippedSkills.push(sid);
-    }
-  }
 
   // Ensure equipped items respect new class / dual-wield constraints
   sanitizeHeroEquippedForClass(save, heroId);
@@ -1059,19 +1036,8 @@ export function grantSandboxGear(save: SaveData): void {
 }
 
 // ── RESPEC DE PONTOS DE HABILIDADE (SP) ─────────────────────────────────────
-export function getHeroBaseFreeSkills(save: SaveData, heroId: string): Record<string, number> {
-  const base: Record<string, number> = { ...(INITIAL_HERO_SKILLS[heroId] ?? {}) };
-  const hp = save.heroes[heroId];
-  const curClass = hp ? HERO_CLASSES[hp.classId ?? HERO_BASE_CLASS[heroId]] : undefined;
-  if (curClass && curClass.tier === 2) {
-    curClass.skills.forEach((sid, idx) => {
-      if (idx < 2) base[sid] = Math.max(base[sid] ?? 0, 1);
-    });
-    if (curClass.passiveId) {
-      base[curClass.passiveId] = Math.max(base[curClass.passiveId] ?? 0, 1);
-    }
-  }
-  return base;
+export function getHeroBaseFreeSkills(_save: SaveData, heroId: string): Record<string, number> {
+  return { ...(INITIAL_HERO_SKILLS[heroId] ?? {}) };
 }
 
 export function resetHeroSkills(save: SaveData, heroId: string): boolean {

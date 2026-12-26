@@ -897,6 +897,9 @@ export class GameHUD {
     if (hasExplosion) {
       chips.push('<span class="ucb-chip warn">🔥 EXPLOSÃO!</span>');
     }
+    if (pv?.hpCost && pv.hpCost > 0) {
+      chips.push(`<span class="ucb-chip warn">🩸 -${pv.hpCost} HP</span>`);
+    }
     if (chips.length === 0) {
       chips.push(`<span class="ucb-chip">Área: ${affectedTiles.length} tiles (0 alvos no alcance)</span>`);
     }
@@ -930,10 +933,22 @@ export class GameHUD {
       const pv = engine.preview(sk.id, ui.pendingTargetTile);
       let extra = '';
       if (pv?.valid) {
-        if (pv.knockbacks.some((k) => k.outcome === 'ringout')) extra = ' • 💀 QUEDA!';
-        else if (pv.triggersBarrel) extra = ' • 🔥 BARRIL!';
-        else if (pv.dmg) extra = ` • -${pv.dmg} HP`;
-        else if (pv.heal) extra = ` • +${pv.heal} HP`;
+        const parts: string[] = [];
+        if (pv.knockbacks.some((k) => k.outcome === 'ringout')) parts.push('💀 QUEDA!');
+        else if (pv.triggersBarrel) parts.push('🔥 BARRIL!');
+        if (sk.selfCastOnly && pv.affectedTiles.length > 1) {
+          const foes = pv.affectedTiles.reduce((n, t) => {
+            const u = engine.getUnitAt(t.x, t.y, t.layerId);
+            return u && u.alive && u.team === 'enemy' ? n + 1 : n;
+          }, 0);
+          parts.push(`⚔ ${foes} alvo${foes === 1 ? '' : 's'}`);
+        } else if (pv.dmg) {
+          parts.push(`-${pv.dmg} HP`);
+        } else if (pv.heal) {
+          parts.push(`+${pv.heal} HP`);
+        }
+        if (pv.hpCost && pv.hpCost > 0) parts.push(`🩸 -${pv.hpCost} HP`);
+        if (parts.length > 0) extra = ` • ${parts.join(' • ')}`;
       }
       if (labelEl) labelEl.textContent = `${sk.icon} ${sk.name}${extra}`;
       if (confirmBtn) confirmBtn.textContent = '✓ Usar';

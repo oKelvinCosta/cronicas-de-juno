@@ -996,9 +996,12 @@ test('druid shapeshifts between human, wolf, and bear forms with 1-per-turn cap 
   const save = createDefaultSave();
   save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
   assert.equal(evolveHeroClass(save, 'h2', 'druid'), true);
+  assert.equal(save.heroes.h2.skills.instinto_selvagem ?? 0, 0, 'Tier 2 passive starts at 0');
+  save.heroes.h2.skills.instinto_selvagem = 1;
+  save.heroes.h2.skills.forma_lobo = 1;
   // Equip Druid's passive (respecting MAX_EQUIPPED_PASSIVES = 1)
   save.heroes.h2.equippedSkills = save.heroes.h2.equippedSkills.filter((sid) => sid !== 'olho_altitude');
-  save.heroes.h2.equippedSkills.push('instinto_selvagem');
+  save.heroes.h2.equippedSkills.push('instinto_selvagem', 'forma_lobo');
   const st = makeFlatStage(8, true);
   const state = createInitialState(st, save);
   const druid = state.units.find((u) => u.id === 'h2')!;
@@ -1068,6 +1071,12 @@ test('lancer mestre_lanca and monk punho_zen passives trigger at turn start and 
   save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
   evolveHeroClass(save, 'h1', 'knight');
   evolveHeroClass(save, 'h3', 'monk');
+  assert.equal(save.heroes.h1.skills.mestre_lanca ?? 0, 0);
+  assert.equal(save.heroes.h3.skills.punho_zen ?? 0, 0);
+  save.heroes.h1.skills.mestre_lanca = 1;
+  save.heroes.h1.equippedSkills = ['estocada', 'impacto', 'mestre_lanca'];
+  save.heroes.h3.skills.punho_zen = 1;
+  save.heroes.h3.equippedSkills = ['cura', 'orbe_luz', 'punho_zen'];
   const st = makeFlatStage(8, true);
   const state = createInitialState(st, save);
   const h1 = state.units.find((u) => u.id === 'h1')!;
@@ -1231,5 +1240,34 @@ test('skill cooldown blocks reuse, previews reason, decrements on turn start, an
   const pvReady = previewSkill(state, lancer, pierce, { x: 4, y: 4 });
   assert.equal(pvReady.valid, true);
 });
+
+test('berserk skills have extended range/line growth and cross2 AoE preview', () => {
+  const corte1 = resolveSkill(SKILLS.golpe_sangrento, 1);
+  const corte2 = resolveSkill(SKILLS.golpe_sangrento, 2);
+  assert.equal(corte1.maxRange, 1);
+  assert.equal(corte2.maxRange, 2);
+
+  const feroz1 = resolveSkill(SKILLS.furia_sanguinaria, 1);
+  const feroz3 = resolveSkill(SKILLS.furia_sanguinaria, 3);
+  assert.equal(feroz1.aoe, 'line');
+  assert.equal(feroz1.lineLength, 2);
+  assert.equal(feroz1.maxRange, 2);
+  assert.equal(feroz3.lineLength, 3);
+  assert.equal(feroz3.maxRange, 3);
+
+  const onda1 = resolveSkill(SKILLS.onda_colera, 1);
+  assert.equal(onda1.aoe, 'cross2');
+  const save = createDefaultSave();
+  save.heroes.h1.level = 5;
+  evolveHeroClass(save, 'h1', 'templar');
+  const st = createInitialState(makeFlatStage(9, true), save);
+  const berserk = st.units.find((u) => u.id === 'h1')!;
+  berserk.x = 4; berserk.y = 4; berserk.pa = 3;
+  const pv = previewSkill(st, berserk, onda1, { x: 4, y: 4 });
+  assert.equal(pv.valid, true);
+  assert.equal(pv.affectedTiles.length, 13, 'cross2 hits all 8 surrounding + 4 cardinal +2 + self');
+  assert.ok((pv.hpCost ?? 0) > 0, 'preview includes HP sacrifice cost');
+});
+
 
 

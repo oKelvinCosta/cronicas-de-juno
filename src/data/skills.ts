@@ -478,11 +478,11 @@ export const SKILLS: Record<string, SkillDef> = {
     element: 'physical',
     statType: 'atk',
     color: '#ef4444',
-    desc: 'Sacrifica HP próprio (mín. 1 HP) para desferir um corte brutal de 1 PA!',
+    desc: 'Sacrifica HP próprio (mín. 1 HP) para desferir um corte brutal de 1 PA! Ganha alcance no Lv 2.',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 20, hpCostPct: 10, summary: '20 dano • Custa 10% HP (1 PA)' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 25, hpCostPct: 10, summary: '25 dano • Custa 10% HP (1 PA)' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 30, hpCostPct: 12, appliesVulnerable: 1, summary: '30 dano • 12% HP + Vuln (1t)' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 20, hpCostPct: 10, summary: '20 dano • Alc 1 • 10% HP (1 PA)' },
+      { pa: 1, minRange: 1, maxRange: 2, dmg: 25, hpCostPct: 10, summary: '25 dano • Alc 1–2 • 10% HP (1 PA)' },
+      { pa: 1, minRange: 1, maxRange: 2, dmg: 30, hpCostPct: 12, appliesVulnerable: 1, summary: '30 dano • Alc 1–2 • 12% HP + Vuln' },
     ],
   },
   furia_sanguinaria: {
@@ -493,11 +493,11 @@ export const SKILLS: Record<string, SkillDef> = {
     element: 'fire',
     statType: 'atk',
     color: '#dc2626',
-    desc: 'Desfere um golpe furioso consumindo grande parte do HP para empurrar e quebrar a guarda.',
+    desc: 'Investida brutal que estende em linha reta (2 tiles, 3 no Lv 3), sacrificando HP para empurrar e quebrar a guarda.',
     levels: [
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 28, kb: 1, hpCostPct: 16, appliesVulnerable: 1, summary: '28 dano • 16% HP • KB 1 • CD 1t' },
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 34, kb: 1, hpCostPct: 16, appliesVulnerable: 2, summary: '34 dano • 16% HP • KB 1 • CD 1t' },
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 40, kb: 2, hpCostPct: 18, appliesVulnerable: 2, summary: '40 dano • 18% HP • KB 2 • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 2, dmg: 28, kb: 1, aoe: 'line', lineLength: 2, hpCostPct: 16, appliesVulnerable: 1, summary: '28 dano • Linha 2 • 16% HP • KB 1' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 2, dmg: 34, kb: 1, aoe: 'line', lineLength: 2, hpCostPct: 16, appliesVulnerable: 2, summary: '34 dano • Linha 2 • 16% HP • Vuln 2t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 40, kb: 2, aoe: 'line', lineLength: 3, hpCostPct: 18, appliesVulnerable: 2, summary: '40 dano • Linha 3 • 18% HP • KB 2' },
     ],
   },
   onda_colera: {
@@ -509,11 +509,11 @@ export const SKILLS: Record<string, SkillDef> = {
     statType: 'atk',
     selfCastOnly: true,
     color: '#f97316',
-    desc: 'Libera a própria dor em uma onda ao redor (cruz) que empurra inimigos próximos.',
+    desc: 'Libera a própria dor em grande área ao redor (todos os 8 tiles vizinhos + 1 na frente, lados e costas), empurrando inimigos.',
     levels: [
-      { pa: 2, cooldown: 2, minRange: 0, maxRange: 0, dmg: 22, kb: 1, aoe: 'cross', hpCostPct: 12, summary: '22 AoE cruz • 12% HP • CD 2t' },
-      { pa: 2, cooldown: 2, minRange: 0, maxRange: 0, dmg: 27, kb: 1, aoe: 'cross', hpCostPct: 14, summary: '27 AoE cruz • 14% HP • CD 2t' },
-      { pa: 2, cooldown: 2, minRange: 0, maxRange: 0, dmg: 32, kb: 2, aoe: 'cross', hpCostPct: 15, summary: '32 AoE cruz • 15% HP • CD 2t' },
+      { pa: 2, cooldown: 2, minRange: 0, maxRange: 0, dmg: 22, kb: 1, aoe: 'cross2', hpCostPct: 12, summary: '22 AoE++ (13 tiles) • 12% HP • CD 2t' },
+      { pa: 2, cooldown: 2, minRange: 0, maxRange: 0, dmg: 27, kb: 1, aoe: 'cross2', hpCostPct: 14, summary: '27 AoE++ (13 tiles) • 14% HP • CD 2t' },
+      { pa: 2, cooldown: 2, minRange: 0, maxRange: 0, dmg: 32, kb: 2, aoe: 'cross2', hpCostPct: 15, summary: '32 AoE++ (13 tiles) • KB 2 • CD 2t' },
     ],
   },
   sangue_feroz: {

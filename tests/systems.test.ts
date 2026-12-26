@@ -294,11 +294,19 @@ test('Tier 1 has 2 base skills without ultimates; Tier 2 unlocks 4 new skills + 
   // Evolve to Lanceiro (knight) at Lv 5 -> keeps Tier 1 skills + unlocks Lanceiro skills & mestre_lanca!
   save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
   assert.equal(evolveHeroClass(save, 'h1', 'knight'), true);
+  assert.equal(save.heroes.h1.skills.estocada_perfurante ?? 0, 0, 'Tier 2 starts at 0 points');
+  assert.equal(save.heroes.h1.skills.investida_lanca ?? 0, 0, 'Tier 2 starts at 0 points');
+  assert.equal(save.heroes.h1.skills.mestre_lanca ?? 0, 0, 'Tier 2 passive starts at 0 points');
   const pool = getHeroSkillPool(save, 'h1');
   assert.ok(pool.includes('estocada'));
   assert.ok(pool.includes('impacto'));
   assert.ok(pool.includes('estocada_perfurante'));
   assert.ok(pool.includes('mestre_lanca'));
+
+  // Invest points to unlock Tier 2 skills before equipping
+  save.heroes.h1.skills.estocada_perfurante = 1;
+  save.heroes.h1.skills.investida_lanca = 1;
+  save.heroes.h1.skills.mestre_lanca = 1;
 
   // Equip 5 slots with max 1 passive
   const loadout5 = ['estocada', 'impacto', 'estocada_perfurante', 'investida_lanca', 'mestre_lanca'];
@@ -548,13 +556,17 @@ test('new Tier 2 skills/passives execute properly and loadSave persists + migrat
   evolveHeroClass(save, 'h1', 'knight');
   evolveHeroClass(save, 'h2', 'hunter');
   evolveHeroClass(save, 'h3', 'priestess');
-  // Unlock the 3rd Tier 2 skill on each hero
-  save.heroes.h1.skillPoints = 3;
-  save.heroes.h2.skillPoints = 3;
-  save.heroes.h3.skillPoints = 3;
+  // Unlock Tier 2 skills/passives explicitly (all start at 0 on evolution)
+  save.heroes.h1.skillPoints = 4;
+  save.heroes.h2.skillPoints = 4;
+  save.heroes.h3.skillPoints = 4;
   upgradeHeroSkill(save, 'h1', 'bandeira_guerra');
+  upgradeHeroSkill(save, 'h1', 'mestre_lanca');
   upgradeHeroSkill(save, 'h2', 'marca_cacador');
+  upgradeHeroSkill(save, 'h2', 'mira_vento');
+  upgradeHeroSkill(save, 'h3', 'prece_aurora');
   upgradeHeroSkill(save, 'h3', 'chama_sacra');
+  upgradeHeroSkill(save, 'h3', 'graca_juno');
   setEquippedSkills(save, 'h1', ['bandeira_guerra', 'mestre_lanca']);
   setEquippedSkills(save, 'h2', ['marca_cacador', 'mira_vento']);
   setEquippedSkills(save, 'h3', ['prece_aurora', 'chama_sacra', 'graca_juno']);

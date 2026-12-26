@@ -58,6 +58,7 @@ function aoeLabel(sk: ResolvedSkill): string {
   switch (sk.aoe) {
     case 'cross': return 'Cruz (5)';
     case 'cross2': return 'Cruz++ (13)';
+    case 'line': return 'Linha';
     case 'global': return 'Global';
     default: return sk.selfCastOnly ? 'Próprio' : '1 Tile';
   }

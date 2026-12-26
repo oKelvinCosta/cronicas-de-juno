@@ -898,8 +898,8 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    // Non-ultimate instant self-cast buff/transform
-    if (sk.selfCastOnly && act.pa >= sk.pa) {
+    // Non-ultimate instant self-cast buff/transform only (damage self-cast like Onda de Cólera MUST show preview first)
+    if (sk.selfCastOnly && (sk.kind === 'buff' || sk.kind === 'transform') && act.pa >= sk.pa) {
       ui.pendingTargetTile = null;
       void castSkillWithCutIn(act.id, skillId, { x: act.x, y: act.y, layerId: act.layerId });
       return;
@@ -908,6 +908,14 @@ async function bootstrap(): Promise<void> {
     ui.mode = 'skill';
     ui.selectedSkillId = skillId;
     ui.pendingTargetTile = null;
+
+    if (sk.selfCastOnly) {
+      ui.showSkills = false;
+      ui.pendingTargetTile = { x: act.x, y: act.y, layerId: act.layerId };
+      hud.toast(`${sk.name} Lv${sk.level}: confira os alvos no mapa e confirme (Enter)!`, 2600);
+      hud.update(engine, ui);
+      return;
+    }
 
     // Auto-select nearest valid enemy target for faster UX (desktop & mobile)
     if (sk.kind !== 'heal' && sk.kind !== 'buff' && sk.kind !== 'summon' && sk.kind !== 'leap') {
