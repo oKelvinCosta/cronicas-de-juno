@@ -13,6 +13,11 @@ import {
   resolveEquipmentStats,
 } from '../data/equipment.ts';
 import { CARDS } from '../data/cards.ts';
+import {
+  DEFAULT_STAGE_CLEAR_BONUS,
+  ENEMY_DROP_TABLES,
+  STAGE_CLEAR_BONUS_BY_ID,
+} from '../data/drops.ts';
 import { getCardEquippedCount, findEquipmentOwner } from '../core/progression.ts';
 import { createQualityCycleButton } from './qualityToggle.ts';
 import {
@@ -116,6 +121,7 @@ export class WorldMapUI {
   private bagKind: 'all' | 'weapon' | 'shield' | 'armor' = 'all';
   private bagSelectedKey: string | null = null;
   private docClickCleanup: (() => void) | null = null;
+  private stageDrawerOpen = false;
 
   // Touch pan & zoom state for the map surface
   private mapZoom = 1;
@@ -174,6 +180,7 @@ export class WorldMapUI {
 
   hide(): void {
     this.visible = false;
+    this.stageDrawerOpen = false;
     this.mapZoom = 1;
     this.mapPanX = 0;
     this.mapPanY = 0;
@@ -275,10 +282,58 @@ export class WorldMapUI {
     const activeUnlocked = activeIsCustom || engine.isStageUnlocked(activeStage.id);
     const activeDone = save.completedStages.includes(activeStage.id);
     const activeRank = save.bestRanks?.[activeStage.id];
-    const activeEnemies = activeStage.spawns.filter((s) => s.team === 'enemy').length;
+    const activeEnemySpawns = activeStage.spawns.filter((s) => s.team === 'enemy');
+    const activeEnemies = activeEnemySpawns.length;
     const activeBoss =
-      activeStage.spawns.find((s) => s.isBoss) ??
-      activeStage.spawns.find((s) => s.team === 'enemy');
+      activeEnemySpawns.find((s) => s.isBoss) ??
+      activeEnemySpawns[0];
+    const recLevel =
+      activeEnemySpawns.length > 0
+        ? Math.max(
+            1,
+            Math.round(
+              activeEnemySpawns.reduce((sum, s) => sum + (s.lvl ?? 1), 0) /
+                activeEnemySpawns.length
+            )
+          )
+        : 1;
+    const recPower = Math.max(
+      120,
+      activeEnemySpawns.reduce((sum, s) => sum + (s.lvl ?? 1) * 42 + (s.isBoss ? 110 : 35), 0)
+    );
+    const rankStars =
+      activeRank === 'S' ? 3 : activeRank === 'A' ? 2 : activeDone || activeRank === 'B' ? 1 : 0;
+
+    // Aggregate real reward preview from drops.ts
+    const clearBonus = STAGE_CLEAR_BONUS_BY_ID[activeStage.id] ?? DEFAULT_STAGE_CLEAR_BONUS;
+    let enemyGoldMin = 0;
+    let enemyGoldMax = 0;
+    const seenEquipDefs = new Set<string>();
+    const rewardEquips: Array<{ icon: string; name: string; color: string; rarity: EquipRarity }> = [];
+    let hasCardDrop = false;
+    for (const sp of activeEnemySpawns) {
+      const table = ENEMY_DROP_TABLES[sp.sprite];
+      if (!table) continue;
+      enemyGoldMin += table.goldMin;
+      enemyGoldMax += table.goldMax;
+      for (const entry of table.equipPool) {
+        if (seenEquipDefs.has(entry.defId) || rewardEquips.length >= 4) continue;
+        const eqDef = EQUIPMENT[entry.defId];
+        if (!eqDef) continue;
+        seenEquipDefs.add(entry.defId);
+        const topRarity = entry.rarityWeights[entry.rarityWeights.length - 1]?.rarity ?? 'common';
+        rewardEquips.push({
+          icon: eqDef.icon,
+          name: eqDef.name,
+          color: EQUIP_RARITY_COLOR[topRarity] ?? '#d9b25e',
+          rarity: topRarity,
+        });
+      }
+      if (table.cardId) hasCardDrop = true;
+    }
+    const estGoldMin = clearBonus.baseGold + enemyGoldMin;
+    const estGoldMax = clearBonus.baseGold + clearBonus.rankGold.S + enemyGoldMax;
+    const goldRangeLabel = estGoldMax > estGoldMin ? `${estGoldMin}–${estGoldMax}` : `${estGoldMin}`;
 
     const heroIds = Object.keys(save.heroes);
     const avgLevel =
@@ -346,15 +401,41 @@ export class WorldMapUI {
       activeCampaignEntry?.node.region ||
       OFFICIAL_STAGE_META[activeStage.id]?.region ||
       activeStage.subtitle;
-    const activeChapterText = activeIsCustom
-      ? 'Fase Customizada'
-      : `Capítulo ${activeCampaignEntry?.roman ?? activeStage.number}${activeRegion ? ` • ${activeRegion}` : ''}`;
+    const activeChapterCode = activeIsCustom
+      ? 'CUSTOM'
+      : `CAP. ${activeCampaignEntry?.roman ?? activeStage.number}`;
 
-    const statusBadge = !activeUnlocked
-      ? '<span class="wmh-status-pill locked">🔒 Bloqueada</span>'
-      : activeDone
-      ? `<span class="wmh-status-pill done">✓ Concluída${activeRank ? ` • Rank ${escapeHtml(activeRank)}` : ''}</span>`
-      : '<span class="wmh-status-pill open">✦ Liberada</span>';
+    const starsHtml = [0, 1, 2]
+      .map(
+        (i) =>
+          `<span class="wmh-star ${i < rankStars ? 'on' : ''}" aria-hidden="true">${i < rankStars ? '★' : '☆'}</span>`
+      )
+      .join('');
+
+    const rewardsHtml = `
+      <div class="wmh-reward-tile gold" title="Ouro estimado na vitória">
+        <span class="wmh-reward-ico">🪙</span>
+        <span class="wmh-reward-tag">${escapeHtml(goldRangeLabel)}</span>
+      </div>
+      ${rewardEquips
+        .map(
+          (eq) => `
+        <div class="wmh-reward-tile" style="--r-col:${escapeHtml(eq.color)}" title="${escapeHtml(eq.name)} (${escapeHtml(EQUIP_RARITY_LABEL[eq.rarity] ?? eq.rarity)})">
+          <span class="wmh-reward-ico">${escapeHtml(eq.icon)}</span>
+          <span class="wmh-reward-tag">Equip</span>
+        </div>
+      `
+        )
+        .join('')}
+      ${
+        hasCardDrop
+          ? `<div class="wmh-reward-tile card" title="Chance de Carta de Monstro">
+              <span class="wmh-reward-ico">🃏</span>
+              <span class="wmh-reward-tag">Carta</span>
+            </div>`
+          : ''
+      }
+    `;
 
     this.stageLayer.innerHTML = `
       <div class="wmh-pan-surface" id="wmPanSurface">
@@ -369,6 +450,13 @@ export class WorldMapUI {
           ${mapNodes
             .map((n) => {
               const isSelected = n.idx === this.selectedIdx;
+              const nStars =
+                n.rank === 'S' ? 3 : n.rank === 'A' ? 2 : n.done || n.rank === 'B' ? 1 : 0;
+              const miniStars = n.unlocked
+                ? `<span class="wmh-node-stars" aria-hidden="true">${[0, 1, 2]
+                    .map((i) => `<i class="${i < nStars ? 'on' : ''}">★</i>`)
+                    .join('')}</span>`
+                : '';
               const pinHtml = !n.unlocked
                 ? '<span class="wmh-pin lock" aria-hidden="true">🔒</span>'
                 : n.rank
@@ -376,7 +464,7 @@ export class WorldMapUI {
                 : n.done
                 ? '<span class="wmh-pin done" title="Concluída">✓</span>'
                 : '';
-              const bannerPin = isSelected
+              const bannerPin = isSelected && n.unlocked
                 ? '<span class="wmh-banner-pin" aria-hidden="true">⚔</span>'
                 : '';
               const tip = n.unlocked
@@ -401,6 +489,7 @@ export class WorldMapUI {
                     <span class="wmh-node-roman">${escapeHtml(n.roman)}</span>
                     <span>${escapeHtml(n.displayName)}</span>
                   </div>
+                  ${miniStars}
                 </button>
               `;
             })
@@ -410,40 +499,46 @@ export class WorldMapUI {
 
       <div class="wmh-warn-banner" role="status" aria-live="polite"></div>
 
-      <div class="wmh-cam-controls" aria-label="Controles de zoom do mapa">
-        <button id="wmZoomInBtn" type="button" class="wmh-cam-btn" aria-label="Aproximar mapa">+</button>
-        <span id="wmZoomPct" class="wmh-zoom-pct">100%</span>
-        <button id="wmZoomOutBtn" type="button" class="wmh-cam-btn" aria-label="Afastar mapa">−</button>
-        <button id="wmZoomResetBtn" type="button" class="wmh-cam-btn reset" aria-label="Centralizar mapa">⟲</button>
-      </div>
-
-      <div class="wmh-top">
-        <div class="wmh-company-bar">
-          <div class="wmh-company-name">
+      <header class="wmh-top">
+        <div class="wmh-top-left">
+          <button id="wmTitleBtn" type="button" class="wmh-back-circle" title="Voltar para a Capa" aria-label="Voltar para a Capa">←</button>
+          <div class="wmh-brand-pill">
             <strong>JUNO</strong>
-            <span class="wmh-company-sub">Nvl ${avgLevel} • ${heroIds.length} Heróis</span>
+            <span class="wmh-company-sub">Nvl ${avgLevel}</span>
           </div>
+        </div>
+
+        <div class="wmh-company-bar">
           <div class="wmh-gold-pill" title="Ouro acumulado">
             <span>🪙</span>
             <span>${save.gold}</span>
           </div>
-          <div class="wmh-top-actions">
-            <button id="wmAdminBtn" type="button" class="wmh-util-btn" aria-haspopup="menu" aria-expanded="false" title="Ferramentas">
-              <span>⚙</span>
-              <span class="wmh-util-lbl">Admin</span>
-              ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
-            </button>
-            <button id="wmOptionsBtn" type="button" class="wmh-util-btn" title="Opções">
-              <span>♫</span>
-              <span class="wmh-util-lbl">Opções</span>
-            </button>
-            <button id="wmTitleBtn" type="button" class="wmh-util-btn" title="Capa">
-              <span>←</span>
-              <span class="wmh-util-lbl">Capa</span>
-            </button>
-            <button id="wmHelpBtn" type="button" class="wmh-help-btn" title="Guia Tático (?)" aria-label="Guia Tático">?</button>
-          </div>
+          <button
+            id="wmSquadBtn"
+            type="button"
+            class="wmh-util-btn ${hasPendingPoints ? 'attention' : ''}"
+            title="${hasPendingPoints ? 'Pontos disponíveis na equipe' : 'Gerenciar Equipe'}"
+          >
+            <span>⚔</span>
+            <span class="wmh-util-lbl">Equipe</span>
+            ${hasPendingPoints ? '<span class="wmh-gold-dot" aria-hidden="true"></span>' : ''}
+          </button>
+          <button id="wmBagBtn" type="button" class="wmh-util-btn" title="Baú / Inventário">
+            <span>❖</span>
+            <span class="wmh-util-lbl">Baú</span>
+          </button>
+          <button id="wmOptionsBtn" type="button" class="wmh-util-btn" title="Opções">
+            <span>♫</span>
+            <span class="wmh-util-lbl">Opções</span>
+          </button>
+          <button id="wmAdminBtn" type="button" class="wmh-util-btn" aria-haspopup="menu" aria-expanded="false" title="Ferramentas">
+            <span>⚙</span>
+            <span class="wmh-util-lbl">Admin</span>
+            ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+          </button>
+          <button id="wmHelpBtn" type="button" class="wmh-help-btn" title="Guia Tático (?)" aria-label="Guia Tático">?</button>
         </div>
+
         <div id="wmAdminDrop" class="wmh-admin-drop hidden" role="menu">
           <button id="wmFlowBtn" type="button" class="wmh-util-btn" title="Fluxograma da Campanha &amp; Mapa">
             <span>◈</span>
@@ -459,59 +554,76 @@ export class WorldMapUI {
             ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
           </button>
         </div>
+      </header>
+
+      <div class="wmh-cam-controls" aria-label="Controles de zoom do mapa">
+        <button id="wmZoomInBtn" type="button" class="wmh-cam-btn" aria-label="Aproximar mapa">+</button>
+        <span id="wmZoomPct" class="wmh-zoom-pct">100%</span>
+        <button id="wmZoomOutBtn" type="button" class="wmh-cam-btn" aria-label="Afastar mapa">−</button>
+        <button id="wmZoomResetBtn" type="button" class="wmh-cam-btn reset" aria-label="Centralizar mapa">⟲</button>
       </div>
 
-      <div class="wmh-dock-wrap">
-        <nav class="wmh-dock" aria-label="Ações do Mapa">
-          <div class="wmh-dock-left">
-            <button
-              id="wmSquadBtn"
-              type="button"
-              class="wmh-dock-btn juno-btn-glass ${hasPendingPoints ? 'attention' : ''}"
-              title="${hasPendingPoints ? 'Pontos de atributo, habilidade ou evolução disponíveis' : 'Gerenciar Equipe'}"
-            >
-              <span>⚔</span>
-              <span>Equipe</span>
-              ${
-                hasPendingPoints
-                  ? '<span class="wmh-squad-alert"><span class="wmh-gold-dot" aria-hidden="true"></span><span>✦ Pontos</span></span>'
-                  : ''
-              }
-            </button>
-            <button id="wmBagBtn" type="button" class="wmh-dock-btn juno-btn-glass">
-              <span>❖</span>
-              <span>Baú</span>
-            </button>
-          </div>
-
-          <div class="wmh-dock-right">
-            <section class="wmh-briefing" aria-label="Briefing da fase selecionada">
-              <div class="wmh-brief-head">
-                <span class="wmh-brief-chap">${escapeHtml(activeChapterText)}</span>
-                <div class="wmh-brief-title-row">
-                  <h2 class="wmh-brief-title">${escapeHtml(activeDisplayName)}</h2>
-                  ${statusBadge}
+      ${
+        this.stageDrawerOpen
+          ? `<aside class="wmh-drawer" aria-label="Detalhes da fase ${escapeHtml(activeDisplayName)}">
+              <div class="wmh-drawer-head">
+                <div class="wmh-drawer-kicker">
+                  <span>${escapeHtml(activeChapterCode)}${activeRegion ? ` • ${escapeHtml(activeRegion)}` : ''}</span>
+                  <button id="wmDrawerCloseBtn" type="button" class="wmh-drawer-close" aria-label="Fechar painel">×</button>
+                </div>
+                <div class="wmh-drawer-title-row">
+                  <span class="wmh-drawer-emblem" aria-hidden="true">⚔</span>
+                  <div class="wmh-drawer-title-meta">
+                    <h2 class="wmh-drawer-title">${escapeHtml(activeDisplayName)}</h2>
+                    <div class="wmh-drawer-diff">
+                      <span>Nvl rec. <strong>${recLevel}</strong></span>
+                      <span class="wmh-dot-sep">•</span>
+                      <span>Poder <strong>${recPower}</strong></span>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div class="wmh-brief-meta">
-                <span>${activeEnemies} Inimigos</span>
-                ${activeBoss ? `<span>• Alvo: <strong>${escapeHtml(activeBoss.name)}</strong> (Nvl ${activeBoss.lvl})</span>` : ''}
-                <span>• Limite ${activeStage.turnLimit} turnos</span>
-                ${!activeUnlocked ? '<span class="wmh-brief-lock">• 🔒 Conclua a fase anterior</span>' : ''}
-              </div>
-            </section>
 
-            <button
-              id="wmPrepBattleBtn"
-              type="button"
-              class="wmh-prep-btn juno-btn-gold"
-              ${activeUnlocked ? '' : 'disabled title="Conclua a fase anterior para liberar"'}
-            >
-              ▶ PREPARAR BATALHA
-            </button>
-          </div>
-        </nav>
-      </div>
+              <div class="wmh-drawer-stars">
+                <span>Progresso</span>
+                <div class="wmh-stars-row" aria-label="${rankStars} de 3 estrelas">
+                  ${starsHtml}
+                  ${activeRank ? `<b class="wmh-rank-badge ${escapeHtml(activeRank)}">${escapeHtml(activeRank)}</b>` : ''}
+                </div>
+              </div>
+
+              <div class="wmh-drawer-body">
+                <div class="wmh-cond-card win">
+                  <span class="wmh-cond-lbl">Vitória</span>
+                  <span class="wmh-cond-txt">Derrotar todos os inimigos (${activeEnemies})${activeBoss?.isBoss ? ` • ${escapeHtml(activeBoss.name)}` : ''}</span>
+                </div>
+                <div class="wmh-cond-card loss">
+                  <span class="wmh-cond-lbl">Derrota</span>
+                  <span class="wmh-cond-txt">Aliados derrotados ou passar de ${activeStage.turnLimit} turnos</span>
+                </div>
+
+                <div class="wmh-rewards-sec">
+                  <div class="wmh-rewards-lbl">Recompensas</div>
+                  <div class="wmh-rewards-grid">
+                    ${rewardsHtml}
+                  </div>
+                </div>
+              </div>
+
+              <div class="wmh-drawer-foot">
+                ${!activeUnlocked ? '<div class="wmh-drawer-lock">🔒 Conclua a fase anterior para liberar</div>' : ''}
+                <button
+                  id="wmPrepBattleBtn"
+                  type="button"
+                  class="wmh-prep-btn juno-btn-gold"
+                  ${activeUnlocked ? '' : 'disabled title="Conclua a fase anterior para liberar"'}
+                >
+                  ⚔ INICIAR BATALHA
+                </button>
+              </div>
+            </aside>`
+          : `<div class="wmh-map-hint" aria-hidden="true">Toque em uma fase no mapa para ver detalhes</div>`
+      }
     `;
 
     // Node listeners
@@ -528,13 +640,14 @@ export class WorldMapUI {
       });
 
       btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (suppressNodeClick) {
           e.preventDefault();
-          e.stopPropagation();
           suppressNodeClick = false;
           return;
         }
         if (!Number.isFinite(idx)) return;
+        this.stageDrawerOpen = true;
         this.cb.onSelectStage(idx);
         if (this.lastEngine && this.lastStages.length > 0) {
           this.render(this.lastStages, idx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
@@ -544,7 +657,8 @@ export class WorldMapUI {
         }
       });
 
-      btn.addEventListener('dblclick', () => {
+      btn.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
         if (!Number.isFinite(idx)) return;
         if (!unlocked) {
           this.showLockWarning('🔒 Conclua a fase anterior para liberar');
@@ -554,23 +668,25 @@ export class WorldMapUI {
       });
     });
 
-    // Pan & zoom on map surface (works with 1-finger touch drag, mouse drag, 2-finger pinch, wheel, and +/−/⟲ buttons).
+    // Camera strictly locked to the map image bounds (never zoom < 1, never pan outside image edges)
     const panSurface = this.stageLayer.querySelector<HTMLElement>('#wmPanSurface');
     const zoomResetBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmZoomResetBtn');
     const zoomInBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmZoomInBtn');
     const zoomOutBtn = this.stageLayer.querySelector<HTMLButtonElement>('#wmZoomOutBtn');
     const zoomPctEl = this.stageLayer.querySelector<HTMLElement>('#wmZoomPct');
-    const MAP_MIN_ZOOM = 0.65;
-    const MAP_MAX_ZOOM = 2.5;
+    const MAP_MIN_ZOOM = 1;
+    const MAP_MAX_ZOOM = 2.2;
     const applyPanTransform = (): void => {
       if (!panSurface) return;
+      this.mapZoom = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, this.mapZoom));
       const vw = this.stageLayer.clientWidth || window.innerWidth || 1;
       const vh = this.stageLayer.clientHeight || window.innerHeight || 1;
-      const maxX = Math.max(vw * 0.45, (vw * Math.max(0, this.mapZoom - 1)) / 2 + vw * 0.25);
-      const maxY = Math.max(vh * 0.45, (vh * Math.max(0, this.mapZoom - 1)) / 2 + vh * 0.25);
+      const maxX = (vw * Math.max(0, this.mapZoom - 1)) / 2;
+      const maxY = (vh * Math.max(0, this.mapZoom - 1)) / 2;
       this.mapPanX = Math.max(-maxX, Math.min(maxX, this.mapPanX));
       this.mapPanY = Math.max(-maxY, Math.min(maxY, this.mapPanY));
-      const isDefault = Math.abs(this.mapZoom - 1) < 0.005 && Math.abs(this.mapPanX) < 1 && Math.abs(this.mapPanY) < 1;
+      const isDefault =
+        Math.abs(this.mapZoom - 1) < 0.005 && Math.abs(this.mapPanX) < 1 && Math.abs(this.mapPanY) < 1;
       panSurface.style.transform = isDefault
         ? ''
         : `translate3d(${Math.round(this.mapPanX)}px, ${Math.round(this.mapPanY)}px, 0) scale(${this.mapZoom.toFixed(3)})`;
@@ -586,7 +702,7 @@ export class WorldMapUI {
     });
     zoomOutBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.mapZoom = Math.max(MAP_MIN_ZOOM, +(this.mapZoom - 0.2).toFixed(2));
+      this.mapZoom = Math.max(MAP_MIN_ZOOM, +(this.mapZoom - 0.25).toFixed(2));
       applyPanTransform();
     });
     zoomResetBtn?.addEventListener('click', (e) => {
@@ -644,7 +760,7 @@ export class WorldMapUI {
           dragMoved = true;
           panSurface.classList.add('is-dragging');
           applyPanTransform();
-        } else if (activePts.size === 1) {
+        } else if (activePts.size === 1 && this.mapZoom > 1.005) {
           if (!dragMoved && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
             dragMoved = true;
             panSurface.classList.add('is-dragging');
@@ -672,6 +788,18 @@ export class WorldMapUI {
       panSurface.addEventListener('pointerup', endPt);
       panSurface.addEventListener('pointercancel', endPt);
       panSurface.addEventListener('pointerleave', endPt);
+
+      // Clicking empty map surface closes the stage info drawer
+      panSurface.addEventListener('click', (e) => {
+        if (dragMoved || suppressNodeClick) return;
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('.wmh-node')) return;
+        if (this.stageDrawerOpen && this.lastEngine) {
+          this.stageDrawerOpen = false;
+          this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
+        }
+      });
+
       panSurface.addEventListener(
         'wheel',
         (e) => {
@@ -684,7 +812,15 @@ export class WorldMapUI {
       );
     }
 
-    // Top & Dock listeners
+    // Drawer close listener
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmDrawerCloseBtn')?.addEventListener('click', () => {
+      this.stageDrawerOpen = false;
+      if (this.lastEngine) {
+        this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
+      }
+    });
+
+    // Top bar listeners
     this.stageLayer.querySelector<HTMLButtonElement>('#wmHelpBtn')?.addEventListener('click', () => {
       this.cb.onOpenGuide?.();
     });

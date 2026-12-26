@@ -2,6 +2,9 @@ import './stagePreview.css';
 import type { DeploymentEntry, HeroProgress, StageDef, TileRef } from '../core/types.ts';
 import type { TacticalEngine } from '../core/engine.ts';
 import { resolveStageTile, tileKey } from '../core/customStages.ts';
+import { computeHeroDerivedStats } from '../core/stats.ts';
+import { EQUIPMENT, resolveOwnedEquipmentRef } from '../data/equipment.ts';
+import { SKILLS } from '../data/skills.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
 import { cleanStageDisplayName, ensureSharedUiStyles, escapeHtml } from './sharedStyles.ts';
 import { isTouchMode } from '../platform/device.ts';
@@ -471,8 +474,9 @@ export class StagePreviewUI {
           >
             <div class="jsp-card-visual">
               <img class="jsp-portrait" src="${escapeHtml(PORTRAIT_URLS[cls.portrait])}" alt="${escapeHtml(cls.name)}" draggable="false" />
-              <span class="jsp-card-lvl">LV ${prog.level}</span>
+              <span class="jsp-card-lvl">${prog.level}</span>
             </div>
+            <span class="jsp-card-name">${escapeHtml(cls.shortName)}</span>
             ${
               isPlaced
                 ? `<button type="button" class="jsp-remove-btn" data-remove-hero="${escapeHtml(hid)}" aria-label="Remover ${escapeHtml(cls.name)} do campo" title="Remover do campo">×</button>`
@@ -483,15 +487,99 @@ export class StagePreviewUI {
       })
       .join('');
 
+    // Build right-side hero inspection panel when a hero is selected
+    const inspectedId = this.selectedHeroId && save.heroes[this.selectedHeroId] ? this.selectedHeroId : null;
+    let inspectorHtml = '';
+    if (inspectedId) {
+      const prog = save.heroes[inspectedId];
+      const cls = engine.getHeroClass(inspectedId);
+      const derived = computeHeroDerivedStats(inspectedId, prog, undefined, save);
+      const heroPower = Math.max(
+        10,
+        Math.round(derived.maxHp * 0.45 + (derived.atk + derived.matk + derived.rangedAtk) * 1.1 + (derived.def + derived.mdef) * 0.9 + derived.spd * 2)
+      );
+
+      const equipSlots: Array<{ label: string; emptyIco: string; id?: string | null }> = [
+        { label: 'Arma', emptyIco: '⚔', id: prog.equipped.mainHand },
+        { label: 'Secundário', emptyIco: '🛡', id: prog.equipped.offHand },
+        { label: 'Armadura', emptyIco: '❖', id: prog.equipped.armor },
+      ];
+      const equipHtml = equipSlots
+        .map((sl) => {
+          const ref = sl.id ? resolveOwnedEquipmentRef(sl.id, save) : null;
+          const def = ref?.def ?? null;
+          return def
+            ? `<div class="jsp-eq-slot filled" title="${escapeHtml(def.name)}">${escapeHtml(def.icon)}</div>`
+            : `<div class="jsp-eq-slot" title="${escapeHtml(sl.label)} vazio">${sl.emptyIco}</div>`;
+        })
+        .join('');
+
+      const skillIds: string[] = (
+        prog.equippedSkills && prog.equippedSkills.length > 0
+          ? prog.equippedSkills
+          : Object.keys(prog.skills).filter((id) => (prog.skills[id] ?? 0) > 0)
+      ).slice(0, 4);
+      const skillsHtml = skillIds
+        .map((sid) => {
+          const sk = SKILLS[sid];
+          if (!sk) return '';
+          return `<div class="jsp-sk-orb" title="${escapeHtml(sk.name)}">${escapeHtml(sk.icon)}</div>`;
+        })
+        .join('');
+
+      inspectorHtml = `
+        <aside class="jsp-inspector" aria-label="Detalhes de ${escapeHtml(cls.name)}">
+          <div class="jsp-insp-head">
+            <div class="jsp-insp-meta">
+              <div class="jsp-insp-title-row">
+                <span class="jsp-insp-lvl">${prog.level}</span>
+                <strong class="jsp-insp-name">${escapeHtml(cls.shortName)}</strong>
+                <button id="jspInspCloseBtn" type="button" class="jsp-insp-close" aria-label="Fechar painel">×</button>
+              </div>
+              <div class="jsp-insp-hp-txt">HP ${derived.maxHp}/${derived.maxHp}</div>
+              <div class="jsp-insp-hp-bar"><i style="width:100%"></i></div>
+              <div class="jsp-insp-cls">${escapeHtml(cls.name)}</div>
+            </div>
+            <img class="jsp-insp-portrait" src="${escapeHtml(PORTRAIT_URLS[cls.portrait])}" alt="${escapeHtml(cls.name)}" />
+          </div>
+
+          <div class="jsp-insp-power-row">
+            <span class="jsp-insp-power">⚡ ${heroPower}</span>
+            ${this.cb.onOpenSquad ? `<button id="jspInspDetailsBtn" type="button" class="jsp-insp-details-btn">Detalhes</button>` : ''}
+          </div>
+
+          <div class="jsp-insp-stats">
+            <div class="jsp-stat-pill"><span>ATK</span><b>${derived.atk}</b></div>
+            <div class="jsp-stat-pill"><span>MATK</span><b>${derived.matk}</b></div>
+            <div class="jsp-stat-pill"><span>DEF</span><b>${derived.def}</b></div>
+            <div class="jsp-stat-pill"><span>DEFM</span><b>${derived.mdef}</b></div>
+            <div class="jsp-stat-pill"><span>VEL</span><b>${derived.spd}</b></div>
+            <div class="jsp-stat-pill"><span>PM</span><b>${derived.maxPm}</b></div>
+          </div>
+
+          <div class="jsp-insp-eq-row">
+            ${equipHtml}
+          </div>
+
+          ${
+            skillsHtml
+              ? `<div class="jsp-insp-skills">
+                  <div class="jsp-insp-sk-row">${skillsHtml}</div>
+                  <div class="jsp-insp-sk-lbl">Habilidades</div>
+                </div>`
+              : ''
+          }
+        </aside>
+      `;
+    }
+
     this.overlay.innerHTML = `
       <header class="jsp-top">
         <div class="jsp-top-left">
-          <button id="jspBackBtn" type="button" class="jsp-back-btn">
-            <span>←</span>
-            <span>Mapa</span>
-          </button>
+          <button id="jspBackBtn" type="button" class="jsp-back-circle" aria-label="Voltar ao Mapa" title="Voltar ao Mapa">←</button>
           <div class="jsp-stage-info">
-            <h1 class="jsp-stage-title">${escapeHtml(displayStageName)}</h1>
+            <h1 class="jsp-stage-title">Posicionamento</h1>
+            <span class="jsp-stage-sub">${escapeHtml(displayStageName)}</span>
           </div>
         </div>
 
@@ -499,7 +587,7 @@ export class StagePreviewUI {
           <div class="jsp-counter ${counterCls}" aria-live="polite">
             <strong>${placedCount}/${this.maxDeploy}</strong>
           </div>
-          ${this.cb.onOpenSquad ? `<button id="jspSquadBtn" type="button" class="jsp-tool-btn auto" title="Abrir Equipe e Ficha de Personagem"><span>✦</span><span>Equipe / Ficha</span></button>` : ''}
+          ${this.cb.onOpenSquad ? `<button id="jspSquadBtn" type="button" class="jsp-tool-btn auto" title="Abrir Equipe e Ficha de Personagem"><span>✦</span><span>Equipe</span></button>` : ''}
           <button id="jspClearBtn" type="button" class="jsp-tool-btn" ${placedCount === 0 ? 'disabled' : ''}>
             <span>✕</span>
             <span>Limpar</span>
@@ -510,6 +598,8 @@ export class StagePreviewUI {
           </button>
         </div>
       </header>
+
+      ${inspectorHtml}
 
       <div class="jsp-dock-wrap">
         <section class="jsp-dock" aria-label="Escolha sua formação">
@@ -538,6 +628,18 @@ export class StagePreviewUI {
     this.overlay.querySelector<HTMLButtonElement>('#jspSquadBtn')?.addEventListener('click', () => {
       this.cb.onPlaySfx?.('click');
       this.cb.onOpenSquad?.();
+    });
+
+    this.overlay.querySelector<HTMLButtonElement>('#jspInspDetailsBtn')?.addEventListener('click', () => {
+      this.cb.onPlaySfx?.('click');
+      this.cb.onOpenSquad?.();
+    });
+
+    this.overlay.querySelector<HTMLButtonElement>('#jspInspCloseBtn')?.addEventListener('click', () => {
+      this.selectedHeroId = null;
+      this.cb.onPlaySfx?.('click');
+      this.notifySelectionChanged();
+      this.render();
     });
 
     this.overlay.querySelector<HTMLButtonElement>('#jspClearBtn')?.addEventListener('click', () => {
