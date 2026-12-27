@@ -38,6 +38,7 @@ export interface WorldMapCallbacks {
   onOpenEditor?: (stageId?: string) => void;
   onOpenTitle?: () => void;
   onOpenGuide?: () => void;
+  onOpenSandbox?: () => void;
   onToggleMusic?: () => void;
   onToggleMute?: () => void;
   onToggleSpeed?: () => void;
@@ -816,7 +817,7 @@ export class WorldMapUI {
           >
             <span aria-hidden="true">☰</span>
             <span>Menu</span>
-            ${hasPendingPoints ? '<span class="wmh-gold-dot" aria-hidden="true"></span>' : customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+            ${hasPendingPoints ? '<span class="wmh-red-dot" aria-hidden="true"></span>' : customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
           </button>
         </div>
 
@@ -824,7 +825,7 @@ export class WorldMapUI {
           <button id="wmSquadBtn" type="button" class="wmh-menu-item ${hasPendingPoints ? 'attention' : ''}" role="menuitem">
             <span>⚔</span>
             <span>Equipe${canAnyEvolve ? ' ★' : ''}</span>
-            ${hasPendingPoints ? '<span class="wmh-gold-dot" aria-hidden="true"></span>' : ''}
+            ${hasPendingPoints ? '<span class="wmh-red-dot" aria-hidden="true"></span>' : ''}
           </button>
           <button id="wmBagBtn" type="button" class="wmh-menu-item" role="menuitem">
             <span>❖</span>
@@ -855,6 +856,10 @@ export class WorldMapUI {
             <span>🗺</span>
             <span>Custom</span>
             ${customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+          </button>
+          <button id="wmTestBtn" type="button" class="wmh-menu-item" role="menuitem">
+            <span>🧪</span>
+            <span>Teste (Sandbox)</span>
           </button>
         </div>
       </header>
@@ -1175,6 +1180,10 @@ export class WorldMapUI {
     this.stageLayer.querySelector<HTMLButtonElement>('#wmCustomBtn')?.addEventListener('click', () => {
       closeMenu();
       this.openCustomModal();
+    });
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmTestBtn')?.addEventListener('click', () => {
+      closeMenu();
+      this.cb.onOpenSandbox?.();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmTitleBtn')?.addEventListener('click', () => {
       closeMenu();

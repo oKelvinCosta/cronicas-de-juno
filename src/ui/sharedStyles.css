@@ -372,4 +372,42 @@ html.quality-4g #junoCharacterSheetOverlay {
   -webkit-backdrop-filter: none !important;
 }
 
+/* ── Hold-to-turn 4-arrow facing pad ───────────────────────────────── */
+.juno-facing-pad {
+  position: fixed;
+  z-index: 900;
+  width: 104px;
+  height: 92px;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 6px;
+  border-radius: 14px;
+  background: rgba(12, 18, 32, 0.94);
+  border: 1.5px solid rgba(250, 204, 21, 0.72);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+}
+.juno-facing-pad.hidden { display: none; }
+.juno-facing-btn {
+  border-radius: 9px;
+  border: 1px solid rgba(230, 195, 115, 0.45);
+  background: linear-gradient(160deg, rgba(30, 44, 70, 0.96), rgba(14, 21, 36, 0.96));
+  color: #fef08a;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.1s ease, background 0.1s ease, border-color 0.1s ease;
+}
+.juno-facing-btn:hover,
+.juno-facing-btn:active {
+  background: rgba(217, 145, 24, 0.35);
+  border-color: #fef08a;
+  transform: scale(1.06);
+}
+
+
 

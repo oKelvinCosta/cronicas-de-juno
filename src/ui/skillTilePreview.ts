@@ -188,16 +188,16 @@ export class SkillTilePreviewWidget {
       </div>
 
       <div class="jsp-canvas-wrap">
-        <canvas class="jsp-canvas" aria-label="Mini-tabuleiro isométrico 7 por 7 de alcance da habilidade"></canvas>
+        <canvas class="jsp-canvas" aria-label="Mini-mapa superior 7 por 7 de alcance da habilidade"></canvas>
       </div>
 
       <div class="jsp-legend">
         <div class="jsp-legend-items">
           <span class="jsp-leg"><span class="jsp-dot range"></span><span class="jsp-leg-range">Alcance</span></span>
           <span class="jsp-leg"><span class="jsp-dot aoe"></span><span class="jsp-leg-aoe">Impacto / AoE</span></span>
-          <span class="jsp-leg"><span class="jsp-dot kb"></span><span>KB / Colisão / Ring-Out</span></span>
+          <span class="jsp-leg"><span class="jsp-dot kb"></span><span>KB / Abismo</span></span>
         </div>
-        <span>7×7 • ↑ Terreno Alto</span>
+        <span>7×7 • Visão Top</span>
       </div>
 
       <div class="jsp-controls" role="toolbar" focusgroup="toolbar wrap" aria-label="Controles de preview da habilidade">
@@ -294,11 +294,43 @@ export class SkillTilePreviewWidget {
     window.addEventListener('resize', this.onWindowResize);
   }
 
+  private getTopGridLayout(): { ox: number; oy: number; cell: number; gap: number; total: number } {
+    const pad = 10;
+    const gap = 3;
+    const availW = Math.max(80, this.width - pad * 2);
+    const availH = Math.max(80, this.height - pad * 2);
+    const maxTotal = Math.min(availW, availH);
+    const cell = Math.max(10, Math.floor((maxTotal - gap * (GRID_SIZE - 1)) / GRID_SIZE));
+    const total = cell * GRID_SIZE + gap * (GRID_SIZE - 1);
+    const ox = Math.floor((this.width - total) / 2);
+    const oy = Math.floor((this.height - total) / 2);
+    return { ox, oy, cell, gap, total };
+  }
+
+  private topTileCenter(x: number, y: number): { cx: number; cy: number; cell: number } {
+    const { ox, oy, cell, gap } = this.getTopGridLayout();
+    return {
+      cx: ox + x * (cell + gap) + cell / 2,
+      cy: oy + y * (cell + gap) + cell / 2,
+      cell,
+    };
+  }
+
+  private topScreenToTile(mx: number, my: number): Coord | null {
+    const { ox, oy, cell, gap, total } = this.getTopGridLayout();
+    if (mx < ox || my < oy || mx > ox + total || my > oy + total) return null;
+    const step = cell + gap;
+    const x = Math.floor((mx - ox) / step);
+    const y = Math.floor((my - oy) / step);
+    if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) return null;
+    return { x, y };
+  }
+
   private handlePointerMove = (e: PointerEvent): void => {
     const rect = this.canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    const hit = screenToTile(mx, my, GRID_SIZE, this.cam, this.width, this.height, (x, y) => this.getSimElev(x, y));
+    const hit = this.topScreenToTile(mx, my);
 
     const prev = this.hoverTile;
     const sameTile = (!prev && !hit) || (prev && hit && prev.x === hit.x && prev.y === hit.y);
@@ -358,7 +390,7 @@ export class SkillTilePreviewWidget {
     const rect = this.canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    const hit = screenToTile(mx, my, GRID_SIZE, this.cam, this.width, this.height, (x, y) => this.getSimElev(x, y));
+    const hit = this.topScreenToTile(mx, my);
     if (hit && this.validSet.has(coordKey(hit.x, hit.y))) {
       this.hoverTile = hit;
       this.updateHoverHint();
@@ -369,8 +401,8 @@ export class SkillTilePreviewWidget {
   private resizeCanvas(): void {
     if (this.destroyed) return;
     const rect = this.canvasWrapEl.getBoundingClientRect();
-    const w = Math.max(220, Math.floor(rect.width || 340));
-    const h = Math.max(150, Math.floor(rect.height || 212));
+    const w = Math.max(200, Math.floor(rect.width || 320));
+    const h = Math.max(140, Math.floor(rect.height || 176));
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.width = w;
     this.height = h;
@@ -378,13 +410,12 @@ export class SkillTilePreviewWidget {
     this.canvas.height = Math.floor(h * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    const fitW = w / (GRID_SIZE * 1.15);
-    const fitH = (h * 0.88) / (GRID_SIZE * 0.65);
-    this.cam.tileW = Math.max(24, Math.min(54, Math.floor(Math.min(fitW, fitH))));
-    this.cam.tileH = Math.floor(this.cam.tileW / 2);
-    this.cam.elevH = Math.max(6, Math.floor(this.cam.tileH * 0.56));
+    const { cell } = this.getTopGridLayout();
+    this.cam.tileW = cell;
+    this.cam.tileH = Math.floor(cell / 2);
+    this.cam.elevH = Math.max(4, Math.floor(this.cam.tileH * 0.5));
     this.cam.panX = 0;
-    this.cam.panY = Math.round(h * 0.04);
+    this.cam.panY = 0;
 
     this.drawFrame();
   }
@@ -1142,219 +1173,133 @@ export class SkillTilePreviewWidget {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
 
-    // Subtle HD-2D warm top-left sun glow
-    const sun = ctx.createRadialGradient(this.width * 0.16, this.height * 0.1, 4, this.width * 0.16, this.height * 0.1, this.width * 0.75);
-    sun.addColorStop(0, 'rgba(255, 232, 168, 0.18)');
-    sun.addColorStop(1, 'rgba(255, 232, 168, 0)');
-    ctx.fillStyle = sun;
-    ctx.fillRect(0, 0, this.width, this.height);
-
     const sk = this.resolved;
     const support = sk ? this.isSupportSkill(sk) : false;
     const target = this.getActivePreviewTarget();
     const affected = sk ? this.getPreviewAffectedTiles(target) : [];
     const affectedSet = new Set(affected.map((t) => coordKey(t.x, t.y)));
     const kbs = sk ? this.computePreviewKnockbacks(target, affected) : [];
-    const pulseWave = Math.sin(this.simTime * 5.2);
+    const { ox, oy, cell, gap } = this.getTopGridLayout();
+    const step = cell + gap;
+    const r = Math.max(2, Math.min(5, Math.floor(cell * 0.16)));
 
-    // Pass 0: Abyss chasms drawn beneath cliff walls
-    this.drawTerrainTile(ABYSS_COORD.x, ABYSS_COORD.y, -1);
-
-    // Pass 1: 7x7 Isometric tiles + range & AoE highlights (back-to-front)
-    for (let sum = 0; sum <= (GRID_SIZE - 1) * 2; sum++) {
+    for (let y = 0; y < GRID_SIZE; y++) {
       for (let x = 0; x < GRID_SIZE; x++) {
-        const y = sum - x;
-        if (y < 0 || y >= GRID_SIZE) continue;
-        const elev = this.getSimElev(x, y);
-        if (elev < 0) continue;
-        this.drawTerrainTile(x, y, elev);
-        if (!sk) continue;
-
-        const p = isoProject(x, y, elev, GRID_SIZE, this.cam, this.width, this.height);
+        const px = ox + x * step;
+        const py = oy + y * step;
         const k = coordKey(x, y);
+        const isAbyss = x === ABYSS_COORD.x && y === ABYSS_COORD.y;
+        const isPillar = x === PILLAR_COORD.x && y === PILLAR_COORD.y;
+        const isHero = x === HERO_COORD.x && y === HERO_COORD.y;
+        const isDummy = x === this.dummyCoord.x && y === this.dummyCoord.y;
         const inValid = this.validSet.has(k);
         const inExtended = this.extendedSet.has(k);
         const inAffected = affectedSet.has(k);
+        const isHover = Boolean(this.hoverTile && this.hoverTile.x === x && this.hoverTile.y === y);
 
-        if (inValid) {
-          this.drawDiamond(
-            p.sx,
-            p.sy,
-            p.tw * 0.86,
-            p.th * 0.86,
-            support
-              ? 'rgba(74, 222, 128, 0.30)'
-              : inExtended
-              ? 'rgba(245, 158, 11, 0.32)'
-              : 'rgba(56, 189, 248, 0.32)',
-            support
-              ? 'rgba(187, 247, 208, 0.92)'
-              : inExtended
-              ? 'rgba(253, 224, 71, 0.92)'
-              : 'rgba(186, 230, 253, 0.92)',
-            1.4
-          );
+        let fill = 'rgba(30, 41, 59, 0.72)';
+        let stroke = 'rgba(148, 163, 184, 0.18)';
+        let lw = 1;
+
+        if (isAbyss) {
+          fill = 'rgba(15, 10, 18, 0.86)';
+          stroke = 'rgba(248, 113, 113, 0.75)';
+        } else if (isPillar) {
+          fill = 'rgba(71, 85, 105, 0.9)';
+          stroke = 'rgba(203, 213, 225, 0.4)';
+        } else if (inValid) {
+          if (support) {
+            fill = 'rgba(74, 222, 128, 0.42)';
+            stroke = 'rgba(134, 239, 172, 0.88)';
+          } else if (inExtended) {
+            fill = 'rgba(245, 158, 11, 0.46)';
+            stroke = 'rgba(253, 224, 71, 0.92)';
+          } else {
+            fill = 'rgba(56, 189, 248, 0.42)';
+            stroke = 'rgba(125, 211, 252, 0.88)';
+          }
+          lw = 1.4;
         }
 
-        if (inAffected) {
-          const sc = 0.88 + pulseWave * 0.03;
-          this.drawDiamond(
-            p.sx,
-            p.sy,
-            p.tw * sc,
-            p.th * sc,
-            support ? 'rgba(52, 211, 153, 0.44)' : 'rgba(249, 115, 22, 0.44)',
-            support ? '#a7f3d0' : '#fef08a',
-            2.0
-          );
+        if (inAffected && !isAbyss && !isPillar) {
+          fill = support ? 'rgba(16, 185, 129, 0.78)' : 'rgba(249, 115, 22, 0.78)';
+          stroke = support ? '#a7f3d0' : '#fef08a';
+          lw = 1.8;
         }
 
-        if (this.hoverTile && this.hoverTile.x === x && this.hoverTile.y === y) {
-          this.drawDiamond(
-            p.sx,
-            p.sy,
-            p.tw * 0.92,
-            p.th * 0.92,
-            inValid ? 'rgba(255, 251, 235, 0.34)' : 'rgba(248, 113, 113, 0.22)',
-            inValid ? '#ffffff' : 'rgba(252, 165, 165, 0.88)',
-            2.0
-          );
+        if (isHero) {
+          fill = inAffected ? fill : 'rgba(234, 179, 8, 0.65)';
+          stroke = '#fef08a';
+          lw = 2;
         }
-      }
-    }
 
-    // Pass 1b: Abyss rim outline + label drawn cleanly after blocks so adjacent walls never occlude it
-    {
-      const ap = isoProject(ABYSS_COORD.x, ABYSS_COORD.y, -1, GRID_SIZE, this.cam, this.width, this.height);
-      const pulse = 0.5 + Math.sin(this.simTime * 4.5) * 0.5;
-      ctx.save();
-      ctx.setLineDash([4, 3]);
-      this.drawDiamond(
-        ap.sx,
-        ap.sy,
-        ap.tw * 0.84,
-        ap.th * 0.84,
-        'rgba(15, 23, 42, 0.32)',
-        `rgba(248, 113, 113, ${0.65 + pulse * 0.3})`,
-        1.5
-      );
-      ctx.setLineDash([]);
-      ctx.font = '800 8.5px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.strokeStyle = 'rgba(10, 14, 24, 0.9)';
-      ctx.lineWidth = 2.5;
-      ctx.strokeText('ABISMO', ap.sx, ap.sy + 4);
-      ctx.fillStyle = '#fecaca';
-      ctx.fillText('ABISMO', ap.sx, ap.sy + 4);
-      ctx.restore();
-    }
-
-    // Impact pulse animation state from playPulse()
-    const pulseProg = this.pulseRemaining > 0 ? 1 - this.pulseRemaining / this.pulseDuration : 0;
-    const hitDummy = affectedSet.has(coordKey(this.dummyCoord.x, this.dummyCoord.y));
-    const dummyShake =
-      hitDummy && pulseProg > 0.25 && pulseProg < 0.72 ? Math.sin(pulseProg * 58) * 3.5 * (1 - pulseProg) : 0;
-    const dummyFlash =
-      hitDummy && pulseProg > 0.22 && pulseProg < 0.48 ? Math.sin(((pulseProg - 0.22) / 0.26) * Math.PI) * 0.72 : 0;
-
-    // Pass 2: Pillar, Hero, Dummy in painter's back-to-front order
-    for (let sum = 0; sum <= (GRID_SIZE - 1) * 2; sum++) {
-      for (let x = 0; x < GRID_SIZE; x++) {
-        const y = sum - x;
-        if (y < 0 || y >= GRID_SIZE) continue;
-        if (x === PILLAR_COORD.x && y === PILLAR_COORD.y) this.drawPillar(x, y);
-        if (x === HERO_COORD.x && y === HERO_COORD.y) this.drawHero(x, y);
-        if (x === this.dummyCoord.x && y === this.dummyCoord.y) {
-          this.drawDummy(x, y, dummyShake, dummyFlash);
-        }
-      }
-    }
-
-    // Pass 3: Line-of-Sight blocked ray indicator when hovering behind the pillar
-    if (this.hoverBlockedLoS && this.hoverTile) {
-      const hp = isoProject(HERO_COORD.x, HERO_COORD.y, Math.max(0, this.getSimElev(HERO_COORD.x, HERO_COORD.y)), GRID_SIZE, this.cam, this.width, this.height);
-      const pp = isoProject(PILLAR_COORD.x, PILLAR_COORD.y, 0, GRID_SIZE, this.cam, this.width, this.height);
-      const tp = isoProject(this.hoverTile.x, this.hoverTile.y, Math.max(0, this.getSimElev(this.hoverTile.x, this.hoverTile.y)), GRID_SIZE, this.cam, this.width, this.height);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      ctx.moveTo(hp.sx, hp.sy - 8);
-      ctx.lineTo(pp.sx, pp.sy - 14);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-      ctx.beginPath();
-      ctx.moveTo(pp.sx, pp.sy - 14);
-      ctx.lineTo(tp.sx, tp.sy - 6);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.font = '800 9.5px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      const lbl = 'BLOQUEADO!';
-      const lw = ctx.measureText(lbl).width + 10;
-      ctx.fillStyle = 'rgba(36, 14, 18, 0.92)';
-      ctx.strokeStyle = '#f87171';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(pp.sx - lw / 2, pp.sy - pp.tw * 1.15, lw, 16, 5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fecaca';
-      ctx.fillText(lbl, pp.sx, pp.sy - pp.tw * 1.15 + 11.2);
-      ctx.restore();
-    }
-
-    // Pass 4: Curved Knockback arrows (KB 1 / KB 2 / COLISÃO! / RING-OUT!)
-    const zoomScale = Math.max(0.58, this.cam.tileW / 54);
-    for (const kb of kbs) {
-      const e1 = Math.max(0, this.getSimElev(kb.from.x, kb.from.y));
-      const p1 = isoProject(kb.from.x, kb.from.y, e1, GRID_SIZE, this.cam, this.width, this.height);
-      const p2 =
-        kb.destElev < 0
-          ? isoProject(kb.to.x, kb.to.y, Math.max(0, e1 - 1), GRID_SIZE, this.cam, this.width, this.height)
-          : isoProject(kb.to.x, kb.to.y, Math.max(0, kb.destElev), GRID_SIZE, this.cam, this.width, this.height);
-
-      const isPull = Boolean(sk?.pull && sk.pull > 0 && (!sk.kb || sk.kb <= 0));
-      const effKb = sk ? getEffectiveKnockback(this.simState!.units[0], sk) : 1;
-      const pullAmt = sk?.pull ?? 0;
-      const lbl =
-        kb.outcome === 'ringout'
-          ? 'RING-OUT!'
-          : kb.outcome === 'collision-prop' || kb.outcome === 'collision-unit'
-          ? 'COLISÃO!'
-          : isPull
-          ? `PUXÃO ${pullAmt}`
-          : kb.outcome === 'fall-drop'
-          ? `KB ${effKb} • ↓`
-          : `KB ${effKb}`;
-
-      drawMarchingKnockback(
-        ctx,
-        { sx: p1.sx, sy: p1.sy - 6 },
-        { sx: p2.sx, sy: p2.sy - 6 },
-        kb.outcome,
-        lbl,
-        this.simTime,
-        zoomScale
-      );
-    }
-
-    // Pass 5: Animated simulation pulse waves & projectile/ray (playPulse)
-    if (this.pulseRemaining > 0 && sk) {
-      this.drawSimulationPulse(pulseProg, sk, target, affected, support);
-    }
-
-    // Pass 6: Spark particles
-    if (this.sparks.length > 0) {
-      ctx.save();
-      for (const sp of this.sparks) {
-        ctx.globalAlpha = Math.max(0, sp.life / sp.max);
-        ctx.fillStyle = sp.color;
+        ctx.save();
+        if (isAbyss) ctx.setLineDash([3, 2]);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = isHover ? '#ffffff' : stroke;
+        ctx.lineWidth = isHover ? 2.2 : lw;
         ctx.beginPath();
-        ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+        ctx.roundRect(px, py, cell, cell, r);
         ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Simple minimal dot/shape markers (no sprites)
+        const cx = px + cell / 2;
+        const cy = py + cell / 2;
+        if (isHero) {
+          ctx.fillStyle = '#fffbeb';
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(3, cell * 0.2), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (isDummy && !isAbyss && !isPillar) {
+          ctx.fillStyle = 'rgba(254, 202, 202, 0.95)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(2.5, cell * 0.16), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (isPillar) {
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+          ctx.fillRect(cx - cell * 0.18, cy - cell * 0.18, cell * 0.36, cell * 0.36);
+        }
+      }
+    }
+
+    // Simple knockback direction arrow in top-down view
+    for (const kb of kbs) {
+      const p1 = this.topTileCenter(kb.from.x, kb.from.y);
+      const p2 = this.topTileCenter(kb.to.x, kb.to.y);
+      const angle = Math.atan2(p2.cy - p1.cy, p2.cx - p1.cx);
+      const head = Math.max(5, Math.min(8, cell * 0.34));
+      ctx.save();
+      ctx.strokeStyle = kb.outcome === 'ringout' ? '#f87171' : '#fde047';
+      ctx.fillStyle = kb.outcome === 'ringout' ? '#f87171' : '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(p1.cx, p1.cy);
+      ctx.lineTo(p2.cx, p2.cy);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p2.cx, p2.cy);
+      ctx.lineTo(p2.cx - head * Math.cos(angle - Math.PI / 6), p2.cy - head * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(p2.cx - head * Math.cos(angle + Math.PI / 6), p2.cy - head * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Simple expanding highlight pulse on affected tiles
+    if (this.pulseRemaining > 0 && sk) {
+      const prog = 1 - this.pulseRemaining / this.pulseDuration;
+      ctx.save();
+      ctx.strokeStyle = support ? '#6ee7b7' : '#fef08a';
+      ctx.lineWidth = 2.2;
+      ctx.globalAlpha = Math.max(0, 1 - prog);
+      for (const t of affected) {
+        const c = this.topTileCenter(t.x, t.y);
+        const rad = cell * (0.25 + prog * 0.45);
+        ctx.beginPath();
+        ctx.arc(c.cx, c.cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
       }
       ctx.restore();
     }

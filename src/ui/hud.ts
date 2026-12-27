@@ -45,6 +45,7 @@ export interface HudCallbacks {
   onCancelUltimate: () => void;
   onReturnOrPass: () => void;
   onPassTurn?: () => void;
+  onSetFacing?: (screenDir: 'N' | 'E' | 'S' | 'W') => void;
 }
 
 export interface HudState {
@@ -158,20 +159,82 @@ export class GameHUD {
     el('ultBtn').onclick = () => this.cb.onTriggerUltimate();
     el('ultConfirmBtn').onclick = () => this.cb.onConfirmUltimate();
     el('ultCancelBtn').onclick = () => this.cb.onCancelUltimate();
-    el('returnBtn').onclick = () => this.cb.onReturnOrPass();
+    const facingPad = this.createFacingPad();
+    const bindHoldFacing = (btn: HTMLElement, isPassAction: () => boolean, normalClick: () => void) => {
+      let timer: number | null = null;
+      let openedByHold = false;
+      const cancelHold = () => {
+        if (timer !== null) {
+          window.clearTimeout(timer);
+          timer = null;
+        }
+      };
+      btn.addEventListener('pointerdown', (e) => {
+        if ((e as PointerEvent).button === 2) return;
+        if (!isPassAction() || (btn as HTMLButtonElement).disabled) return;
+        openedByHold = false;
+        cancelHold();
+        timer = window.setTimeout(() => {
+          timer = null;
+          openedByHold = true;
+          this.openFacingPad(facingPad, btn);
+        }, 320);
+      });
+      btn.addEventListener('pointerup', cancelHold);
+      btn.addEventListener('pointerleave', cancelHold);
+      btn.addEventListener('pointercancel', cancelHold);
+      btn.addEventListener('contextmenu', (e) => {
+        if (isPassAction() && !(btn as HTMLButtonElement).disabled) {
+          e.preventDefault();
+          openedByHold = true;
+          this.openFacingPad(facingPad, btn);
+        }
+      });
+      btn.onclick = () => {
+        if (openedByHold) {
+          openedByHold = false;
+          return;
+        }
+        facingPad.classList.add('hidden');
+        normalClick();
+      };
+    };
+
+    const returnBtnEl = el('returnBtn');
+    bindHoldFacing(
+      returnBtnEl,
+      () => el('returnLabel').textContent === 'Passar',
+      () => this.cb.onReturnOrPass()
+    );
     const passBtn = document.getElementById('passBtn');
-    if (passBtn) passBtn.onclick = () => this.cb.onPassTurn?.();
+    if (passBtn) {
+      bindHoldFacing(
+        passBtn,
+        () => true,
+        () => this.cb.onPassTurn?.()
+      );
+    }
     attachSkillHoverTooltip(el('ultBtn'), () => this.ultTooltipData, 1000);
 
     document.addEventListener('click', (e) => {
+      const target = e.target as Node;
       if (!menuPopover.classList.contains('hidden')) {
-        const target = e.target as Node;
         if (!menuWrap.contains(target)) this.closeHudMenu();
+      }
+      if (!facingPad.classList.contains('hidden')) {
+        if (!facingPad.contains(target) && !returnBtnEl.contains(target) && (!passBtn || !passBtn.contains(target))) {
+          facingPad.classList.add('hidden');
+        }
       }
     });
     window.addEventListener(
       'keydown',
       (e) => {
+        if (e.key === 'Escape' && !facingPad.classList.contains('hidden')) {
+          facingPad.classList.add('hidden');
+          e.stopPropagation();
+          return;
+        }
         if (e.key === 'Escape' && !menuPopover.classList.contains('hidden')) {
           e.preventDefault();
           e.stopPropagation();
@@ -203,6 +266,49 @@ export class GameHUD {
     } else {
       endBadge.classList.add('hidden');
     }
+  }
+
+  private createFacingPad(): HTMLElement {
+    const existing = document.getElementById('junoFacingPad');
+    if (existing) existing.remove();
+    const pad = document.createElement('div');
+    pad.id = 'junoFacingPad';
+    pad.className = 'juno-facing-pad hidden';
+    pad.setAttribute('role', 'group');
+    pad.setAttribute('aria-label', 'Escolher direção do personagem');
+    const dirs: Array<{ id: 'W' | 'N' | 'S' | 'E'; icon: string; label: string }> = [
+      { id: 'W', icon: '↖', label: 'Noroeste' },
+      { id: 'N', icon: '↗', label: 'Nordeste' },
+      { id: 'S', icon: '↙', label: 'Sudoeste' },
+      { id: 'E', icon: '↘', label: 'Sudeste' },
+    ];
+    for (const d of dirs) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `juno-facing-btn dir-${d.id.toLowerCase()}`;
+      b.textContent = d.icon;
+      b.title = `Virar para ${d.label}`;
+      b.setAttribute('aria-label', `Virar para ${d.label}`);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        this.cb.onSetFacing?.(d.id);
+        pad.classList.add('hidden');
+      };
+      pad.appendChild(b);
+    }
+    document.body.appendChild(pad);
+    return pad;
+  }
+
+  private openFacingPad(pad: HTMLElement, anchor: HTMLElement): void {
+    const r = anchor.getBoundingClientRect();
+    pad.classList.remove('hidden');
+    const padW = 104;
+    const padH = 92;
+    const left = Math.max(8, Math.min(window.innerWidth - padW - 8, r.left + r.width / 2 - padW / 2));
+    const top = Math.max(8, r.top - padH - 10);
+    pad.style.left = `${Math.round(left)}px`;
+    pad.style.top = `${Math.round(top)}px`;
   }
 
   setDialogueHidden(hidden: boolean): void {

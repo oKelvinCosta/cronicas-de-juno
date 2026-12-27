@@ -2152,10 +2152,26 @@ export class HD2DRenderer {
 
     if (!isFallingOut && showOverlays) {
       const fOff = facingToScreenOffset(u.facing, this.cam.rotation);
-      ctx.fillStyle = u.team === 'hero' ? 'rgba(254, 240, 138, 0.92)' : 'rgba(251, 146, 146, 0.85)';
+      const ax = p.sx + fOff.dx * p.tw * 0.44;
+      const ay = p.sy + fOff.dy * p.tw * 0.44;
+      const ang = Math.atan2(fOff.dy, fOff.dx);
+      const aLen = Math.max(5.5, 7.5 * this.cam.zoom);
+      const aWid = Math.max(3.8, 5.0 * this.cam.zoom);
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(ang);
+      ctx.fillStyle = u.team === 'hero' ? '#fef08a' : '#fda4af';
+      ctx.strokeStyle = 'rgba(10, 14, 24, 0.92)';
+      ctx.lineWidth = Math.max(1.2, 1.5 * this.cam.zoom);
       ctx.beginPath();
-      ctx.arc(p.sx + fOff.dx * p.tw * 0.42, p.sy + fOff.dy * p.tw * 0.42, 2.8 * this.cam.zoom, 0, Math.PI * 2);
+      ctx.moveTo(aLen * 0.72, 0);
+      ctx.lineTo(-aLen * 0.52, -aWid);
+      ctx.lineTo(-aLen * 0.24, 0);
+      ctx.lineTo(-aLen * 0.52, aWid);
+      ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Status auras (ground + shield/burn)

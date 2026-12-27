@@ -37,10 +37,9 @@ export class SandboxPanelUI {
     this.cb = cb;
     this.fab = document.createElement('button');
     this.fab.type = 'button';
-    this.fab.className = 'jsb-fab';
+    this.fab.className = 'jsb-fab hidden';
     this.fab.title = 'Abrir Modo Teste (Sandbox)';
     this.fab.onclick = () => this.open();
-    document.body.appendChild(this.fab);
     this.syncBadge();
   }
 

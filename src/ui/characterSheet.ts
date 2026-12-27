@@ -605,7 +605,7 @@ export class CharacterSheetUI {
       chip.type = 'button';
       chip.className = `jcs-hero-chip ${hid === this.heroId ? 'active' : ''}`;
       const pUrl = PORTRAIT_URLS[cls.portrait] ?? '';
-      chip.innerHTML = `${pUrl ? `<img src="${escapeHtml(pUrl)}" alt="" />` : ''}<span>${escapeHtml(cls.shortName)}</span>${hasPts ? '<span class="jcs-hero-dot" aria-hidden="true"></span>' : ''}`;
+      chip.innerHTML = `${pUrl ? `<img src="${escapeHtml(pUrl)}" alt="" />` : ''}<span>${escapeHtml(cls.shortName)}</span>${hasPts ? '<span class="jcs-red-badge" aria-label="Pontos ou evolução pendentes">!</span>' : ''}`;
       chip.onclick = () => {
         if (hid === this.heroId) return;
         this.cb.onPlaySfx?.('click');
@@ -696,7 +696,7 @@ export class CharacterSheetUI {
 
       <div class="jcs-ov-attrs-block">
         <div class="jcs-ov-sec-label">
-          <span>✦ Atributos</span>
+          <span>✦ Atributos ${freePts > 0 ? `<span class="jcs-red-badge">${freePts}</span>` : ''}</span>
           <span class="jcs-ov-pts-hint ${freePts > 0 ? 'hot' : ''}">${freePts > 0 ? `${freePts} pts livres` : 'Toque p/ editar'}</span>
         </div>
         <button type="button" class="jcs-ov-attr-grid" data-open-drawer="attrs" aria-label="Abrir alocação de atributos">
@@ -722,7 +722,7 @@ export class CharacterSheetUI {
       <div class="jcs-ov-center-actions">
         ${
           canEvolve || curCls.tier >= 2
-            ? `<button type="button" class="juno-btn-ornate jcs-ov-evo-btn" data-open-evolve>${curCls.tier === 1 ? 'Evoluir' : 'Ramos'}</button>`
+            ? `<button type="button" class="juno-btn-ornate jcs-ov-evo-btn" data-open-evolve>${curCls.tier === 1 ? 'Evoluir' : 'Ramos'}${canEvolve ? ' <span class="jcs-red-badge">!</span>' : ''}</button>`
             : ''
         }
         <button type="button" class="juno-btn-chip" data-open-drawer="cards">🃏 ${cardCount}/3 Cartas</button>
@@ -788,9 +788,9 @@ export class CharacterSheetUI {
       </div>
 
       <div class="jcs-ov-skills-block">
-        <div class="jcs-ov-sec-tag">Skills Equipadas ${prog.skillPoints > 0 ? `(${prog.skillPoints} pts)` : ''} ✦</div>
+        <div class="jcs-ov-sec-tag">Skills Equipadas ${prog.skillPoints > 0 ? `<span class="jcs-red-badge">${prog.skillPoints}</span>` : ''} ✦</div>
         <div class="jcs-ov-skills-dock">
-          <button type="button" class="jcs-ov-sk-swap" data-open-drawer="skills" title="Abrir árvore de skills" aria-label="Gerenciar skills">⇄</button>
+          <button type="button" class="jcs-ov-sk-swap ${prog.skillPoints > 0 ? 'has-badge' : ''}" data-open-drawer="skills" title="Abrir árvore de skills" aria-label="Gerenciar skills">⇄${prog.skillPoints > 0 ? `<span class="jcs-red-badge float">${prog.skillPoints}</span>` : ''}</button>
           ${skOrbsHtml.join('')}
         </div>
       </div>
@@ -1158,27 +1158,56 @@ export class CharacterSheetUI {
       this.selectedSkillId = allSelectable[0] ?? null;
     }
 
-    // Loadout strip (fixed wording: "X/5 Slots Equipados")
+    // Loadout strip (clear, prominent 5-slot dock + Reset Skills button)
     const loBar = document.createElement('div');
     loBar.className = 'jcs-card jcs-loadout-bar';
     const equipped = prog.equippedSkills ?? [];
     const passiveCount = equipped.filter((sid) => SKILLS[sid]?.isPassive).length;
+    const hasSpentSkillPts = Object.values(prog.skills ?? {}).some((lvl) => (lvl ?? 0) > 0);
+
+    const loTop = document.createElement('div');
+    loTop.className = 'jcs-lo-top';
+    const countLbl = document.createElement('span');
+    countLbl.className = 'jcs-lo-title';
+    countLbl.innerHTML = `SLOTS DE SKILLS <strong>${equipped.length}/${MAX_EQUIPPED_SKILLS}</strong> • Passivas ${passiveCount}/${MAX_EQUIPPED_PASSIVES}`;
+
+    const loRight = document.createElement('div');
+    loRight.className = 'jcs-lo-right';
+    const spBadge = document.createElement('div');
+    spBadge.className = `jcs-ro-pts ${prog.skillPoints > 0 ? 'has-pts' : ''}`;
+    spBadge.innerHTML = `✦ ${prog.skillPoints} ${prog.skillPoints === 1 ? 'Ponto Livre' : 'Pontos Livres'}${prog.skillPoints > 0 ? ` <span class="jcs-red-badge">${prog.skillPoints}</span>` : ''}`;
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'juno-btn-glass jcs-reset-skills-btn';
+    resetBtn.textContent = '↺ Resetar Skills';
+    resetBtn.disabled = !hasSpentSkillPts;
+    resetBtn.title = hasSpentSkillPts ? 'Devolve todos os pontos de skill para redistribuir' : 'Nenhum ponto gasto para resetar';
+    resetBtn.onclick = () => {
+      if (!engine.resetHeroSkills(this.heroId)) return;
+      this.cb.onPlaySfx?.('undo');
+      this.cb.onToast?.('Pontos de skill resetados!');
+      this.cb.onDataChanged();
+      this.render();
+    };
+    loRight.append(spBadge, resetBtn);
+    loTop.append(countLbl, loRight);
 
     const slotsWrap = document.createElement('div');
     slotsWrap.className = 'jcs-loadout-slots';
-    const countLbl = document.createElement('span');
-    countLbl.style.cssText = 'font-size:11.5px;font-weight:800;color:#fae3a2;margin-right:4px';
-    countLbl.textContent = `${equipped.length}/${MAX_EQUIPPED_SKILLS} Slots Equipados`;
-    slotsWrap.appendChild(countLbl);
 
     for (let i = 0; i < MAX_EQUIPPED_SKILLS; i++) {
       const sid = equipped[i];
       const def = sid ? (engine.getSkillDef(sid) ?? SKILLS[sid]) : null;
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = `jcs-lo-slot ${def ? (def.isPassive ? 'passive' : '') : 'empty'}`;
+      chip.className = `jcs-lo-slot ${def ? (def.isPassive ? 'passive' : 'filled') : 'empty'}`;
       if (def) {
-        chip.textContent = `${def.icon} ${def.name} ×`;
+        chip.innerHTML = `
+          <span class="jcs-lo-idx">SLOT ${i + 1}</span>
+          <span class="jcs-lo-main">${escapeHtml(def.icon)} ${escapeHtml(def.name)}</span>
+          <span class="jcs-lo-rm" aria-hidden="true">×</span>
+        `;
         chip.title = 'Clique para desequipar';
         chip.onclick = () => {
           engine.unequipHeroSkill(this.heroId, sid);
@@ -1187,16 +1216,16 @@ export class CharacterSheetUI {
           this.render();
         };
       } else {
-        chip.textContent = '+ Slot livre';
+        chip.innerHTML = `
+          <span class="jcs-lo-idx">SLOT ${i + 1}</span>
+          <span class="jcs-lo-main">+ Vazio</span>
+        `;
         chip.disabled = true;
       }
       slotsWrap.appendChild(chip);
     }
 
-    const spBadge = document.createElement('div');
-    spBadge.className = 'jcs-ro-pts';
-    spBadge.textContent = `✦ ${prog.skillPoints} ${prog.skillPoints === 1 ? 'Ponto' : 'Pontos'} • Passiva ${passiveCount}/${MAX_EQUIPPED_PASSIVES}`;
-    loBar.append(slotsWrap, spBadge);
+    loBar.append(loTop, slotsWrap);
     wrap.appendChild(loBar);
 
     // 3-Column Concept B Grid

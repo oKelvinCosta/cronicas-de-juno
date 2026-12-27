@@ -100,21 +100,24 @@
 .jsp-canvas-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
-  min-height: 185px;
-  max-height: 260px;
+  height: 176px;
+  min-height: 152px;
+  max-height: 196px;
   border-radius: 9px;
   overflow: hidden;
   border: 1px solid rgba(223, 195, 125, 0.36);
-  background: radial-gradient(circle at 30% 18%, rgba(56, 86, 126, 0.58), rgba(14, 21, 36, 0.96) 76%);
+  background: rgba(11, 17, 29, 0.94);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .jsp-canvas {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
-  touch-action: none;
+  cursor: pointer;
+  touch-action: pan-y;
 }
 
 .jsp-legend {

@@ -1051,6 +1051,11 @@ async function bootstrap(): Promise<void> {
       sfx.click();
       cinematic.toggleHelpModal();
     },
+    onOpenSandbox: () => {
+      sfx.unlock();
+      sfx.click();
+      sandboxPanel.open();
+    },
     onToggleMusic: toggleMusicSetting,
     onToggleMute: toggleMuteSetting,
     onToggleSpeed: toggleSpeedSetting,
@@ -1540,6 +1545,16 @@ async function bootstrap(): Promise<void> {
       ui.pendingTargetTile = null;
       ui.showSkills = false;
       beginActiveTurn(engine.endTurn());
+    },
+    onSetFacing: (screenDir) => {
+      if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
+      const dirs: Array<'N' | 'E' | 'S' | 'W'> = ['N', 'E', 'S', 'W'];
+      const logicalDir = dirs[(dirs.indexOf(screenDir) + 4 - renderer.cam.rotation) % 4];
+      if (engine.setActiveFacing(logicalDir)) {
+        sfx.unlock();
+        sfx.click();
+        hud.update(engine, ui);
+      }
     },
   });
 

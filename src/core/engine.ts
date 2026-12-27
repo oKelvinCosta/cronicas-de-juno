@@ -57,6 +57,7 @@ import {
   getHeroSkillPool,
   isStageUnlocked,
   resetHeroRoStats,
+  resetHeroSkills,
   setEquippedSkills,
   setHeroAIRole,
   unequipCard,
@@ -172,6 +173,17 @@ export class TacticalEngine {
 
   upgradeSkill(heroId: string, skillId: string): boolean {
     return upgradeHeroSkill(this.save, heroId, skillId);
+  }
+
+  resetHeroSkills(heroId: string): boolean {
+    return resetHeroSkills(this.save, heroId);
+  }
+
+  setActiveFacing(dir: import('./types.ts').Direction): boolean {
+    const u = this.getActive();
+    if (!u || !u.alive || u.team !== 'hero' || this.state.ended) return false;
+    u.facing = dir;
+    return true;
   }
 
   canEvolve(heroId: string): boolean {

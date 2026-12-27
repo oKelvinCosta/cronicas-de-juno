@@ -438,6 +438,7 @@ html.quality-4g .wmh-bg.bg-juno {
   color: var(--juno-gold-bright, #f3d78a);
 }
 .wmh-menu-item > .wmh-gold-dot,
+.wmh-menu-item > .wmh-red-dot,
 .wmh-menu-item > .wmh-custom-dot {
   margin-left: auto;
 }
@@ -466,6 +467,15 @@ html.quality-4g .wmh-bg.bg-juno {
   border-radius: 999px;
   background: #fde047;
   box-shadow: 0 0 8px rgba(253, 224, 71, 0.9);
+  animation: wmhDotPulse 1.6s ease-in-out infinite;
+}
+.wmh-red-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #ef4444;
+  border: 1px solid #fecaca;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.95);
   animation: wmhDotPulse 1.6s ease-in-out infinite;
 }
 @keyframes wmhDotPulse {
