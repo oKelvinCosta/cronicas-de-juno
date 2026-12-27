@@ -793,7 +793,7 @@ export class GameHUD {
       const hasUlt = Boolean(engine.getActiveUltimate());
       tileBadge.textContent = hasUlt
         ? 'A: Skills • U: Suprema • Z: Desfazer • H: Guia'
-        : 'A: Skills • Espaço: Passar • Z: Desfazer • H: Guia';
+        : 'A: Skills • Espaço: Passar (segure p/ girar) • Z: Desfazer • H: Guia';
     }
   }
 

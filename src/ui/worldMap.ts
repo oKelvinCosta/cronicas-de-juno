@@ -1510,7 +1510,7 @@ export class WorldMapUI {
 
         <div class="wmh-opt-list">
           <div class="wmh-opt-row">
-            <div><strong>♫ Música Ambiente</strong><span>Trilha atmosférica sintetizada</span></div>
+            <div><strong>♫ Música</strong><span>Trilha orquestral por PeriTune (CC BY 4.0)</span></div>
             <button id="wmhOptMusic" type="button" class="wmh-dlg-btn"></button>
           </div>
           <div class="wmh-opt-row">
@@ -1525,10 +1525,13 @@ export class WorldMapUI {
             <div><strong>🖼 Qualidade de Imagem</strong><span>Auto (Alta no PC/S26), Alta ou 4G</span></div>
           </div>
           <div class="wmh-opt-row">
-            <div><strong>? Guia Tático &amp; Atalhos</strong><span>Regras e teclas de combate</span></div>
+            <div><strong>? Guia Tático &amp; Atalhos</strong><span>Regras, giro (segurar Passar) e teclas</span></div>
             <button id="wmhOptGuide" type="button" class="wmh-dlg-btn">Abrir Guia</button>
           </div>
         </div>
+        <p style="margin:10px 2px 0;font-size:10.5px;color:rgba(203,213,225,0.72);line-height:1.4">
+          Créditos musicais: <strong>PeriTune</strong> (peritune.com) • CC BY 4.0 • Veja <code>assets/audio/CREDITS.md</code>.
+        </p>
 
         <div class="wmh-dlg-foot" style="justify-content:flex-end">
           <button type="button" class="wmh-dlg-btn primary" data-close>Fechar</button>

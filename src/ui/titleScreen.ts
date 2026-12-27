@@ -469,7 +469,7 @@ export class TitleScreenUI {
     musicRow.className = 'jts-opt-row';
     const musicInfo = document.createElement('div');
     musicInfo.className = 'jts-opt-info';
-    musicInfo.innerHTML = '<strong>♫ Música de Batalha</strong><span>Trilha orquestral sintetizada de Juno</span>';
+    musicInfo.innerHTML = '<strong>♫ Música</strong><span>Trilha orquestral por PeriTune (CC BY 4.0)</span>';
     const musicCtrl = document.createElement('div');
     musicCtrl.className = 'jts-opt-ctrl';
     const musicVolWrap = document.createElement('label');
@@ -607,6 +607,10 @@ export class TitleScreenUI {
       <div class="jts-credits-card">
         <h2>Crônicas de Juno — Arquipélago dos Ventos</h2>
         <p>RPG Tático HD-2D isométrico construído em TypeScript puro, Canvas 2D artesanal e áudio Web Audio.</p>
+      </div>
+      <div class="jts-credits-card">
+        <h2>Trilha Sonora</h2>
+        <p><strong>PeriTune</strong> (<a href="https://peritune.com/" target="_blank" rel="noopener noreferrer" style="color:#fae3a2">peritune.com</a>) — faixas orquestrais sob licença gratuita CC BY 4.0 (capa, mapa, esgoto, Juno, vitória e derrota).</p>
       </div>
       <div class="jts-credits-card">
         <h2>Inspirações Táticas & Visuais</h2>

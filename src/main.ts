@@ -208,15 +208,13 @@ async function bootstrap(): Promise<void> {
     sfx.unlock();
     music.unlock();
     if (!music.muted && !music.getCurrentTrack()) {
-      if (currentScreen === 'battle') {
-        music.play(getBattleTrack(engine.state.stage));
-      } else if (currentScreen === 'preview') {
-        music.play('worldmap');
-      } else if (currentScreen === 'map') {
-        if (worldMap.getViewMode() !== 'hub') music.play('worldmap');
-      } else {
-        music.play('title');
-      }
+      music.play(
+        currentScreen === 'battle'
+          ? getBattleTrack(engine.state.stage)
+          : currentScreen === 'map' || currentScreen === 'preview'
+          ? 'worldmap'
+          : 'title'
+      );
     }
     window.removeEventListener('pointerdown', onFirstGesture);
     window.removeEventListener('keydown', onFirstGesture);
@@ -517,11 +515,8 @@ async function bootstrap(): Promise<void> {
               : 'defeat'
             : getBattleTrack(engine.state.stage)
         );
-      } else if (currentScreen === 'map') {
-        if (worldMap.getViewMode() === 'hub') music.stop();
-        else music.play('worldmap');
       } else {
-        music.play(currentScreen === 'preview' ? 'worldmap' : 'title');
+        music.play(currentScreen === 'map' || currentScreen === 'preview' ? 'worldmap' : 'title');
       }
     }
     syncOptionsAcrossScreens();
@@ -626,10 +621,7 @@ async function bootstrap(): Promise<void> {
       fastMode: ui.fastMode,
     });
     worldMap.show();
-    if (playTitleMusic) {
-      if (worldMap.getViewMode() === 'hub') music.stop();
-      else music.play('worldmap');
-    }
+    if (playTitleMusic) music.play('worldmap');
   }
 
   function openSquad(): void {
@@ -695,6 +687,7 @@ async function bootstrap(): Promise<void> {
     stagePreview.show(engine, stage, engine.save.lastDeployment);
     syncPreviewDeploymentToEngine(stage, stagePreview.getDeployment(), true);
     void preloadStageAssets(stage);
+    music.preload(getBattleTrack(stage));
     music.play('worldmap');
   }
 
@@ -1070,10 +1063,8 @@ async function bootstrap(): Promise<void> {
       sfx.click();
       sandboxPanel.open();
     },
-    onViewModeChange: (mode) => {
-      if (mode === 'hub') {
-        music.stop();
-      } else if (!music.muted) {
+    onViewModeChange: () => {
+      if (!music.muted) {
         music.play('worldmap');
       }
     },

@@ -5,7 +5,7 @@ Todas as faixas orquestrais em `assets/audio/*.mp3` são de **PeriTune** (https:
 | Arquivo | Título original (PeriTune) | Uso no jogo |
 |---|---|---|
 | `title.mp3` | `World_OP2` | Tela Inicial (Capa Épica) |
-| `worldmap.mp3` | `OverWorld_Orchestra` | Mapa de Região (Hub geral silencioso) |
+| `worldmap.mp3` | `OverWorld_Orchestra` | Hub Geral & Mapa de Região |
 | `battle_esgoto_1.mp3` | `Misty_Hollow` | Esgoto 1 — Grade de Entrada |
 | `battle_esgoto_2.mp3` | `Cryptic_Canvas` | Esgoto 2 — Canal Submerso |
 | `battle_esgoto_3.mp3` | `RetroRPG_Dungeon` | Esgoto 3 — Comportas de Bronze |
@@ -18,3 +18,5 @@ Todas as faixas orquestrais em `assets/audio/*.mp3` são de **PeriTune** (https:
 | `battle_cidadela.mp3` | `EpicBattle2` | Juno 4 — Cidadela das Nuvens |
 | `battle_santuario.mp3` | `EpicBattle_Deity` | Juno 5 — Santuário do Crepúsculo |
 | `battle_boss.mp3` | `EpicBattle_J` | Boss Clássico / Editor |
+| `victory.mp3` | `J_Result_Celtic_A` | Vitória em Batalha |
+| `defeat.mp3` | `Grief_inst` | Derrota em Batalha |

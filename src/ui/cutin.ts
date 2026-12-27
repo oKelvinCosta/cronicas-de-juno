@@ -66,7 +66,7 @@ const HOTKEYS: Array<{ key: string; label: string }> = [
   { key: 'Z', label: 'Desfazer' },
   { key: 'Q / E', label: 'Girar câmera' },
   { key: 'R', label: 'Centralizar' },
-  { key: 'Espaço / Enter', label: 'Passar turno / Avançar' },
+  { key: 'Espaço / Enter', label: 'Passar turno / Avançar (segure Passar p/ girar)' },
   { key: 'H / ?', label: 'Guia Tático' },
   { key: 'Esc', label: 'Voltar / Fechar' },
 ];
@@ -77,7 +77,7 @@ const TOUCH_CONTROLS: Array<{ action: string; desc: string }> = [
   { action: 'Arrastar com 1 dedo', desc: 'mover a câmera.' },
   { action: 'Pinça com 2 dedos', desc: 'zoom.' },
   { action: 'Toque longo numa unidade', desc: 'ver detalhes.' },
-  { action: 'Botões na tela', desc: 'Ação, Suprema, Desfazer/Passar, Girar câmera ⟲ ⟳, Centralizar, Menu (☰).' },
+  { action: 'Botões na tela', desc: 'Ação, Suprema, Desfazer/Passar (segure Passar p/ girar), Girar câmera ⟲ ⟳, Centralizar, Menu (☰).' },
 ];
 
 export class CinematicUI {

@@ -27,6 +27,8 @@ export const TRACK_AUDIO_URLS: Partial<Record<MusicTrack, string>> = {
   battle_cidadela: './assets/audio/battle_cidadela.mp3',
   battle_santuario: './assets/audio/battle_santuario.mp3',
   battle_boss: './assets/audio/battle_boss.mp3',
+  victory: './assets/audio/victory.mp3',
+  defeat: './assets/audio/defeat.mp3',
 };
 
 interface TrackSession {
@@ -204,6 +206,7 @@ export class MusicEngine {
   private duckFactor = 1;
   private duckTimer: number | null = null;
   private failedAudioUrls = new Set<string>();
+  private preloadedAudio = new Map<string, HTMLAudioElement>();
 
   unlock(): void {
     try {
@@ -391,6 +394,21 @@ export class MusicEngine {
     return buf;
   }
 
+  preload(track: MusicTrack): void {
+    const url = TRACK_AUDIO_URLS[track];
+    if (!url || typeof Audio === 'undefined' || this.failedAudioUrls.has(url)) return;
+    if (this.preloadedAudio.has(url)) return;
+    const el = new Audio();
+    el.preload = 'auto';
+    el.src = url;
+    try {
+      el.load();
+    } catch {
+      // Ignore preload errors on restricted browsers.
+    }
+    this.preloadedAudio.set(url, el);
+  }
+
   private applyAudioVolume(): void {
     if (!this.activeAudio) return;
     if (this.muted) {
@@ -451,8 +469,17 @@ export class MusicEngine {
     }
     this.stopAudioElement(280);
 
-    const el = new Audio(url);
-    el.loop = true;
+    const cached = this.preloadedAudio.get(url);
+    const el = cached ?? new Audio(url);
+    if (cached) {
+      try {
+        el.pause();
+        el.currentTime = 0;
+      } catch {
+        // Ignore seek errors before metadata loads.
+      }
+    }
+    el.loop = track !== 'victory' && track !== 'defeat';
     el.preload = 'auto';
     el.muted = this.muted;
     this.audioFadeFactor = 0.05;
