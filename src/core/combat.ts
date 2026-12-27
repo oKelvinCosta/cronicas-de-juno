@@ -91,6 +91,19 @@ function buildHeroSpawnFallback(heroId: string, x: number, y: number, layerId?: 
   };
 }
 
+export const ENEMY_KB_CHANCE = 0.55;
+export const KILL_BONUS_XP = 15;
+export const BOSS_KILL_BONUS_XP = 25;
+
+export function computeStageClearXp(state: GameState): number {
+  const enemies = state.units.filter((u) => u.team === 'enemy');
+  const avgEnemyLv = enemies.length > 0
+    ? enemies.reduce((sum, e) => sum + e.lvl, 0) / enemies.length
+    : 1;
+  const hasBoss = enemies.some((e) => e.isBoss);
+  return Math.round(100 + enemies.length * 10 + avgEnemyLv * 8 + (hasBoss ? 25 : 0));
+}
+
 export function createInitialState(
   stage: StageDef,
   save?: SaveData,
@@ -241,10 +254,13 @@ export function createInitialState(
       evasionPct: derived?.evasionPct ?? 0,
       collisionBonusPct: derived?.collisionBonusPct ?? 0,
       vsFlyingBonusPct: derived?.vsFlyingBonusPct ?? 0,
-      elemDmgPct: derived?.elemDmgPct ?? 0,
+      elemDmgPct: (derived?.elemDmgPct ?? 0) + (s.team === 'hero' && save?.moralChoices?.esgoto4 === 'absorb' ? 6 : 0),
       healBonusPct: derived?.healBonusPct ?? 0,
       furyGainPct: derived?.furyGainPct ?? 0,
-      startShield: derived?.startShield ?? 0,
+      startShield:
+        (derived?.startShield ?? 0) +
+        (s.team === 'hero' && save?.moralChoices?.esgoto4 === 'share' ? 12 : 0) +
+        (s.team === 'hero' && save?.moralChoices?.esgoto6 === 'hold' ? 18 : 0),
       regenPerTurn: derived?.regenPerTurn ?? 0,
       kbBonus: derived?.kbBonus ?? 0,
       kbResist: s.kbResist ?? 0,
@@ -277,7 +293,7 @@ export function createInitialState(
     fallKills: 0,
     collisionDamageTotal: 0,
     barrelExplosions: 0,
-    fury: 15, // Nerfed per GDD 01-combate.md so Fury builds steadily through bold tactical plays
+    fury: 15 + (save?.moralChoices?.esgoto6 === 'leak' ? 20 : 0), // Nerfed per GDD 01-combate.md; Act I leak adds +20 spark
     ultimatesUsed: 0,
     backstabsCount: 0,
     xpEarnedThisBattle: {},
@@ -425,7 +441,7 @@ function applyDamage(
   if (target.hp <= 0) {
     target.alive = false;
     events.push({ type: 'death', unitId: target.id, at: { x: target.x, y: target.y, layerId: target.layerId }, ringout: false });
-    handleEnemyDefeat(state, target, attacker, events, save, target.isBoss ? 68 : 42);
+    handleEnemyDefeat(state, target, attacker, events, save, target.isBoss ? BOSS_KILL_BONUS_XP : KILL_BONUS_XP);
     return true;
   }
   return false;
@@ -450,20 +466,20 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
       applyBattleLootToSave(save, state.pendingLoot);
       state.lootApplied = true;
     }
+    const stageXp = computeStageClearXp(state);
     const deployedIds = new Set<string>();
     for (const h of state.units.filter((u) => u.team === 'hero')) {
       deployedIds.add(h.id);
-      grantXp(state, h, 95, events, save);
+      grantXp(state, h, stageXp, events, save);
     }
-    // Share 75% of victory XP with reserve heroes so newly unlocked squad slots stay ready for evolution!
+    // Equal stage clear XP for reserve heroes too — deployed killers pull slightly ahead via kill bonuses!
     if (save) {
-      const benchXp = Math.round(95 * 0.75);
       for (const hid of Object.keys(save.heroes)) {
         if (deployedIds.has(hid)) continue;
         const hp = save.heroes[hid];
         if (!hp) continue;
-        const res = awardHeroXp(hp, benchXp);
-        state.xpEarnedThisBattle[hid] = (state.xpEarnedThisBattle[hid] ?? 0) + benchXp;
+        const res = awardHeroXp(hp, stageXp);
+        state.xpEarnedThisBattle[hid] = (state.xpEarnedThisBattle[hid] ?? 0) + stageXp;
         if (res.levelsGained > 0) {
           state.levelsGainedThisBattle[hid] = (state.levelsGainedThisBattle[hid] ?? 0) + res.levelsGained;
         }
@@ -860,7 +876,6 @@ function triggerBarrelExplosion(
   events.push({ type: 'barrel-explode', at: { ...originRef } });
   events.push({ type: 'prop-destroy', at: { ...originRef }, prop: 'barrel-explosive' });
   if (sourceTeam === 'hero') addFury(state, 10, events, 'barril', caster);
-  if (caster && sourceTeam === 'hero') grantXp(state, caster, 18, events, save);
 
   const blast: TileRef[] = [originRef];
   for (const n of getCrossNeighbors(state, originRef)) {
@@ -926,7 +941,7 @@ export function applyKnockback(
     if (sourceTeam === 'hero' && target.team === 'enemy') {
       addFury(state, 18, events, 'ringout', caster);
     }
-    handleEnemyDefeat(state, target, caster, events, save, target.isBoss ? 90 : 65);
+    handleEnemyDefeat(state, target, caster, events, save, target.isBoss ? BOSS_KILL_BONUS_XP : KILL_BONUS_XP);
     return true;
   }
 
@@ -972,7 +987,6 @@ export function applyKnockback(
     }
     if (caster && sourceTeam === 'hero') {
       addFury(state, 7, events, 'colisao', caster);
-      grantXp(state, caster, 12, events, save);
     }
     return false;
   }
@@ -1002,7 +1016,6 @@ export function applyKnockback(
     }
     if (caster && sourceTeam === 'hero') {
       addFury(state, 7, events, 'colisao', caster);
-      grantXp(state, caster, 12, events, save);
     }
     return false;
   }
@@ -1017,7 +1030,6 @@ export function applyKnockback(
     applyDamage(state, target, pv.fallDmg, '#fb923c', events, 'QUEDA', caster, save);
     if (caster && sourceTeam === 'hero') {
       addFury(state, 7, events, 'queda', caster);
-      grantXp(state, caster, 12, events, save);
     }
     return false;
   }
@@ -1193,7 +1205,6 @@ export function executeSkill(
       events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
     if (caster.team === 'hero') addFury(state, 3, events, 'metamorfose', caster);
-    grantXp(state, caster, 12, events, save);
     return events;
   }
 
@@ -1231,7 +1242,6 @@ export function executeSkill(
       label: banner.name.toUpperCase(),
     });
     if (caster.team === 'hero') addFury(state, 3, events, 'bandeira', caster);
-    grantXp(state, caster, 14, events, save);
     return events;
   }
 
@@ -1246,7 +1256,6 @@ export function executeSkill(
       at: { ...resolvedTarget },
     });
     if (caster.team === 'hero') addFury(state, 3, events, 'alquimia', caster);
-    grantXp(state, caster, 14, events, save);
     return events;
   }
 
@@ -1265,7 +1274,6 @@ export function executeSkill(
       caster.pm += sk.grantPm;
       events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
-    grantXp(state, caster, 12, events, save);
     return events;
   }
 
@@ -1320,7 +1328,6 @@ export function executeSkill(
     }
     if (acted) {
       if (!isUlt && caster.team === 'hero') addFury(state, 3, events, 'suporte', caster);
-      grantXp(state, caster, isUlt ? 28 : 18, events, save);
     }
     // Global support Ultimate (Hálito do Sol) also repels adjacent enemies!
     const effectiveKb = getEffectiveKnockback(caster, sk);
@@ -1509,7 +1516,6 @@ export function executeSkill(
       });
     }
     if (!isUlt && caster.team === 'hero') addFury(state, 5 + Math.min(10, Math.round(bonusFury * 0.5)), events, 'golpe', caster);
-    grantXp(state, caster, isUlt ? 32 : 18, events, save);
   }
 
   for (const c of affected) {
@@ -1564,6 +1570,16 @@ export function executeSkill(
   for (const kt of knockTargets) {
     if (!kt.alive || kt.falling) continue;
     if (effectiveKb > 0) {
+      if (caster.team === 'enemy' && rng() >= ENEMY_KB_CHANCE) {
+        events.push({
+          type: 'status',
+          unitId: kt.id,
+          status: 'cleanse',
+          label: 'RESISTIU EMPURRÃO!',
+          at: { x: kt.x, y: kt.y, layerId: kt.layerId },
+        });
+        continue;
+      }
       applyKnockback(state, attackOrigin, kt, effectiveKb, events, caster.team, visitedBarrels, caster, save, false);
     } else if (sk.pull && sk.pull > 0) {
       applyKnockback(state, attackOrigin, kt, sk.pull, events, caster.team, visitedBarrels, caster, save, true);

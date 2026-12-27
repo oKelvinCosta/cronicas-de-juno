@@ -233,15 +233,24 @@ export interface DialogueLine {
 }
 
 export interface EndingOption {
-  id: DemoEndingId;
+  id: DemoEndingId | 'absorb' | 'share' | 'leak' | 'hold';
   eyebrow: string;
   title: string;
   faction: NarrativeFaction;
   summary: string;
+  effectHint?: string;
   accent: string;
   lines: DialogueLine[];
-  epilogueTitle: string;
-  epilogueText: string;
+  epilogueTitle?: string;
+  epilogueText?: string;
+}
+
+export interface StageChoiceDef {
+  saveKey?: 'demoEnding' | 'esgoto4' | 'esgoto6';
+  kicker?: string;
+  ctaLabel?: string;
+  prompt: string;
+  options: [EndingOption, EndingOption];
 }
 
 export interface StageNarrative {
@@ -250,10 +259,7 @@ export interface StageNarrative {
   objective: string;
   lines: DialogueLine[];
   outro?: DialogueLine[];
-  choice?: {
-    prompt: string;
-    options: [EndingOption, EndingOption];
-  };
+  choice?: StageChoiceDef;
 }
 
 export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
@@ -448,6 +454,115 @@ export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
         text: 'Se Varek assinou isto... então meu juramento não vale mais a tinta do pergaminho.',
       },
     ],
+    outro: [
+      {
+        heroId: 'h2',
+        speaker: 'Talia',
+        role: 'Arqueira · Fronteira',
+        sprite: 'archer-novice',
+        side: 'left',
+        faction: 'neutral',
+        focus: 'h2',
+        emote: '!',
+        shake: true,
+        sfx: 'boom',
+        text: 'Cuidado! Um dos caixotes reais se rompeu — a pedra lá dentro está rachando a passarela inteira!',
+      },
+      {
+        heroId: 'h3',
+        speaker: 'Helena',
+        role: 'Noviça · Skadiheim',
+        sprite: 'acolyte',
+        side: 'left',
+        faction: 'skadiheim',
+        emote: 'spark',
+        sfx: 'chime',
+        text: 'É um Fragmento Vivo do Coração de Ymir... ele está nos chamando. Se não canalizarmos esse eco agora, vamos cair no abismo!',
+      },
+      {
+        heroId: 'h1',
+        speaker: 'Aldric',
+        role: 'Espadachim · Valhold',
+        sprite: 'swordsman',
+        side: 'left',
+        faction: 'valhold',
+        emote: 'spark',
+        sfx: 'levelup',
+        shake: true,
+        text: 'Segurem firme! O poder atravessou meu sangue — não somos mais recrutas descartáveis. As segundas classes despertaram!',
+      },
+    ],
+    choice: {
+      saveKey: 'esgoto4',
+      kicker: '✦ Escolha Moral — Fragmento de Ymir ✦',
+      ctaLabel: 'Assumir escolha →',
+      prompt: 'O Fragmento partido pulsa sobre a passarela em colapso. Como o esquadrão vai lidar com esse eco?',
+      options: [
+        {
+          id: 'absorb',
+          eyebrow: 'Força · Sobrevivência',
+          title: 'Absorver por Completo',
+          faction: 'chains',
+          summary: 'Puxar toda a energia do Fragmento para dentro do grupo — mais poder para sobreviver, mesmo queimando a alma.',
+          effectHint: 'Efeito: +6% de dano nas habilidades',
+          accent: '#f97316',
+          lines: [
+            {
+              heroId: 'h4',
+              speaker: 'Dante',
+              role: 'Gatuno · Quebradores',
+              sprite: 'thief',
+              side: 'left',
+              faction: 'chains',
+              emote: 'spark',
+              shake: true,
+              text: 'Então que queime! Se Valhold e Skadiheim usam isso contra nós, agora a lâmina está na nossa mão.',
+            },
+            {
+              heroId: 'h3',
+              speaker: 'Helena',
+              role: 'Noviça · Skadiheim',
+              sprite: 'acolyte',
+              side: 'left',
+              faction: 'skadiheim',
+              emote: '...',
+              text: 'Meu peito gela... a água do canal secou em volta da lasca. Rezemos para não nos tornarmos iguais a eles.',
+            },
+          ],
+        },
+        {
+          id: 'share',
+          eyebrow: 'Proteção · Compaixão',
+          title: 'Conter e Repartir',
+          faction: 'skadiheim',
+          summary: 'Selar parte da fenda e devolver o eco suave às águas de baixo — menos fúria bruta, mais fôlego para proteger.',
+          effectHint: 'Efeito: +12 de Escudo no Turno 1',
+          accent: '#38bdf8',
+          lines: [
+            {
+              heroId: 'h3',
+              speaker: 'Helena',
+              role: 'Noviça · Skadiheim',
+              sprite: 'acolyte',
+              side: 'left',
+              faction: 'skadiheim',
+              emote: 'spark',
+              sfx: 'chime',
+              text: 'Respirem fundo... devolvam o excesso à correnteza. Quem vive acima deste esgoto merece ao menos água viva.',
+            },
+            {
+              heroId: 'h1',
+              speaker: 'Aldric',
+              role: 'Espadachim · Valhold',
+              sprite: 'swordsman',
+              side: 'left',
+              faction: 'valhold',
+              text: 'A fenda se fechou... mas a nossa marca ficou. Vamos usar essa proteção até o fundo da cisterna.',
+            },
+          ],
+        },
+      ],
+    },
   },
 
   'esgoto-5-cisterna': {
@@ -539,7 +654,7 @@ export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
         faction: 'skadiheim',
         sfx: 'levelup',
         emote: 'spark',
-        text: 'A ressonância do núcleo despertou a força oculta de vocês! Agora podemos usar o elevador arcano até os platôs de Juno.',
+        text: 'O selo real de Varek estava mesmo no covil da besta... isso prova que Valhold e Skadiheim despejaram o Fragmento aqui de propósito.',
       },
       {
         heroId: 'h4',
@@ -548,9 +663,77 @@ export const STAGE_NARRATIVES: Record<string, StageNarrative> = {
         sprite: 'thief',
         side: 'left',
         faction: 'chains',
-        text: 'Ótimo. Está na hora de cobrar a conta direto de quem olha o mundo de cima das nuvens.',
+        emote: '!',
+        text: 'Se jogarmos essa prova na rua agora, a cidade vira de cabeça pra baixo — e a Coroa vai caçar nossas cabeças. Ou guardamos em segredo pra cobrar lá em cima?',
       },
     ],
+    choice: {
+      saveKey: 'esgoto6',
+      kicker: '✦ Escolha Moral — A Prova de Varek ✦',
+      ctaLabel: 'Assumir escolha →',
+      prompt: 'O elevador arcano até Juno está aberto. O que o esquadrão faz com a prova da traição de Valhold?',
+      options: [
+        {
+          id: 'leak',
+          eyebrow: 'Ruptura · Quebradores',
+          title: 'Vazar a Prova',
+          faction: 'chains',
+          summary: 'Entregar o selo às guildas do subsolo para o povo saber a verdade. Vocês sobem a Juno já como procurados pela Coroa.',
+          effectHint: 'Efeito: +20 Fúria inicial + reação em Juno I',
+          accent: '#fb923c',
+          lines: [
+            {
+              heroId: 'h4',
+              speaker: 'Dante',
+              role: 'Gatuno · Quebradores',
+              sprite: 'thief',
+              side: 'left',
+              faction: 'chains',
+              emote: 'spark',
+              text: 'Feito! O mensageiro leva as cópias pra praça central antes do amanhecer. Não existe mais volta — nem pra nós, nem pra Varek.',
+            },
+            {
+              heroId: 'h1',
+              speaker: 'Aldric',
+              role: 'Espadachim · Desertor',
+              sprite: 'swordsman',
+              side: 'left',
+              faction: 'neutral',
+              text: 'Então subimos como fugitivos. Que seja — pelo menos não escondemos o sangue de quem ficou embaixo.',
+            },
+          ],
+        },
+        {
+          id: 'hold',
+          eyebrow: 'Ordem · Pragmatismo',
+          title: 'Guardar a Prova',
+          faction: 'valhold',
+          summary: 'Evitar pânico imediato em Valhold e levar o dossiê direto aos Eruditos de Skadiheim — adiando a justiça pelo povo de baixo.',
+          effectHint: 'Efeito: +18 Escudo no Turno 1 + reação em Juno I',
+          accent: '#60a5fa',
+          lines: [
+            {
+              heroId: 'h5',
+              speaker: 'Bram',
+              role: 'Mago · Erudito Expulso',
+              sprite: 'mage',
+              side: 'left',
+              faction: 'skadiheim',
+              text: 'Sábio — ou covarde. A cidade dorme tranquila hoje, mas o preço de segurar esse dossiê recai inteiro sobre nós em Juno.',
+            },
+            {
+              heroId: 'h1',
+              speaker: 'Aldric',
+              role: 'Espadachim · Valhold',
+              sprite: 'swordsman',
+              side: 'left',
+              faction: 'valhold',
+              text: 'Sem sangue inocente nas ruas. Vamos confrontar quem abriu a rachadura — e depois o povo vai ouvir tudo.',
+            },
+          ],
+        },
+      ],
+    },
   },
 
   // ── ATO II: A ASCENSÃO A SKADIHEIM (PLATÔS DE JUNO) ─────────────────────────
@@ -943,3 +1126,27 @@ export const ULTIMATE_QUOTES: Record<
     accent: '#10b981',
   },
 };
+
+export const JUNO1_PROOF_ECHO: Record<'leak' | 'hold', DialogueLine> = {
+  leak: {
+    heroId: 'h4',
+    speaker: 'Dante',
+    role: 'Gatuno · Procurado',
+    sprite: 'thief',
+    side: 'left',
+    faction: 'chains',
+    emote: '!',
+    text: 'As sirenes de Valhold ainda ecoam lá embaixo... agora a Coroa inteira sabe o nosso rosto. Melhor não olhar pra trás.',
+  },
+  hold: {
+    heroId: 'h1',
+    speaker: 'Aldric',
+    role: 'Espadachim · Valhold',
+    sprite: 'swordsman',
+    side: 'left',
+    faction: 'valhold',
+    emote: '...',
+    text: 'Os papéis selados de Varek pesam mais que aço. Se os Eruditos recusarem ouvir, ninguém lá embaixo vai saber a verdade.',
+  },
+};
+

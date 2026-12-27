@@ -439,7 +439,14 @@ export interface SaveData {
   seenPrologue?: boolean;
   demoEnding?: 'pillars' | 'chains';
   unlockedEndings?: Array<'pillars' | 'chains'>;
+  moralChoices?: {
+    esgoto4?: Act1ShardChoice;
+    esgoto6?: Act1ProofChoice;
+  };
 }
+
+export type Act1ShardChoice = 'absorb' | 'share';
+export type Act1ProofChoice = 'leak' | 'hold';
 
 export interface Unit {
   id: string;

@@ -206,6 +206,7 @@ export function cloneSave(save: SaveData): SaveData {
     ...(typeof save.seenPrologue === 'boolean' ? { seenPrologue: save.seenPrologue } : {}),
     ...(save.demoEnding ? { demoEnding: save.demoEnding } : {}),
     ...(Array.isArray(save.unlockedEndings) ? { unlockedEndings: [...save.unlockedEndings] } : {}),
+    ...(save.moralChoices ? { moralChoices: { ...save.moralChoices } } : {}),
   };
 }
 
@@ -454,6 +455,16 @@ export function loadSave(): SaveData {
     }
     if (base.demoEnding) endings.add(base.demoEnding);
     if (endings.size > 0) base.unlockedEndings = Array.from(endings);
+    if (parsed.moralChoices && typeof parsed.moralChoices === 'object') {
+      const mc: NonNullable<SaveData['moralChoices']> = {};
+      if (parsed.moralChoices.esgoto4 === 'absorb' || parsed.moralChoices.esgoto4 === 'share') {
+        mc.esgoto4 = parsed.moralChoices.esgoto4;
+      }
+      if (parsed.moralChoices.esgoto6 === 'leak' || parsed.moralChoices.esgoto6 === 'hold') {
+        mc.esgoto6 = parsed.moralChoices.esgoto6;
+      }
+      if (mc.esgoto4 || mc.esgoto6) base.moralChoices = mc;
+    }
 
     return base;
   } catch {

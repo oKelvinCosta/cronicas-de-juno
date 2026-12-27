@@ -734,7 +734,7 @@ export class WorldMapUI {
             <div class="wmh-drawer-body">
               <div class="wmh-meta-chips">
                 <span class="wmh-meta-chip">👥 Até ${activeMaxDeploy} heróis</span>
-                ${activeStage.id === 'esgoto-6-fosso-hidra' ? `<span class="wmh-meta-chip evo">★ Marco: Evolução Nvl ${DEMO_EVOLUTION_LEVEL}</span>` : ''}
+                ${activeStage.id === 'esgoto-4-passarela' ? `<span class="wmh-meta-chip evo">★ Marco: Fragmento &amp; Evolução Nvl ${DEMO_EVOLUTION_LEVEL}</span>` : ''}
                 ${canAnyEvolve && activeStage.regionId === 'juno' ? '<span class="wmh-meta-chip evo">★ Evolução pendente na Equipe!</span>' : ''}
               </div>
               <div class="wmh-cond-card win">

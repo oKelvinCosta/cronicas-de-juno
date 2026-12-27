@@ -276,11 +276,11 @@ export const SKILLS: Record<string, SkillDef> = {
     element: 'wind',
     statType: 'matk',
     color: '#d8b4fe',
-    desc: 'Bater de asas que empurra o alvo 1 tile.',
+    desc: 'Bater de asas que empurra o alvo 1 tile (chance reduzida contra heróis).',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 2, dmg: 14, kb: 1, summary: '14 dano • KB 1' },
-      { pa: 1, minRange: 1, maxRange: 2, dmg: 18, kb: 1, summary: '18 dano • KB 1' },
-      { pa: 1, minRange: 1, maxRange: 2, dmg: 22, kb: 1, summary: '22 dano • KB 1' },
+      { pa: 1, cooldown: 2, minRange: 1, maxRange: 2, dmg: 14, kb: 1, summary: '14 dano • KB 1 • CD 2t' },
+      { pa: 1, cooldown: 2, minRange: 1, maxRange: 2, dmg: 18, kb: 1, summary: '18 dano • KB 1 • CD 2t' },
+      { pa: 1, cooldown: 2, minRange: 1, maxRange: 2, dmg: 22, kb: 1, summary: '22 dano • KB 1 • CD 2t' },
     ],
   },
   raio_borrasca: {
@@ -1560,11 +1560,11 @@ export const SKILLS: Record<string, SkillDef> = {
     element: 'physical',
     statType: 'atk',
     color: '#d97706',
-    desc: 'Golpe pesado com chave de cano enferrujada que empurra o alvo para a borda.',
+    desc: 'Golpe pesado com chave de cano enferrujada que tenta empurrar o alvo para a borda (chance reduzida).',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 12, kb: 1, summary: '12 dano • KB 1' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 16, kb: 1, summary: '16 dano • KB 1' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 20, kb: 2, summary: '20 dano • KB 2' },
+      { pa: 1, cooldown: 2, minRange: 1, maxRange: 1, dmg: 12, kb: 1, summary: '12 dano • KB 1 • CD 2t' },
+      { pa: 1, cooldown: 2, minRange: 1, maxRange: 1, dmg: 16, kb: 1, summary: '16 dano • KB 1 • CD 2t' },
+      { pa: 1, cooldown: 2, minRange: 1, maxRange: 1, dmg: 20, kb: 2, summary: '20 dano • KB 2 • CD 2t' },
     ],
   },
   bomba_sucata: {

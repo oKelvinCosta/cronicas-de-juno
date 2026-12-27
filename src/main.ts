@@ -36,7 +36,7 @@ import type { CampaignGraph } from './core/types.ts';
 import { SKILLS } from './data/skills.ts';
 import { STAGES } from './data/stages.ts';
 import { TRAINING_ARENA_STAGE } from './data/trainingStage.ts';
-import { HERO_LORE, STAGE_NARRATIVES, ULTIMATE_QUOTES, type DialogueLine } from './data/dialogue.ts';
+import { HERO_LORE, JUNO1_PROOF_ECHO, STAGE_NARRATIVES, ULTIMATE_QUOTES, type DialogueLine } from './data/dialogue.ts';
 import { SoundEngine } from './audio/sfx.ts';
 import { MusicEngine, themeToBattleTrack, type MusicTrack } from './audio/music.ts';
 import {
@@ -392,37 +392,66 @@ async function bootstrap(): Promise<void> {
           hud.setDialogueHidden(false);
           hud.showEndModal(engine, stageIdx, stagesRef.length, isCustomIndex(stageIdx));
         };
+        const choiceDef = narrative?.choice;
+        const saveKey = choiceDef?.saveKey ?? 'demoEnding';
+        const alreadyChosen =
+          saveKey === 'esgoto4'
+            ? Boolean(engine.save.moralChoices?.esgoto4)
+            : saveKey === 'esgoto6'
+            ? Boolean(engine.save.moralChoices?.esgoto6)
+            : false;
         const maybeChoice = () => {
-          if (narrative?.choice) {
+          if (choiceDef && !alreadyChosen) {
             music.setDuck(0.42, 0.35);
-            cinematic.showEndingChoice(narrative.choice.prompt, narrative.choice.options, (opt) => {
-              sfx.levelUp();
-              engine.save.demoEnding = opt.id;
-              const unlockedSet = new Set<'pillars' | 'chains'>(engine.save.unlockedEndings ?? []);
-              unlockedSet.add(opt.id);
-              engine.save.unlockedEndings = Array.from(unlockedSet);
-              persistSave(engine.save);
-              playNarrativeLines(opt.lines, {
-                lastLabel: 'Epílogo',
-                duck: 0.4,
-                onDone: () => {
-                  cinematic.showEpilogue(
-                    opt.eyebrow,
-                    opt.epilogueTitle,
-                    opt.epilogueText,
-                    opt.accent,
-                    showFinalModal
-                  );
-                },
-              });
-            });
+            cinematic.showEndingChoice(
+              choiceDef.prompt,
+              choiceDef.options,
+              (opt) => {
+                sfx.levelUp();
+                if (saveKey === 'esgoto4' && (opt.id === 'absorb' || opt.id === 'share')) {
+                  engine.save.moralChoices = { ...(engine.save.moralChoices ?? {}), esgoto4: opt.id };
+                } else if (saveKey === 'esgoto6' && (opt.id === 'leak' || opt.id === 'hold')) {
+                  engine.save.moralChoices = { ...(engine.save.moralChoices ?? {}), esgoto6: opt.id };
+                } else if (opt.id === 'pillars' || opt.id === 'chains') {
+                  engine.save.demoEnding = opt.id;
+                  const unlockedSet = new Set<'pillars' | 'chains'>(engine.save.unlockedEndings ?? []);
+                  unlockedSet.add(opt.id);
+                  engine.save.unlockedEndings = Array.from(unlockedSet);
+                }
+                persistSave(engine.save);
+                const hasEpilogue = Boolean(opt.epilogueTitle && opt.epilogueText);
+                playNarrativeLines(opt.lines, {
+                  lastLabel: hasEpilogue ? 'Epílogo' : 'Continuar',
+                  duck: 0.4,
+                  onDone: () => {
+                    if (hasEpilogue && opt.epilogueTitle && opt.epilogueText) {
+                      cinematic.showEpilogue(
+                        opt.eyebrow,
+                        opt.epilogueTitle,
+                        opt.epilogueText,
+                        opt.accent,
+                        showFinalModal
+                      );
+                    } else {
+                      showFinalModal();
+                    }
+                  },
+                });
+              },
+              {
+                kicker: choiceDef.kicker,
+                ctaLabel: choiceDef.ctaLabel,
+                ariaLabel: saveKey === 'demoEnding' ? 'Escolha o destino de Skadiheim' : 'Escolha moral',
+              }
+            );
           } else {
             showFinalModal();
           }
         };
         const seenOutros = new Set(engine.save.seenOutros ?? []);
         const shouldPlayOutro = Boolean(
-          narrative?.outro?.length && (Boolean(narrative.choice) || !seenOutros.has(stId))
+          narrative?.outro?.length &&
+            ((Boolean(choiceDef) && (saveKey === 'demoEnding' || !alreadyChosen)) || !seenOutros.has(stId))
         );
         if (shouldPlayOutro && narrative?.outro) {
           seenOutros.add(stId);
@@ -430,7 +459,7 @@ async function bootstrap(): Promise<void> {
           persistSave(engine.save);
           hud.setDialogueHidden(true);
           playNarrativeLines(narrative.outro, {
-            lastLabel: narrative.choice ? 'Escolher' : 'Continuar',
+            lastLabel: choiceDef && !alreadyChosen ? 'Escolher' : 'Continuar',
             duck: 0.45,
             onDone: maybeChoice,
           });
@@ -885,7 +914,11 @@ async function bootstrap(): Promise<void> {
       cinematic.showChapterBanner(narrative.chapter, narrative.title, narrative.objective);
       window.setTimeout(() => {
         if (!ui.started || engine.state.ended) return;
-        playNarrativeLines(narrative.lines, {
+        const introLines =
+          stage.id === 'cliff-of-harpies' && engine.save.moralChoices?.esgoto6
+            ? [JUNO1_PROOF_ECHO[engine.save.moralChoices.esgoto6], ...narrative.lines]
+            : narrative.lines;
+        playNarrativeLines(introLines, {
           lastLabel: 'Iniciar',
           duck: 0.36,
           onDone: () => {

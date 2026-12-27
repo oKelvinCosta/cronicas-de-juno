@@ -124,9 +124,48 @@ export class CodexScreenUI {
       ...(this.save?.demoEnding ? [this.save.demoEnding] : []),
     ]).size;
 
+    const choicesHtml = (() => {
+      const items: Array<{ label: string; value: string; accent: string }> = [];
+      const mc = this.save?.moralChoices;
+      if (mc?.esgoto4 === 'absorb') {
+        items.push({ label: 'Ato I · Fase 4 (Fragmento)', value: 'Absorver por Completo (+6% dano)', accent: '#f97316' });
+      } else if (mc?.esgoto4 === 'share') {
+        items.push({ label: 'Ato I · Fase 4 (Fragmento)', value: 'Conter e Repartir (+12 Escudo T1)', accent: '#38bdf8' });
+      }
+      if (mc?.esgoto6 === 'leak') {
+        items.push({ label: 'Ato I · Fase 6 (Prova de Varek)', value: 'Vazar a Prova (+20 Fúria inicial)', accent: '#fb923c' });
+      } else if (mc?.esgoto6 === 'hold') {
+        items.push({ label: 'Ato I · Fase 6 (Prova de Varek)', value: 'Guardar a Prova (+18 Escudo T1)', accent: '#60a5fa' });
+      }
+      if (this.save?.demoEnding === 'pillars') {
+        items.push({ label: 'Final da Demo', value: 'Final A — Os Novos Pilares', accent: '#38bdf8' });
+      } else if (this.save?.demoEnding === 'chains') {
+        items.push({ label: 'Final da Demo', value: 'Final B — A Queda das Correntes', accent: '#fb923c' });
+      }
+      if (items.length === 0) return '';
+      return `
+        <div style="margin-bottom:14px">
+          <h4 class="jcx-section-label">Escolhas da Jornada</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            ${items
+              .map(
+                (it) => `
+                  <div style="flex:1 1 210px;padding:8px 11px;border-radius:10px;background:rgba(15,23,42,.72);border:1px solid ${it.accent}66">
+                    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8">${escapeHtml(it.label)}</div>
+                    <div style="font-size:12.5px;font-weight:700;color:${it.accent};margin-top:2px">${escapeHtml(it.value)}</div>
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    })();
+
     const bodyHtml =
       this.activeTab === 'factions'
         ? `
+          ${choicesHtml}
           <div class="jcx-factions-grid">
             ${PROLOGUE_SLIDES.map(
               (s) => `

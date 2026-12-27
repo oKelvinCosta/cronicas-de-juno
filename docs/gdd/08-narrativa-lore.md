@@ -62,9 +62,9 @@ Os heróis mantêm suas classes evoluíveis no Nv 5 (ex.: Espadachim → Cavalei
 1. **Grade de Entrada (`esgoto-1-grade`):** Aldric, Talia e Helena descem ao Dreno Sul sob ordem de "limpeza". A água cheira a ozônio arcano — não é uma simples praga. *(Outro: Talia encontra uma lasca morna de Ymir com o brasão de Skadiheim.)*
 2. **Canal Submerso (`esgoto-2-canal`):** Goblins catadores disputam as pontes e usam sucata rúnica. Eles gritam que "os de cima" começaram a jogar o veneno no canal.
 3. **Comportas de Bronze (`esgoto-3-comportas`):** **Dante (`h4`)** se junta ao esquadrão nas comportas alagadas e planta a primeira semente sobre os *Quebradores de Correntes*.
-4. **Passarela das Sombras (`esgoto-4-passarela`):** O grupo atravessa o fosso de manutenção onde caixotes da Coroa eram despejados em segredo — prova de que Valhold sabia do vazamento.
+4. **Passarela das Sombras (`esgoto-4-passarela`):** O grupo atravessa o fosso de manutenção onde caixotes da Coroa eram despejados em segredo. *(Outro dramático: um Fragmento Vivo rompe o caixote, desperta as 2ªs Classes no Nv 5 e abre a escolha moral **Absorver por Completo** vs **Conter e Repartir**.)*
 5. **Cisterna dos Ratos (`esgoto-5-cisterna`):** **Capataz Ferrugem** revela que recebeu ouro de Varek para selar a passagem e deixar o problema "sumir" junto com os recrutas.
-6. **Fosso do Rei dos Esgotos (`esgoto-6-fosso-hidra`):** **Bram (`h5`)** aparece com a chave do elevador arcano e revela a origem da mutação do **Coroa-de-Cinza**. *(Outro: derrotar o Rei desperta a evolução de classe no Nv 5 e abre a subida até as ilhas de Skadiheim / Juno.)*
+6. **Fosso do Rei dos Esgotos (`esgoto-6-fosso-hidra`):** **Bram (`h5`)** aparece com a chave do elevador arcano e revela a origem da mutação do **Coroa-de-Cinza**. *(Outro: escolha moral **A Prova de Varek** — **Vazar a Prova** vs **Guardar a Prova**, com eco imediato na entrada de Juno I e bônus leves registrados no Códice.)*
 
 ### Ato II — A Ascensão a Skadiheim (Platôs de Juno · Fases 7–11)
 7. **Penhasco das Harpias (`cliff-of-harpies`):** Ao emergir nas nuvens, o esquadrão encontra o céu partido e **Veyra**, furiosa com qualquer criatura que carregue o eco de Ymir. *(Outro: a coroa da harpia vibra em sincronia com o Fragmento.)*

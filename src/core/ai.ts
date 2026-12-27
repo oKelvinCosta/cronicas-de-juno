@@ -477,7 +477,7 @@ export function chooseBestAction(
           for (const kb of pv.knockbacks) {
             if (kb.outcome === 'ringout') {
               ringouts++;
-              score += w.ringoutBonus;
+              score += u.team === 'enemy' ? Math.round(w.ringoutBonus * 0.55) : w.ringoutBonus;
             } else if (kb.outcome === 'barrel-boom') {
               barrelOrigins.push(kb.to);
             } else if (kb.outcome === 'collision-unit' || kb.outcome === 'collision-prop') {

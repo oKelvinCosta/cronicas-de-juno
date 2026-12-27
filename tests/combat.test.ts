@@ -30,7 +30,14 @@ import {
   predictKnockback,
   previewSkill,
 } from '../src/core/rules.ts';
-import { createInitialState, executeSkill, startActiveTurn } from '../src/core/combat.ts';
+import {
+  ENEMY_KB_CHANCE,
+  KILL_BONUS_XP,
+  computeStageClearXp,
+  createInitialState,
+  executeSkill,
+  startActiveTurn,
+} from '../src/core/combat.ts';
 import {
   createBlankStage,
   createLayer,
@@ -1448,6 +1455,85 @@ test('all stage JSONs with telegraphed skills pass validateStage and reference v
     }
     assert.ok(foundTelegraphed >= 1, `${file} should assign at least 1 telegraphed skill to an enemy`);
   }
+});
+
+test('equal stage-clear XP awards identical base XP to all heroes with kill bonus to the killer', () => {
+  const save = createDefaultSave();
+  const state = createInitialState(makeFlatStage(8, true), save);
+  const killer = state.units.find((u) => u.id === 'h1')!;
+  const support = state.units.find((u) => u.id === 'h2')!;
+  const foe = state.units.find((u) => u.id === 'e1')!;
+  state.units.find((u) => u.id === 'h3')!.alive = false;
+  state.units.find((u) => u.id === 'e2')!.alive = false;
+  state.units.find((u) => u.id === 'e3')!.alive = false;
+
+  killer.x = 3; killer.y = 4; killer.pa = 2;
+  support.x = 1; support.y = 4;
+  foe.x = 4; foe.y = 4; foe.hp = 200; foe.maxHp = 200; foe.def = 0;
+
+  const expectedStageXp = computeStageClearXp(state);
+  const atk = resolveSkill(SKILLS.escudo_juizo, 1);
+
+  // Non-lethal hit must grant 0 XP
+  executeSkill(state, killer, atk, { x: 4, y: 4 }, save, { rng: () => 0.99 });
+  assert.equal(state.xpEarnedThisBattle[killer.id] ?? 0, 0, 'Non-lethal attack must grant 0 individual XP');
+
+  // Lethal blow clears stage -> killer gets stageXp + KILL_BONUS_XP; support & reserve get stageXp
+  killer.pa = 2;
+  foe.x = 4; foe.y = 4; // escudo_juizo knocked foe back 1 tile on the first hit
+  foe.hp = 1;
+  executeSkill(state, killer, atk, { x: 4, y: 4 }, save, { rng: () => 0.99 });
+  assert.equal(state.ended, true);
+  assert.equal(state.xpEarnedThisBattle[killer.id], expectedStageXp + KILL_BONUS_XP);
+  assert.equal(state.xpEarnedThisBattle[support.id], expectedStageXp);
+  assert.equal(state.xpEarnedThisBattle['h4'], expectedStageXp, 'Reserve hero must also receive equal stage clear XP');
+});
+
+test('enemy knockback skills have cooldown 2 and respect ENEMY_KB_CHANCE', () => {
+  assert.equal(ENEMY_KB_CHANCE, 0.55);
+  assert.equal(resolveSkill(SKILLS.empurrao_cano, 1).cooldown, 2);
+  assert.equal(resolveSkill(SKILLS.rajada_vento, 1).cooldown, 2);
+
+  const runKb = (roll: number): number => {
+    const save = createDefaultSave();
+    const state = createInitialState(makeFlatStage(8, true), save);
+    const foe = state.units.find((u) => u.id === 'e1')!;
+    const hero = state.units.find((u) => u.id === 'h1')!;
+    state.units.find((u) => u.id === 'h2')!.alive = false;
+    state.units.find((u) => u.id === 'h3')!.alive = false;
+    state.units.find((u) => u.id === 'e2')!.alive = false;
+    state.units.find((u) => u.id === 'e3')!.alive = false;
+    foe.x = 3; foe.y = 4; foe.pa = 2;
+    hero.x = 4; hero.y = 4; hero.hp = 200; hero.maxHp = 200;
+    const sk = resolveSkill(SKILLS.empurrao_cano, 1);
+    const ev = executeSkill(state, foe, sk, { x: 4, y: 4 }, undefined, { rng: () => roll });
+    if (roll >= ENEMY_KB_CHANCE) {
+      assert.ok(ev.some((e) => e.type === 'status' && /RESISTIU/i.test(e.label)));
+    }
+    return hero.x;
+  };
+
+  assert.equal(runKb(0.95), 4, 'High RNG roll must resist enemy knockback');
+  assert.equal(runKb(0.1), 5, 'Low RNG roll must apply enemy knockback');
+});
+
+test('Act I moral choices apply subtle combat bonuses and persist cleanly', () => {
+  const stBase = createInitialState(makeFlatStage(8, true), createDefaultSave());
+  const hBase = stBase.units.find((u) => u.id === 'h1')!;
+
+  const saveAgg = createDefaultSave();
+  saveAgg.moralChoices = { esgoto4: 'absorb', esgoto6: 'leak' };
+  const stAgg = createInitialState(makeFlatStage(8, true), saveAgg);
+  const hAgg = stAgg.units.find((u) => u.id === 'h1')!;
+  assert.equal(hAgg.elemDmgPct - hBase.elemDmgPct, 6);
+  assert.equal(stAgg.fury - stBase.fury, 20);
+
+  const saveDef = createDefaultSave();
+  saveDef.moralChoices = { esgoto4: 'share', esgoto6: 'hold' };
+  const stDef = createInitialState(makeFlatStage(8, true), saveDef);
+  const hDef = stDef.units.find((u) => u.id === 'h1')!;
+  assert.equal(hDef.startShield - hBase.startShield, 30, 'share (+12) + hold (+18) should total +30 startShield');
+  assert.equal(stDef.fury, stBase.fury);
 });
 
 

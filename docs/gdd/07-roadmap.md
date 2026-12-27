@@ -20,6 +20,7 @@
 - [x] **Narrativa *Ecos de Ymir*** ([08-narrativa-lore.md](./08-narrativa-lore.md)), cenas pós-Preview com câmera/emotes/letterbox, diálogos das 11 fases, cenas pós-vitória e **2 Finais da Demo** (`v1.4.2-mobile`).
 - [x] **Prólogo dos 3 Impérios** (`intro-ymir/valhold/skadiheim/correntes.webp`) com Ken Burns, **Códice Crônicas** no Hub (Facções + Elenco revelável) e rastreio `unlockedEndings` `0/2`–`2/2` (`v1.4.3-mobile`).
 - [x] **Conjurações telegráficas em área (estilo *Terremoto* RO)**: 4 skills para inimigos fortes/mini-bosses/bosses (`terremoto_ymir`, `sopro_tempestade`, `meteoro_convergente`, `detonacao_sucata`) com aviso de 1 turno, cobertura por obstáculos (`🛡`), divisão de dano no grupo (`÷N`), interrupção ao derrotar o conjurador, IA ciente das áreas e VFX dedicado (`v1.4.4-mobile`).
+- [x] **Escolhas morais do Ato I, XP igualitário e balanceamento (`v1.4.5-mobile`)**: despertar dramático do Fragmento na **Fase 4** (evolução Nv 5 + `absorb`/`share`), **A Prova de Varek** na **Fase 6** (`leak`/`hold` + eco em Juno I + bônus leves), registro no Códice, XP de fase igual para todos os heróis (+bônus de abate), empurrão inimigo reduzido (`55%` + `CD 2t`) e curva de dificuldade +2 níveis da Fase 3 em diante.
 
 ## Tarefas Leves (boas para fazer com modelo econômico / Helium Low) `[PLANEJADO]`
 - [ ] Preencher os detalhes `[REVISAR]` das Fases 4–5 em [04-campanha-fases.md](./04-campanha-fases.md).

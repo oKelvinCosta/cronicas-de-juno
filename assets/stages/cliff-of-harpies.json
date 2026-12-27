@@ -868,7 +868,7 @@
     {
       "id": "e1",
       "name": "Harpia Tempestade",
-      "lvl": 5,
+      "lvl": 6,
       "team": "enemy",
       "role": "Elite • Raio",
       "emblem": "🪶",
@@ -877,7 +877,7 @@
       "x": 14,
       "y": 5,
       "facing": "W",
-      "maxHp": 148,
+      "maxHp": 170,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -887,10 +887,10 @@
         "raio_borrasca",
         "garras"
       ],
-      "atk": 14,
-      "matk": 19,
-      "def": 9,
-      "mdef": 10
+      "atk": 16,
+      "matk": 22,
+      "def": 10,
+      "mdef": 12
     },
     {
       "id": "h1",
@@ -949,7 +949,7 @@
     {
       "id": "e2",
       "name": "Harpia Rainha",
-      "lvl": 6,
+      "lvl": 7,
       "team": "enemy",
       "role": "Mini-Boss • Voador",
       "emblem": "👑",
@@ -958,7 +958,7 @@
       "x": 15,
       "y": 2,
       "facing": "W",
-      "maxHp": 215,
+      "maxHp": 247,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 13,
@@ -971,15 +971,15 @@
         "garras",
         "meteoro_convergente"
       ],
-      "atk": 19,
-      "matk": 21,
-      "def": 11,
-      "mdef": 11
+      "atk": 22,
+      "matk": 24,
+      "def": 13,
+      "mdef": 13
     },
     {
       "id": "e3",
       "name": "Harpia Garra",
-      "lvl": 5,
+      "lvl": 6,
       "team": "enemy",
       "role": "Voador • Fera",
       "emblem": "🪶",
@@ -988,7 +988,7 @@
       "x": 15,
       "y": 7,
       "facing": "W",
-      "maxHp": 128,
+      "maxHp": 147,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -999,15 +999,15 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 18,
-      "matk": 12,
-      "def": 8,
-      "mdef": 7
+      "atk": 21,
+      "matk": 14,
+      "def": 9,
+      "mdef": 8
     },
     {
       "id": "e4",
       "name": "Harpia Vento",
-      "lvl": 5,
+      "lvl": 6,
       "team": "enemy",
       "role": "Voador • Vento",
       "emblem": "🪶",
@@ -1016,7 +1016,7 @@
       "x": 12,
       "y": 11,
       "facing": "W",
-      "maxHp": 118,
+      "maxHp": 136,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 14,
@@ -1027,10 +1027,10 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 16,
-      "matk": 14,
-      "def": 8,
-      "mdef": 7
+      "atk": 18,
+      "matk": 16,
+      "def": 9,
+      "mdef": 8
     }
   ],
   "maxDeploy": 4,

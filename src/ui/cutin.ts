@@ -639,21 +639,22 @@ export class CinematicUI {
   showEndingChoice(
     prompt: string,
     options: [EndingOption, EndingOption],
-    onChoose: (opt: EndingOption) => void
+    onChoose: (opt: EndingOption) => void,
+    meta?: { kicker?: string; ctaLabel?: string; ariaLabel?: string }
   ): void {
     this.clearChoiceModal();
     const backdrop = document.createElement('div');
     backdrop.className = 'jc-choice-backdrop';
     backdrop.setAttribute('role', 'dialog');
     backdrop.setAttribute('aria-modal', 'true');
-    backdrop.setAttribute('aria-label', 'Escolha o destino de Skadiheim');
+    backdrop.setAttribute('aria-label', meta?.ariaLabel ?? 'Escolha o destino');
 
     const panel = document.createElement('div');
     panel.className = 'jc-choice-panel';
 
     const kicker = document.createElement('div');
     kicker.className = 'jc-choice-kicker';
-    kicker.textContent = '✦ Decisão Final — Ecos de Ymir ✦';
+    kicker.textContent = meta?.kicker ?? '✦ Decisão Final — Ecos de Ymir ✦';
 
     const promptEl = document.createElement('h2');
     promptEl.className = 'jc-choice-prompt';
@@ -680,11 +681,21 @@ export class CinematicUI {
       su.className = 'jc-choice-summary';
       su.textContent = opt.summary;
 
+      card.append(ey, ti, su);
+
+      if (opt.effectHint) {
+        const eff = document.createElement('span');
+        eff.className = 'jc-choice-eyebrow';
+        eff.style.opacity = '0.92';
+        eff.textContent = opt.effectHint;
+        card.appendChild(eff);
+      }
+
       const cta = document.createElement('span');
       cta.className = 'jc-choice-cta';
-      cta.textContent = 'Selar destino →';
+      cta.textContent = meta?.ctaLabel ?? 'Selar destino →';
 
-      card.append(ey, ti, su, cta);
+      card.appendChild(cta);
       card.addEventListener('click', () => {
         this.clearChoiceModal();
         onChoose(opt);
