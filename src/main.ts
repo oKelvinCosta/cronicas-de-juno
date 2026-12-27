@@ -59,6 +59,8 @@ import { ShopModalUI } from './ui/shopModal.ts';
 import { BattleLogUI } from './ui/battleLog.ts';
 import { hideSkillTooltip } from './ui/skillTooltip.ts';
 import { CinematicUI } from './ui/cutin.ts';
+import { PrologueScreenUI } from './ui/prologueScreen.ts';
+import { CodexScreenUI } from './ui/codexScreen.ts';
 import { enterImmersiveLandscape, exitImmersive, haptic, initDevice, isTouchMode } from './platform/device.ts';
 import { initPWA } from './platform/pwa.ts';
 import { isLowQuality, onQualityChange, toggleQuality } from './platform/quality.ts';
@@ -325,6 +327,25 @@ async function bootstrap(): Promise<void> {
           sfx.critical();
           hud.toast(`⚡ ${ev.label}${ev.sub ? ' — ' + ev.sub : ''}`, 2400);
           break;
+        case 'cast-start':
+          sfx.turnChime();
+          hud.toast(
+            ev.splitDamage
+              ? `☄ ${ev.skillName}: agrupem-se na área dourada p/ DIVIDIR o dano!`
+              : ev.blockedByObstacles
+              ? `🛡 ${ev.skillName}: proteja-se atrás de um obstáculo!`
+              : `🌋 ${ev.skillName}: saia da área vermelha antes do próximo turno!`,
+            3200
+          );
+          break;
+        case 'cast-detonate':
+          sfx.explosion();
+          sfx.thunder();
+          break;
+        case 'cast-cancel':
+          sfx.undo();
+          hud.toast(`✦ Conjuração de ${ev.skillName} interrompida!`, 2200);
+          break;
         case 'passive-trigger':
           break;
         case 'death': {
@@ -377,6 +398,9 @@ async function bootstrap(): Promise<void> {
             cinematic.showEndingChoice(narrative.choice.prompt, narrative.choice.options, (opt) => {
               sfx.levelUp();
               engine.save.demoEnding = opt.id;
+              const unlockedSet = new Set<'pillars' | 'chains'>(engine.save.unlockedEndings ?? []);
+              unlockedSet.add(opt.id);
+              engine.save.unlockedEndings = Array.from(unlockedSet);
               persistSave(engine.save);
               playNarrativeLines(opt.lines, {
                 lastLabel: 'Epílogo',
@@ -666,6 +690,8 @@ async function bootstrap(): Promise<void> {
     hud.hideEndModal();
     hud.hideTargetHUD();
     shopModal.hide();
+    prologueScreen.hide();
+    codexScreen.hide();
     battleLog.setVisible(false);
     hideSkillTooltip();
     ui.hoverTile = null;
@@ -1067,12 +1093,47 @@ async function bootstrap(): Promise<void> {
     selectSkill(ult.id);
   }
 
+  const prologueScreen = new PrologueScreenUI({
+    onComplete: () => {
+      engine.save.seenPrologue = true;
+      persistSave(engine.save);
+      music.setDuck(1, 0.35);
+      openWorldMap();
+    },
+    onPlaySfx: (kind) => {
+      sfx.unlock();
+      if (kind === 'click') sfx.click();
+      else sfx.dialogueBlip();
+    },
+  });
+
+  function openPrologue(): void {
+    hideAllScreens();
+    hud.showBattleHUD(false);
+    music.unlock();
+    music.play('title');
+    music.setDuck(0.72, 0.3);
+    prologueScreen.show();
+  }
+
+  const codexScreen = new CodexScreenUI({
+    onReplayPrologue: () => openPrologue(),
+    onPlaySfx: (kind) => {
+      sfx.unlock();
+      if (kind === 'click') sfx.click();
+    },
+  });
+
   const titleScreen = new TitleScreenUI({
     onContinue: () => {
       sfx.unlock();
       music.unlock();
       sfx.click();
-      openWorldMap();
+      if (!engine.save.seenPrologue && engine.save.completedStages.length === 0) {
+        openPrologue();
+      } else {
+        openWorldMap();
+      }
     },
     onNewGame: () => {
       sfx.unlock();
@@ -1083,7 +1144,7 @@ async function bootstrap(): Promise<void> {
       currentBattleDeployment = [];
       stageIdx = 0;
       hud.toast('Nova jornada iniciada!');
-      openWorldMap();
+      openPrologue();
     },
     onToggleMusic: toggleMusicSetting,
     onToggleMute: toggleMuteSetting,
@@ -1158,6 +1219,16 @@ async function bootstrap(): Promise<void> {
       sfx.unlock();
       sfx.click();
       cinematic.toggleHelpModal();
+    },
+    onOpenCodex: () => {
+      sfx.unlock();
+      sfx.click();
+      codexScreen.show(engine.save);
+    },
+    onReplayPrologue: () => {
+      sfx.unlock();
+      sfx.click();
+      openPrologue();
     },
     onOpenSandbox: () => {
       sfx.unlock();

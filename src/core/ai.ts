@@ -260,20 +260,55 @@ export function chooseBestAction(
       }
     }
 
-    const basePosScore = myElev * w.elevWeight + distScore + allyScore + shrineScore + bannerScore;
+    let dangerPenalty = 0;
+    if (state.pendingCasts && state.pendingCasts.length > 0) {
+      for (const c of state.pendingCasts) {
+        if (c.team === u.team) continue;
+        if (c.splitDamage) continue; // splitDamage encourages grouping, not fleeing alone
+        const inZone = c.tiles.some((t) => t.x === u.x && t.y === u.y);
+        if (inZone) {
+          // Check obstacle cover via rules helper? Keep fast check using exact cast flag
+          const blocked = Boolean(c.blockedByObstacles && !c.ignoreObstacles);
+          dangerPenalty += blocked ? 28 : 52;
+        }
+      }
+    }
+
+    const basePosScore = myElev * w.elevWeight + distScore + allyScore + shrineScore + bannerScore - dangerPenalty;
 
     if (basePosScore > bestScore) {
       bestScore = basePosScore;
       best = pos ? { moveTo: pos } : {};
     }
 
+    const alreadyChanneling = (state.pendingCasts ?? []).some((c) => c.casterId === u.id);
+
     for (const sk of skillList) {
+      if (sk.castTurns && sk.castTurns >= 1 && alreadyChanneling) continue;
       const tiles = getSkillTiles(state, u, sk);
       for (const tc of tiles) {
         const pv = previewSkill(state, u, sk, tc);
         if (!pv.valid) continue;
 
         let score = basePosScore;
+
+        if (sk.castTurns && sk.castTurns >= 1) {
+          let foesInZone = 0;
+          for (const t of pv.affectedTiles) {
+            const occ = getUnitAt(state, t.x, t.y, t.layerId);
+            if (occ && occ.team !== u.team) foesInZone++;
+          }
+          if (foesInZone === 0) continue;
+          const baseCastVal = sk.splitDamage
+            ? (sk.dmg ?? 0) * 0.55 + foesInZone * 20
+            : (sk.dmg ?? 0) * foesInZone * 0.9;
+          score += baseCastVal + (foesInZone >= 2 ? 42 : 12) + (u.isBoss ? 22 : 6);
+          if (score > bestScore) {
+            bestScore = score;
+            best = { moveTo: pos ?? undefined, skill: sk, targetCoord: tc };
+          }
+          continue;
+        }
 
         if (sk.isUltimate && sk.kind === 'heal' && sk.aoe === 'global') {
           const teamUnits = [u, ...allies];

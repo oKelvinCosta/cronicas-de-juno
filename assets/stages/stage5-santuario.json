@@ -381,7 +381,8 @@
       "mdef": 11,
       "kbResist": 1,
       "skills": [
-        "esmagamento_sismico"
+        "esmagamento_sismico",
+        "terremoto_ymir"
       ]
     },
     {
@@ -464,7 +465,9 @@
       "kbResist": 1,
       "skills": [
         "relampago_nuvem",
-        "rajada_real"
+        "rajada_real",
+        "terremoto_ymir",
+        "meteoro_convergente"
       ]
     }
   ],

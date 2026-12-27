@@ -568,6 +568,7 @@ export class SkillTilePreviewWidget {
       levelsGainedThisBattle: {},
       undoStack: [],
       pendingLoot: { gold: 0, equipment: [], cards: [] },
+      pendingCasts: [],
       ended: false,
       winner: null,
     };

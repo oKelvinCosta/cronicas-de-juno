@@ -27,6 +27,7 @@ import {
   getUnitAt,
   getUnitElev,
   getUnitTile,
+  isCastTileBlocked,
   kbVec,
 } from '../core/rules.ts';
 import { getAllStageTiles, hasIndependentLayers, tileKey } from '../core/customStages.ts';
@@ -980,6 +981,41 @@ export class HD2DRenderer {
           }
           break;
         }
+        case 'cast-start': {
+          const p = this.projectRef(engine, ev.at);
+          this.animator.triggerCast(ev.casterId, ev.color);
+          this.vfx.addGroundRune(p.sx, p.sy, p.tw * 1.4, ev.color, 1.45);
+          const sub = ev.splitDamage
+            ? 'DIVIDA NO GRUPO!'
+            : ev.blockedByObstacles
+            ? 'PROTEJA-SE ATRÁS DE OBSTÁCULO!'
+            : 'SAIA DA ÁREA!';
+          this.pushFloat(p.sx, p.sy - 44, `⏳ ${ev.skillName.toUpperCase()}!`, ev.color, 19, 1.8, sub);
+          this.shake(6, 0.25);
+          break;
+        }
+        case 'cast-detonate': {
+          const p = this.projectRef(engine, ev.at);
+          this.shake(16, 0.58);
+          this.hitstopT = Math.max(this.hitstopT, 0.08);
+          this.triggerCameraPulse(p.sx, p.sy, 0.06);
+          this.vfx.triggerFlash(ev.color, 0.34, 0.42);
+          this.vfx.addGroundRune(p.sx, p.sy, p.tw * 2.1, ev.color, 0.95);
+          const step = Math.max(1, Math.floor(ev.tiles.length / 8));
+          for (let i = 0; i < ev.tiles.length; i += step) {
+            const tp = this.projectRef(engine, ev.tiles[i]);
+            this.vfx.playBarrelExplosion(tp.sx, tp.sy, z * 0.82);
+          }
+          const sub = ev.splitDamage && ev.targetCount > 1 ? `DIVIDIDO ÷${ev.targetCount}` : 'IMPACTO!';
+          this.pushFloat(p.sx, p.sy - 52, `${ev.skillName.toUpperCase()}!`, '#fef08a', 22, 1.5, sub);
+          break;
+        }
+        case 'cast-cancel': {
+          const p = this.projectRef(engine, ev.at);
+          this.vfx.addGroundRune(p.sx, p.sy, p.tw * 1.1, '#7dd3fc', 0.65);
+          this.pushFloat(p.sx, p.sy - 40, 'INTERROMPIDO!', '#7dd3fc', 18, 1.35, ev.skillName);
+          break;
+        }
         case 'transform': {
           const p = this.projectRef(engine, ev.at);
           const col = ev.form === 'wolf' ? '#34d399' : ev.form === 'bear' ? '#f59e0b' : '#a7f3d0';
@@ -1738,6 +1774,151 @@ export class HD2DRenderer {
     ctx.lineWidth = 2.1 * this.cam.zoom;
     ctx.stroke();
     ctx.restore();
+  }
+
+  private drawTelegraphedCasts(engine: TacticalEngine, time: number): void {
+    const casts = engine.state.pendingCasts;
+    if (!casts || casts.length === 0) return;
+    const ctx = this.ctx;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 7.2);
+    const paintedCfg = this.getPaintedCfg(engine);
+
+    for (const cast of casts) {
+      const owner = engine.state.units.find((u) => u.id === cast.casterId && u.alive && !u.falling);
+      if (!owner) continue;
+
+      let heroesInside = 0;
+      const seenHeroes = new Set<string>();
+
+      for (const t of cast.tiles) {
+        const tile = getTileAt(engine.state, t.x, t.y, t.layerId);
+        if (!tile) continue;
+        const blocked = isCastTileBlocked(engine.state, cast, t);
+        if (!blocked) {
+          const occ = getUnitAt(engine.state, t.x, t.y, tile.layerId || undefined);
+          if (occ && occ.alive && !occ.falling && occ.team !== cast.team && !seenHeroes.has(occ.id)) {
+            seenHeroes.add(occ.id);
+            heroesInside++;
+          }
+        }
+
+        const fill = blocked
+          ? 'rgba(56, 189, 248, 0.22)'
+          : cast.splitDamage
+          ? `rgba(245, 158, 11, ${(0.28 + pulse * 0.22).toFixed(3)})`
+          : `rgba(239, 68, 68, ${(0.28 + pulse * 0.24).toFixed(3)})`;
+        const stroke = blocked
+          ? 'rgba(125, 211, 252, 0.92)'
+          : cast.splitDamage
+          ? `rgba(254, 240, 138, ${(0.72 + pulse * 0.26).toFixed(3)})`
+          : `rgba(254, 202, 202, ${(0.72 + pulse * 0.28).toFixed(3)})`;
+
+        if (paintedCfg) {
+          this.drawPaintedTileQuad(
+            engine,
+            t.x,
+            t.y,
+            tile.elev,
+            fill,
+            stroke,
+            (blocked ? 1.8 : 2.3) * this.cam.zoom,
+            0.94,
+            false,
+            tile.offsetZ
+          );
+        } else {
+          const p = this.project(engine, t.x, t.y, tile.elev);
+          ctx.save();
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = (blocked ? 1.6 : 2.1) * this.cam.zoom;
+          ctx.beginPath();
+          ctx.moveTo(p.sx, p.sy - p.th * 0.5);
+          ctx.lineTo(p.sx + p.tw * 0.5, p.sy);
+          ctx.lineTo(p.sx, p.sy + p.th * 0.5);
+          ctx.lineTo(p.sx - p.tw * 0.5, p.sy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (blocked) {
+          const bp = this.project(engine, t.x, t.y, tile.elev, paintedCfg ? tile.offsetZ : undefined);
+          ctx.save();
+          ctx.font = `bold ${Math.round(11 * this.cam.zoom)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillText('🛡', bp.sx, bp.sy);
+          ctx.restore();
+        }
+      }
+
+      // Epicenter pulsing ring + split damage counter
+      const ep = this.projectRef(engine, cast.target);
+      ctx.save();
+      const ringR = (0.35 + ((time * 1.15) % 1) * 0.65) * ep.tw * 0.9;
+      ctx.globalAlpha = Math.max(0.08, 0.85 * (1 - ((time * 1.15) % 1)));
+      ctx.strokeStyle = cast.splitDamage ? '#fde047' : '#fca5a5';
+      ctx.lineWidth = 2.4 * this.cam.zoom;
+      ctx.beginPath();
+      ctx.ellipse(ep.sx, ep.sy, ringR, ringR * 0.52, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      const badgeText = cast.splitDamage
+        ? `÷${Math.max(1, heroesInside)} DIVIDIR`
+        : cast.blockedByObstacles
+        ? `🛡 ${cast.castLabel ?? 'COBRIR'}`
+        : `⚠ ${cast.castLabel ?? 'PERIGO'}`;
+      const badgeColor = cast.splitDamage
+        ? heroesInside >= 2
+          ? '#86efac'
+          : '#fde047'
+        : cast.blockedByObstacles
+        ? '#7dd3fc'
+        : '#fca5a5';
+
+      ctx.save();
+      const bob = Math.sin(time * 5.2) * 3 * this.cam.zoom;
+      const by = ep.sy - 26 * this.cam.zoom + bob;
+      ctx.font = `900 ${Math.round(10.5 * this.cam.zoom)}px Inter, sans-serif`;
+      const tw = ctx.measureText(badgeText).width + 14 * this.cam.zoom;
+      const bh = 18 * this.cam.zoom;
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.9)';
+      ctx.strokeStyle = badgeColor;
+      ctx.lineWidth = 1.6 * this.cam.zoom;
+      ctx.beginPath();
+      ctx.roundRect(ep.sx - tw / 2, by - bh / 2, tw, bh, 9 * this.cam.zoom);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = badgeColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, ep.sx, by + 0.5 * this.cam.zoom);
+      ctx.restore();
+
+      // Small countdown badge above channeling caster
+      const cp = this.projectRef(engine, { x: owner.x, y: owner.y, layerId: owner.layerId });
+      ctx.save();
+      const cText = `⏳ ${cast.turnsLeft}t`;
+      const cy = cp.sy - 74 * this.cam.zoom + bob * 0.6;
+      ctx.font = `900 ${Math.round(10 * this.cam.zoom)}px Inter, sans-serif`;
+      const ctw = ctx.measureText(cText).width + 10 * this.cam.zoom;
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.92)';
+      ctx.strokeStyle = cast.color;
+      ctx.lineWidth = 1.3 * this.cam.zoom;
+      ctx.beginPath();
+      ctx.roundRect(cp.sx - ctw / 2, cy - 8 * this.cam.zoom, ctw, 16 * this.cam.zoom, 8 * this.cam.zoom);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cText, cp.sx, cy + 0.5 * this.cam.zoom);
+      ctx.restore();
+    }
   }
 
   private drawFieldBanners(engine: TacticalEngine, time: number): void {
@@ -3139,6 +3320,9 @@ export class HD2DRenderer {
         }
       }
     }
+
+    // 2a. Telegraphed enemy AoE casts (Ragnarok Earthquake, LOS cover, Stack split)
+    this.drawTelegraphedCasts(engine, time);
 
     // 2b. Destructible war banners (Lancer) with buff aura & HP bar
     this.drawFieldBanners(engine, time);

@@ -203,7 +203,9 @@ export function cloneSave(save: SaveData): SaveData {
       : {}),
     ...(Array.isArray(save.seenIntros) ? { seenIntros: [...save.seenIntros] } : {}),
     ...(Array.isArray(save.seenOutros) ? { seenOutros: [...save.seenOutros] } : {}),
+    ...(typeof save.seenPrologue === 'boolean' ? { seenPrologue: save.seenPrologue } : {}),
     ...(save.demoEnding ? { demoEnding: save.demoEnding } : {}),
+    ...(Array.isArray(save.unlockedEndings) ? { unlockedEndings: [...save.unlockedEndings] } : {}),
   };
 }
 
@@ -438,9 +440,20 @@ export function loadSave(): SaveData {
     if (Array.isArray(parsed.seenOutros)) {
       base.seenOutros = parsed.seenOutros.filter((s): s is string => typeof s === 'string' && s.trim().length > 0);
     }
+    if (typeof parsed.seenPrologue === 'boolean') {
+      base.seenPrologue = parsed.seenPrologue;
+    }
     if (parsed.demoEnding === 'pillars' || parsed.demoEnding === 'chains') {
       base.demoEnding = parsed.demoEnding;
     }
+    const endings = new Set<'pillars' | 'chains'>();
+    if (Array.isArray(parsed.unlockedEndings)) {
+      for (const e of parsed.unlockedEndings) {
+        if (e === 'pillars' || e === 'chains') endings.add(e);
+      }
+    }
+    if (base.demoEnding) endings.add(base.demoEnding);
+    if (endings.size > 0) base.unlockedEndings = Array.from(endings);
 
     return base;
   } catch {

@@ -8,6 +8,7 @@ import type {
   StageDef,
   StageUnitSpawn,
   Team,
+  TelegraphedCast,
   TileRef,
   Unit,
 } from './types.ts';
@@ -33,6 +34,7 @@ import {
   getUnitAt,
   getUnitById,
   getUnitTile,
+  isCastTileBlocked,
   kbVec,
   pickStepTile,
   predictKnockback,
@@ -267,6 +269,7 @@ export function createInitialState(
     elevMap: stage.elevMap.map((row) => row.slice()),
     props: { ...stage.props },
     banners: [],
+    pendingCasts: [],
     units,
     turnOrder,
     activeIdx: 0,
@@ -354,6 +357,19 @@ function grantXp(
   }
 }
 
+function cancelUnitCasts(state: GameState, unitId: string, events: CombatEvent[]): void {
+  if (!state.pendingCasts || state.pendingCasts.length === 0) return;
+  const remaining: TelegraphedCast[] = [];
+  for (const c of state.pendingCasts) {
+    if (c.casterId === unitId) {
+      events.push({ type: 'cast-cancel', castId: c.id, casterId: c.casterId, skillName: c.skillName, at: c.target });
+    } else {
+      remaining.push(c);
+    }
+  }
+  state.pendingCasts = remaining;
+}
+
 function handleEnemyDefeat(
   state: GameState,
   target: Unit,
@@ -362,6 +378,7 @@ function handleEnemyDefeat(
   save: SaveData | undefined,
   xpAmount: number
 ): void {
+  cancelUnitCasts(state, target.id, events);
   if (target.team !== 'enemy') return;
   const rolled = rollEnemyDrop(target.sprite, save, Math.random, state.pendingLoot.equipment);
   mergeLoot(state.pendingLoot, rolled);
@@ -496,6 +513,86 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
   state.undoStack = [];
 
   events.push({ type: 'turn-start', unitId: u.id, turnNumber: state.turnNumber });
+
+  // Cancel orphaned telegraphed casts & detonate any cast owned by active unit whose countdown reached 0
+  if (state.pendingCasts && state.pendingCasts.length > 0) {
+    const keep: TelegraphedCast[] = [];
+    const due: TelegraphedCast[] = [];
+    for (const c of state.pendingCasts) {
+      const owner = getUnitById(state, c.casterId);
+      if (!owner || !owner.alive || owner.falling) {
+        events.push({ type: 'cast-cancel', castId: c.id, casterId: c.casterId, skillName: c.skillName, at: c.target });
+        continue;
+      }
+      if (c.casterId === u.id) {
+        c.turnsLeft -= 1;
+        if (c.turnsLeft <= 0) due.push(c);
+        else keep.push(c);
+      } else {
+        keep.push(c);
+      }
+    }
+    state.pendingCasts = keep;
+
+    for (const cast of due) {
+      if (state.ended) break;
+      const exposed = cast.tiles.filter((t) => !isCastTileBlocked(state, cast, t));
+      const targets: Unit[] = [];
+      const seenTargets = new Set<string>();
+      for (const t of exposed) {
+        const occ = getUnitAt(state, t.x, t.y, t.layerId);
+        if (occ && occ.alive && !occ.falling && occ.team !== cast.team && !seenTargets.has(occ.id)) {
+          seenTargets.add(occ.id);
+          targets.push(occ);
+        }
+      }
+      events.push({
+        type: 'cast-detonate',
+        castId: cast.id,
+        casterId: cast.casterId,
+        skillId: cast.skillId,
+        skillName: cast.skillName,
+        tiles: exposed,
+        splitDamage: cast.splitDamage,
+        targetCount: targets.length,
+        color: cast.color,
+        at: cast.target,
+      });
+
+      const sharedRaw =
+        cast.splitDamage && targets.length > 0
+          ? Math.max(1, Math.round(cast.dmg / targets.length))
+          : cast.dmg;
+      const tag = cast.splitDamage && targets.length > 1
+        ? `÷${targets.length}`
+        : cast.castLabel;
+
+      for (const tgt of targets) {
+        if (!tgt.alive || tgt.falling) continue;
+        // Compute mitigated damage respecting unit DEF/MDEF
+        const defVal = cast.statType === 'matk' ? (tgt.mdef ?? 0) : (tgt.def ?? 0);
+        const mitigated = Math.max(
+          Math.max(4, Math.round(sharedRaw * 0.25)),
+          Math.round(sharedRaw - defVal * 0.55)
+        );
+        const dead = applyDamage(state, tgt, mitigated, cast.color, events, tag, u, save);
+        if (!dead && cast.appliesBurn && cast.appliesBurn > 0) {
+          tgt.statuses.burn = Math.max(tgt.statuses.burn, cast.appliesBurn);
+          events.push({ type: 'status', unitId: tgt.id, status: 'burn', label: `Queima ${cast.appliesBurn}t`, at: { x: tgt.x, y: tgt.y, layerId: tgt.layerId } });
+        }
+        if (!dead && cast.appliesVulnerable && cast.appliesVulnerable > 0) {
+          tgt.statuses.vulnerable = Math.max(tgt.statuses.vulnerable, cast.appliesVulnerable);
+          events.push({ type: 'status', unitId: tgt.id, status: 'vulnerable', label: `Vulnerável ${cast.appliesVulnerable}t`, at: { x: tgt.x, y: tgt.y, layerId: tgt.layerId } });
+        }
+        if (!dead && cast.kb && cast.kb > 0) {
+          const kbOrigin: TileRef = cast.target.x === tgt.x && cast.target.y === tgt.y ? cast.origin : cast.target;
+          applyKnockback(state, kbOrigin, tgt, cast.kb, events, cast.team, new Set<string>(), u, save);
+        }
+      }
+
+      if (checkBattleEnd(state, events, save)) return events;
+    }
+  }
 
   // Turn 1 equipment / card bonuses (startShield, turn1BonusPm)
   if (state.turnNumber === 1) {
@@ -991,6 +1088,54 @@ export function executeSkill(
     color: sk.color,
   });
 
+  // TELEGRAPHED CAST (e.g. Ragnarok Earthquake / LOS cover / Stack split) — resolves on caster's next turn!
+  if (sk.castTurns && sk.castTurns >= 1) {
+    const originRef: TileRef = { x: caster.x, y: caster.y, layerId: caster.layerId };
+    const tiles = getAffectedTiles(state, sk, resolvedTarget, originRef);
+    const losOrigin: TileRef = sk.selfCastOnly ? originRef : resolvedTarget;
+    const castId = `cast_${state.turnNumber}_${caster.id}_${sk.id}_${state.pendingCasts.length + 1}`;
+    const cast: TelegraphedCast = {
+      id: castId,
+      casterId: caster.id,
+      team: caster.team,
+      skillId: sk.id,
+      skillName: sk.name,
+      castLabel: sk.castLabel,
+      icon: sk.icon,
+      element: sk.element,
+      statType: sk.statType,
+      color: sk.color,
+      origin: originRef,
+      target: { ...resolvedTarget },
+      losOrigin: { ...losOrigin },
+      tiles,
+      dmg: sk.dmg ?? 0,
+      kb: sk.kb,
+      appliesBurn: sk.appliesBurn,
+      appliesVulnerable: sk.appliesVulnerable,
+      blockedByObstacles: sk.blockedByObstacles,
+      ignoreObstacles: sk.ignoreObstacles,
+      splitDamage: sk.splitDamage,
+      turnsLeft: sk.castTurns,
+    };
+    state.pendingCasts = state.pendingCasts ?? [];
+    state.pendingCasts.push(cast);
+    events.push({
+      type: 'cast-start',
+      castId,
+      casterId: caster.id,
+      skillId: sk.id,
+      skillName: sk.name,
+      castLabel: sk.castLabel,
+      tiles,
+      splitDamage: sk.splitDamage,
+      blockedByObstacles: sk.blockedByObstacles,
+      color: sk.color,
+      at: { ...resolvedTarget },
+    });
+    return events;
+  }
+
   // TRANSFORM (Druid shapeshift: Human <-> Wolf <-> Bear — capped at 1 per turn!)
   if (sk.kind === 'transform' && sk.transformsTo) {
     if (caster.transformedThisTurn) {
@@ -1446,7 +1591,10 @@ export function executeSkill(
 
 export function finishFallingUnit(state: GameState, unitId: string): void {
   const u = getUnitById(state, unitId);
-  if (u) u.falling = false;
+  if (u) {
+    u.falling = false;
+    state.pendingCasts = (state.pendingCasts ?? []).filter((c) => c.casterId !== unitId);
+  }
 }
 
 export function getBossUnit(state: GameState): Unit | null {

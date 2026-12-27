@@ -1087,7 +1087,8 @@
       "mdef": 10,
       "kbResist": 1,
       "skills": [
-        "esmagamento_sismico"
+        "esmagamento_sismico",
+        "terremoto_ymir"
       ]
     },
     {
@@ -1170,7 +1171,9 @@
       "kbResist": 1,
       "skills": [
         "relampago_nuvem",
-        "raio_borrasca"
+        "raio_borrasca",
+        "sopro_tempestade",
+        "meteoro_convergente"
       ]
     },
     {
@@ -1199,7 +1202,8 @@
       "isBoss": false,
       "layerId": "layer-1",
       "skills": [
-        "esmagamento_sismico"
+        "esmagamento_sismico",
+        "terremoto_ymir"
       ]
     },
     {
@@ -1228,7 +1232,8 @@
       "isBoss": false,
       "layerId": "layer-1",
       "skills": [
-        "esmagamento_sismico"
+        "esmagamento_sismico",
+        "terremoto_ymir"
       ]
     }
   ],

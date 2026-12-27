@@ -1,0 +1,305 @@
+/* ── Crônicas (Codex) Modal ─────────────────────────────────────────── */
+.jcx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: rgba(5, 9, 18, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.jcx-backdrop.hidden {
+  display: none;
+}
+
+.jcx-card {
+  width: min(920px, 100%);
+  max-height: min(88vh, 760px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1.5px solid rgba(223, 195, 125, 0.58);
+  background: linear-gradient(160deg, rgba(20, 28, 46, 0.98), rgba(10, 14, 26, 0.99));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  color: #f8f5ec;
+  overflow: hidden;
+}
+
+.jcx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(223, 195, 125, 0.22);
+  flex-shrink: 0;
+}
+
+.jcx-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.jcx-title {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 19px;
+  color: #fae3a2;
+}
+
+.jcx-sub {
+  font-size: 11px;
+  color: rgba(203, 213, 225, 0.78);
+}
+
+.jcx-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(223, 195, 125, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8f5ec;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.jcx-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.jcx-tab {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.28);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.jcx-tab.active {
+  background: linear-gradient(135deg, rgba(246, 210, 122, 0.24), rgba(212, 160, 58, 0.16));
+  border-color: #f6d27a;
+  color: #fff8e7;
+}
+
+.jcx-endings-pill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+}
+
+.jcx-body {
+  padding: 16px 18px 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.jcx-factions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 680px) {
+  .jcx-factions-grid { grid-template-columns: 1fr; }
+}
+
+.jcx-faction-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--jcx-accent, #f6d27a) 55%, rgba(255, 255, 255, 0.08));
+  background: rgba(13, 19, 34, 0.92);
+}
+
+.jcx-faction-img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+}
+
+.jcx-faction-body {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.jcx-faction-eyebrow {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--jcx-accent, #f6d27a);
+}
+
+.jcx-faction-name {
+  margin: 0;
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 16.5px;
+  color: #fffaf0;
+}
+
+.jcx-faction-motto {
+  margin: 0;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--jcx-accent, #f6d27a);
+}
+
+.jcx-faction-text {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: #cbd5e1;
+}
+
+.jcx-section-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(246, 228, 173, 0.85);
+  margin: 0 0 8px;
+}
+
+.jcx-chars-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .jcx-chars-grid { grid-template-columns: 1fr; }
+}
+
+.jcx-char-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.jcx-char-card.locked {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.jcx-char-portrait {
+  width: 58px;
+  height: 58px;
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: center 20%;
+  flex-shrink: 0;
+  border: 1.5px solid var(--jcx-accent, rgba(223, 195, 125, 0.45));
+  background: #0b1120;
+}
+
+.jcx-char-card.locked .jcx-char-portrait {
+  filter: brightness(0.15) grayscale(1);
+}
+
+.jcx-char-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jcx-char-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.jcx-char-name {
+  font-family: Georgia, "Cinzel", "Times New Roman", serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fff8e7;
+}
+
+.jcx-char-badge {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--jcx-accent, #cbd5e1);
+  border: 1px solid var(--jcx-accent, rgba(203, 213, 225, 0.4));
+}
+
+.jcx-char-role {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.jcx-char-bio {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.44;
+  color: #e2e8f0;
+}
+
+.jcx-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.jcx-foot-btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 195, 125, 0.55);
+  background: rgba(15, 23, 42, 0.9);
+  color: #f6e4ad;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jcx-foot-btn:hover {
+  filter: brightness(1.16);
+}

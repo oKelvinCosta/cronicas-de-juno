@@ -548,12 +548,29 @@ export function getAffectedTiles(state: GameState, sk: ResolvedSkill, target: Ti
       refOf(t.x, t.y, t.layerId || undefined)
     );
   }
-  if (sk.aoe === 'cross2') {
+  if (sk.aoe === 'cross2' || sk.aoe === 'diamond3') {
+    const radius = sk.aoe === 'diamond3' ? 3 : 2;
     const out: TileRef[] = [];
     const seen = new Set<string>();
     const all = getAllStageTiles(state.stage, state.elevMap);
     for (const t of all) {
-      if (distM(target.x, target.y, t.x, t.y) <= 2) {
+      if (distM(target.x, target.y, t.x, t.y) <= radius) {
+        const lid = t.layerId || undefined;
+        const k = tileKey(t.x, t.y, lid);
+        if (!seen.has(k)) {
+          seen.add(k);
+          out.push(refOf(t.x, t.y, lid));
+        }
+      }
+    }
+    return out;
+  }
+  if (sk.aoe === 'square3') {
+    const out: TileRef[] = [];
+    const seen = new Set<string>();
+    const all = getAllStageTiles(state.stage, state.elevMap);
+    for (const t of all) {
+      if (Math.abs(target.x - t.x) <= 1 && Math.abs(target.y - t.y) <= 1) {
         const lid = t.layerId || undefined;
         const k = tileKey(t.x, t.y, lid);
         if (!seen.has(k)) {
@@ -580,6 +597,37 @@ export function getAffectedTiles(state: GameState, sk: ResolvedSkill, target: Ti
     return out;
   }
   return [tRef];
+}
+
+/**
+ * Checks whether a tile inside a telegraphed cast is shielded by an obstacle
+ * (pillar, crate, barrel, blocked wall, or higher step) when `blockedByObstacles` is true.
+ */
+export function isCastTileBlocked(
+  state: GameState,
+  cast: { losOrigin: TileRef; blockedByObstacles?: boolean; ignoreObstacles?: boolean },
+  tile: TileRef
+): boolean {
+  if (!cast.blockedByObstacles || cast.ignoreObstacles) return false;
+  if (cast.losOrigin.x === tile.x && cast.losOrigin.y === tile.y) return false;
+  const fromE = getElev(state, cast.losOrigin.x, cast.losOrigin.y, cast.losOrigin.layerId);
+  const steps = Math.max(Math.abs(tile.x - cast.losOrigin.x), Math.abs(tile.y - cast.losOrigin.y));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const x = Math.round(cast.losOrigin.x + (tile.x - cast.losOrigin.x) * t);
+    const y = Math.round(cast.losOrigin.y + (tile.y - cast.losOrigin.y) * t);
+    if (x === cast.losOrigin.x && y === cast.losOrigin.y) continue;
+    if (x === tile.x && y === tile.y) continue;
+    const tilesAt = getTilesAt(state, x, y);
+    for (const mid of tilesAt) {
+      const lid = mid.layerId || undefined;
+      const prop = getProp(state, x, y, lid);
+      if (mid.blocked || (prop && BLOCKING_PROPS.has(prop)) || mid.elev > fromE) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export function getCrossNeighbors(state: GameState, c: Coord): Coord[] {

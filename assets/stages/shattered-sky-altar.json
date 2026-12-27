@@ -1299,7 +1299,9 @@
       "layerId": "layer-2",
       "skills": [
         "rajada_real",
-        "garras"
+        "garras",
+        "sopro_tempestade",
+        "terremoto_ymir"
       ],
       "atk": 21,
       "matk": 24,

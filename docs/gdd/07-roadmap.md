@@ -16,14 +16,18 @@
 - [x] Hub de Mapa Geral + Esgoto da Capital de Baixo (6 fases, Lv 1→5, squad `3 → 4 → 5`), 4 inimigos pixel art, rebalanceamento de Juno (5 fases) (`v1.3.0`–`v1.3.1-mobile`).
 - [x] Scroll e slots numerados de skills, reset SP, preview top-down, menu Teste no hambúrguer do Hub, seta de direção + segurar `Passar` p/ girar, diálogo compacto, Equipe em pedestais grandes com badges vermelhos (`v1.3.2`–`v1.3.4-mobile`).
 - [x] Trilha orquestral real do **PeriTune** (CC BY 4.0) em `assets/audio/` comprimida a 96 kbps: capa, hub/mapa, 11 fases, vitória, derrota e boss clássico, com pré-load no preview e créditos no jogo (`v1.3.5`–`v1.4.0-mobile`).
-- [x] Seis **ilustrações 16:9 pintadas** do Esgoto da Capital de Baixo (`assets/bg/esgoto-*-clean.webp`) + versões mobile e calibração `paintedBackdrop` (`v1.4.0-mobile`).
+- [x] Seis **ilustrações 16:9 pintadas** do Esgoto da Capital de Baixo (`assets/bg/esgoto-*-clean.webp`) + versões mobile e alinhamento dos grids/layouts (`v1.4.0`–`v1.4.1-mobile`).
+- [x] **Narrativa *Ecos de Ymir*** ([08-narrativa-lore.md](./08-narrativa-lore.md)), cenas pós-Preview com câmera/emotes/letterbox, diálogos das 11 fases, cenas pós-vitória e **2 Finais da Demo** (`v1.4.2-mobile`).
+- [x] **Prólogo dos 3 Impérios** (`intro-ymir/valhold/skadiheim/correntes.webp`) com Ken Burns, **Códice Crônicas** no Hub (Facções + Elenco revelável) e rastreio `unlockedEndings` `0/2`–`2/2` (`v1.4.3-mobile`).
+- [x] **Conjurações telegráficas em área (estilo *Terremoto* RO)**: 4 skills para inimigos fortes/mini-bosses/bosses (`terremoto_ymir`, `sopro_tempestade`, `meteoro_convergente`, `detonacao_sucata`) com aviso de 1 turno, cobertura por obstáculos (`🛡`), divisão de dano no grupo (`÷N`), interrupção ao derrotar o conjurador, IA ciente das áreas e VFX dedicado (`v1.4.4-mobile`).
 
 ## Tarefas Leves (boas para fazer com modelo econômico / Helium Low) `[PLANEJADO]`
 - [ ] Preencher os detalhes `[REVISAR]` das Fases 4–5 em [04-campanha-fases.md](./04-campanha-fases.md).
 - [ ] Preencher os nomes/papéis das classes H4/H5 e novos monstros em [02-classes-skills.md](./02-classes-skills.md).
 - [x] Atualizar `README.md` para refletir estado atual (`v1.4.0-mobile`).
 - [ ] Revisar/arquivar `HANDOFF.md.txt` (ainda aponta para a fase inicial de protótipo).
-- [ ] Revisar diálogos das fases e tooltips PT-BR (`src/data/dialogue.ts`, `src/ui/skillTooltip.ts`).
+- [x] Revisar diálogos das fases (`src/data/dialogue.ts`) com a lore *Ecos de Ymir*.
+- [ ] Revisar tooltips PT-BR (`src/ui/skillTooltip.ts`) e planejar tutorial *spotlight* nas 2 primeiras fases.
 - [x] Adicionar testes unitários para cooldown, respec SP, Sandbox e Loja/Ferreiro.
 
 ## Tarefas Maiores (melhor fazer com cota cheia) `[PLANEJADO]`

@@ -38,6 +38,8 @@ export interface WorldMapCallbacks {
   onOpenEditor?: (stageId?: string) => void;
   onOpenTitle?: () => void;
   onOpenGuide?: () => void;
+  onOpenCodex?: () => void;
+  onReplayPrologue?: () => void;
   onOpenSandbox?: () => void;
   onViewModeChange?: (mode: 'hub' | 'region') => void;
   onToggleMusic?: () => void;
@@ -796,7 +798,10 @@ export class WorldMapUI {
             isHub
               ? `<div class="wmh-brand-pill">
                    <strong>MAPA MUNDI</strong>
-                   <span class="wmh-company-sub">Nvl ${avgLevel}${canAnyEvolve ? ' • ★' : ''}</span>
+                   <span class="wmh-company-sub">Nvl ${avgLevel}${canAnyEvolve ? ' • ★' : ''}${(() => {
+                     const n = new Set([...(save.unlockedEndings ?? []), ...(save.demoEnding ? [save.demoEnding] : [])]).size;
+                     return n > 0 ? ` • Finais ${n}/2` : '';
+                   })()}</span>
                  </div>`
               : `<nav class="wmh-region-tabs" aria-label="Trocar região">
                    <button type="button" class="wmh-region-tab ${this.activeRegionId === 'esgoto' ? 'active' : ''}" data-switch-region="esgoto">
@@ -841,6 +846,14 @@ export class WorldMapUI {
           <button id="wmShopBtn" type="button" class="wmh-menu-item" role="menuitem">
             <span>🏪</span>
             <span>Loja &amp; Ferreiro</span>
+          </button>
+          <button id="wmCodexBtn" type="button" class="wmh-menu-item" role="menuitem">
+            <span>📖</span>
+            <span>Crônicas</span>
+          </button>
+          <button id="wmPrologueBtn" type="button" class="wmh-menu-item" role="menuitem">
+            <span>🎬</span>
+            <span>Rever Prólogo</span>
           </button>
           <button id="wmOptionsBtn" type="button" class="wmh-menu-item" role="menuitem">
             <span>♫</span>
@@ -1191,6 +1204,14 @@ export class WorldMapUI {
     this.stageLayer.querySelector<HTMLButtonElement>('#wmTestBtn')?.addEventListener('click', () => {
       closeMenu();
       this.cb.onOpenSandbox?.();
+    });
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmCodexBtn')?.addEventListener('click', () => {
+      closeMenu();
+      this.cb.onOpenCodex?.();
+    });
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmPrologueBtn')?.addEventListener('click', () => {
+      closeMenu();
+      this.cb.onReplayPrologue?.();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmTitleBtn')?.addEventListener('click', () => {
       closeMenu();

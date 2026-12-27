@@ -25,6 +25,7 @@ import {
   getUnitElev,
   getUnitTile,
   hasLineOfSight,
+  isCastTileBlocked,
   isTileBlocked,
   predictKnockback,
   previewSkill,
@@ -1278,6 +1279,175 @@ test('berserk skills have extended range/line growth and cross2 AoE preview', ()
   assert.equal(pv.valid, true);
   assert.equal(pv.affectedTiles.length, 13, 'cross2 hits all 8 surrounding + 4 cardinal +2 + self');
   assert.ok((pv.hpCost ?? 0) > 0, 'preview includes HP sacrifice cost');
+});
+
+test('terremoto_ymir telegraphs for 1 turn, ignores pillar cover, and detonates with damage and knockback', () => {
+  const save = createDefaultSave();
+  const state = createInitialState(makeFlatStage(10, true), save);
+  const caster = state.units.find((u) => u.id === 'e1')!;
+  const hero = state.units.find((u) => u.id === 'h1')!;
+  state.units.find((u) => u.id === 'h2')!.alive = false;
+  state.units.find((u) => u.id === 'h3')!.alive = false;
+  state.units.find((u) => u.id === 'e2')!.alive = false;
+  state.units.find((u) => u.id === 'e3')!.alive = false;
+
+  caster.x = 4; caster.y = 4; caster.pa = 2; caster.pm = 0; caster.hp = 200; caster.maxHp = 200;
+  hero.x = 6; hero.y = 4; hero.hp = 200; hero.maxHp = 200; hero.def = 0;
+  // Place a pillar between caster and hero — terremoto_ymir must ignore it
+  setLayerProp(state.stage, 'base', 5, 4, 'pillar');
+  state.props['5,4'] = 'pillar';
+
+  const skill = resolveSkill(SKILLS.terremoto_ymir, 1);
+  assert.equal(skill.castTurns, 1);
+  assert.equal(skill.ignoreObstacles, true);
+
+  const startEv = executeSkill(state, caster, skill, { x: 4, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.ok(startEv.some((e) => e.type === 'cast-start' && e.skillId === 'terremoto_ymir'));
+  assert.equal(state.pendingCasts.length, 1);
+  assert.equal(hero.hp, 200, 'Telegraphed cast must NOT deal immediate damage');
+  assert.equal(isCastTileBlocked(state, state.pendingCasts[0], { x: 6, y: 4 }), false);
+
+  // Trigger caster's next turn -> detonation
+  state.activeIdx = state.turnOrder.indexOf(caster.id);
+  const detEv = startActiveTurn(state);
+  assert.ok(detEv.some((e) => e.type === 'cast-detonate' && e.skillId === 'terremoto_ymir'));
+  assert.equal(state.pendingCasts.length, 0);
+  assert.ok(hero.hp < 200, 'Hero inside diamond3 must take damage despite pillar');
+  assert.equal(hero.x, 7, 'Hero should be knocked back 1 tile east by terremoto_ymir');
+});
+
+test('sopro_tempestade respects blocking obstacles so covered heroes take zero damage', () => {
+  const save = createDefaultSave();
+  const state = createInitialState(makeFlatStage(10, true), save);
+  const caster = state.units.find((u) => u.id === 'e1')!;
+  const coveredHero = state.units.find((u) => u.id === 'h1')!;
+  const exposedHero = state.units.find((u) => u.id === 'h2')!;
+  state.units.find((u) => u.id === 'h3')!.alive = false;
+  state.units.find((u) => u.id === 'e2')!.alive = false;
+  state.units.find((u) => u.id === 'e3')!.alive = false;
+
+  caster.x = 1; caster.y = 4; caster.pa = 2; caster.pm = 0;
+  coveredHero.x = 6; coveredHero.y = 4; coveredHero.hp = 180; coveredHero.maxHp = 180; coveredHero.mdef = 0;
+  exposedHero.x = 4; exposedHero.y = 6; exposedHero.hp = 180; exposedHero.maxHp = 180; exposedHero.mdef = 0;
+
+  // Pillar directly between target (4,4) and coveredHero (6,4)
+  setLayerProp(state.stage, 'base', 5, 4, 'pillar');
+  state.props['5,4'] = 'pillar';
+
+  const skill = resolveSkill(SKILLS.sopro_tempestade, 1);
+  const startEv = executeSkill(state, caster, skill, { x: 4, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.ok(startEv.some((e) => e.type === 'cast-start' && e.blockedByObstacles === true));
+  const cast = state.pendingCasts[0];
+  assert.equal(isCastTileBlocked(state, cast, { x: 6, y: 4 }), true);
+  assert.equal(isCastTileBlocked(state, cast, { x: 4, y: 6 }), false);
+
+  state.activeIdx = state.turnOrder.indexOf(caster.id);
+  startActiveTurn(state);
+
+  assert.equal(coveredHero.hp, 180, 'Hero behind pillar must be completely protected');
+  assert.equal(coveredHero.statuses.vulnerable, 0);
+  assert.ok(exposedHero.hp < 180, 'Exposed hero must take storm damage');
+  assert.ok(exposedHero.statuses.vulnerable >= 1, 'Exposed hero must receive vulnerable status');
+});
+
+test('meteoro_convergente divides total damage across living heroes inside the AoE', () => {
+  const runScenario = (heroCount: number): number[] => {
+    const save = createDefaultSave();
+    const state = createInitialState(makeFlatStage(10, true), save);
+    const caster = state.units.find((u) => u.id === 'e1')!;
+    const h1 = state.units.find((u) => u.id === 'h1')!;
+    const h2 = state.units.find((u) => u.id === 'h2')!;
+    const h3 = state.units.find((u) => u.id === 'h3')!;
+    state.units.find((u) => u.id === 'e2')!.alive = false;
+    state.units.find((u) => u.id === 'e3')!.alive = false;
+
+    caster.x = 1; caster.y = 4; caster.pa = 2; caster.pm = 0;
+    const heroes = [h1, h2, h3];
+    const coords = [
+      { x: 4, y: 4 },
+      { x: 5, y: 4 },
+      { x: 3, y: 4 },
+    ];
+    heroes.forEach((h, i) => {
+      h.alive = i < heroCount;
+      h.x = coords[i].x;
+      h.y = coords[i].y;
+      h.hp = 200;
+      h.maxHp = 200;
+      h.mdef = 0;
+    });
+
+    const skill = resolveSkill(SKILLS.meteoro_convergente, 1);
+    executeSkill(state, caster, skill, { x: 4, y: 4 }, undefined, { rng: () => 0.99 });
+    state.activeIdx = state.turnOrder.indexOf(caster.id);
+    startActiveTurn(state);
+    return heroes.slice(0, heroCount).map((h) => 200 - h.hp);
+  };
+
+  const [soloDmg] = runScenario(1);
+  const groupDmgs = runScenario(3);
+  assert.ok(soloDmg >= 100, `Expected heavy solo damage, got ${soloDmg}`);
+  for (const d of groupDmgs) {
+    assert.ok(d > 0 && d < soloDmg * 0.5, `Expected split damage (~1/3 of ${soloDmg}), got ${d}`);
+  }
+  assert.ok(Math.abs(groupDmgs[0] * 3 - soloDmg) <= 3, `Group split sum should match solo hit (${groupDmgs[0]}*3 vs ${soloDmg})`);
+});
+
+test('defeating caster before detonation cancels pending telegraphed cast cleanly', () => {
+  const save = createDefaultSave();
+  const state = createInitialState(makeFlatStage(10, true), save);
+  const caster = state.units.find((u) => u.id === 'e1')!;
+  const hero = state.units.find((u) => u.id === 'h1')!;
+  const bystander = state.units.find((u) => u.id === 'e2')!;
+  state.units.find((u) => u.id === 'h2')!.alive = false;
+  state.units.find((u) => u.id === 'h3')!.alive = false;
+  state.units.find((u) => u.id === 'e3')!.alive = false;
+
+  caster.x = 4; caster.y = 4; caster.pa = 2; caster.hp = 5; caster.maxHp = 100;
+  hero.x = 5; hero.y = 4; hero.pa = 2; hero.hp = 200; hero.maxHp = 200;
+  bystander.x = 8; bystander.y = 8; bystander.hp = 100;
+
+  const skill = resolveSkill(SKILLS.terremoto_ymir, 1);
+  executeSkill(state, caster, skill, { x: 4, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.equal(state.pendingCasts.length, 1);
+
+  // Hero finishes off the caster before its next turn
+  const atk = resolveSkill(SKILLS.escudo_juizo, 1);
+  const killEv = executeSkill(state, hero, atk, { x: 4, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.ok(killEv.some((e) => e.type === 'cast-cancel' && e.casterId === caster.id), 'Killing caster must emit cast-cancel');
+  assert.equal(state.pendingCasts.length, 0, 'Pending cast must be cleared immediately on defeat');
+
+  state.activeIdx = state.turnOrder.indexOf(bystander.id);
+  startActiveTurn(state);
+  assert.equal(hero.hp, 200, 'Canceled cast must never deal damage');
+});
+
+test('all stage JSONs with telegraphed skills pass validateStage and reference valid SKILLS', () => {
+  const files = [
+    'assets/stages/esgoto-5-cisterna.json',
+    'assets/stages/esgoto-6-fosso-hidra.json',
+    'assets/stages/cliff-of-harpies.json',
+    'assets/stages/broken-wind-bridge.json',
+    'assets/stages/shattered-sky-altar.json',
+    'assets/stages/stage4-cidadela.json',
+    'assets/stages/stage5-santuario.json',
+  ];
+  const telegraphedIds = new Set(['terremoto_ymir', 'sopro_tempestade', 'meteoro_convergente', 'detonacao_sucata']);
+  for (const file of files) {
+    const raw = fs.readFileSync(file, 'utf8');
+    const parsed = parseStageJson(raw);
+    assert.ok(parsed.stage && !parsed.error, `${file} failed to parse: ${parsed.error}`);
+    const report = validateStage(parsed.stage);
+    assert.equal(report.errors.length, 0, `${file} has validation errors: ${report.errors.join('; ')}`);
+    let foundTelegraphed = 0;
+    for (const s of parsed.stage.spawns) {
+      for (const sid of s.skills ?? []) {
+        assert.ok(SKILLS[sid], `${file} unit ${s.id} references unknown skill "${sid}"`);
+        if (s.team === 'enemy' && telegraphedIds.has(sid)) foundTelegraphed++;
+      }
+    }
+    assert.ok(foundTelegraphed >= 1, `${file} should assign at least 1 telegraphed skill to an enemy`);
+  }
 });
 
 

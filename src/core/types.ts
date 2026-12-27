@@ -89,7 +89,7 @@ export type DruidForm = 'human' | 'wolf' | 'bear';
 
 export type ElementType = 'physical' | 'light' | 'dark' | 'water' | 'fire' | 'nature' | 'wind' | 'storm';
 
-export type AoePattern = 'single' | 'cross' | 'cross2' | 'global' | 'line';
+export type AoePattern = 'single' | 'cross' | 'cross2' | 'square3' | 'diamond3' | 'global' | 'line';
 
 export type SkillKind = 'damage' | 'heal' | 'buff' | 'dash' | 'leap' | 'passive' | 'transform' | 'summon';
 
@@ -203,6 +203,11 @@ export interface SkillLevelSpec {
   auraVsFlyingPct?: number;
   transformsTo?: DruidForm; // druid shapeshift target form
   beastBonusDmgPct?: number;
+  castTurns?: number;          // turns telegraphed before detonation (e.g. 1 = hits on caster's next turn)
+  blockedByObstacles?: boolean; // LOS from epicenter/caster shields units behind tall props/pillars
+  ignoreObstacles?: boolean;   // earthquake-style blast ignores cover
+  splitDamage?: boolean;       // total damage divided across all enemy targets inside danger zone
+  castLabel?: string;          // short badge shown on map while casting
   summary: string;
 }
 
@@ -393,6 +398,11 @@ export interface ResolvedSkill {
   selfCastOnly?: boolean;
   bonusVsFlying?: number;
   transformsTo?: DruidForm;
+  castTurns?: number;
+  blockedByObstacles?: boolean;
+  ignoreObstacles?: boolean;
+  splitDamage?: boolean;
+  castLabel?: string;
   color: string;
   desc: string;
   summary: string;
@@ -426,7 +436,9 @@ export interface SaveData {
   lastDeployment?: DeploymentEntry[];
   seenIntros?: string[];
   seenOutros?: string[];
+  seenPrologue?: boolean;
   demoEnding?: 'pillars' | 'chains';
+  unlockedEndings?: Array<'pillars' | 'chains'>;
 }
 
 export interface Unit {
@@ -632,12 +644,38 @@ export interface BattleXpSummary {
   skillPointsEarned: number;
 }
 
+export interface TelegraphedCast {
+  id: string;
+  casterId: string;
+  team: Team;
+  skillId: string;
+  skillName: string;
+  castLabel?: string;
+  icon: string;
+  element: ElementType;
+  statType?: SkillStatType;
+  color: string;
+  origin: TileRef;
+  target: TileRef;
+  losOrigin: TileRef;
+  tiles: TileRef[];
+  dmg: number;
+  kb?: number;
+  appliesBurn?: number;
+  appliesVulnerable?: number;
+  blockedByObstacles?: boolean;
+  ignoreObstacles?: boolean;
+  splitDamage?: boolean;
+  turnsLeft: number;
+}
+
 export interface GameState {
   stage: StageDef;
   gridSize: number;
   elevMap: number[][];
   props: Record<string, PropType>;
   banners: FieldBanner[];
+  pendingCasts: TelegraphedCast[];
   units: Unit[];
   turnOrder: string[];
   activeIdx: number;
@@ -716,5 +754,8 @@ export type CombatEvent =
   | { type: 'transform'; unitId: string; form: DruidForm; sprite: SpriteId; at: TileRef }
   | { type: 'passive-trigger'; unitId: string; name: string; label: string; at: TileRef }
   | { type: 'combo'; label: string; sub?: string; color: string; at: TileRef }
+  | { type: 'cast-start'; castId: string; casterId: string; skillId: string; skillName: string; castLabel?: string; tiles: TileRef[]; splitDamage?: boolean; blockedByObstacles?: boolean; color: string; at: TileRef }
+  | { type: 'cast-detonate'; castId: string; casterId: string; skillId: string; skillName: string; tiles: TileRef[]; splitDamage?: boolean; targetCount: number; color: string; at: TileRef }
+  | { type: 'cast-cancel'; castId: string; casterId: string; skillName: string; at: TileRef }
   | { type: 'turn-start'; unitId: string; turnNumber: number }
   | { type: 'end'; winner: Team };
