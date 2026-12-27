@@ -1040,11 +1040,29 @@ async function bootstrap(): Promise<void> {
   function selectSkill(skillId: string): void {
     if (!ui.started || ui.busy || ui.autoMode || engine.state.ended || cinematic.isBlocking()) return;
     sfx.unlock();
-    sfx.click();
     const sk = engine.getActiveSkill(skillId);
     if (!sk) return;
     const act = engine.getActive();
     if (!act) return;
+
+    // Option 2: Clicking/tapping the SAME selected skill button again confirms & executes when a valid target is locked!
+    if (ui.mode === 'skill' && ui.selectedSkillId === skillId && ui.pendingTargetTile) {
+      if (sk.isUltimate) {
+        confirmUltimate();
+        return;
+      }
+      if (act.pa >= sk.pa && (act.skillCooldowns?.[sk.id] ?? 0) === 0) {
+        const pv = engine.preview(sk.id, ui.pendingTargetTile);
+        if (pv?.valid) {
+          sfx.click();
+          const target: TileRef = { ...ui.pendingTargetTile };
+          void castSkillWithCutIn(act.id, sk.id, target);
+          return;
+        }
+      }
+    }
+
+    sfx.click();
 
     if (sk.isUltimate) {
       if (engine.getFury() < 100) {
@@ -1056,10 +1074,10 @@ async function bootstrap(): Promise<void> {
       ui.showSkills = false;
       if (sk.selfCastOnly) {
         ui.pendingTargetTile = { x: act.x, y: act.y, layerId: act.layerId };
-        hud.toast(`☀ ${sk.name}: confira os alvos no mapa e confirme (Enter)!`, 2600);
+        hud.toast(`☀ ${sk.name}: toque de novo no alvo ou na Suprema para usar!`, 2400);
       } else {
         ui.pendingTargetTile = null;
-        hud.toast(`☀ ${sk.name}: clique num tile para pré-visualizar a AoE`, 2600);
+        hud.toast(`☀ ${sk.name}: toque no alvo para prever e 2× para usar!`, 2400);
       }
       hud.update(engine, ui);
       return;
@@ -1079,7 +1097,7 @@ async function bootstrap(): Promise<void> {
     if (sk.selfCastOnly) {
       ui.showSkills = false;
       ui.pendingTargetTile = { x: act.x, y: act.y, layerId: act.layerId };
-      hud.toast(`${sk.name} Lv${sk.level}: confira os alvos no mapa e confirme (Enter)!`, 2600);
+      hud.toast(`${sk.name} Lv${sk.level}: toque novamente no alvo para usar!`, 2400);
       hud.update(engine, ui);
       return;
     }
@@ -1106,7 +1124,12 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    hud.toast(`${sk.name} Lv${sk.level}: ${sk.summary}`, 2400);
+    hud.toast(
+      ui.pendingTargetTile
+        ? `${sk.name} Lv${sk.level}: clique na skill ou no alvo para usar!`
+        : `${sk.name} Lv${sk.level}: ${sk.summary}`,
+      2200
+    );
     hud.update(engine, ui);
   }
 

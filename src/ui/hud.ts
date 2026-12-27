@@ -712,7 +712,9 @@ export class GameHUD {
         sid,
         sk: engine.getActiveSkill(sid),
       }));
-      const skillMenuSig = `${act.id}|form=${act.druidForm ?? ''}|pa=${act.pa}|sel=${ui.selectedSkillId ?? ''}|sk=${resolvedSkills
+      const hasLockedTarget = Boolean(ui.mode === 'skill' && ui.pendingTargetTile);
+      const targetKey = ui.pendingTargetTile ? `${ui.pendingTargetTile.x},${ui.pendingTargetTile.y}` : '';
+      const skillMenuSig = `${act.id}|form=${act.druidForm ?? ''}|pa=${act.pa}|sel=${ui.selectedSkillId ?? ''}|tgt=${targetKey}|sk=${resolvedSkills
         .map(({ sid, sk }) => (sk ? `${sk.id}:${sk.level}:${sk.pa}:cd${act.skillCooldowns?.[sk.id] ?? 0}` : `${sid}:-`))
         .join(',')}`;
 
@@ -724,7 +726,7 @@ export class GameHUD {
         resolvedSkills.forEach(({ sid, sk }, idx) => {
           if (!sk) return;
           shownCount++;
-          const btn = this.makeSkillButton(sk, act, ui.selectedSkillId === sid, idx + 1);
+          const btn = this.makeSkillButton(sk, act, ui.selectedSkillId === sid, idx + 1, hasLockedTarget && ui.selectedSkillId === sid);
           const def = engine.getSkillDef(sk.id);
           if (def) {
             const cdLeft = act.skillCooldowns?.[sk.id] ?? 0;
@@ -819,7 +821,7 @@ export class GameHUD {
     box.innerHTML = pills.join('');
   }
 
-  private makeSkillButton(sk: ResolvedSkill, act: Unit, selected: boolean, hotkey: number): HTMLButtonElement {
+  private makeSkillButton(sk: ResolvedSkill, act: Unit, selected: boolean, hotkey: number, readyToConfirm = false): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `soc-skill-pill ${selected ? 'active' : ''}`;
@@ -830,9 +832,10 @@ export class GameHUD {
     b.disabled = false;
     b.setAttribute('aria-disabled', String(unavailable));
     const badges: string[] = [];
+    if (readyToConfirm && !unavailable) badges.push('<span class="badge confirm">✓ Usar</span>');
     if (onCooldown) badges.push(`<span class="badge cd">CD ${cdLeft}t</span>`);
     if (sk.kb) badges.push(`<span class="badge kb">⇄ KB${sk.kb}</span>`);
-    if (sk.aoe === 'cross' || sk.aoe === 'cross2' || sk.aoe === 'global' || sk.aoe === 'line') badges.push('<span class="badge aoe">AoE</span>');
+    if (sk.aoe === 'cross' || sk.aoe === 'cross2' || sk.aoe === 'global' || sk.aoe === 'line' || sk.aoe === 'square3' || sk.aoe === 'diamond3') badges.push('<span class="badge aoe">AoE</span>');
     if (sk.element === 'light') badges.push('<span class="badge light">Luz</span>');
     b.innerHTML = `
       <span class="sk-icon">${sk.icon}</span>
@@ -1024,7 +1027,8 @@ export class GameHUD {
     }
 
     statsEl.innerHTML = chips.join('');
-    confirmBtn.classList.remove('hidden');
+    // Confirm button removed per UX preference: confirm via 2nd tap on target or skill/ultimate button.
+    confirmBtn.classList.add('hidden');
     cancelBtn.textContent = '✕ Cancelar';
     bar.classList.remove('hidden');
   }
@@ -1069,8 +1073,8 @@ export class GameHUD {
         if (pv.hpCost && pv.hpCost > 0) parts.push(`🩸 -${pv.hpCost} HP`);
         if (parts.length > 0) extra = ` • ${parts.join(' • ')}`;
       }
-      if (labelEl) labelEl.textContent = `${sk.icon} ${sk.name}${extra}`;
-      if (confirmBtn) confirmBtn.textContent = '✓ Usar';
+      if (labelEl) labelEl.textContent = `${sk.icon} ${sk.name}${extra} • Toque no alvo p/ usar`;
+      if (confirmBtn) confirmBtn.classList.add('hidden');
       bar.classList.remove('hidden');
       return;
     }
@@ -1078,7 +1082,10 @@ export class GameHUD {
     if (ui.mode === 'move') {
       const { x, y } = ui.pendingTargetTile;
       if (labelEl) labelEl.textContent = `Mover para (${x}, ${y})`;
-      if (confirmBtn) confirmBtn.textContent = '✓ Mover';
+      if (confirmBtn) {
+        confirmBtn.classList.remove('hidden');
+        confirmBtn.textContent = '✓ Mover';
+      }
       bar.classList.remove('hidden');
       return;
     }
