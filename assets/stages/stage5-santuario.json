@@ -4,7 +4,7 @@
   "name": "Santuário do Crepúsculo",
   "subtitle": "Juno V • Disco Solar",
   "theme": "sunset",
-  "musicTrack": "battle_boss",
+  "musicTrack": "battle_santuario",
   "turnLimit": 22,
   "gridSize": 12,
   "skyBackgroundUrl": "./assets/bg/sky-sunset-juno.webp",

@@ -39,6 +39,7 @@ export interface WorldMapCallbacks {
   onOpenTitle?: () => void;
   onOpenGuide?: () => void;
   onOpenSandbox?: () => void;
+  onViewModeChange?: (mode: 'hub' | 'region') => void;
   onToggleMusic?: () => void;
   onToggleMute?: () => void;
   onToggleSpeed?: () => void;
@@ -249,6 +250,10 @@ export class WorldMapUI {
     this.hub.classList.add('hidden');
   }
 
+  getViewMode(): 'hub' | 'region' {
+    return this.viewMode;
+  }
+
   openHub(): void {
     this.viewMode = 'hub';
     this.stageDrawerOpen = false;
@@ -256,6 +261,7 @@ export class WorldMapUI {
     this.mapZoom = 1;
     this.mapPanX = 0;
     this.mapPanY = 0;
+    this.cb.onViewModeChange?.('hub');
     if (this.lastEngine && this.lastStages.length > 0) {
       this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
     }
@@ -270,6 +276,7 @@ export class WorldMapUI {
     this.mapZoom = 1;
     this.mapPanX = 0;
     this.mapPanY = 0;
+    this.cb.onViewModeChange?.('region');
     if (this.lastEngine && this.lastStages.length > 0) {
       this.render(this.lastStages, this.selectedIdx, this.lastEngine, this.lastCustomFlags, this.lastGraph);
     }
@@ -821,7 +828,7 @@ export class WorldMapUI {
           </button>
         </div>
 
-        <div id="wmMenuDrop" class="wmh-menu-drop hidden" role="menu">
+        <div id="wmMenuDrop" class="wmh-menu-drop juno-scroll hidden" role="menu">
           <button id="wmSquadBtn" type="button" class="wmh-menu-item ${hasPendingPoints ? 'attention' : ''}" role="menuitem">
             <span>⚔</span>
             <span>Equipe${canAnyEvolve ? ' ★' : ''}</span>

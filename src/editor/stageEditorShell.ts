@@ -128,10 +128,18 @@ export function renderStageEditorMarkup(embeddedInGame: boolean): string {
             <label>Música de Batalha</label>
             <select id="metaMusicTrack" class="sel-inp">
               <option value="">Automática pelo Tema</option>
-              <option value="battle_cliff">Batalha — Penhasco (128 BPM)</option>
-              <option value="battle_bridge">Batalha — Ponte (134 BPM)</option>
-              <option value="battle_altar">Batalha — Altar (138 BPM)</option>
-              <option value="battle_boss">Batalha — Boss (144 BPM)</option>
+              <option value="battle_esgoto_1">Esgoto 1 — Grade de Entrada (108 BPM)</option>
+              <option value="battle_esgoto_2">Esgoto 2 — Canal Submerso (114 BPM)</option>
+              <option value="battle_esgoto_3">Esgoto 3 — Comportas de Bronze (122 BPM)</option>
+              <option value="battle_esgoto_4">Esgoto 4 — Passarela das Sombras (128 BPM)</option>
+              <option value="battle_esgoto_5">Esgoto 5 — Cisterna dos Ratos (134 BPM)</option>
+              <option value="battle_esgoto_6">Esgoto 6 — Rei dos Esgotos (142 BPM)</option>
+              <option value="battle_cliff">Juno 1 — Penhasco (128 BPM)</option>
+              <option value="battle_bridge">Juno 2 — Ponte (134 BPM)</option>
+              <option value="battle_altar">Juno 3 — Altar (138 BPM)</option>
+              <option value="battle_cidadela">Juno 4 — Cidadela (132 BPM)</option>
+              <option value="battle_santuario">Juno 5 — Santuário (146 BPM)</option>
+              <option value="battle_boss">Batalha — Boss Clássico (144 BPM)</option>
               <option value="morning">Ambiente — Manhã</option>
               <option value="breezy">Ambiente — Vento</option>
               <option value="sunset">Ambiente — Ocaso</option>

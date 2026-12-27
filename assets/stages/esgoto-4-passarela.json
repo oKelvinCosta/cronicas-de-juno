@@ -5,7 +5,7 @@
   "subtitle": "Esgoto • Fosso Suspenso",
   "regionId": "esgoto",
   "theme": "sewer",
-  "musicTrack": "battle_sewer",
+  "musicTrack": "battle_esgoto_4",
   "turnLimit": 18,
   "gridSize": 12,
   "skyBackgroundUrl": "./assets/bg/sky-sewer-under.webp",

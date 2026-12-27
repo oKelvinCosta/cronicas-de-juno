@@ -1264,5 +1264,6 @@
       "layerId": "layer-1"
     }
   ],
-  "regionId": "juno"
+  "regionId": "juno",
+  "musicTrack": "battle_cidadela"
 }

@@ -5,7 +5,7 @@
   "subtitle": "Esgoto • Câmara Real",
   "regionId": "esgoto",
   "theme": "sewer",
-  "musicTrack": "battle_boss",
+  "musicTrack": "battle_esgoto_6",
   "turnLimit": 22,
   "gridSize": 12,
   "skyBackgroundUrl": "./assets/bg/sky-sewer-under.webp",

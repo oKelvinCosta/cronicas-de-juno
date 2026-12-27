@@ -339,7 +339,7 @@ export class SquadScreenUI {
       });
     });
 
-    this.overlay.querySelectorAll<HTMLButtonElement>('.jsq-card-main').forEach((btn) => {
+    this.overlay.querySelectorAll<HTMLButtonElement>('.jsq-ped-main[data-hero-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const hid = btn.dataset.heroId;
         if (hid) this.cb.onSelectHero(hid);

@@ -5,7 +5,7 @@
   "subtitle": "Tutorial I • Dreno Sul",
   "regionId": "esgoto",
   "theme": "sewer",
-  "musicTrack": "battle_sewer",
+  "musicTrack": "battle_esgoto_1",
   "turnLimit": 20,
   "gridSize": 10,
   "skyBackgroundUrl": "./assets/bg/sky-sewer-under.webp",
