@@ -601,6 +601,8 @@ export class GameHUD {
     el('cardEmblemIcon').textContent = act.emblem;
     const formTag = act.classId === 'druid'
       ? (act.druidForm === 'wolf' ? ' • 🐺 Lobo' : act.druidForm === 'bear' ? ' • 🐻 Urso' : ' • 🌿')
+      : act.classId === 'draco'
+      ? (act.druidForm === 'draco' ? ' • 🪽 Draco Voador' : ' • 🔥')
       : '';
     el('cardName').textContent = `${act.name}${formTag}`;
     el('cardLvl').textContent = `Nvl ${act.lvl}`;

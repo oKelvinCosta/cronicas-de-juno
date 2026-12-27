@@ -68,6 +68,11 @@ export const SPRITE_URLS: Record<SpriteId, string> = {
   mage: './assets/sprites/mage.webp',
   wizard: './assets/sprites/wizard.webp',
   alchemist: './assets/sprites/alchemist.webp',
+  guardian: './assets/sprites/guardian.webp',
+  bastion: './assets/sprites/bastion.webp',
+  draco: './assets/sprites/draco.webp',
+  'draco-wing': './assets/sprites/draco-wing.webp',
+  'earth-drake': './assets/sprites/earth-drake.webp',
   'harpy-wind': './assets/sprites/harpy-wind.webp',
   'harpy-claw': './assets/sprites/harpy-claw.webp',
   'harpy-storm': './assets/sprites/harpy-storm.webp',
@@ -83,7 +88,7 @@ export const SPRITE_URLS: Record<SpriteId, string> = {
 
 const SPRITE_PATHS: Record<SpriteId, string> = SPRITE_URLS;
 
-const ESSENTIAL_SPRITES: readonly SpriteId[] = ['swordsman', 'archer-novice', 'acolyte', 'thief', 'mage'];
+const ESSENTIAL_SPRITES: readonly SpriteId[] = ['swordsman', 'archer-novice', 'acolyte', 'thief', 'mage', 'guardian'];
 
 const PROP_PATHS: Record<PropType, string> = {
   pillar: './assets/props/pillar.webp',
@@ -116,6 +121,11 @@ export const PORTRAIT_URLS: Record<SpriteId, string> = {
   mage: './assets/portraits/mage.webp',
   wizard: './assets/portraits/wizard.webp',
   alchemist: './assets/portraits/alchemist.webp',
+  guardian: './assets/portraits/guardian.webp',
+  bastion: './assets/portraits/bastion.webp',
+  draco: './assets/portraits/draco.webp',
+  'draco-wing': './assets/portraits/draco-wing.webp',
+  'earth-drake': './assets/portraits/earth-drake.webp',
   'harpy-wind': './assets/portraits/harpy-wind.webp',
   'harpy-claw': './assets/portraits/harpy-claw.webp',
   'harpy-storm': './assets/portraits/harpy-storm.webp',
@@ -138,6 +148,9 @@ export const ILLUSTRATION_URLS: Partial<Record<SpriteId, string>> = {
   acolyte: './assets/illustrations/acolyte.webp',
   wizard: './assets/illustrations/wizard.webp',
   druid: './assets/illustrations/druid.webp',
+  guardian: './assets/illustrations/guardian.webp',
+  bastion: './assets/illustrations/bastion.webp',
+  draco: './assets/illustrations/draco.webp',
 };
 
 export interface IllustrationLayout {
@@ -155,6 +168,9 @@ export const ILLUSTRATION_LAYOUT: Partial<Record<SpriteId, IllustrationLayout>> 
   acolyte: { top: '5%', scale: 0.98, offsetX: '2%' },
   wizard: { top: '3%', scale: 0.96, offsetX: '0%' },
   druid: { top: '3%', scale: 0.96, offsetX: '1%' },
+  guardian: { top: '3%', scale: 0.98, offsetX: '0%' },
+  bastion: { top: '3%', scale: 0.96, offsetX: '0%' },
+  draco: { top: '3%', scale: 0.98, offsetX: '0%' },
 };
 
 interface BankCacheState {

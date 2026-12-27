@@ -29,6 +29,7 @@ export const BASE_HERO_RO_STATS: Record<string, RoStats> = {
   h3: { str: 2, agi: 4, vit: 6, int: 9, dex: 4, luk: 3 },
   h4: { str: 6, agi: 9, vit: 3, int: 2, dex: 6, luk: 6 },
   h5: { str: 2, agi: 4, vit: 4, int: 10, dex: 4, luk: 4 },
+  h6: { str: 7, agi: 5, vit: 9, int: 5, dex: 3, luk: 3 },
 };
 
 export const DEFAULT_HERO_SPAWN_BASE: Record<
@@ -40,6 +41,7 @@ export const DEFAULT_HERO_SPAWN_BASE: Record<
   h3: { maxHp: 95, maxPa: 2, maxPm: 3, spd: 14, jump: 1 },
   h4: { maxHp: 92, maxPa: 2, maxPm: 4, spd: 17, jump: 2 },
   h5: { maxHp: 88, maxPa: 2, maxPm: 3, spd: 13, jump: 1 },
+  h6: { maxHp: 132, maxPa: 2, maxPm: 3, spd: 13, jump: 2 },
 };
 
 export function getBaseRoStatsForHero(heroId: string): RoStats {

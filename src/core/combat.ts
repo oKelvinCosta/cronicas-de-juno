@@ -242,7 +242,7 @@ export function createInitialState(
       passiveId,
       ultimateId,
       classId: classDef?.id,
-      druidForm: classDef?.id === 'druid' ? 'human' : undefined,
+      druidForm: classDef?.id === 'druid' || classDef?.id === 'draco' ? 'human' : undefined,
       baseSkills: classDef?.id === 'druid' ? [...activeSkills] : undefined,
       skillLevels,
       atk: derived?.atk ?? s.atk ?? defaultEnemyAtk,
@@ -449,7 +449,7 @@ function applyDamage(
 
 export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: SaveData): Team | null {
   if (state.ended) return state.winner;
-  const heroesAlive = state.units.some((u) => u.team === 'hero' && u.alive && !u.falling);
+  const heroesAlive = state.units.some((u) => u.team === 'hero' && !u.isSummon && u.alive && !u.falling);
   const enemiesAlive = state.units.some((u) => u.team === 'enemy' && u.alive && !u.falling);
 
   if (!enemiesAlive) {
@@ -468,7 +468,7 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
     }
     const stageXp = computeStageClearXp(state);
     const deployedIds = new Set<string>();
-    for (const h of state.units.filter((u) => u.team === 'hero')) {
+    for (const h of state.units.filter((u) => u.team === 'hero' && !u.isSummon)) {
       deployedIds.add(h.id);
       grantXp(state, h, stageXp, events, save);
     }
@@ -1034,6 +1034,17 @@ export function applyKnockback(
     return false;
   }
 
+  if (pv.outcome === 'none' && target.immuneToRingout && pv.to.x === target.x && pv.to.y === target.y) {
+    events.push({
+      type: 'status',
+      unitId: target.id,
+      status: 'pm',
+      label: 'VOOU! (IMUNE)',
+      at: { x: target.x, y: target.y, layerId: target.layerId },
+    });
+    return false;
+  }
+
   events.push({ type: 'push', unitId: target.id, from, to: { ...pv.to }, kind: 'slide' });
   return false;
 }
@@ -1158,6 +1169,31 @@ export function executeSkill(
     const nextForm = sk.transformsTo;
     if (!caster.baseSkills) caster.baseSkills = [...caster.skills];
     const formLevel = Math.max(1, sk.level || 1);
+    if (nextForm === 'draco') {
+      const toHuman = caster.druidForm === 'draco';
+      const targetForm = toHuman ? 'human' : 'draco';
+      caster.druidForm = targetForm;
+      caster.sprite = toHuman ? 'draco' : 'draco-wing';
+      caster.flying = !toHuman;
+      caster.immuneToRingout = !toHuman;
+      events.push({
+        type: 'transform',
+        unitId: caster.id,
+        form: targetForm,
+        sprite: caster.sprite,
+        at: { x: caster.x, y: caster.y, layerId: caster.layerId },
+      });
+      if (sk.shield && !toHuman) {
+        caster.statuses.shield += sk.shield;
+        events.push({ type: 'shield', unitId: caster.id, amount: sk.shield, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+      }
+      if (sk.grantPm && !toHuman) {
+        caster.pm += sk.grantPm;
+        events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
+      }
+      if (caster.team === 'hero') addFury(state, 3, events, 'metamorfose', caster);
+      return events;
+    }
     caster.druidForm = nextForm;
     if (nextForm === 'wolf') {
       caster.sprite = 'druid-wolf';
@@ -1205,6 +1241,76 @@ export function executeSkill(
       events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
     if (caster.team === 'hero') addFury(state, 3, events, 'metamorfose', caster);
+    return events;
+  }
+
+  // SUMMON EARTH DRAKE (Bastião allied cover unit!)
+  if (sk.kind === 'summon' && sk.summonUnit === 'earth-drake') {
+    const summonId = `summon_drake_${caster.id}`;
+    const existingIdx = state.units.findIndex((u) => u.id === summonId);
+    if (existingIdx >= 0) {
+      state.units.splice(existingIdx, 1);
+      state.turnOrder = state.turnOrder.filter((id) => id !== summonId);
+    }
+    const slv = Math.max(1, sk.level || 1);
+    const drakeHp = Math.round(72 + caster.lvl * 12 + (slv - 1) * 24);
+    const drakeDef = Math.round(6 + caster.lvl * 1.1 + (slv - 1) * 3);
+    const drakeAtk = Math.round(11 + caster.lvl * 1.4 + (slv - 1) * 4);
+    const drake: Unit = {
+      id: summonId,
+      name: 'Draco Terrestre',
+      lvl: caster.lvl,
+      xp: 0,
+      team: caster.team,
+      role: 'Invocação • Cobertura 🛡',
+      emblem: '🪨',
+      emblemBg: '#0f766e',
+      sprite: 'earth-drake',
+      x: resolvedTarget.x,
+      y: resolvedTarget.y,
+      layerId: resolvedTarget.layerId,
+      facing: caster.facing,
+      hp: drakeHp,
+      maxHp: drakeHp,
+      pa: 2,
+      maxPa: 2,
+      pm: 3,
+      maxPm: 3,
+      spd: Math.max(1, caster.spd - 1),
+      jump: 1,
+      flying: false,
+      isSummon: true,
+      ownerId: caster.id,
+      providesCover: true,
+      kbResist: 1,
+      aiRole: 'guardian',
+      skills: ['mordida_magma'],
+      equippedPassives: [],
+      skillLevels: { mordida_magma: slv },
+      atk: drakeAtk,
+      matk: drakeAtk,
+      rangedAtk: drakeAtk,
+      def: drakeDef,
+      mdef: Math.round(drakeDef * 0.85),
+      alive: true,
+      falling: false,
+      statuses: { burn: 0, vulnerable: 0, shield: 12 + (slv - 1) * 6, bonusPm: 0 },
+    };
+    state.units.push(drake);
+    const ownerOrderIdx = state.turnOrder.indexOf(caster.id);
+    if (ownerOrderIdx >= 0) {
+      state.turnOrder.splice(ownerOrderIdx + 1, 0, summonId);
+    } else {
+      state.turnOrder.push(summonId);
+    }
+    events.push({
+      type: 'status',
+      unitId: caster.id,
+      status: 'pm',
+      label: 'DRACO TERRESTRE!',
+      at: { ...resolvedTarget },
+    });
+    if (caster.team === 'hero') addFury(state, 5, events, 'invocacao', caster);
     return events;
   }
 
@@ -1465,6 +1571,9 @@ export function executeSkill(
           at: { x: target.x, y: target.y, layerId: target.layerId },
         });
       }
+      if (target.alive && sk.cancelsCasts) {
+        cancelUnitCasts(state, target.id, events);
+      }
       if (target.alive && sk.appliesBurn) {
         target.statuses.burn = Math.max(target.statuses.burn, sk.appliesBurn);
         events.push({
@@ -1479,6 +1588,20 @@ export function executeSkill(
         knockTargets.push(target);
       }
     }
+  }
+
+  if (isUlt && sk.transformsTo === 'draco' && caster.druidForm !== 'draco') {
+    caster.druidForm = 'draco';
+    caster.sprite = 'draco-wing';
+    caster.flying = true;
+    caster.immuneToRingout = true;
+    events.push({
+      type: 'transform',
+      unitId: caster.id,
+      form: 'draco',
+      sprite: 'draco-wing',
+      at: { x: caster.x, y: caster.y, layerId: caster.layerId },
+    });
   }
 
   // Assassin Troca Sombria: swap positions with target enemy

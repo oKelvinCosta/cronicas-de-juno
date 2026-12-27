@@ -9,7 +9,7 @@ export const DEMO_EVOLUTION_LEVEL = 5;
 
 export interface HeroClassDef {
   id: HeroClassId;
-  heroId: 'h1' | 'h2' | 'h3' | 'h4' | 'h5';
+  heroId: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
   tier: 1 | 2 | 3;
   name: string;
   shortName: string;
@@ -39,6 +39,7 @@ export const HERO_BASE_CLASS: Record<string, HeroClassId> = {
   h3: 'acolyte',
   h4: 'thief',
   h5: 'mage',
+  h6: 'guardian',
 };
 
 export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
@@ -410,6 +411,80 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     recommendedStats: ['int', 'vit', 'dex'],
     statSynergyNote: 'Frascos e Elixires escalam com MATK (INT); cria barris em qualquer tile vazio.',
     accent: '#10b981',
+  },
+
+  // ── H6: LINHA DRACÔNICA (GUARDIÃO → BASTIÃO / DRACO) ───────────────────
+  guardian: {
+    id: 'guardian',
+    heroId: 'h6',
+    tier: 1,
+    name: 'Guardião',
+    shortName: 'Guardião',
+    role: 'Escama • Brasa & Salto',
+    emblem: '🛡',
+    emblemBg: '#0f766e',
+    sprite: 'guardian',
+    portrait: 'guardian',
+    tagline: 'Jovem guardião das escamas: golpe curto flamejante, broquel rúnico e salto natural.',
+    bonusHp: 0,
+    bonusPm: 0,
+    bonusSpd: 0,
+    bonusJump: 0,
+    skills: ['corte_brasa', 'escama_runica'],
+    passiveId: undefined,
+    ultimateId: undefined,
+    evolvesTo: ['bastion', 'draco'],
+    recommendedStats: ['vit', 'str', 'int'],
+    statSynergyNote: 'VIT sustenta a linha de frente; FOR reforça golpes e INT potencializa chamas e escudos.',
+    accent: '#14b8a6',
+  },
+  bastion: {
+    id: 'bastion',
+    heroId: 'h6',
+    tier: 2,
+    name: 'Bastião',
+    shortName: 'Bastião',
+    role: 'Tank • Draco Terrestre',
+    emblem: '🐉',
+    emblemBg: '#b45309',
+    sprite: 'bastion',
+    portrait: 'bastion',
+    tagline: 'Muralha viva que invoca um Draco Terrestre (cobertura real 🛡 e divisão de dano) e cancela conjurações.',
+    bonusHp: 34,
+    bonusPm: 0,
+    bonusSpd: 0,
+    bonusJump: 0,
+    skills: ['invocar_draco_terra', 'muralha_escama', 'rugido_guardiao'],
+    passiveId: 'carapaca_draconica',
+    ultimateId: 'bastiao_obsidiana',
+    parentClassId: 'guardian',
+    recommendedStats: ['vit', 'str', 'int'],
+    statSynergyNote: 'O Draco Terrestre escala com o nível do Bastião, bloqueia ataques telegráficos e protege aliados.',
+    accent: '#f59e0b',
+  },
+  draco: {
+    id: 'draco',
+    heroId: 'h6',
+    tier: 2,
+    name: 'Draco',
+    shortName: 'Draco',
+    role: 'Voo • Imune ao Abismo',
+    emblem: '🔥',
+    emblemBg: '#b91c1c',
+    sprite: 'draco',
+    portrait: 'draco',
+    tagline: 'Transforma-se em Draco Voador: atravessa abismos, não cai se empurrado e queima do alto.',
+    bonusHp: 16,
+    bonusPm: 1,
+    bonusSpd: 2,
+    bonusJump: 1,
+    skills: ['forma_draco', 'sopro_celeste', 'rasante_garras'],
+    passiveId: 'sangue_ceus',
+    ultimateId: 'chama_altos_ceus',
+    parentClassId: 'guardian',
+    recommendedStats: ['agi', 'int', 'str'],
+    statSynergyNote: 'Na forma Draco Voador fica imune a Ring-Out e aproveita elevação e chamas em área.',
+    accent: '#ef4444',
   },
 };
 

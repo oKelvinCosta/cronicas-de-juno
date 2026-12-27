@@ -58,6 +58,7 @@ export const DEFAULT_HERO_AI_ROLES: Record<string, HeroAIRole> = {
   h3: 'support',
   h4: 'aggressive',
   h5: 'tactical',
+  h6: 'guardian',
 };
 
 const VALID_AI_ROLES = new Set<HeroAIRole>(['aggressive', 'tactical', 'guardian', 'support']);
@@ -88,6 +89,11 @@ const STARTER_EQUIP_BY_HERO: Record<string, HeroEquipmentSlots> = {
     offHand: null,
     armor: 'tunica_novica__common__h5',
   },
+  h6: {
+    mainHand: 'espada_curta__common__h6',
+    offHand: 'broquel_recruta__common__h6',
+    armor: 'brigantina_ferro__common__h6',
+  },
 };
 
 function createStarterOwnedEquipment(): OwnedEquipment[] {
@@ -104,6 +110,9 @@ function createStarterOwnedEquipment(): OwnedEquipment[] {
     { instanceId: 'gibao_explorador__common__h4', defId: 'gibao_explorador', rarity: 'common' },
     { instanceId: 'cajado_brasas__common__h5', defId: 'cajado_brasas', rarity: 'common' },
     { instanceId: 'tunica_novica__common__h5', defId: 'tunica_novica', rarity: 'common' },
+    { instanceId: 'espada_curta__common__h6', defId: 'espada_curta', rarity: 'common' },
+    { instanceId: 'broquel_recruta__common__h6', defId: 'broquel_recruta', rarity: 'common' },
+    { instanceId: 'brigantina_ferro__common__h6', defId: 'brigantina_ferro', rarity: 'common' },
     // 3 extra items in the chest to test equipping & dual wield right away!
     { instanceId: 'sabre_vento__uncommon__chest1', defId: 'sabre_vento', rarity: 'uncommon' },
     { instanceId: 'escudo_calcario__common__chest2', defId: 'escudo_calcario', rarity: 'common' },
@@ -263,7 +272,8 @@ export function loadSave(): SaveData {
         if (
           (defOwned.instanceId.endsWith('__h4') ||
             defOwned.instanceId.endsWith('__h4_off') ||
-            defOwned.instanceId.endsWith('__h5')) &&
+            defOwned.instanceId.endsWith('__h5') ||
+            defOwned.instanceId.endsWith('__h6')) &&
           !base.ownedEquipment.some((e) => e.instanceId === defOwned.instanceId)
         ) {
           base.ownedEquipment.push(defOwned);

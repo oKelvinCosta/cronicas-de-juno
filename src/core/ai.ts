@@ -389,7 +389,12 @@ export function chooseBestAction(
           if (wantShield && sk.shield) score += w.buffScore + (hasAllyTarget ? 18 : 0);
           else continue;
         } else if (sk.kind === 'summon') {
-          if (sk.summonProp === 'barrel-explosive') {
+          if (sk.summonUnit === 'earth-drake') {
+            const hasAliveDrake = state.units.some((x) => x.isSummon && x.ownerId === u.id && x.alive && !x.falling);
+            if (hasAliveDrake) continue;
+            const nearFoe = foes.reduce((min, f) => Math.min(min, distM(tc.x, tc.y, f.x, f.y)), 99);
+            score += 92 - Math.min(6, nearFoe) * 4;
+          } else if (sk.summonProp === 'barrel-explosive') {
             let nearFoe = 0;
             let nearAlly = 0;
             for (const f of foes) {

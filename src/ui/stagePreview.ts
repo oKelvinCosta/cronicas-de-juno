@@ -24,7 +24,7 @@ const OVERLAY_ID = 'stagePreviewOverlay';
 
 function getHeroRosterIds(heroes: Record<string, HeroProgress>): string[] {
   const keys = Object.keys(heroes);
-  const preferred = ['h1', 'h2', 'h3', 'h4', 'h5'];
+  const preferred = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
   return [
     ...preferred.filter((k) => keys.includes(k)),
     ...keys.filter((k) => !preferred.includes(k)),

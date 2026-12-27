@@ -1018,8 +1018,16 @@ export class HD2DRenderer {
         }
         case 'transform': {
           const p = this.projectRef(engine, ev.at);
-          const col = ev.form === 'wolf' ? '#34d399' : ev.form === 'bear' ? '#f59e0b' : '#a7f3d0';
-          const lbl = ev.form === 'wolf' ? 'FORMA DE LOBO!' : ev.form === 'bear' ? 'FORMA DE URSO!' : 'FORMA HUMANA';
+          const col =
+            ev.form === 'wolf' ? '#34d399'
+            : ev.form === 'bear' ? '#f59e0b'
+            : ev.form === 'draco' ? '#ef4444'
+            : '#a7f3d0';
+          const lbl =
+            ev.form === 'wolf' ? 'FORMA DE LOBO!'
+            : ev.form === 'bear' ? 'FORMA DE URSO!'
+            : ev.form === 'draco' ? 'DRACO VOADOR!'
+            : 'FORMA HUMANA';
           this.animator.triggerCast(ev.unitId, col);
           this.vfx.playWindVortex(p.sx, p.sy, z * 1.25, 1.3);
           this.vfx.addGroundRune(p.sx, p.sy, p.tw * 1.05, col, 1.15);

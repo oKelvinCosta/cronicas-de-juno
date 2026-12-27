@@ -1536,5 +1536,73 @@ test('Act I moral choices apply subtle combat bonuses and persist cleanly', () =
   assert.equal(stDef.fury, stBase.fury);
 });
 
+test('h6 Guardião evolves into Bastião (summons Earth Drake providing cover & cancels casts) and Draco (flying & immune to ringout)', () => {
+  // 1) Bastião: Earth Drake summon + LOS cover + cast-cancel + excluded from defeat/XP
+  const saveB = createDefaultSave();
+  assert.ok(saveB.heroes.h6, 'Default save must include h6 Guardião');
+  saveB.heroes.h6.level = 5;
+  assert.equal(evolveHeroClass(saveB, 'h6', 'bastion'), true);
+  const stB = createInitialState(makeFlatStage(10, true), saveB, [
+    { heroId: 'h6', x: 3, y: 4 },
+  ]);
+  const bastion = stB.units.find((u) => u.id === 'h6')!;
+  const foe = stB.units.find((u) => u.id === 'e1')!;
+  const other = stB.units.find((u) => u.id === 'e2')!;
+  stB.units.find((u) => u.id === 'e3')!.alive = false;
+  foe.x = 6; foe.y = 4; foe.pa = 2; foe.hp = 200; foe.maxHp = 200;
+  other.x = 8; other.y = 8;
+  bastion.pa = 3;
+
+  const summonSk = resolveSkill(SKILLS.invocar_draco_terra, 1);
+  executeSkill(stB, bastion, summonSk, { x: 4, y: 4 }, saveB);
+  const drake = stB.units.find((u) => u.isSummon && u.ownerId === 'h6')!;
+  assert.ok(drake, 'Earth Drake must be spawned');
+  assert.equal(drake.sprite, 'earth-drake');
+  assert.equal(drake.providesCover, true);
+
+  // Drake blocks LOS for blockedByObstacles cast centered at (6,4) toward bastion at (3,4)
+  const blocked = isCastTileBlocked(
+    stB,
+    { losOrigin: { x: 6, y: 4 }, blockedByObstacles: true },
+    { x: 3, y: 4 }
+  );
+  assert.equal(blocked, true, 'Earth Drake must shield units behind it from telegraphed casts');
+
+  // Rugido do Guardião cancels enemy pending cast
+  executeSkill(stB, foe, resolveSkill(SKILLS.terremoto_ymir, 1), { x: 6, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.equal(stB.pendingCasts.length, 1);
+  bastion.pa = 3; bastion.x = 5; bastion.y = 4;
+  const roarEv = executeSkill(stB, bastion, resolveSkill(SKILLS.rugido_guardiao, 1), { x: 6, y: 4 }, saveB, { rng: () => 0.99 });
+  assert.ok(roarEv.some((e) => e.type === 'cast-cancel'), 'Rugido do Guardião must cancel enemy telegraphed casts');
+  assert.equal(stB.pendingCasts.length, 0);
+
+  // 2) Draco: transforms into flying Draco Voador and CANNOT be ring-out pushed off the abyss
+  const saveD = createDefaultSave();
+  saveD.heroes.h6.level = 5;
+  assert.equal(evolveHeroClass(saveD, 'h6', 'draco'), true);
+  const stD = createInitialState(makeFlatStage(8, true), saveD, [
+    { heroId: 'h6', x: 6, y: 4 },
+  ]);
+  const draco = stD.units.find((u) => u.id === 'h6')!;
+  const pusher = stD.units.find((u) => u.id === 'e1')!;
+  stD.units.find((u) => u.id === 'e2')!.alive = false;
+  stD.units.find((u) => u.id === 'e3')!.alive = false;
+  draco.pa = 3; draco.hp = 200; draco.maxHp = 200;
+  pusher.x = 5; pusher.y = 4; pusher.pa = 2;
+
+  executeSkill(stD, draco, resolveSkill(SKILLS.forma_draco, 1), { x: 6, y: 4 }, saveD);
+  assert.equal(draco.sprite, 'draco-wing');
+  assert.equal(draco.flying, true);
+  assert.equal(draco.immuneToRingout, true);
+
+  // Edge knockback at x=6 toward border x=7 -> stays safely on tile, emits VOOU! (IMUNE)
+  const kbPv = predictKnockback(stD, { x: 5, y: 4 }, draco, 2);
+  assert.equal(kbPv.outcome, 'none', 'Draco Voador must never predict ringout');
+  const pushEv = executeSkill(stD, pusher, resolveSkill(SKILLS.empurrao_cano, 1), { x: 6, y: 4 }, undefined, { rng: () => 0.1 });
+  assert.equal(draco.alive, true, 'Draco Voador must survive abyss knockback');
+  assert.equal(draco.x, 6);
+  assert.ok(pushEv.some((e) => e.type === 'status' && /VOOU/i.test(e.label)));
+});
+
 
 

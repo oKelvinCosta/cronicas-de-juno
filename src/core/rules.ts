@@ -622,7 +622,8 @@ export function isCastTileBlocked(
     for (const mid of tilesAt) {
       const lid = mid.layerId || undefined;
       const prop = getProp(state, x, y, lid);
-      if (mid.blocked || (prop && BLOCKING_PROPS.has(prop)) || mid.elev > fromE) {
+      const occ = getUnitAt(state, x, y, lid);
+      if (mid.blocked || (prop && BLOCKING_PROPS.has(prop)) || mid.elev > fromE || occ?.providesCover) {
         return true;
       }
     }
@@ -840,6 +841,17 @@ export function predictKnockback(
     const nextTile = pickStepTile(state, nx, ny, curElev, curLayerId);
 
     if (!nextTile) {
+      if (target.immuneToRingout) {
+        return {
+          targetId: target.id,
+          from: { x: target.x, y: target.y, layerId: startLayerId },
+          to: { x: curX, y: curY, layerId: curLayerId },
+          destElev: curElev,
+          outcome: 'none',
+          collisionDmg: 0,
+          fallDmg: 0,
+        };
+      }
       return {
         targetId: target.id,
         from: { x: target.x, y: target.y, layerId: startLayerId },

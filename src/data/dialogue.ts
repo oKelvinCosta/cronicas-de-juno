@@ -17,6 +17,7 @@ export const HERO_LORE: Record<string, HeroLoreMeta> = {
   h3: { canonicalName: 'Helena', faction: 'skadiheim', epithet: 'Noviça Desertora' },
   h4: { canonicalName: 'Dante', faction: 'chains', epithet: 'Quebrador de Correntes' },
   h5: { canonicalName: 'Bram', faction: 'skadiheim', epithet: 'Erudito Expulso' },
+  h6: { canonicalName: 'Kael', faction: 'neutral', epithet: 'Filho das Escamas' },
 };
 
 export const FACTION_META: Record<NarrativeFaction, { label: string; color: string }> = {
@@ -140,6 +141,15 @@ export const CODEX_CHARACTERS: CodexCharacterEntry[] = [
     group: 'hero',
     bio: 'Ex-aprendiz expulso de Skadiheim ao provar que a rachadura sob Valhold foi aberta de propósito. Carrega a chave do elevador arcano até os platôs celestes.',
     revealStageId: 'esgoto-6-fosso-hidra',
+  },
+  {
+    id: 'h6',
+    name: 'Kael',
+    role: 'Guardião · Filho das Escamas',
+    sprite: 'guardian',
+    faction: 'neutral',
+    group: 'hero',
+    bio: 'Guardião criado nas escarpas além de Juno, vinculado a lascas antigas de Ymir. Pode evoluir para Bastião (invoca Draco Terrestre) ou Draco (voo imune ao abismo).',
   },
   {
     id: 'npc_ferrugem',
@@ -1124,6 +1134,16 @@ export const ULTIMATE_QUOTES: Record<
     title: 'Grande Transmutação',
     quote: 'Reação completa! O ouro da alquimia ilumina o campo!',
     accent: '#10b981',
+  },
+  bastiao_obsidiana: {
+    title: 'Bastião de Obsidiana',
+    quote: 'Fiquem atrás das minhas escamas — nenhum abalo vai nos derrubar!',
+    accent: '#f59e0b',
+  },
+  chama_altos_ceus: {
+    title: 'Chama dos Altos Céus',
+    quote: 'Abram as asas! Do alto, nenhuma corrente nos alcança!',
+    accent: '#ef4444',
   },
 };
 

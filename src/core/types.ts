@@ -56,6 +56,11 @@ export type SpriteId =
   | 'mage'
   | 'wizard'
   | 'alchemist'
+  | 'guardian'
+  | 'bastion'
+  | 'draco'
+  | 'draco-wing'
+  | 'earth-drake'
   | 'harpy-wind'
   | 'harpy-claw'
   | 'harpy-storm'
@@ -83,9 +88,12 @@ export type HeroClassId =
   | 'corsair'
   | 'mage'
   | 'wizard'
-  | 'alchemist';
+  | 'alchemist'
+  | 'guardian'
+  | 'bastion'
+  | 'draco';
 
-export type DruidForm = 'human' | 'wolf' | 'bear';
+export type DruidForm = 'human' | 'wolf' | 'bear' | 'draco';
 
 export type ElementType = 'physical' | 'light' | 'dark' | 'water' | 'fire' | 'nature' | 'wind' | 'storm';
 
@@ -201,7 +209,9 @@ export interface SkillLevelSpec {
   auraHeal?: number;        // priestess passive aura heal
   auraShield?: number;
   auraVsFlyingPct?: number;
-  transformsTo?: DruidForm; // druid shapeshift target form
+  transformsTo?: DruidForm;
+  summonUnit?: 'earth-drake';
+  cancelsCasts?: boolean; // druid shapeshift target form
   beastBonusDmgPct?: number;
   castTurns?: number;          // turns telegraphed before detonation (e.g. 1 = hits on caster's next turn)
   blockedByObstacles?: boolean; // LOS from epicenter/caster shields units behind tall props/pillars
@@ -398,6 +408,8 @@ export interface ResolvedSkill {
   selfCastOnly?: boolean;
   bonusVsFlying?: number;
   transformsTo?: DruidForm;
+  summonUnit?: 'earth-drake';
+  cancelsCasts?: boolean;
   castTurns?: number;
   blockedByObstacles?: boolean;
   ignoreObstacles?: boolean;
@@ -471,6 +483,10 @@ export interface Unit {
   spd: number;
   jump: number;
   flying: boolean;
+  immuneToRingout?: boolean; // Draco Voador hovers back onto the edge instead of falling
+  isSummon?: boolean;        // Allied summoned unit (e.g. Earth Drake); does not block victory/defeat or receive XP
+  ownerId?: string;
+  providesCover?: boolean;   // Blocks telegraphed LOS (🛡 COBRIR) like a pillar/obstacle
   element?: ElementType;
   isBoss?: boolean;
   aiRole?: HeroAIRole;
@@ -709,7 +725,7 @@ export interface KnockbackPreview {
   from: TileRef;
   to: TileRef;
   destElev: number;
-  outcome: 'slide' | 'ringout' | 'collision-unit' | 'collision-prop' | 'barrel-boom' | 'fall-drop';
+  outcome: 'slide' | 'ringout' | 'collision-unit' | 'collision-prop' | 'barrel-boom' | 'fall-drop' | 'none';
   blockerId?: string;
   propType?: PropType;
   collisionDmg: number;

@@ -220,7 +220,9 @@ export class TacticalEngine {
         unit.equippedPassives = equippedPassives;
         unit.passiveId = equippedPassives[0];
         unit.ultimateId = classDef.ultimateId;
-        unit.druidForm = classDef.id === 'druid' ? 'human' : undefined;
+        unit.druidForm = classDef.id === 'druid' || classDef.id === 'draco' ? 'human' : undefined;
+        unit.flying = false;
+        unit.immuneToRingout = false;
         unit.baseSkills = classDef.id === 'druid' ? [...activeSkills] : undefined;
         unit.skillLevels = {
           ...prog.skills,

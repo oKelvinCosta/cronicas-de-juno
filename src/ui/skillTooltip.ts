@@ -77,10 +77,11 @@ const AOE_LABEL: Record<AoePattern, string> = {
   diamond3: 'Terremoto (Raio 3)',
 };
 
-const FORM_LABEL: Record<'human' | 'wolf' | 'bear', string> = {
+const FORM_LABEL: Record<'human' | 'wolf' | 'bear' | 'draco', string> = {
   human: 'Humana',
   wolf: 'Lobo',
   bear: 'Urso',
+  draco: 'Draco Voador',
 };
 
 let tooltipEl: HTMLElement | null = null;

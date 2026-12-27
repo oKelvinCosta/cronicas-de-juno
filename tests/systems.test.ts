@@ -146,8 +146,8 @@ test('equipment hand rules: dual wield restriction, 2H auto-clear, off-hand 50% 
 
   const save = createDefaultSave();
   assert.equal(save.gold, 150);
-  // 12 equipped starter items + 3 chest extras = 15 total owned equipment items
-  assert.equal(save.ownedEquipment.length, 15);
+  // 15 equipped starter items (h1-h6) + 3 chest extras = 18 total owned equipment items
+  assert.equal(save.ownedEquipment.length, 18);
   const chestSabre = save.ownedEquipment.find((e) => e.defId === 'sabre_vento' && e.rarity === 'uncommon')!;
   const chestShield = save.ownedEquipment.find((e) => e.defId === 'escudo_calcario')!;
   assert.ok(chestSabre && chestShield);
@@ -654,7 +654,8 @@ test('new Tier 2 skills/passives execute properly and loadSave persists + migrat
     assert.ok(migrated.heroes.h1.equippedSkills.includes('estocada'));
     assert.equal(migrated.heroes.h4.classId, 'thief');
     assert.equal(migrated.heroes.h5.classId, 'mage');
-    assert.equal(migrated.ownedEquipment.length, 15);
+    assert.equal(migrated.heroes.h6.classId, 'guardian');
+    assert.equal(migrated.ownedEquipment.length, 18);
   } finally {
     (globalThis as { localStorage?: unknown }).localStorage = prevStorage;
   }
