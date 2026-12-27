@@ -1158,18 +1158,22 @@ export class CharacterSheetUI {
       this.selectedSkillId = allSelectable[0] ?? null;
     }
 
-    // Loadout strip (clear, prominent 5-slot dock + Reset Skills button)
-    const loBar = document.createElement('div');
+    // Passo 1 — Loadout strip (non-sticky so it NEVER covers skills while scrolling!)
+    const loBar = document.createElement('section');
     loBar.className = 'jcs-card jcs-loadout-bar';
     const equipped = prog.equippedSkills ?? [];
     const passiveCount = equipped.filter((sid) => SKILLS[sid]?.isPassive).length;
     const hasSpentSkillPts = Object.values(prog.skills ?? {}).some((lvl) => (lvl ?? 0) > 0);
+    const canEvo = engine.canEvolve(this.heroId);
 
     const loTop = document.createElement('div');
     loTop.className = 'jcs-lo-top';
-    const countLbl = document.createElement('span');
-    countLbl.className = 'jcs-lo-title';
-    countLbl.innerHTML = `SLOTS DE SKILLS <strong>${equipped.length}/${MAX_EQUIPPED_SKILLS}</strong> • Passivas ${passiveCount}/${MAX_EQUIPPED_PASSIVES}`;
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'jcs-lo-title-wrap';
+    titleWrap.innerHTML = `
+      <span class="jcs-lo-title"><span class="jcs-step-num">1</span> SLOTS EQUIPADOS <strong>${equipped.length}/${MAX_EQUIPPED_SKILLS}</strong> · Passivas ${passiveCount}/${MAX_EQUIPPED_PASSIVES}</span>
+      <span class="jcs-lo-guide">${prog.skillPoints > 0 ? 'Você tem pontos livres! Selecione uma skill abaixo para aprender ou subir de nível.' : 'Toque em um slot para inspecionar ou no × para remover.'}</span>
+    `;
 
     const loRight = document.createElement('div');
     loRight.className = 'jcs-lo-right';
@@ -1191,7 +1195,7 @@ export class CharacterSheetUI {
       this.render();
     };
     loRight.append(spBadge, resetBtn);
-    loTop.append(countLbl, loRight);
+    loTop.append(titleWrap, loRight);
 
     const slotsWrap = document.createElement('div');
     slotsWrap.className = 'jcs-loadout-slots';
@@ -1199,43 +1203,55 @@ export class CharacterSheetUI {
     for (let i = 0; i < MAX_EQUIPPED_SKILLS; i++) {
       const sid = equipped[i];
       const def = sid ? (engine.getSkillDef(sid) ?? SKILLS[sid]) : null;
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `jcs-lo-slot ${def ? (def.isPassive ? 'passive' : 'filled') : 'empty'}`;
+      const isSelected = Boolean(def && this.selectedSkillId === sid);
+      const slot = document.createElement('div');
+      slot.className = `jcs-lo-slot ${def ? (def.isPassive ? 'passive' : 'filled') : 'empty'} ${isSelected ? 'selected' : ''}`;
       if (def) {
-        chip.innerHTML = `
-          <span class="jcs-lo-idx">SLOT ${i + 1}</span>
-          <span class="jcs-lo-main">${escapeHtml(def.icon)} ${escapeHtml(def.name)}</span>
-          <span class="jcs-lo-rm" aria-hidden="true">×</span>
+        slot.innerHTML = `
+          <button type="button" class="jcs-lo-select" title="Inspecionar ${escapeHtml(def.name)}">
+            <span class="jcs-lo-idx">SLOT ${i + 1}${def.isPassive ? ' · PAS' : ''}</span>
+            <span class="jcs-lo-main">${escapeHtml(def.icon)} ${escapeHtml(def.name)}</span>
+          </button>
+          <button type="button" class="jcs-lo-rm" title="Desequipar" aria-label="Desequipar ${escapeHtml(def.name)}">×</button>
         `;
-        chip.title = 'Clique para desequipar';
-        chip.onclick = () => {
+        slot.querySelector<HTMLButtonElement>('.jcs-lo-select')!.onclick = () => {
+          this.cb.onPlaySfx?.('click');
+          this.selectedSkillId = sid;
+          this.render();
+        };
+        slot.querySelector<HTMLButtonElement>('.jcs-lo-rm')!.onclick = (ev) => {
+          ev.stopPropagation();
           engine.unequipHeroSkill(this.heroId, sid);
           this.cb.onPlaySfx?.('undo');
           this.cb.onDataChanged();
           this.render();
         };
       } else {
-        chip.innerHTML = `
+        slot.innerHTML = `
           <span class="jcs-lo-idx">SLOT ${i + 1}</span>
           <span class="jcs-lo-main">+ Vazio</span>
         `;
-        chip.disabled = true;
       }
-      slotsWrap.appendChild(chip);
+      slotsWrap.appendChild(slot);
     }
 
     loBar.append(loTop, slotsWrap);
     wrap.appendChild(loBar);
 
-    // 3-Column Concept B Grid
+    // 2-Column Didactic Grid (Step 2: Árvore de Skills | Step 3: Detalhes & Ações)
     const grid = document.createElement('div');
     grid.className = 'jcs-skills-grid';
 
-    // Left Tier Rail
+    // Left/Main Skill Tree Canvas with compact horizontal tier pills
+    const tree = document.createElement('section');
+    tree.className = 'jcs-card jcs-tree-canvas';
+
+    const treeHead = document.createElement('div');
+    treeHead.className = 'jcs-tree-head';
+    treeHead.innerHTML = `<span class="jcs-lo-title"><span class="jcs-step-num">2</span> ÁRVORE DE HABILIDADES</span>`;
+
     const rail = document.createElement('div');
-    rail.className = 'jcs-card jcs-tier-rail';
-    const canEvo = engine.canEvolve(this.heroId);
+    rail.className = 'jcs-tier-rail';
     const t1 = document.createElement('button');
     t1.type = 'button';
     t1.className = `jcs-tier-btn ${curCls.tier === 1 ? 'active' : ''}`;
@@ -1261,19 +1277,17 @@ export class CharacterSheetUI {
     };
     const t3 = document.createElement('div');
     t3.className = 'jcs-tier-btn locked';
-    t3.innerHTML = `<strong>3ª</strong><span>Em Breve 🔒</span>`;
+    t3.innerHTML = `<strong>3ª</strong><span>Em breve 🔒</span>`;
     rail.append(t1, t2, t3);
-    grid.appendChild(rail);
-
-    // Center Skill Tree Canvas
-    const tree = document.createElement('div');
-    tree.className = 'jcs-card jcs-tree-canvas juno-scroll';
+    treeHead.appendChild(rail);
+    tree.appendChild(treeHead);
 
     const makeNode = (sid: string, isUlt = false): HTMLElement | null => {
       const def = engine.getSkillDef(sid) ?? SKILLS[sid];
       if (!def) return null;
       const lvl = isUlt ? (curCls.tier >= 2 ? 1 : 0) : (prog.skills[sid] ?? 0);
-      const isEq = !isUlt && equipped.includes(sid);
+      const eqIdx = isUlt ? -1 : equipped.indexOf(sid);
+      const isEq = eqIdx >= 0;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `jcs-node ${this.selectedSkillId === sid ? 'selected' : ''} ${lvl === 0 ? 'locked' : ''} ${isUlt ? 'ult' : ''}`;
@@ -1283,7 +1297,7 @@ export class CharacterSheetUI {
       else if (def.isPassive) pills.push(`<span class="jcs-pill pas">Passiva</span>`);
       else pills.push(`<span class="jcs-pill">Ativa</span>`);
       pills.push(`<span class="jcs-pill lvl">${isUlt ? '100% Fúria' : `Lv ${lvl}/${MAX_SKILL_LEVEL}`}</span>`);
-      if (isEq) pills.push(`<span class="jcs-pill eq">✓ Equipada</span>`);
+      if (isEq) pills.push(`<span class="jcs-pill eq">✓ Slot ${eqIdx + 1}</span>`);
 
       btn.innerHTML = `
         <span class="jcs-node-ico" style="border-color:${isEq ? '#4ade80' : elMeta.color}">${escapeHtml(def.icon)}</span>
@@ -1353,11 +1367,10 @@ export class CharacterSheetUI {
     } else {
       r2.innerHTML = `<div class="jcs-tree-lbl">2ª Classe • Evoluções (Requer Nvl ${DEMO_EVOLUTION_LEVEL})</div>`;
       const evoPrompt = document.createElement('div');
-      evoPrompt.className = 'jcs-card';
-      evoPrompt.style.cssText = 'padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px';
+      evoPrompt.className = 'jcs-card jcs-evo-prompt';
       const [c1, c2] = getClassChoicesForHero(this.heroId);
       evoPrompt.innerHTML = `
-        <div style="font-size:11.5px;color:#dce6f5">
+        <div style="font-size:11.5px;color:#dce6f5;min-width:0">
           <strong style="color:#fae3a2">${escapeHtml(c1.shortName)}</strong> ou <strong style="color:#fae3a2">${escapeHtml(c2.shortName)}</strong>
           <div style="font-size:10.5px;color:#9eb0c9;margin-top:2px">+4 novas skills + Arte Suprema (recomendado Nv ${RECOMMENDED_EVOLUTION_LEVEL}; demo libera no Nv ${DEMO_EVOLUTION_LEVEL}).</div>
         </div>
@@ -1365,7 +1378,7 @@ export class CharacterSheetUI {
       const eb = document.createElement('button');
       eb.type = 'button';
       eb.className = canEvo ? 'juno-btn-gold' : 'juno-btn-glass';
-      eb.style.cssText = 'padding:7px 12px;font-size:11px;white-space:nowrap';
+      eb.style.cssText = 'padding:7px 12px;font-size:11px;white-space:nowrap;flex-shrink:0';
       eb.textContent = canEvo ? '✦ Evoluir!' : `🔒 Nv ${prog.level}/${DEMO_EVOLUTION_LEVEL}`;
       eb.onclick = () => {
         this.evoModalOpen = true;
@@ -1382,9 +1395,14 @@ export class CharacterSheetUI {
     tree.appendChild(r3);
     grid.appendChild(tree);
 
-    // Right Dedicated Skill Inspector
-    const insp = document.createElement('div');
-    insp.className = 'jcs-card jcs-inspector juno-scroll';
+    // Passo 3 — Right Dedicated Skill Inspector
+    const insp = document.createElement('section');
+    insp.className = 'jcs-card jcs-inspector';
+    const inspStep = document.createElement('div');
+    inspStep.className = 'jcs-lo-title';
+    inspStep.innerHTML = `<span class="jcs-step-num">3</span> DETALHES &amp; AÇÕES`;
+    insp.appendChild(inspStep);
+
     const selDef = this.selectedSkillId ? (engine.getSkillDef(this.selectedSkillId) ?? SKILLS[this.selectedSkillId]) : null;
     if (selDef) {
       const isUlt = Boolean(selDef.isUltimate);
