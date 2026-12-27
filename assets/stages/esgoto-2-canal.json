@@ -7,25 +7,38 @@
   "theme": "sewer",
   "musicTrack": "battle_esgoto_2",
   "turnLimit": 20,
-  "gridSize": 10,
+  "gridSize": 12,
   "skyBackgroundUrl": "./assets/bg/sky-sewer-under.webp",
   "paintedBackdrop": {
     "imageUrl": "./assets/bg/esgoto-2-canal-clean.webp",
     "imageAspect": 1.7777777777777777,
-    "originU": 0.472,
-    "originV": 0.16,
-    "vxU": 0.05,
-    "vxV": 0.037,
-    "vyU": -0.05,
-    "vyV": 0.037,
-    "dzV": -0.046,
+    "originU": 0.48,
+    "originV": 0.036,
+    "vxU": 0.058,
+    "vxV": 0.0465,
+    "vyU": -0.0555,
+    "vyV": 0.0425,
+    "dzV": -0.034,
     "fitMode": "cover",
     "floorScale": 1,
     "floorOffsetX": 0,
     "floorOffsetY": 0,
     "floorOpacity": 1,
     "elevOffsets": {},
-    "tileHeightOffsets": {}
+    "tileHeightOffsets": {
+      "2,4": -0.004,
+      "2,5": 0.004,
+      "2,6": 0.004,
+      "5,4": 0.01,
+      "5,5": -0.001,
+      "5,6": 0.01,
+      "7,9": -0.006,
+      "4,10": 0.022,
+      "5,10": 0.022,
+      "4,1": -0.014,
+      "5,1": -0.014,
+      "6,1": -0.014
+    }
   },
   "blockedTiles": [],
   "elevMap": [
@@ -39,58 +52,42 @@
       -1,
       -1,
       -1,
+      -1,
+      -1,
       -1
     ],
     [
       -1,
+      -1,
+      -1,
+      1,
+      1,
       1,
       1,
       1,
       -1,
       -1,
-      2,
-      2,
-      2,
+      -1,
       -1
     ],
     [
       -1,
+      -1,
       1,
       1,
       1,
       1,
       1,
-      2,
-      2,
-      2,
+      1,
+      0,
+      0,
+      -1,
       -1
     ],
     [
       -1,
-      0,
-      0,
-      1,
-      -1,
-      -1,
-      1,
-      1,
-      1,
-      -1
-    ],
-    [
       -1,
       0,
-      0,
-      0,
-      -1,
-      -1,
-      1,
-      1,
-      0,
-      -1
-    ],
-    [
-      -1,
       0,
       0,
       0,
@@ -103,11 +100,69 @@
     ],
     [
       -1,
+      -1,
+      0,
+      -1,
+      -1,
+      0,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      0,
+      -1,
+      -1,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      0,
+      -1,
+      -1,
+      0,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      0,
+      0,
       0,
       0,
       0,
       -1,
       -1,
+      -1,
+      -1,
+      -1
+    ],
+    [
+      -1,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
       0,
       0,
       0,
@@ -118,8 +173,10 @@
       -1,
       0,
       0,
-      -1,
-      -1,
+      0,
+      0,
+      0,
+      0,
       0,
       0,
       -1,
@@ -128,16 +185,20 @@
     [
       -1,
       -1,
-      1,
-      1,
+      -1,
+      -1,
       0,
       0,
       0,
-      1,
+      0,
+      -1,
+      -1,
       -1,
       -1
     ],
     [
+      -1,
+      -1,
       -1,
       -1,
       -1,
@@ -152,56 +213,62 @@
   ],
   "waterTiles": [
     {
-      "x": 1,
-      "y": 4
+      "x": 4,
+      "y": 10
     },
     {
-      "x": 8,
-      "y": 4
+      "x": 5,
+      "y": 10
     },
     {
-      "x": 2,
-      "y": 7
+      "x": 9,
+      "y": 2
     },
     {
-      "x": 7,
-      "y": 6
+      "x": 9,
+      "y": 3
     }
   ],
   "bridges": [
     {
-      "x": 4,
-      "y": 2,
-      "axis": "x",
+      "x": 2,
+      "y": 4,
+      "axis": "y",
+      "style": "wood"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "axis": "y",
+      "style": "wood"
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "axis": "y",
       "style": "wood"
     },
     {
       "x": 5,
-      "y": 2,
-      "axis": "x",
-      "style": "wood"
-    },
-    {
-      "x": 4,
-      "y": 5,
-      "axis": "x",
+      "y": 4,
+      "axis": "y",
       "style": "stone"
     },
     {
       "x": 5,
       "y": 5,
-      "axis": "x",
-      "style": "stone"
-    },
-    {
-      "x": 4,
-      "y": 8,
-      "axis": "x",
+      "axis": "y",
       "style": "stone"
     },
     {
       "x": 5,
-      "y": 8,
+      "y": 6,
+      "axis": "y",
+      "style": "stone"
+    },
+    {
+      "x": 7,
+      "y": 9,
       "axis": "x",
       "style": "stone"
     }
@@ -209,76 +276,74 @@
   "stairs": [
     {
       "x": 3,
-      "y": 3,
+      "y": 9,
+      "dir": "N"
+    },
+    {
+      "x": 4,
+      "y": 2,
       "dir": "N"
     },
     {
       "x": 6,
-      "y": 3,
+      "y": 2,
       "dir": "N"
     },
     {
-      "x": 6,
-      "y": 4,
+      "x": 2,
+      "y": 2,
       "dir": "N"
     }
   ],
   "walls": [],
   "vines": [
     {
-      "x": 6,
-      "y": 2
-    },
-    {
-      "x": 3,
-      "y": 2
-    }
-  ],
-  "waterfallEdges": [
-    {
-      "x": 4,
-      "y": 5,
-      "side": "right"
-    },
-    {
-      "x": 5,
-      "y": 8,
-      "side": "left"
-    }
-  ],
-  "props": {
-    "6,5": "barrel-explosive",
-    "6,2": "barrel-explosive",
-    "2,2": "crate",
-    "7,1": "pillar",
-    "1,6": "barrel",
-    "7,8": "shrine"
-  },
-  "maxDeploy": 3,
-  "deployTiles": [
-    {
-      "x": 2,
-      "y": 5
-    },
-    {
-      "x": 1,
-      "y": 2
-    },
-    {
-      "x": 2,
-      "y": 6
-    },
-    {
       "x": 2,
       "y": 3
     },
     {
-      "x": 1,
-      "y": 5
+      "x": 8,
+      "y": 3
+    }
+  ],
+  "waterfallEdges": [
+    {
+      "x": 9,
+      "y": 2,
+      "side": "right"
+    }
+  ],
+  "props": {
+    "3,7": "crate",
+    "4,3": "barrel-explosive",
+    "6,3": "barrel-explosive",
+    "7,1": "shrine"
+  },
+  "maxDeploy": 3,
+  "deployTiles": [
+    {
+      "x": 4,
+      "y": 7
     },
     {
-      "x": 3,
-      "y": 5
+      "x": 5,
+      "y": 7
+    },
+    {
+      "x": 4,
+      "y": 8
+    },
+    {
+      "x": 5,
+      "y": 8
+    },
+    {
+      "x": 6,
+      "y": 8
+    },
+    {
+      "x": 5,
+      "y": 9
     }
   ],
   "spawns": [
@@ -302,8 +367,8 @@
         "estocada",
         "impacto"
       ],
-      "x": 3,
-      "y": 5
+      "x": 5,
+      "y": 8
     },
     {
       "id": "h2",
@@ -325,8 +390,8 @@
         "flecha_alta"
       ],
       "passiveId": "olho_altitude",
-      "x": 1,
-      "y": 2
+      "x": 4,
+      "y": 8
     },
     {
       "id": "h3",
@@ -348,8 +413,8 @@
         "luz_curativa",
         "onda_solar"
       ],
-      "x": 2,
-      "y": 6
+      "x": 6,
+      "y": 8
     },
     {
       "id": "e1",
@@ -360,8 +425,8 @@
       "emblem": "🐀",
       "emblemBg": "#57534e",
       "sprite": "sewer-rat",
-      "x": 6,
-      "y": 8,
+      "x": 5,
+      "y": 4,
       "facing": "W",
       "maxHp": 34,
       "maxPa": 2,
@@ -385,8 +450,8 @@
       "emblem": "🐀",
       "emblemBg": "#57534e",
       "sprite": "sewer-rat",
-      "x": 5,
-      "y": 2,
+      "x": 2,
+      "y": 3,
       "facing": "W",
       "maxHp": 34,
       "maxPa": 2,
@@ -411,7 +476,7 @@
       "emblemBg": "#15803d",
       "sprite": "sludge-slime",
       "x": 7,
-      "y": 5,
+      "y": 3,
       "facing": "W",
       "maxHp": 44,
       "maxPa": 2,
@@ -436,7 +501,7 @@
       "emblem": "💣",
       "emblemBg": "#b45309",
       "sprite": "sewer-goblin",
-      "x": 7,
+      "x": 5,
       "y": 2,
       "facing": "W",
       "maxHp": 38,

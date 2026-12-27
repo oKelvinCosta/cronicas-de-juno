@@ -498,10 +498,8 @@ test('progressive stage unlocking and custom squad deployment across Esgoto and 
   const h1e1 = engE1.state.units.find((u) => u.id === 'h1')!;
   const e1e1 = engE1.state.units.find((u) => u.id === 'e1')!;
   engE1.state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
-  // esgoto-1-grade: (5,5)=0, (5,6)=-1 (abyss!)
-  h1e1.x = 5; h1e1.y = 4;
-  // Use (4,5)->(5,5) no, push S: wait (5,5)->(5,6) is abyss, (5,4) is abyss so push from (4,5) E hits (6,5) barrel — push from (5,5) N? Even simpler: direct kill at 1 HP!
-  h1e1.x = 4; h1e1.y = 5; h1e1.pa = 3;
+  // esgoto-1-grade (12x12 aligned to painted illustration): (5,6) and (5,5) are on the stone bridge
+  h1e1.x = 5; h1e1.y = 6; h1e1.pa = 3;
   e1e1.x = 5; e1e1.y = 5; e1e1.hp = 1;
   engE1.state.activeIdx = engE1.state.turnOrder.indexOf('h1');
   engE1.castSkill('estocada', { x: 5, y: 5 });
