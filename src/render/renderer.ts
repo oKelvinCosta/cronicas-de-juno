@@ -242,6 +242,8 @@ export class HD2DRenderer {
   private shakeT = 0;
   private shakeMag = 0;
   private hitstopT = 0;
+  private focusTarget: { panX: number; panY: number; zoomBump: number } | null = null;
+  private unitEmotes = new Map<string, { kind: '!' | '?' | '...' | 'angry' | 'spark'; t: number; dur: number }>();
 
   private static readonly EMPTY_TILE_SET = new Set<string>();
   private cachedStageRef: StageDef | null = null;
@@ -358,6 +360,8 @@ export class HD2DRenderer {
     this.camFxY = 0;
     this.shakeT = 0;
     this.hitstopT = 0;
+    this.focusTarget = null;
+    this.unitEmotes.clear();
     this.lastCasterId = null;
     this.lastCasterSkillId = null;
     this.invalidateCaches();
@@ -503,6 +507,48 @@ export class HD2DRenderer {
   shake(mag = 6, dur = 0.2): void {
     this.shakeMag = Math.max(this.shakeMag, mag);
     this.shakeT = Math.max(this.shakeT, dur);
+  }
+
+  /** Smoothly pans & slightly zooms the camera toward a unit ID or tile coordinate during narrative scenes. */
+  focusOnTarget(engine: TacticalEngine, target: string | { x: number; y: number }): void {
+    const unit =
+      typeof target === 'string'
+        ? engine.state.units.find((u) => u.id === target && u.alive)
+        : null;
+    const coord = unit
+      ? { x: unit.x, y: unit.y, layerId: unit.layerId }
+      : typeof target === 'object'
+      ? { x: target.x, y: target.y }
+      : null;
+    if (!coord) return;
+    const p = this.projectRef(engine, coord);
+    // Offset relative to current center so the target glides toward the upper-center viewport (above dialogue bar)
+    const dx = this.width / 2 - p.sx;
+    const dy = this.height * 0.44 - p.sy;
+    const maxShiftX = Math.min(180, this.width * 0.22);
+    const maxShiftY = Math.min(130, this.height * 0.18);
+    this.focusTarget = {
+      panX: Math.max(-maxShiftX, Math.min(maxShiftX, this.cam.panX + dx * 0.55)),
+      panY: Math.max(-maxShiftY, Math.min(maxShiftY, this.cam.panY + dy * 0.55)),
+      zoomBump: 0.045,
+    };
+  }
+
+  clearFocus(engine?: TacticalEngine): void {
+    const isPainted = engine ? Boolean(this.getPaintedCfg(engine)) : Boolean(this.lastPaintedCfg);
+    this.focusTarget = {
+      panX: this.getDefaultPanX(isPainted),
+      panY: this.getDefaultPanY(isPainted),
+      zoomBump: 0,
+    };
+  }
+
+  setUnitEmote(unitId: string, kind: '!' | '?' | '...' | 'angry' | 'spark', dur = 1.8): void {
+    this.unitEmotes.set(unitId, { kind, t: 0, dur });
+  }
+
+  clearEmotes(): void {
+    this.unitEmotes.clear();
   }
 
   private pushFloat(x: number, y: number, text: string, color: string, size: number, life: number, sub?: string): void {
@@ -2280,6 +2326,49 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
+    const emote = this.unitEmotes.get(u.id);
+    if (emote) {
+      emote.t += dt;
+      if (emote.t >= emote.dur) {
+        this.unitEmotes.delete(u.id);
+      } else {
+        const pop = emote.t < 0.16 ? 0.5 + (emote.t / 0.16) * 0.65 : emote.t < 0.24 ? 1.15 - ((emote.t - 0.16) / 0.08) * 0.15 : 1;
+        const fade = emote.t > emote.dur - 0.35 ? Math.max(0, (emote.dur - emote.t) / 0.35) : 1;
+        const floatY = by - 28 * this.cam.zoom + Math.sin(time * 7) * 2.5 * this.cam.zoom;
+        const label =
+          emote.kind === 'angry'
+            ? '💢'
+            : emote.kind === 'spark'
+            ? '✦'
+            : emote.kind;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(sx, floatY);
+        ctx.scale(pop, pop);
+        const bw = (label === '...' ? 28 : 22) * this.cam.zoom;
+        const bh = 20 * this.cam.zoom;
+        ctx.fillStyle = emote.kind === 'angry' ? '#991b1b' : '#fffdf4';
+        ctx.strokeStyle = emote.kind === 'angry' ? '#fca5a5' : '#1e293b';
+        ctx.lineWidth = 1.6 * this.cam.zoom;
+        ctx.beginPath();
+        ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 7 * this.cam.zoom);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-4 * this.cam.zoom, bh / 2 - 1);
+        ctx.lineTo(0, bh / 2 + 5 * this.cam.zoom);
+        ctx.lineTo(4 * this.cam.zoom, bh / 2 - 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = emote.kind === 'angry' ? '#fef08a' : emote.kind === '!' ? '#dc2626' : emote.kind === 'spark' ? '#d97706' : '#0f172a';
+        ctx.font = `900 ${Math.round(12.5 * this.cam.zoom)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 0, 0.5 * this.cam.zoom);
+        ctx.restore();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -2607,7 +2696,25 @@ export class HD2DRenderer {
     // Update living engines
     this.atmosphere.update(dtScaled, time, theme);
     this.vfx.update(dt);
-    this.camFxZoom *= Math.pow(0.03, dtScaled);
+    if (this.focusTarget) {
+      const k = 1 - Math.pow(0.015, dtScaled);
+      this.cam.panX += (this.focusTarget.panX - this.cam.panX) * k;
+      this.cam.panY += (this.focusTarget.panY - this.cam.panY) * k;
+      if (this.focusTarget.zoomBump > 0) {
+        this.camFxZoom += (this.focusTarget.zoomBump - this.camFxZoom) * k;
+      } else {
+        this.camFxZoom *= Math.pow(0.03, dtScaled);
+      }
+      if (
+        Math.abs(this.focusTarget.panX - this.cam.panX) < 0.8 &&
+        Math.abs(this.focusTarget.panY - this.cam.panY) < 0.8 &&
+        this.focusTarget.zoomBump === 0
+      ) {
+        this.focusTarget = null;
+      }
+    } else {
+      this.camFxZoom *= Math.pow(0.03, dtScaled);
+    }
     this.camFxX *= Math.pow(0.04, dtScaled);
     this.camFxY *= Math.pow(0.04, dtScaled);
     if (this.camFxZoom < 0.0005) this.camFxZoom = 0;

@@ -201,6 +201,9 @@ export function cloneSave(save: SaveData): SaveData {
     ...(Array.isArray(save.lastDeployment)
       ? { lastDeployment: save.lastDeployment.map((d) => ({ ...d })) }
       : {}),
+    ...(Array.isArray(save.seenIntros) ? { seenIntros: [...save.seenIntros] } : {}),
+    ...(Array.isArray(save.seenOutros) ? { seenOutros: [...save.seenOutros] } : {}),
+    ...(save.demoEnding ? { demoEnding: save.demoEnding } : {}),
   };
 }
 
@@ -427,6 +430,16 @@ export function loadSave(): SaveData {
           ...(typeof d.layerId === 'string' && d.layerId ? { layerId: d.layerId } : {}),
         }));
       }
+    }
+
+    if (Array.isArray(parsed.seenIntros)) {
+      base.seenIntros = parsed.seenIntros.filter((s): s is string => typeof s === 'string' && s.trim().length > 0);
+    }
+    if (Array.isArray(parsed.seenOutros)) {
+      base.seenOutros = parsed.seenOutros.filter((s): s is string => typeof s === 'string' && s.trim().length > 0);
+    }
+    if (parsed.demoEnding === 'pillars' || parsed.demoEnding === 'chains') {
+      base.demoEnding = parsed.demoEnding;
     }
 
     return base;

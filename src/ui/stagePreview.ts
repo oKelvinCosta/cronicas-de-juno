@@ -12,6 +12,7 @@ import { isTouchMode } from '../platform/device.ts';
 export interface StagePreviewCallbacks {
   onBackToMap: () => void;
   onPlayBattle: (deployment: DeploymentEntry[]) => void;
+  onWatchIntro?: (deployment: DeploymentEntry[]) => void;
   onOpenSquad?: () => void;
   onDeploymentChanged?: (deployment: DeploymentEntry[]) => void;
   onSelectHeroChanged?: (heroId: string | null) => void;
@@ -611,6 +612,7 @@ export class StagePreviewUI {
           </button>
           <div id="jspMenuDrop" class="jsp-menu-drop hidden" role="menu">
             ${this.cb.onOpenSquad ? `<button id="jspSquadBtn" type="button" class="jsp-menu-item" role="menuitem"><span>✦</span><span>Equipe / Ficha</span></button>` : ''}
+            ${this.cb.onWatchIntro ? `<button id="jspWatchIntroBtn" type="button" class="jsp-menu-item" role="menuitem"><span>🎬</span><span>Ver Cena</span></button>` : ''}
             <button id="jspAutoBtn" type="button" class="jsp-menu-item" role="menuitem"><span>↻</span><span>Auto-posicionar</span></button>
             <button id="jspClearBtn" type="button" class="jsp-menu-item" role="menuitem" ${placedCount === 0 ? 'disabled' : ''}><span>✕</span><span>Limpar campo</span></button>
           </div>
@@ -679,6 +681,12 @@ export class StagePreviewUI {
       closeMenu();
       this.cb.onPlaySfx?.('click');
       this.cb.onOpenSquad?.();
+    });
+
+    this.overlay.querySelector<HTMLButtonElement>('#jspWatchIntroBtn')?.addEventListener('click', () => {
+      closeMenu();
+      this.cb.onPlaySfx?.('click');
+      this.cb.onWatchIntro?.(this.deployment.map((d) => ({ ...d })));
     });
 
     this.overlay.querySelector<HTMLButtonElement>('#jspInspDetailsBtn')?.addEventListener('click', () => {

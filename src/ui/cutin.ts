@@ -1,7 +1,13 @@
 import './cutin.css';
 import type { SpriteId } from '../core/types.ts';
-import type { DialogueLine } from '../data/dialogue.ts';
+import { FACTION_META, type DialogueLine, type EndingOption } from '../data/dialogue.ts';
 import { isTouchMode } from '../platform/device.ts';
+
+export interface DialogueOptions {
+  cinematic?: boolean;
+  lastLabel?: string;
+  onLineStart?: (line: DialogueLine, idx: number) => void;
+}
 
 const TYPE_INTERVAL_MS = 26;
 const CHAPTER_DURATION_MS = 2600;
@@ -101,10 +107,13 @@ export class CinematicUI {
   private dialogueChars = 0;
   private dialogueDoneCb: (() => void) | null = null;
   private dialogueBlipCb: (() => void) | undefined;
+  private dialogueLineStartCb: ((line: DialogueLine, idx: number) => void) | undefined;
+  private dialogueLastLabel = 'Iniciar';
   private dialogueTextEl: HTMLElement | null = null;
   private dialogueNextEl: HTMLElement | null = null;
   private dialogueFullText = '';
 
+  private choiceEl: HTMLElement | null = null;
   private helpEl: HTMLElement | null = null;
   private keyListenerAttached = false;
 
@@ -222,7 +231,19 @@ export class CinematicUI {
     this.turnTimer = window.setTimeout(() => this.clearTurnBanner(), TURN_DURATION_MS);
   }
 
-  showDialogue(lines: DialogueLine[], onDone: () => void, onBlip?: () => void): void {
+  playSceneFade(): void {
+    const fade = document.createElement('div');
+    fade.className = 'jc-scene-fade';
+    document.body.appendChild(fade);
+    window.setTimeout(() => fade.remove(), 720);
+  }
+
+  showDialogue(
+    lines: DialogueLine[],
+    onDone: () => void,
+    onBlip?: () => void,
+    options?: DialogueOptions
+  ): void {
     this.ensureStyles();
     this.clearDialogueOnly();
 
@@ -235,9 +256,11 @@ export class CinematicUI {
     this.dialogueIdx = 0;
     this.dialogueDoneCb = onDone;
     this.dialogueBlipCb = onBlip;
+    this.dialogueLineStartCb = options?.onLineStart;
+    this.dialogueLastLabel = options?.lastLabel ?? 'Iniciar';
 
     const scrim = document.createElement('div');
-    scrim.className = 'jc-dialogue-scrim';
+    scrim.className = options?.cinematic ? 'jc-dialogue-scrim cinematic' : 'jc-dialogue-scrim';
     scrim.addEventListener('click', (e) => {
       if (e.target === scrim) this.advanceDialogue();
     });
@@ -258,10 +281,13 @@ export class CinematicUI {
       return;
     }
 
+    this.dialogueLineStartCb?.(line, this.dialogueIdx);
+
     this.dialogueEl.textContent = '';
 
     const box = document.createElement('div');
     box.className = `jc-dialogue-box ${line.side === 'right' ? 'side-right' : 'side-left'}`;
+    if (line.faction) box.dataset.faction = line.faction;
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', line.speaker);
 
@@ -296,6 +322,14 @@ export class CinematicUI {
     role.className = 'jc-dialogue-role';
     role.textContent = line.role;
     head.append(speaker, role);
+    if (line.faction) {
+      const meta = FACTION_META[line.faction];
+      const fBadge = document.createElement('span');
+      fBadge.className = 'jc-dialogue-faction';
+      fBadge.style.setProperty('--jc-faction', meta.color);
+      fBadge.textContent = meta.label;
+      head.appendChild(fBadge);
+    }
 
     const textEl = document.createElement('p');
     textEl.className = 'jc-dialogue-text';
@@ -303,15 +337,18 @@ export class CinematicUI {
 
     const foot = document.createElement('div');
     foot.className = 'jc-dialogue-foot';
+    const prog = document.createElement('span');
+    prog.className = 'jc-dialogue-progress';
+    prog.textContent = `${this.dialogueIdx + 1}/${this.dialogueLines.length}`;
     const next = document.createElement('span');
     next.className = 'jc-dialogue-next';
     const hint = document.createElement('span');
     hint.textContent =
-      this.dialogueIdx < this.dialogueLines.length - 1 ? 'Avançar' : 'Iniciar';
+      this.dialogueIdx < this.dialogueLines.length - 1 ? 'Avançar' : this.dialogueLastLabel;
     const gem = document.createElement('span');
     gem.className = 'jc-dialogue-next-gem';
     next.append(hint, gem);
-    foot.appendChild(next);
+    foot.append(prog, next);
 
     body.append(head, textEl, foot);
     box.appendChild(body);
@@ -599,8 +636,117 @@ export class CinematicUI {
     this.syncKeyListener();
   }
 
+  showEndingChoice(
+    prompt: string,
+    options: [EndingOption, EndingOption],
+    onChoose: (opt: EndingOption) => void
+  ): void {
+    this.clearChoiceModal();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'jc-choice-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-label', 'Escolha o destino de Skadiheim');
+
+    const panel = document.createElement('div');
+    panel.className = 'jc-choice-panel';
+
+    const kicker = document.createElement('div');
+    kicker.className = 'jc-choice-kicker';
+    kicker.textContent = '✦ Decisão Final — Ecos de Ymir ✦';
+
+    const promptEl = document.createElement('h2');
+    promptEl.className = 'jc-choice-prompt';
+    promptEl.textContent = prompt;
+
+    const grid = document.createElement('div');
+    grid.className = 'jc-choice-grid';
+
+    for (const opt of options) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'jc-choice-card';
+      card.style.setProperty('--jc-opt-accent', sanitizeColor(opt.accent));
+
+      const ey = document.createElement('span');
+      ey.className = 'jc-choice-eyebrow';
+      ey.textContent = opt.eyebrow;
+
+      const ti = document.createElement('span');
+      ti.className = 'jc-choice-title';
+      ti.textContent = opt.title;
+
+      const su = document.createElement('p');
+      su.className = 'jc-choice-summary';
+      su.textContent = opt.summary;
+
+      const cta = document.createElement('span');
+      cta.className = 'jc-choice-cta';
+      cta.textContent = 'Selar destino →';
+
+      card.append(ey, ti, su, cta);
+      card.addEventListener('click', () => {
+        this.clearChoiceModal();
+        onChoose(opt);
+      });
+      grid.appendChild(card);
+    }
+
+    panel.append(kicker, promptEl, grid);
+    backdrop.appendChild(panel);
+    document.body.appendChild(backdrop);
+    this.choiceEl = backdrop;
+    this.syncKeyListener();
+  }
+
+  showEpilogue(
+    eyebrow: string,
+    title: string,
+    text: string,
+    accent: string,
+    onDone: () => void
+  ): void {
+    this.clearChoiceModal();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'jc-choice-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-label', title);
+
+    const card = document.createElement('div');
+    card.className = 'jc-epilogue-card';
+    card.style.setProperty('--jc-epi-accent', sanitizeColor(accent));
+
+    const ey = document.createElement('div');
+    ey.className = 'jc-choice-kicker';
+    ey.textContent = eyebrow;
+
+    const h = document.createElement('h2');
+    h.className = 'jc-epilogue-title';
+    h.textContent = title;
+
+    const p = document.createElement('p');
+    p.className = 'jc-epilogue-text';
+    p.textContent = text;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'jc-epilogue-btn';
+    btn.textContent = 'Concluir Demo';
+    btn.addEventListener('click', () => {
+      this.clearChoiceModal();
+      onDone();
+    });
+
+    card.append(ey, h, p, btn);
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+    this.choiceEl = backdrop;
+    this.syncKeyListener();
+  }
+
   isBlocking(): boolean {
-    return Boolean(this.dialogueEl || this.helpEl);
+    return Boolean(this.dialogueEl || this.choiceEl || this.helpEl);
   }
 
   dismissAll(): void {
@@ -609,6 +755,7 @@ export class CinematicUI {
     this.clearBossKillBanner();
     this.clearCutIn();
     this.clearDialogueOnly();
+    this.clearChoiceModal();
     this.clearHelpModal();
   }
 
@@ -669,9 +816,16 @@ export class CinematicUI {
     this.dialogueChars = 0;
     this.dialogueDoneCb = null;
     this.dialogueBlipCb = undefined;
+    this.dialogueLineStartCb = undefined;
     this.dialogueTextEl = null;
     this.dialogueNextEl = null;
     this.dialogueFullText = '';
+    this.syncKeyListener();
+  }
+
+  private clearChoiceModal(): void {
+    this.choiceEl?.remove();
+    this.choiceEl = null;
     this.syncKeyListener();
   }
 

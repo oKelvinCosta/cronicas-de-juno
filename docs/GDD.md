@@ -48,6 +48,7 @@
 | [05-ui-ux-mobile.md](./gdd/05-ui-ux-mobile.md) | Fluxo de telas, HUD, atalhos, gestos touch e PWA | UI, CSS, acessibilidade, mobile |
 | [06-arte-audio.md](./gdd/06-arte-audio.md) | Paleta HD-2D por região, sprites/retratos, VFX, música e SFX | Arte, renderização, áudio |
 | [07-roadmap.md](./gdd/07-roadmap.md) | Status atual, próximos passos e dívidas técnicas | Planejar tarefas e priorizar |
+| [08-narrativa-lore.md](./gdd/08-narrativa-lore.md) | **Lore geral (*Ecos de Ymir*)**, 3 facções, elenco e 2 Finais | História, personagens, cenas, diálogos |
 | [db-itens-cartas.md](./gdd/db-itens-cartas.md) | **Database editável** de itens e cartas | Criar/editar itens, cartas e drops |
 | [db-regioes-arte.md](./gdd/db-regioes-arte.md) | **Database editável** de regiões, paletas e atmosferas | Criar/editar visual de novas regiões |
 

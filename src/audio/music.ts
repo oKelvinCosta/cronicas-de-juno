@@ -624,6 +624,23 @@ export class MusicEngine {
     param.exponentialRampToValueAtTime(1, now + dur + 0.45);
   }
 
+  /** Smoothly lowers or restores music volume (used during narrative cutscenes). */
+  setDuck(factor = 1, rampSec = 0.35): void {
+    const target = clamp(factor, 0.05, 1);
+    if (this.duckTimer !== null) {
+      window.clearTimeout(this.duckTimer);
+      this.duckTimer = null;
+    }
+    this.duckFactor = target;
+    this.applyAudioVolume();
+    if (!this.ctx || !this.duckGain || this.ctx.state === 'closed') return;
+    const now = this.ctx.currentTime;
+    const param = this.duckGain.gain;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(Math.max(0.0001, param.value), now);
+    param.linearRampToValueAtTime(target, now + Math.max(0.05, rampSec));
+  }
+
   getCurrentTrack(): MusicTrack | null {
     return this.currentTrack;
   }

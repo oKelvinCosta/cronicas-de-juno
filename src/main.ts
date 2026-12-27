@@ -36,7 +36,7 @@ import type { CampaignGraph } from './core/types.ts';
 import { SKILLS } from './data/skills.ts';
 import { STAGES } from './data/stages.ts';
 import { TRAINING_ARENA_STAGE } from './data/trainingStage.ts';
-import { STAGE_NARRATIVES, ULTIMATE_QUOTES } from './data/dialogue.ts';
+import { HERO_LORE, STAGE_NARRATIVES, ULTIMATE_QUOTES, type DialogueLine } from './data/dialogue.ts';
 import { SoundEngine } from './audio/sfx.ts';
 import { MusicEngine, themeToBattleTrack, type MusicTrack } from './audio/music.ts';
 import {
@@ -359,12 +359,111 @@ async function bootstrap(): Promise<void> {
         if (e.type !== 'death') return false;
         return Boolean(engine.state.units.find((u) => u.id === e.unitId)?.isBoss);
       });
+      const stId = engine.state.stage.id;
+      const win = engine.state.winner === 'hero';
+      const narrative = win ? STAGE_NARRATIVES[stId] : undefined;
       window.setTimeout(() => {
         cinematic.dismissAll();
-        hud.setDialogueHidden(false);
-        hud.showEndModal(engine, stageIdx, stagesRef.length, isCustomIndex(stageIdx));
+        const showFinalModal = () => {
+          renderer.clearFocus(engine);
+          renderer.clearEmotes();
+          music.setDuck(1, 0.45);
+          hud.setDialogueHidden(false);
+          hud.showEndModal(engine, stageIdx, stagesRef.length, isCustomIndex(stageIdx));
+        };
+        const maybeChoice = () => {
+          if (narrative?.choice) {
+            music.setDuck(0.42, 0.35);
+            cinematic.showEndingChoice(narrative.choice.prompt, narrative.choice.options, (opt) => {
+              sfx.levelUp();
+              engine.save.demoEnding = opt.id;
+              persistSave(engine.save);
+              playNarrativeLines(opt.lines, {
+                lastLabel: 'Epílogo',
+                duck: 0.4,
+                onDone: () => {
+                  cinematic.showEpilogue(
+                    opt.eyebrow,
+                    opt.epilogueTitle,
+                    opt.epilogueText,
+                    opt.accent,
+                    showFinalModal
+                  );
+                },
+              });
+            });
+          } else {
+            showFinalModal();
+          }
+        };
+        const seenOutros = new Set(engine.save.seenOutros ?? []);
+        const shouldPlayOutro = Boolean(
+          narrative?.outro?.length && (Boolean(narrative.choice) || !seenOutros.has(stId))
+        );
+        if (shouldPlayOutro && narrative?.outro) {
+          seenOutros.add(stId);
+          engine.save.seenOutros = Array.from(seenOutros);
+          persistSave(engine.save);
+          hud.setDialogueHidden(true);
+          playNarrativeLines(narrative.outro, {
+            lastLabel: narrative.choice ? 'Escolher' : 'Continuar',
+            duck: 0.45,
+            onDone: maybeChoice,
+          });
+        } else {
+          maybeChoice();
+        }
       }, killedBoss ? 1550 : 920);
     }
+  }
+
+  function adaptDialogueLines(lines: DialogueLine[]): DialogueLine[] {
+    return lines.map((line) => {
+      if (!line.heroId) return line;
+      const cls = engine.getHeroClass(line.heroId);
+      const lore = HERO_LORE[line.heroId];
+      const speaker = lore?.canonicalName ?? cls.name;
+      const role = cls.name;
+      return { ...line, speaker, role, sprite: cls.portrait };
+    });
+  }
+
+  function playNarrativeLines(
+    rawLines: DialogueLine[],
+    opts: { lastLabel?: string; duck?: number; onDone: () => void }
+  ): void {
+    const lines = adaptDialogueLines(rawLines);
+    music.setDuck(opts.duck ?? 0.36, 0.35);
+    cinematic.showDialogue(
+      lines,
+      () => {
+        renderer.clearFocus(engine);
+        renderer.clearEmotes();
+        music.setDuck(1, 0.45);
+        opts.onDone();
+      },
+      () => sfx.dialogueBlip(),
+      {
+        cinematic: true,
+        lastLabel: opts.lastLabel ?? 'Iniciar',
+        onLineStart: (line) => {
+          if (line.music) music.play(line.music);
+          if (typeof line.duck === 'number') music.setDuck(line.duck, 0.3);
+          if (line.focus) renderer.focusOnTarget(engine, line.focus);
+          if (line.emote && typeof line.focus === 'string') {
+            renderer.setUnitEmote(line.focus, line.emote, 2.2);
+          } else if (line.emote && line.heroId) {
+            renderer.setUnitEmote(line.heroId, line.emote, 2.2);
+          }
+          if (line.shake) renderer.shake(8, 0.32);
+          if (line.sfx === 'boom') sfx.explosion();
+          else if (line.sfx === 'chime') sfx.turnChime();
+          else if (line.sfx === 'critical') sfx.critical();
+          else if (line.sfx === 'levelup') sfx.levelUp();
+          else if (line.sfx === 'push') sfx.collision();
+        },
+      }
+    );
   }
 
   async function castSkillWithCutIn(
@@ -691,9 +790,15 @@ async function bootstrap(): Promise<void> {
     music.play('worldmap');
   }
 
-  function startBattle(idx: number, deployment?: DeploymentEntry[], persistDeployment = true): void {
+  function startBattle(
+    idx: number,
+    deployment?: DeploymentEntry[],
+    persistDeployment = true,
+    forceIntro = false
+  ): void {
     aiToken++;
     cinematic.dismissAll();
+    music.setDuck(1, 0.25);
     hud.setDialogueHidden(false);
     lastTurnTeam = null;
     stageIdx = Math.max(0, Math.min(stagesRef.length - 1, idx));
@@ -737,36 +842,32 @@ async function bootstrap(): Promise<void> {
     battleLog.setVisible(true);
 
     const narrative = STAGE_NARRATIVES[stage.id];
-    const adaptedLines = narrative
-      ? narrative.lines.map((line) => {
-          if (line.side !== 'left') return line;
-          const hid =
-            line.sprite === 'knight' || line.sprite === 'swordsman' || line.sprite === 'templar'
-              ? 'h1'
-              : line.sprite === 'archer' || line.sprite === 'archer-novice' || line.sprite === 'druid'
-              ? 'h2'
-              : 'h3';
-          const cls = engine.getHeroClass(hid);
-          return { ...line, speaker: cls.name, role: cls.role, sprite: cls.portrait };
-        })
-      : [];
-    if (narrative && !shownIntros.has(stage.id)) {
+    const seenIntrosSaved = new Set(engine.save.seenIntros ?? []);
+    const shouldPlayIntro = Boolean(
+      narrative && (forceIntro || (!shownIntros.has(stage.id) && !seenIntrosSaved.has(stage.id)))
+    );
+    if (narrative && shouldPlayIntro) {
       shownIntros.add(stage.id);
+      seenIntrosSaved.add(stage.id);
+      engine.save.seenIntros = Array.from(seenIntrosSaved);
+      persistSave(engine.save);
       ui.busy = true;
       hud.setDialogueHidden(true);
       hud.update(engine, ui);
+      music.setDuck(0.32, 0.25);
+      cinematic.playSceneFade();
       cinematic.showChapterBanner(narrative.chapter, narrative.title, narrative.objective);
       window.setTimeout(() => {
         if (!ui.started || engine.state.ended) return;
-        cinematic.showDialogue(
-          adaptedLines,
-          () => {
+        playNarrativeLines(narrative.lines, {
+          lastLabel: 'Iniciar',
+          duck: 0.36,
+          onDone: () => {
             hud.setDialogueHidden(false);
             beginActiveTurn(events);
           },
-          () => sfx.dialogueBlip()
-        );
-      }, 1250);
+        });
+      }, 1150);
     } else {
       if (narrative) {
         cinematic.showChapterBanner(narrative.chapter, narrative.title, narrative.objective);
@@ -1237,7 +1338,12 @@ async function bootstrap(): Promise<void> {
     onPlayBattle: (deployment) => {
       sfx.unlock();
       sfx.click();
-      startBattle(stageIdx, deployment, true);
+      startBattle(stageIdx, deployment, true, false);
+    },
+    onWatchIntro: (deployment) => {
+      sfx.unlock();
+      sfx.click();
+      startBattle(stageIdx, deployment, true, true);
     },
     onDeploymentChanged: (deployment) => {
       syncPreviewDeploymentToEngine(stagesRef[stageIdx], deployment, false);

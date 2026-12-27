@@ -424,6 +424,9 @@ export interface SaveData {
   ownedCards: Record<string, number>;
   heroes: Record<string, HeroProgress>;
   lastDeployment?: DeploymentEntry[];
+  seenIntros?: string[];
+  seenOutros?: string[];
+  demoEnding?: 'pillars' | 'chains';
 }
 
 export interface Unit {

@@ -408,14 +408,25 @@ export class GameHUD {
     hideSkillTooltip();
     el('ultConfirmBar').classList.add('hidden');
     const win = engine.state.winner === 'hero';
+    const endId = engine.save.demoEnding;
     el('endIcon').textContent = win ? '🏆' : '💀';
-    el('endTitle').textContent = win ? 'Vitória em Juno!' : `Derrota — ${engine.state.stage.name}`;
+    el('endTitle').textContent = win
+      ? stageIdx + 1 >= totalStages && !isCustom && endId
+        ? endId === 'pillars'
+          ? 'Final A — Os Novos Pilares'
+          : 'Final B — A Queda das Correntes'
+        : 'Vitória!'
+      : `Derrota — ${engine.state.stage.name}`;
     el('endSubtitle').textContent = win
       ? isCustom
         ? `Fase customizada "${engine.state.stage.name}" concluída!`
         : stageIdx + 1 < totalStages
-        ? `Fase ${stageIdx + 1} concluída! Distribua pontos antes do próximo platô.`
-        : 'Você conquistou os céus de Juno e derrotou a Matriarca!'
+        ? `Fase ${stageIdx + 1} concluída! Distribua pontos antes do próximo confronto.`
+        : endId === 'pillars'
+        ? 'Skadiheim foi estabilizada. Agora o esquadrão parte como armas vivas da ordem arcana.'
+        : endId === 'chains'
+        ? 'O selo caiu! Foragidos do céu e da Coroa, os cinco rumam ao continente.'
+        : 'Você alcançou o coração de Skadiheim e concluiu a demo!'
       : 'Use altitude, pontes, barris explosivos e o abismo a seu favor.';
     el('statTurns').textContent = String(engine.state.turnNumber);
     el('statFalls').textContent = String(engine.state.fallKills);
