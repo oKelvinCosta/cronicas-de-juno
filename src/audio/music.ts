@@ -9,6 +9,26 @@ export function themeToBattleTrack(theme: StageTheme): MusicTrack {
   return 'battle_cliff';
 }
 
+// Local high-quality PeriTune orchestral MP3 tracks (works offline & file://).
+// Synth remains as automatic fallback if an audio file cannot be loaded.
+export const TRACK_AUDIO_URLS: Partial<Record<MusicTrack, string>> = {
+  title: './assets/audio/title.mp3',
+  worldmap: './assets/audio/worldmap.mp3',
+  battle_sewer: './assets/audio/battle_esgoto_1.mp3',
+  battle_esgoto_1: './assets/audio/battle_esgoto_1.mp3',
+  battle_esgoto_2: './assets/audio/battle_esgoto_2.mp3',
+  battle_esgoto_3: './assets/audio/battle_esgoto_3.mp3',
+  battle_esgoto_4: './assets/audio/battle_esgoto_4.mp3',
+  battle_esgoto_5: './assets/audio/battle_esgoto_5.mp3',
+  battle_esgoto_6: './assets/audio/battle_esgoto_6.mp3',
+  battle_cliff: './assets/audio/battle_cliff.mp3',
+  battle_bridge: './assets/audio/battle_bridge.mp3',
+  battle_altar: './assets/audio/battle_altar.mp3',
+  battle_cidadela: './assets/audio/battle_cidadela.mp3',
+  battle_santuario: './assets/audio/battle_santuario.mp3',
+  battle_boss: './assets/audio/battle_boss.mp3',
+};
+
 interface TrackSession {
   id: number;
   track: MusicTrack;
@@ -177,6 +197,13 @@ export class MusicEngine {
   private currentTrack: MusicTrack | null = null;
   private activeSession: TrackSession | null = null;
   private sessionSeq = 0;
+  private activeAudio: HTMLAudioElement | null = null;
+  private activeAudioTrack: MusicTrack | null = null;
+  private audioFadeTimer: number | null = null;
+  private audioFadeFactor = 1;
+  private duckFactor = 1;
+  private duckTimer: number | null = null;
+  private failedAudioUrls = new Set<string>();
 
   unlock(): void {
     try {
@@ -192,12 +219,22 @@ export class MusicEngine {
         this.ctx
           .resume()
           .then(() => {
-            if (this.currentTrack && !this.activeSession) {
+            if (
+              this.currentTrack &&
+              !this.activeAudio &&
+              !this.activeSession &&
+              !TRACK_AUDIO_URLS[this.currentTrack]
+            ) {
               this.startTrack(this.currentTrack);
             }
           })
           .catch(() => {});
-      } else if (this.currentTrack && !this.activeSession) {
+      } else if (
+        this.currentTrack &&
+        !this.activeAudio &&
+        !this.activeSession &&
+        !TRACK_AUDIO_URLS[this.currentTrack]
+      ) {
         this.startTrack(this.currentTrack);
       }
     } catch {
@@ -354,8 +391,137 @@ export class MusicEngine {
     return buf;
   }
 
+  private applyAudioVolume(): void {
+    if (!this.activeAudio) return;
+    if (this.muted) {
+      this.activeAudio.volume = 0;
+      return;
+    }
+    this.activeAudio.volume = clamp(this.volume * this.audioFadeFactor * this.duckFactor * 0.85, 0, 1);
+  }
+
+  private stopAudioElement(fadeMs = 260): void {
+    if (this.audioFadeTimer !== null) {
+      window.clearInterval(this.audioFadeTimer);
+      this.audioFadeTimer = null;
+    }
+    const old = this.activeAudio;
+    this.activeAudio = null;
+    this.activeAudioTrack = null;
+    if (!old) return;
+    if (fadeMs <= 0 || old.paused || old.volume <= 0.01) {
+      try {
+        old.pause();
+        old.currentTime = 0;
+      } catch {
+        // Ignore cleanup errors.
+      }
+      return;
+    }
+    const startVol = old.volume;
+    const steps = 8;
+    let i = 0;
+    const t = window.setInterval(() => {
+      i++;
+      const frac = Math.max(0, 1 - i / steps);
+      try {
+        old.volume = startVol * frac;
+      } catch {
+        // Ignore.
+      }
+      if (i >= steps) {
+        window.clearInterval(t);
+        try {
+          old.pause();
+          old.currentTime = 0;
+        } catch {
+          // Ignore.
+        }
+      }
+    }, Math.max(16, Math.round(fadeMs / steps)));
+  }
+
+  private playAudioFile(track: MusicTrack, url: string): boolean {
+    if (typeof Audio === 'undefined') return false;
+    if (this.failedAudioUrls.has(url)) return false;
+
+    if (this.activeSession) {
+      this.fadeOutSession(this.activeSession, 0.25);
+      this.activeSession = null;
+    }
+    this.stopAudioElement(280);
+
+    const el = new Audio(url);
+    el.loop = true;
+    el.preload = 'auto';
+    el.muted = this.muted;
+    this.audioFadeFactor = 0.05;
+    el.volume = 0;
+
+    this.activeAudio = el;
+    this.activeAudioTrack = track;
+
+    const fallbackToSynth = () => {
+      if (this.activeAudio !== el) return;
+      this.failedAudioUrls.add(url);
+      this.stopAudioElement(0);
+      if (this.currentTrack === track) {
+        this.unlock();
+        if (this.ctx && this.ctx.state === 'running') {
+          this.startTrack(track);
+        }
+      }
+    };
+
+    el.addEventListener('error', fallbackToSynth, { once: true });
+
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        // Autoplay blocked until next user gesture — keep activeAudioTrack null so next play() retries.
+        if (this.activeAudio === el) {
+          this.activeAudio = null;
+          this.activeAudioTrack = null;
+        }
+      });
+    }
+
+    const fadeSteps = 10;
+    let step = 0;
+    this.audioFadeTimer = window.setInterval(() => {
+      if (this.activeAudio !== el) {
+        if (this.audioFadeTimer !== null) {
+          window.clearInterval(this.audioFadeTimer);
+          this.audioFadeTimer = null;
+        }
+        return;
+      }
+      step++;
+      this.audioFadeFactor = clamp(step / fadeSteps, 0, 1);
+      this.applyAudioVolume();
+      if (step >= fadeSteps && this.audioFadeTimer !== null) {
+        window.clearInterval(this.audioFadeTimer);
+        this.audioFadeTimer = null;
+      }
+    }, 35);
+
+    return true;
+  }
+
   play(track: MusicTrack): void {
     this.currentTrack = track;
+    const url = TRACK_AUDIO_URLS[track];
+    if (url) {
+      if (this.activeAudio && this.activeAudioTrack === track && !this.activeAudio.paused) {
+        return;
+      }
+      if (this.playAudioFile(track, url)) {
+        return;
+      }
+    } else {
+      this.stopAudioElement(240);
+    }
+
     if (!this.ctx) {
       this.unlock();
       if (!this.ctx) return;
@@ -365,7 +531,7 @@ export class MusicEngine {
       this.ctx
         .resume()
         .then(() => {
-          if (this.currentTrack === track && (!this.activeSession || this.activeSession.track !== track)) {
+          if (this.currentTrack === track && !this.activeAudio && (!this.activeSession || this.activeSession.track !== track)) {
             this.startTrack(track);
           }
         })
@@ -380,12 +546,17 @@ export class MusicEngine {
 
   stop(): void {
     this.currentTrack = null;
+    this.stopAudioElement(240);
     this.fadeOutSession(this.activeSession, 0.24);
     this.activeSession = null;
   }
 
   setMuted(m: boolean): void {
     this.muted = m;
+    if (this.activeAudio) {
+      this.activeAudio.muted = m;
+      this.applyAudioVolume();
+    }
     if (!this.ctx || !this.muteGain || this.ctx.state === 'closed') return;
     const now = this.ctx.currentTime;
     this.muteGain.gain.cancelScheduledValues(now);
@@ -395,6 +566,7 @@ export class MusicEngine {
 
   setVolume(v: number): void {
     this.volume = clamp(v, 0, 1);
+    this.applyAudioVolume();
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     const now = this.ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
@@ -403,9 +575,19 @@ export class MusicEngine {
   }
 
   duckFor(seconds: number, factor = 0.25): void {
-    if (!this.ctx || !this.duckGain || this.ctx.state === 'closed') return;
     const dur = Math.max(0.15, seconds);
     const target = clamp(factor, 0.02, 1);
+
+    this.duckFactor = target;
+    this.applyAudioVolume();
+    if (this.duckTimer !== null) window.clearTimeout(this.duckTimer);
+    this.duckTimer = window.setTimeout(() => {
+      this.duckFactor = 1;
+      this.applyAudioVolume();
+      this.duckTimer = null;
+    }, Math.round((dur + 0.25) * 1000));
+
+    if (!this.ctx || !this.duckGain || this.ctx.state === 'closed') return;
     const now = this.ctx.currentTime;
     const param = this.duckGain.gain;
     param.cancelScheduledValues(now);
