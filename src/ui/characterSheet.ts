@@ -908,7 +908,81 @@ export class CharacterSheetUI {
     equipBox.className = 'jcs-card jcs-equip-box';
     const eqTitle = document.createElement('div');
     eqTitle.className = 'jcs-sec-title';
-    eqTitle.innerHTML = `<span>Equipamento</span><span style="font-size:10px;color:#9eb0c9">${canClassDualWield(curCls.id) ? 'Dual Wield' : '1 Arma'}</span>`;
+    eqTitle.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px';
+    const eqLbl = document.createElement('span');
+    eqLbl.textContent = 'Equipamento';
+    const eqRight = document.createElement('div');
+    eqRight.style.cssText = 'display:flex;align-items:center;gap:6px';
+    const dwTag = document.createElement('span');
+    dwTag.style.cssText = 'font-size:10px;color:#9eb0c9';
+    dwTag.textContent = canClassDualWield(curCls.id) ? 'Dual Wield' : '1 Arma';
+    const autoBtn = document.createElement('button');
+    autoBtn.type = 'button';
+    autoBtn.className = 'juno-btn-glass';
+    autoBtn.style.cssText = 'padding:2px 8px;font-size:10px;font-weight:800;border-radius:999px;color:#fde047;border-color:rgba(250,204,21,0.45)';
+    autoBtn.title = 'Equipa automaticamente os melhores itens livres da mochila';
+    autoBtn.textContent = '⚡ Otimizar';
+    autoBtn.onclick = () => {
+      const spawnBase = engine.state.stage.spawns.find((s) => s.id === this.heroId);
+      const scoreDerived = (d: DerivedHeroStats): number => {
+        const isCaster = ['mage', 'wizard', 'alchemist', 'acolyte', 'priestess', 'draco'].includes(curCls.id);
+        const isRanged = ['archer_novice', 'hunter', 'druid'].includes(curCls.id);
+        const isTank = ['guardian', 'bastion'].includes(curCls.id);
+        return (
+          d.atk * (isCaster ? 0.8 : isTank ? 1.6 : 2.1) +
+          d.matk * (isCaster ? 2.3 : 0.7) +
+          d.rangedAtk * (isRanged ? 2.3 : 0.6) +
+          d.def * (isTank ? 2.0 : 1.4) +
+          d.mdef * (isTank ? 1.6 : 1.2) +
+          d.maxHp * (isTank ? 0.4 : 0.25) +
+          d.spd * 1.5 +
+          d.critPct * 1.0 +
+          d.evasionPct * 1.0 +
+          d.startShield * 0.7
+        );
+      };
+      let changed = 0;
+      for (const slot of EQUIP_SLOTS) {
+        const curProg = engine.save.heroes[this.heroId];
+        if (!curProg) break;
+        const curMain = resolveOwnedEquipmentRef(curProg.equipped?.mainHand, engine.save.ownedEquipment);
+        if (slot === 'offHand' && curMain?.def.kind === 'weapon2h') continue;
+        let bestScore = scoreDerived(computeHeroDerivedStats(this.heroId, curProg, spawnBase, engine.save.ownedEquipment));
+        let bestId: string | null = null;
+        for (const owned of engine.save.ownedEquipment) {
+          const ref = resolveOwnedEquipmentRef(owned.instanceId, engine.save.ownedEquipment);
+          if (!ref) continue;
+          const owner = findEquipmentOwner(engine.save, owned.instanceId);
+          if (owner) continue; // only free unequipped items (never steal from allies)
+          if (!canClassUseEquipment(curCls.id, ref.def, slot)) continue;
+          const simProg: HeroProgress = {
+            ...curProg,
+            equipped: { ...curProg.equipped, [slot]: owned.instanceId },
+          };
+          if (ref.def.kind === 'weapon2h') simProg.equipped.offHand = null;
+          const sc = scoreDerived(computeHeroDerivedStats(this.heroId, simProg, spawnBase, engine.save.ownedEquipment));
+          if (sc > bestScore + 0.5) {
+            bestScore = sc;
+            bestId = owned.instanceId;
+          }
+        }
+        if (bestId) {
+          const res = engine.equipHeroItem(this.heroId, bestId, slot);
+          if (res.ok) changed++;
+        }
+      }
+      if (changed > 0) {
+        this.cb.onPlaySfx?.('equip');
+        this.cb.onToast?.(`⚡ ${changed} equipamento(s) aprimorado(s)!`);
+        this.cb.onDataChanged();
+        this.render();
+      } else {
+        this.cb.onPlaySfx?.('click');
+        this.cb.onToast?.('✓ Já está com os melhores itens livres!');
+      }
+    };
+    eqRight.append(dwTag, autoBtn);
+    eqTitle.append(eqLbl, eqRight);
     equipBox.appendChild(eqTitle);
 
     const mainRef = resolveOwnedEquipmentRef(prog.equipped?.mainHand, engine.save.ownedEquipment);
@@ -1693,18 +1767,42 @@ export class CharacterSheetUI {
 
     const list = document.createElement('div');
     list.className = 'jcs-picker-list juno-scroll';
-    for (const owned of compatible) {
-      const ref = resolveOwnedEquipmentRef(owned.instanceId, engine.save.ownedEquipment);
-      if (!ref) continue;
-      const owner = findEquipmentOwner(engine.save, owned.instanceId);
-      const isHere = owner?.heroId === this.heroId && owner?.slot === slot;
+    const sortedEntries = compatible
+      .map((owned) => {
+        const ref = resolveOwnedEquipmentRef(owned.instanceId, engine.save.ownedEquipment);
+        if (!ref) return null;
+        const owner = findEquipmentOwner(engine.save, owned.instanceId);
+        const isHere = owner?.heroId === this.heroId && owner?.slot === slot;
+        const simProg: HeroProgress = {
+          ...prog,
+          equipped: { ...prog.equipped, [slot]: owned.instanceId },
+        };
+        if (ref.def.kind === 'weapon2h') simProg.equipped.offHand = null;
+        const simDerived = computeHeroDerivedStats(this.heroId, simProg, spawnBase, engine.save.ownedEquipment);
+        const netScore =
+          (simDerived.atk - curDerived.atk) * 2 +
+          (simDerived.matk - curDerived.matk) * 2 +
+          (simDerived.rangedAtk - curDerived.rangedAtk) * 2 +
+          (simDerived.def - curDerived.def) * 1.5 +
+          (simDerived.mdef - curDerived.mdef) * 1.2 +
+          (simDerived.maxHp - curDerived.maxHp) * 0.25 +
+          (simDerived.spd - curDerived.spd) * 1.5 +
+          (simDerived.critPct - curDerived.critPct) +
+          (simDerived.evasionPct - curDerived.evasionPct) +
+          (simDerived.startShield - curDerived.startShield) * 0.6;
+        return { owned, ref, owner, isHere, simDerived, netScore };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .sort((a, b) => {
+        if (a.isHere !== b.isHere) return a.isHere ? -1 : 1;
+        const aFree = !a.owner ? 1 : 0;
+        const bFree = !b.owner ? 1 : 0;
+        if (aFree !== bFree) return bFree - aFree;
+        return b.netScore - a.netScore;
+      });
+    for (const entry of sortedEntries) {
+      const { owned, ref, owner, isHere, simDerived, netScore } = entry;
       const eff = resolveEquipmentStats(ref.def.id, ref.rarity);
-      const simProg: HeroProgress = {
-        ...prog,
-        equipped: { ...prog.equipped, [slot]: owned.instanceId },
-      };
-      if (ref.def.kind === 'weapon2h') simProg.equipped.offHand = null;
-      const simDerived = computeHeroDerivedStats(this.heroId, simProg, spawnBase, engine.save.ownedEquipment);
       const deltaMetrics: Array<[string, number]> = [
         ['HP', simDerived.maxHp - curDerived.maxHp],
         ['ATK', simDerived.atk - curDerived.atk],
@@ -1720,17 +1818,6 @@ export class CharacterSheetUI {
       const deltaSpans = deltaMetrics
         .filter(([, d]) => d !== 0)
         .map(([lbl, d]) => `<span style="color:${d > 0 ? '#86efac' : '#fca5a5'};font-weight:700">${d > 0 ? '+' : ''}${d} ${lbl}</span>`);
-      const netScore =
-        (simDerived.atk - curDerived.atk) * 2 +
-        (simDerived.matk - curDerived.matk) * 2 +
-        (simDerived.rangedAtk - curDerived.rangedAtk) * 2 +
-        (simDerived.def - curDerived.def) * 1.5 +
-        (simDerived.mdef - curDerived.mdef) * 1.2 +
-        (simDerived.maxHp - curDerived.maxHp) * 0.25 +
-        (simDerived.spd - curDerived.spd) * 1.5 +
-        (simDerived.critPct - curDerived.critPct) +
-        (simDerived.evasionPct - curDerived.evasionPct) +
-        (simDerived.startShield - curDerived.startShield) * 0.6;
       const trendBadge = !isHere && deltaSpans.length > 0
         ? netScore > 0.5
           ? '<span style="font-size:9px;font-weight:800;padding:1px 5px;border-radius:999px;background:rgba(34,197,94,0.2);border:1px solid rgba(74,222,128,0.55);color:#86efac">▲ UP</span>'
