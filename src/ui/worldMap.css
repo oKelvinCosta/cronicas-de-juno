@@ -1727,11 +1727,12 @@ html.is-touch .wmh-drawer-body {
 .wmh-shop-node {
   position: absolute;
   transform: translate(-50%, -50%);
-  z-index: 4;
+  z-index: 6;
   background: transparent;
   border: none;
   padding: 0;
   cursor: pointer;
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1740,7 +1741,7 @@ html.is-touch .wmh-drawer-body {
 }
 .wmh-shop-node:hover:not(.locked) {
   transform: translate(-50%, -54%) scale(1.08);
-  z-index: 8;
+  z-index: 9;
 }
 .wmh-shop-node.locked {
   filter: grayscale(0.75) brightness(0.78);
