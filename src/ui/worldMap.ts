@@ -896,10 +896,6 @@ export class WorldMapUI {
             <span>❖</span>
             <span>Baú</span>
           </button>
-          <button id="wmShopBtn" type="button" class="wmh-menu-item" role="menuitem">
-            <span>🏪</span>
-            <span>Loja &amp; Ferreiro</span>
-          </button>
           <button id="wmCodexBtn" type="button" class="wmh-menu-item" role="menuitem">
             <span>📖</span>
             <span>Crônicas</span>
@@ -1255,10 +1251,6 @@ export class WorldMapUI {
     this.stageLayer.querySelector<HTMLButtonElement>('#wmBagBtn')?.addEventListener('click', () => {
       closeMenu();
       this.openBagModal();
-    });
-    this.stageLayer.querySelector<HTMLButtonElement>('#wmShopBtn')?.addEventListener('click', () => {
-      closeMenu();
-      this.cb.onOpenShop?.();
     });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmOptionsBtn')?.addEventListener('click', () => {
       closeMenu();

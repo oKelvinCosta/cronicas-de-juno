@@ -1554,7 +1554,7 @@ export class CharacterSheetUI {
 
   private buildCardsTab(engine: TacticalEngine, prog: HeroProgress, derived: DerivedHeroStats): HTMLElement {
     const wrap = document.createElement('div');
-    wrap.className = 'jcs-cards-wrap juno-scroll';
+    wrap.className = 'jcs-cards-wrap';
 
     const hdr = document.createElement('div');
     hdr.className = 'jcs-sec-title';
