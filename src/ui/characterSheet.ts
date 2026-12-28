@@ -1705,15 +1705,39 @@ export class CharacterSheetUI {
       };
       if (ref.def.kind === 'weapon2h') simProg.equipped.offHand = null;
       const simDerived = computeHeroDerivedStats(this.heroId, simProg, spawnBase, engine.save.ownedEquipment);
-      const deltaAtk = simDerived.atk - curDerived.atk;
-      const deltaMatk = simDerived.matk - curDerived.matk;
-      const deltaDef = simDerived.def - curDerived.def;
-      const deltaDist = simDerived.rangedAtk - curDerived.rangedAtk;
-      const deltaParts: string[] = [];
-      if (deltaAtk) deltaParts.push(`${deltaAtk > 0 ? '+' : ''}${deltaAtk} ATK`);
-      if (deltaMatk) deltaParts.push(`${deltaMatk > 0 ? '+' : ''}${deltaMatk} MATK`);
-      if (deltaDist) deltaParts.push(`${deltaDist > 0 ? '+' : ''}${deltaDist} DIST`);
-      if (deltaDef) deltaParts.push(`${deltaDef > 0 ? '+' : ''}${deltaDef} DEF`);
+      const deltaMetrics: Array<[string, number]> = [
+        ['HP', simDerived.maxHp - curDerived.maxHp],
+        ['ATK', simDerived.atk - curDerived.atk],
+        ['MATK', simDerived.matk - curDerived.matk],
+        ['DIST', simDerived.rangedAtk - curDerived.rangedAtk],
+        ['DEF', simDerived.def - curDerived.def],
+        ['DEFM', simDerived.mdef - curDerived.mdef],
+        ['VEL', simDerived.spd - curDerived.spd],
+        ['CRIT%', simDerived.critPct - curDerived.critPct],
+        ['ESQ%', simDerived.evasionPct - curDerived.evasionPct],
+        ['ESC', simDerived.startShield - curDerived.startShield],
+      ];
+      const deltaSpans = deltaMetrics
+        .filter(([, d]) => d !== 0)
+        .map(([lbl, d]) => `<span style="color:${d > 0 ? '#86efac' : '#fca5a5'};font-weight:700">${d > 0 ? '+' : ''}${d} ${lbl}</span>`);
+      const netScore =
+        (simDerived.atk - curDerived.atk) * 2 +
+        (simDerived.matk - curDerived.matk) * 2 +
+        (simDerived.rangedAtk - curDerived.rangedAtk) * 2 +
+        (simDerived.def - curDerived.def) * 1.5 +
+        (simDerived.mdef - curDerived.mdef) * 1.2 +
+        (simDerived.maxHp - curDerived.maxHp) * 0.25 +
+        (simDerived.spd - curDerived.spd) * 1.5 +
+        (simDerived.critPct - curDerived.critPct) +
+        (simDerived.evasionPct - curDerived.evasionPct) +
+        (simDerived.startShield - curDerived.startShield) * 0.6;
+      const trendBadge = !isHere && deltaSpans.length > 0
+        ? netScore > 0.5
+          ? '<span style="font-size:9px;font-weight:800;padding:1px 5px;border-radius:999px;background:rgba(34,197,94,0.2);border:1px solid rgba(74,222,128,0.55);color:#86efac">▲ UP</span>'
+          : netScore < -0.5
+          ? '<span style="font-size:9px;font-weight:800;padding:1px 5px;border-radius:999px;background:rgba(239,68,68,0.18);border:1px solid rgba(248,113,113,0.45);color:#fca5a5">▼</span>'
+          : ''
+        : '';
 
       const row = document.createElement('div');
       row.className = 'jcs-picker-row';
@@ -1723,9 +1747,9 @@ export class CharacterSheetUI {
         <div style="display:flex;align-items:center;gap:9px;min-width:0">
           <span class="jcs-slot-ico" style="border-color:${EQUIP_RARITY_COLOR[ref.rarity]}">${escapeHtml(ref.def.icon)}</span>
           <div style="min-width:0">
-            <div style="font-size:12px;font-weight:800;color:${EQUIP_RARITY_COLOR[ref.rarity]}">${escapeHtml(ref.def.name)} <span style="font-size:9.5px;color:#9eb0c9">(${KIND_LABELS[ref.def.kind]}${ownerTag})</span></div>
-            <div style="font-size:10.5px;color:#86efac">${escapeHtml(formatBonusesShort(eff))}</div>
-            ${deltaParts.length > 0 && !isHere ? `<div style="font-size:10px;color:#fde047">Variação: ${deltaParts.join(' • ')}</div>` : ''}
+            <div style="font-size:12px;font-weight:800;color:${EQUIP_RARITY_COLOR[ref.rarity]};display:flex;align-items:center;gap:5px;flex-wrap:wrap">${escapeHtml(ref.def.name)} <span style="font-size:9.5px;color:#9eb0c9">(${KIND_LABELS[ref.def.kind]}${ownerTag})</span>${trendBadge}</div>
+            <div style="font-size:10.5px;color:#cbd5e1">${escapeHtml(formatBonusesShort(eff))}</div>
+            ${deltaSpans.length > 0 && !isHere ? `<div style="font-size:10px;display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">${deltaSpans.join('')}</div>` : ''}
           </div>
         </div>
       `;

@@ -601,7 +601,16 @@ export class StagePreviewUI {
           <button id="jspBackBtn" type="button" class="jsp-back-circle" aria-label="Voltar ao Mapa" title="Voltar ao Mapa">←</button>
           <div class="jsp-stage-info">
             <h1 class="jsp-stage-title">Posicionamento</h1>
-            <span class="jsp-stage-sub">${escapeHtml(displayStageName)}</span>
+            <span class="jsp-stage-sub">${escapeHtml(displayStageName)}${(() => {
+              const bestRank = engine.save.bestRanks?.[engine.state.stage.id];
+              const hasCastBoss = engine.state.stage.spawns.some(
+                (sp) => sp.team === 'enemy' && (sp.skills ?? []).some((sid) => SKILLS[sid]?.levels.some((l) => (l.castTurns ?? 0) > 0))
+              );
+              const extras: string[] = [];
+              if (bestRank) extras.push(`Rank ${bestRank}`);
+              if (hasCastBoss) extras.push('⏳ Conjuração em área');
+              return extras.length ? ` • ${extras.join(' • ')}` : '';
+            })()}</span>
           </div>
         </div>
 

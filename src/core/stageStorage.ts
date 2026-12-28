@@ -13,18 +13,26 @@ export interface SaveProjectResult {
   error?: string;
 }
 
+let cachedDiskAvailable: boolean | null = null;
+
 function isHttpContext(): boolean {
   return typeof window !== 'undefined' && (window.location.protocol === 'http:' || window.location.protocol === 'https:');
 }
 
 export async function checkDiskSaveAvailable(): Promise<boolean> {
   if (!isHttpContext()) return false;
+  if (cachedDiskAvailable !== null) return cachedDiskAvailable;
   try {
     const res = await fetch('/api/health', { cache: 'no-store' });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      cachedDiskAvailable = false;
+      return false;
+    }
     const data = await res.json();
-    return Boolean(data && data.diskSave);
+    cachedDiskAvailable = Boolean(data && data.diskSave);
+    return cachedDiskAvailable;
   } catch {
+    cachedDiskAvailable = false;
     return false;
   }
 }

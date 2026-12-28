@@ -52,8 +52,11 @@ export function resetCampaignGraphStorage(): void {
 export async function loadCampaignGraph(
   availableStages: StageDef[]
 ): Promise<CampaignLoadResult> {
+  const isHttp =
+    typeof window !== 'undefined' &&
+    (window.location.protocol === 'http:' || window.location.protocol === 'https:');
   // 1. Live dev-server API (authoritative when running `npm run dev`)
-  try {
+  if (isHttp) try {
     const healthRes = await fetch('/api/health', { cache: 'no-store' });
     if (healthRes.ok) {
       const res = await fetch('/api/campaign', { cache: 'no-store' });
