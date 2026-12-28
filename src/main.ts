@@ -260,6 +260,13 @@ async function bootstrap(): Promise<void> {
   }
 
   const battleLog = new BattleLogUI();
+  let showThreat = false;
+  const threatBtnEl = document.getElementById('threatBtn') as HTMLButtonElement | null;
+  const syncThreatBtn = (): void => {
+    if (!threatBtnEl) return;
+    threatBtnEl.classList.toggle('threat-on', showThreat);
+    threatBtnEl.setAttribute('aria-pressed', showThreat ? 'true' : 'false');
+  };
   const shopModal = new ShopModalUI({
     onMutated: (msg) => {
       sfx.click();
@@ -907,6 +914,8 @@ async function bootstrap(): Promise<void> {
     hud.showBattleHUD(true);
     battleLog.clear();
     battleLog.setVisible(true);
+    showThreat = false;
+    syncThreatBtn();
 
     const narrative = STAGE_NARRATIVES[stage.id];
     const seenIntrosSaved = new Set(engine.save.seenIntros ?? []);
@@ -1524,6 +1533,8 @@ async function bootstrap(): Promise<void> {
     hud.showBattleHUD(true);
     battleLog.clear();
     battleLog.setVisible(true);
+    showThreat = false;
+    syncThreatBtn();
     applyEvents(events);
     hud.update(engine, ui);
     hud.toast('🏟 Arena de Treino — Teste classes, linha reta, troca, abismo e arco!', 3000);
@@ -2203,13 +2214,6 @@ async function bootstrap(): Promise<void> {
     { passive: false }
   );
 
-  let showThreat = false;
-  const threatBtnEl = document.getElementById('threatBtn') as HTMLButtonElement | null;
-  const syncThreatBtn = (): void => {
-    if (!threatBtnEl) return;
-    threatBtnEl.classList.toggle('threat-on', showThreat);
-    threatBtnEl.setAttribute('aria-pressed', showThreat ? 'true' : 'false');
-  };
   const toggleThreatOverlay = (): void => {
     showThreat = !showThreat;
     syncThreatBtn();

@@ -1685,6 +1685,42 @@ test('getEnemyThreatTiles computes move + attack threat zone and excludes defeat
   assert.equal(getEnemyThreatTiles(st, SKILLS).length, 0, 'Defeated enemies must project no threat tiles');
 });
 
+test('AI prefers multi-hit Corte Gêmeo over Corte Furtivo and prioritizes Rugido do Guardião against active casts', () => {
+  // 1) Assassin AI chooses Corte Gêmeo (16x2 = 32) over Corte Furtivo (12) when at 2 PA
+  const saveA = createDefaultSave();
+  saveA.heroes.h4.level = 5;
+  assert.equal(evolveHeroClass(saveA, 'h4', 'assassin'), true);
+  const stA = createInitialState(makeFlatStage(8, true), saveA, [{ heroId: 'h4', x: 3, y: 4 }]);
+  const ass = stA.units.find((u) => u.id === 'h4')!;
+  const foeA = stA.units.find((u) => u.id === 'e1')!;
+  stA.units.find((u) => u.id === 'e2')!.alive = false;
+  stA.units.find((u) => u.id === 'e3')!.alive = false;
+  ass.pa = 2; ass.pm = 0; ass.skills = ['golpe_sombra', 'ataque_duplo'];
+  ass.skillLevels = { ...ass.skillLevels, golpe_sombra: 1, ataque_duplo: 1 };
+  foeA.x = 4; foeA.y = 4; foeA.hp = 200; foeA.maxHp = 200; foeA.def = 0;
+  const decA = chooseBestAction(stA, ass, SKILLS);
+  assert.equal(decA.skill?.id, 'ataque_duplo', 'AI must recognize Corte Gêmeo 2-hit total damage');
+
+  // 2) Bastião AI prioritizes Rugido do Guardião when enemy is actively casting a telegraphed AoE
+  const saveB = createDefaultSave();
+  saveB.heroes.h6.level = 5;
+  assert.equal(evolveHeroClass(saveB, 'h6', 'bastion'), true);
+  const stB = createInitialState(makeFlatStage(8, true), saveB, [{ heroId: 'h6', x: 4, y: 4 }]);
+  const bast = stB.units.find((u) => u.id === 'h6')!;
+  const foeB = stB.units.find((u) => u.id === 'e1')!;
+  stB.units.find((u) => u.id === 'e2')!.alive = false;
+  stB.units.find((u) => u.id === 'e3')!.alive = false;
+  bast.pa = 2; bast.pm = 0; bast.skills = ['corte_brasa', 'rugido_guardiao'];
+  bast.skillLevels = { ...bast.skillLevels, corte_brasa: 1, rugido_guardiao: 1 };
+  foeB.x = 5; foeB.y = 4; foeB.hp = 200; foeB.maxHp = 200; foeB.pa = 2;
+  foeB.skills = ['terremoto_ymir'];
+  executeSkill(stB, foeB, resolveSkill(SKILLS.terremoto_ymir, 1), { x: 5, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.equal(stB.pendingCasts.length, 1);
+  const decB = chooseBestAction(stB, bast, SKILLS);
+  assert.equal(decB.skill?.id, 'rugido_guardiao', 'AI must prioritize Rugido do Guardião to cancel active enemy cast');
+});
+
+
 
 
 

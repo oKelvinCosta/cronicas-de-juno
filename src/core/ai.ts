@@ -438,13 +438,18 @@ export function chooseBestAction(
               hitAnyFoe = true;
               enemiesHit++;
               if (occ.isBoss) hitBoss = true;
-              const estDmg = sk.isUltimate
+              const hitCount = Math.max(1, sk.hits ?? 1);
+              const perHitDmg = sk.isUltimate
                 ? calcSkillDamage(state, u, occ, sk).dmg
                 : (pv.dmg ?? sk.dmg ?? 0);
+              const estDmg = perHitDmg * hitCount;
               score += estDmg * w.dmgMult * accMult;
-              if (estDmg >= occ.hp) {
+              if (estDmg >= occ.hp + occ.statuses.shield) {
                 kills++;
                 score += w.killBonus * accMult;
+              }
+              if (sk.cancelsCasts && state.pendingCasts?.some((c) => c.casterId === occ.id)) {
+                score += 65;
               }
               if (pv.facingTag === 'backstab') score += w.backstabBonus;
               if (pv.elevModPct > 0) score += w.highGroundDmgBonus;

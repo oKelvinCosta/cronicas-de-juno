@@ -497,9 +497,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#dc2626',
     desc: 'Investida brutal que estende em linha reta (2 tiles, 3 no Lv 3), sacrificando HP para empurrar e quebrar a guarda.',
     levels: [
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 2, dmg: 28, kb: 1, aoe: 'line', lineLength: 2, hpCostPct: 16, appliesVulnerable: 1, summary: '28 dano • Linha 2 • 16% HP • KB 1' },
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 2, dmg: 34, kb: 1, aoe: 'line', lineLength: 2, hpCostPct: 16, appliesVulnerable: 2, summary: '34 dano • Linha 2 • 16% HP • Vuln 2t' },
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 40, kb: 2, aoe: 'line', lineLength: 3, hpCostPct: 18, appliesVulnerable: 2, summary: '40 dano • Linha 3 • 18% HP • KB 2' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 2, dmg: 28, kb: 1, aoe: 'line', lineLength: 2, hpCostPct: 16, appliesVulnerable: 1, summary: '28 dano • Linha 2 • 16% HP • KB 1 • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 2, dmg: 34, kb: 1, aoe: 'line', lineLength: 2, hpCostPct: 16, appliesVulnerable: 2, summary: '34 dano • Linha 2 • 16% HP • Vuln 2t • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 40, kb: 2, aoe: 'line', lineLength: 3, hpCostPct: 18, appliesVulnerable: 2, summary: '40 dano • Linha 3 • 18% HP • KB 2 • CD 1t' },
     ],
   },
   onda_colera: {
@@ -1358,9 +1358,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#a78bfa',
     desc: 'Teleporta-se pelo espaço até 3 tiles para ganhar altura ou fugir do cerco.',
     levels: [
-      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, shield: 8, summary: 'Teleporta até 3 tiles + 8 Esc' },
-      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, shield: 12, summary: 'Teleporta até 3 tiles + 12 Esc' },
-      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, shield: 16, summary: 'Teleporta 4 + 16 Esc' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, shield: 8, summary: 'Teleporta até 3 tiles + 8 Esc • CD 1t' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, shield: 12, summary: 'Teleporta até 3 tiles + 12 Esc • CD 1t' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, shield: 16, summary: 'Teleporta 4 + 16 Esc • CD 1t' },
     ],
   },
   coracao_arcano: {
@@ -1405,9 +1405,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#10b981',
     desc: 'Cria um Barril Explosivo em qualquer tile livre até 3 de alcance para armar combos!',
     levels: [
-      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–3)' },
-      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–4)' },
-      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–4)' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 3, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–3) • CD 1t' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–4) • CD 1t' },
+      { pa: 1, cooldown: 1, minRange: 1, maxRange: 4, summonProp: 'barrel-explosive', summary: '1 PA • Cria Barril (Alc 1–4) • CD 1t' },
     ],
   },
   frasco_corrosivo: {
@@ -1612,9 +1612,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#ef4444',
     desc: 'Conjura um abalo sísmico gigante por 1 turno. Ignora obstáculos — saia da área vermelha ou derrube o conjurador!',
     levels: [
-      { pa: 2, cooldown: 4, minRange: 0, maxRange: 0, dmg: 46, kb: 1, aoe: 'diamond3', castTurns: 1, ignoreObstacles: true, castLabel: 'TERREMOTO', summary: 'Conjura 1t • 46 AoE raio 3 (ignora obst.) • KB 1' },
-      { pa: 2, cooldown: 4, minRange: 0, maxRange: 0, dmg: 56, kb: 1, aoe: 'diamond3', castTurns: 1, ignoreObstacles: true, castLabel: 'TERREMOTO', summary: 'Conjura 1t • 56 AoE raio 3 (ignora obst.) • KB 1' },
-      { pa: 2, cooldown: 3, minRange: 0, maxRange: 0, dmg: 68, kb: 2, aoe: 'diamond3', castTurns: 1, ignoreObstacles: true, castLabel: 'TERREMOTO', summary: 'Conjura 1t • 68 AoE raio 3 (ignora obst.) • KB 2' },
+      { pa: 2, cooldown: 4, minRange: 0, maxRange: 0, dmg: 46, kb: 1, aoe: 'diamond3', castTurns: 1, ignoreObstacles: true, castLabel: 'TERREMOTO', summary: 'Conjura 1t • 46 AoE raio 3 (ignora obst.) • KB 1 • CD 4t' },
+      { pa: 2, cooldown: 4, minRange: 0, maxRange: 0, dmg: 56, kb: 1, aoe: 'diamond3', castTurns: 1, ignoreObstacles: true, castLabel: 'TERREMOTO', summary: 'Conjura 1t • 56 AoE raio 3 (ignora obst.) • KB 1 • CD 4t' },
+      { pa: 2, cooldown: 3, minRange: 0, maxRange: 0, dmg: 68, kb: 2, aoe: 'diamond3', castTurns: 1, ignoreObstacles: true, castLabel: 'TERREMOTO', summary: 'Conjura 1t • 68 AoE raio 3 (ignora obst.) • KB 2 • CD 3t' },
     ],
   },
   sopro_tempestade: {
@@ -1628,9 +1628,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#38bdf8',
     desc: 'Conjura uma descarga violenta por 1 turno. Esconda-se atrás de pilares, caixas, barris ou degraus altos para se proteger!',
     levels: [
-      { pa: 2, cooldown: 3, minRange: 0, maxRange: 4, dmg: 42, aoe: 'cross2', castTurns: 1, blockedByObstacles: true, appliesVulnerable: 2, castLabel: 'COBRIR', summary: 'Conjura 1t • 42 AoE++ (obstáculos protegem) • Vuln 2t' },
-      { pa: 2, cooldown: 3, minRange: 0, maxRange: 4, dmg: 52, aoe: 'cross2', castTurns: 1, blockedByObstacles: true, appliesVulnerable: 2, castLabel: 'COBRIR', summary: 'Conjura 1t • 52 AoE++ (obstáculos protegem) • Vuln 2t' },
-      { pa: 2, cooldown: 3, minRange: 0, maxRange: 5, dmg: 62, aoe: 'cross2', castTurns: 1, blockedByObstacles: true, appliesVulnerable: 2, castLabel: 'COBRIR', summary: 'Conjura 1t • 62 AoE++ (obstáculos protegem) • Vuln 2t' },
+      { pa: 2, cooldown: 3, minRange: 0, maxRange: 4, dmg: 42, aoe: 'cross2', castTurns: 1, blockedByObstacles: true, appliesVulnerable: 2, castLabel: 'COBRIR', summary: 'Conjura 1t • 42 AoE++ (obstáculos protegem) • Vuln 2t • CD 3t' },
+      { pa: 2, cooldown: 3, minRange: 0, maxRange: 4, dmg: 52, aoe: 'cross2', castTurns: 1, blockedByObstacles: true, appliesVulnerable: 2, castLabel: 'COBRIR', summary: 'Conjura 1t • 52 AoE++ (obstáculos protegem) • Vuln 2t • CD 3t' },
+      { pa: 2, cooldown: 3, minRange: 0, maxRange: 5, dmg: 62, aoe: 'cross2', castTurns: 1, blockedByObstacles: true, appliesVulnerable: 2, castLabel: 'COBRIR', summary: 'Conjura 1t • 62 AoE++ (obstáculos protegem) • Vuln 2t • CD 3t' },
     ],
   },
   meteoro_convergente: {
@@ -1644,9 +1644,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#f59e0b',
     desc: 'Marca uma zona por 1 turno. O dano total é DIVIDIDO igualmente entre todos os heróis dentro da área dourada!',
     levels: [
-      { pa: 2, cooldown: 4, minRange: 1, maxRange: 5, dmg: 108, aoe: 'cross2', castTurns: 1, ignoreObstacles: true, splitDamage: true, castLabel: 'DIVIDIR', summary: 'Conjura 1t • 108 DIVIDIDO no grupo' },
-      { pa: 2, cooldown: 4, minRange: 1, maxRange: 5, dmg: 128, aoe: 'cross2', castTurns: 1, ignoreObstacles: true, splitDamage: true, castLabel: 'DIVIDIR', summary: 'Conjura 1t • 128 DIVIDIDO no grupo' },
-      { pa: 2, cooldown: 3, minRange: 1, maxRange: 6, dmg: 150, aoe: 'cross2', castTurns: 1, ignoreObstacles: true, splitDamage: true, castLabel: 'DIVIDIR', summary: 'Conjura 1t • 150 DIVIDIDO no grupo' },
+      { pa: 2, cooldown: 4, minRange: 1, maxRange: 5, dmg: 108, aoe: 'cross2', castTurns: 1, ignoreObstacles: true, splitDamage: true, castLabel: 'DIVIDIR', summary: 'Conjura 1t • 108 DIVIDIDO no grupo • CD 4t' },
+      { pa: 2, cooldown: 4, minRange: 1, maxRange: 5, dmg: 128, aoe: 'cross2', castTurns: 1, ignoreObstacles: true, splitDamage: true, castLabel: 'DIVIDIR', summary: 'Conjura 1t • 128 DIVIDIDO no grupo • CD 4t' },
+      { pa: 2, cooldown: 3, minRange: 1, maxRange: 6, dmg: 150, aoe: 'cross2', castTurns: 1, ignoreObstacles: true, splitDamage: true, castLabel: 'DIVIDIR', summary: 'Conjura 1t • 150 DIVIDIDO no grupo • CD 3t' },
     ],
   },
   detonacao_sucata: {
@@ -1660,9 +1660,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#fb923c',
     desc: 'Planta uma carga enorme 3×3 que explode no próximo turno! Obstáculos entre o pavio e você bloqueiam o impacto.',
     levels: [
-      { pa: 2, cooldown: 3, minRange: 1, maxRange: 3, dmg: 36, kb: 1, aoe: 'square3', castTurns: 1, blockedByObstacles: true, appliesBurn: 2, castLabel: 'PAVIO', summary: 'Conjura 1t • 36 3×3 (obstáculos protegem) • KB 1' },
-      { pa: 2, cooldown: 3, minRange: 1, maxRange: 4, dmg: 44, kb: 1, aoe: 'square3', castTurns: 1, blockedByObstacles: true, appliesBurn: 2, castLabel: 'PAVIO', summary: 'Conjura 1t • 44 3×3 (obstáculos protegem) • KB 1' },
-      { pa: 2, cooldown: 3, minRange: 1, maxRange: 4, dmg: 52, kb: 1, aoe: 'square3', castTurns: 1, blockedByObstacles: true, appliesBurn: 3, castLabel: 'PAVIO', summary: 'Conjura 1t • 52 3×3 (obstáculos protegem) • KB 1' },
+      { pa: 2, cooldown: 3, minRange: 1, maxRange: 3, dmg: 36, kb: 1, aoe: 'square3', castTurns: 1, blockedByObstacles: true, appliesBurn: 2, castLabel: 'PAVIO', summary: 'Conjura 1t • 36 3×3 (obstáculos protegem) • KB 1 • CD 3t' },
+      { pa: 2, cooldown: 3, minRange: 1, maxRange: 4, dmg: 44, kb: 1, aoe: 'square3', castTurns: 1, blockedByObstacles: true, appliesBurn: 2, castLabel: 'PAVIO', summary: 'Conjura 1t • 44 3×3 (obstáculos protegem) • KB 1 • CD 3t' },
+      { pa: 2, cooldown: 3, minRange: 1, maxRange: 4, dmg: 52, kb: 1, aoe: 'square3', castTurns: 1, blockedByObstacles: true, appliesBurn: 3, castLabel: 'PAVIO', summary: 'Conjura 1t • 52 3×3 (obstáculos protegem) • KB 1 • CD 3t' },
     ],
   },
 
@@ -1750,9 +1750,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#fb923c',
     desc: 'Rugido sísmico em cruz que aplica Vulnerável e INTERROMPE conjurações inimigas na área!',
     levels: [
-      { pa: 2, cooldown: 3, minRange: 0, maxRange: 2, dmg: 18, aoe: 'cross', appliesVulnerable: 2, cancelsCasts: true, summary: '18 Cruz • Vuln 2t • Cancela Cast!' },
-      { pa: 2, cooldown: 3, minRange: 0, maxRange: 2, dmg: 24, aoe: 'cross', appliesVulnerable: 2, cancelsCasts: true, summary: '24 Cruz • Vuln 2t • Cancela Cast!' },
-      { pa: 2, cooldown: 2, minRange: 0, maxRange: 3, dmg: 30, aoe: 'cross', appliesVulnerable: 2, cancelsCasts: true, summary: '30 Cruz • Vuln 2t • Cancela Cast!' },
+      { pa: 2, cooldown: 3, minRange: 0, maxRange: 2, dmg: 18, aoe: 'cross', appliesVulnerable: 2, cancelsCasts: true, summary: '18 Cruz • Vuln 2t • Cancela Cast! • CD 3t' },
+      { pa: 2, cooldown: 3, minRange: 0, maxRange: 2, dmg: 24, aoe: 'cross', appliesVulnerable: 2, cancelsCasts: true, summary: '24 Cruz • Vuln 2t • Cancela Cast! • CD 3t' },
+      { pa: 2, cooldown: 2, minRange: 0, maxRange: 3, dmg: 30, aoe: 'cross', appliesVulnerable: 2, cancelsCasts: true, summary: '30 Cruz • Vuln 2t • Cancela Cast! • CD 2t' },
     ],
   },
   carapaca_draconica: {
@@ -1827,9 +1827,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#f97316',
     desc: 'Avança rapidamente rasgando o inimigo com garras incandescentes e expondo sua guarda.',
     levels: [
-      { pa: 2, cooldown: 2, minRange: 2, maxRange: 4, dmg: 20, appliesVulnerable: 1, summary: '20 Fogo • Dash 2–4 • Vuln 1t' },
-      { pa: 2, cooldown: 2, minRange: 2, maxRange: 4, dmg: 26, appliesVulnerable: 2, summary: '26 Fogo • Dash 2–4 • Vuln 2t' },
-      { pa: 2, cooldown: 2, minRange: 2, maxRange: 5, dmg: 32, appliesVulnerable: 2, summary: '32 Fogo • Dash 2–5 • Vuln 2t' },
+      { pa: 2, cooldown: 2, minRange: 2, maxRange: 4, dmg: 20, appliesVulnerable: 1, summary: '20 Fogo • Dash 2–4 • Vuln 1t • CD 2t' },
+      { pa: 2, cooldown: 2, minRange: 2, maxRange: 4, dmg: 26, appliesVulnerable: 2, summary: '26 Fogo • Dash 2–4 • Vuln 2t • CD 2t' },
+      { pa: 2, cooldown: 2, minRange: 2, maxRange: 5, dmg: 32, appliesVulnerable: 2, summary: '32 Fogo • Dash 2–5 • Vuln 2t • CD 2t' },
     ],
   },
   sangue_ceus: {
