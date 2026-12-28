@@ -1604,5 +1604,35 @@ test('h6 Guardião evolves into Bastião (summons Earth Drake providing cover & 
   assert.ok(pushEv.some((e) => e.type === 'status' && /VOOU/i.test(e.label)));
 });
 
+test('Thief and Assassin rebalance: Corte Gêmeo executes 2 real hits and outscales Corte Furtivo; Olho Letal outscales Instinto Ladino', () => {
+  const save = createDefaultSave();
+  save.heroes.h4.level = 5;
+  assert.equal(evolveHeroClass(save, 'h4', 'assassin'), true);
+  const st = createInitialState(makeFlatStage(8, true), save, [{ heroId: 'h4', x: 3, y: 4 }]);
+  const assassin = st.units.find((u) => u.id === 'h4')!;
+  const foe = st.units.find((u) => u.id === 'e1')!;
+  st.units.find((u) => u.id === 'e2')!.alive = false;
+  st.units.find((u) => u.id === 'e3')!.alive = false;
+  assassin.pa = 3;
+  foe.x = 4; foe.y = 4; foe.hp = 200; foe.maxHp = 200; foe.def = 0;
+
+  const corteFurtivo1 = resolveSkill(SKILLS.golpe_sombra, 1);
+  const corteGemeo1 = resolveSkill(SKILLS.ataque_duplo, 1);
+  assert.equal(corteGemeo1.hits, 2);
+  assert.ok((corteGemeo1.dmg ?? 0) * 2 > (corteFurtivo1.dmg ?? 0) * 2, 'Corte Gêmeo (2 PA) must outdamage 2× Corte Furtivo (1 PA)');
+
+  const ev = executeSkill(st, assassin, corteGemeo1, { x: 4, y: 4 }, save, { rng: () => 0.99 });
+  const dmgEvents = ev.filter((e) => e.type === 'damage' && e.unitId === foe.id);
+  assert.equal(dmgEvents.length, 2, 'Corte Gêmeo must emit 2 distinct damage events');
+  assert.ok(foe.statuses.vulnerable >= 1);
+
+  for (const lv of [1, 2, 3] as const) {
+    const t1 = SKILLS.instinto_ladino.levels[lv - 1];
+    const t2 = SKILLS.olho_letal.levels[lv - 1];
+    assert.ok((t2.extraBackstabPct ?? 0) > (t1.extraBackstabPct ?? 0), `Olho Letal Lv${lv} backstab must exceed Instinto Ladino`);
+    assert.ok((t2.turnStartShield ?? 0) > (t1.turnStartShield ?? 0), `Olho Letal Lv${lv} shield must exceed Instinto Ladino`);
+  }
+});
+
 
 

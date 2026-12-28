@@ -1046,9 +1046,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#2dd4bf',
     desc: 'Golpe rápido de 1 PA ideal em flancos/costas. Escalamento Adaptativo (FOR/DES).',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 18, appliesVulnerable: 1, summary: '18 dano • 1 PA + Vuln (1t)' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 24, appliesVulnerable: 2, summary: '24 dano • 1 PA + Vuln (2t)' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 30, grantPm: 1, appliesVulnerable: 2, summary: '30 dano + Vuln + 1 PM' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 12, summary: '12 dano • 1 PA' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 15, appliesVulnerable: 1, summary: '15 dano • 1 PA + Vuln (1t)' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 19, appliesVulnerable: 2, summary: '19 dano • 1 PA + Vuln (2t)' },
     ],
   },
   lanca_adaga: {
@@ -1062,9 +1062,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#34d399',
     desc: 'Arremessa uma adaga envenenada que drena o alvo por 2 turnos.',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 3, dmg: 20, appliesBurn: 2, summary: '20 dano • Alc 1–3 + Veneno (2t)' },
-      { pa: 1, minRange: 1, maxRange: 4, dmg: 26, appliesBurn: 2, summary: '26 dano • Alc 1–4 + Veneno (2t)' },
-      { pa: 1, minRange: 1, maxRange: 4, dmg: 34, appliesBurn: 2, appliesVulnerable: 1, summary: '34 dano + Veneno + Vuln' },
+      { pa: 1, minRange: 1, maxRange: 3, dmg: 13, appliesBurn: 2, summary: '13 dano • Alc 1–3 + Veneno (2t)' },
+      { pa: 1, minRange: 1, maxRange: 3, dmg: 17, appliesBurn: 2, summary: '17 dano • Alc 1–3 + Veneno (2t)' },
+      { pa: 1, minRange: 1, maxRange: 4, dmg: 21, appliesBurn: 2, appliesVulnerable: 1, summary: '21 dano + Veneno + Vuln' },
     ],
   },
   passo_fantasma: {
@@ -1091,9 +1091,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#2dd4bf',
     desc: 'Passiva do Gatuno: amplia dano pelas costas e concede manto sombrio inicial.',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 20, turnStartShield: 6, summary: '+20% Costas • +6 Esc/t' },
-      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 30, turnStartShield: 10, summary: '+30% Costas • +10 Esc/t' },
-      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 40, turnStartShield: 14, summary: '+40% Costas • +14 Esc/t' },
+      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 10, turnStartShield: 4, summary: '+10% Costas • +4 Esc/t' },
+      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 15, turnStartShield: 6, summary: '+15% Costas • +6 Esc/t' },
+      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 20, turnStartShield: 8, summary: '+20% Costas • +8 Esc/t' },
     ],
   },
   ataque_duplo: {
@@ -1104,11 +1104,11 @@ export const SKILLS: Record<string, SkillDef> = {
     element: 'physical',
     statType: 'adaptive',
     color: '#c084fc',
-    desc: 'Dois golpes simultâneos que destroçam a guarda e deixam o inimigo Vulnerável (+25% extra pelas costas).',
+    desc: 'Dois golpes reais simultâneos (dupla chance de crítico!) que destroçam a guarda e aplicam Vulnerável.',
     levels: [
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 24, appliesVulnerable: 2, summary: '24 dano • +Vuln (2t) • CD 1t' },
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 30, appliesVulnerable: 2, grantPm: 1, summary: '30 dano • +Vuln + 1 PM • CD 1t' },
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 36, appliesVulnerable: 2, grantPm: 1, summary: '36 dano • +Vuln + 1 PM • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 16, hits: 2, appliesVulnerable: 2, summary: '2× 16 dano (32) • +Vuln 2t • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 20, hits: 2, appliesVulnerable: 2, grantPm: 1, summary: '2× 20 dano (40) • +Vuln + 1 PM • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 1, dmg: 24, hits: 2, appliesVulnerable: 2, grantPm: 1, summary: '2× 24 dano (48) • +Vuln + 1 PM • CD 1t' },
     ],
   },
   laminas_venenosas: {
@@ -1121,9 +1121,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#d8b4fe',
     desc: 'Cortes curtos infundidos com toxina corrosiva que deixam o alvo Vulnerável para ataques pelas costas.',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 2, dmg: 14, appliesBurn: 2, appliesVulnerable: 2, summary: '14 dano • Toxina + Vuln (2t)' },
-      { pa: 1, minRange: 1, maxRange: 2, dmg: 18, appliesBurn: 2, appliesVulnerable: 2, summary: '18 dano • Toxina + Vuln (2t)' },
-      { pa: 1, minRange: 1, maxRange: 2, dmg: 22, appliesBurn: 3, appliesVulnerable: 3, summary: '22 dano • Toxina 3t + Vuln 3t' },
+      { pa: 1, minRange: 1, maxRange: 2, dmg: 16, appliesBurn: 2, appliesVulnerable: 2, summary: '16 dano • Toxina + Vuln (2t)' },
+      { pa: 1, minRange: 1, maxRange: 2, dmg: 20, appliesBurn: 2, appliesVulnerable: 2, summary: '20 dano • Toxina + Vuln (2t)' },
+      { pa: 1, minRange: 1, maxRange: 2, dmg: 25, appliesBurn: 3, appliesVulnerable: 3, summary: '25 dano • Toxina 3t + Vuln 3t' },
     ],
   },
   troca_sombria: {
@@ -1152,9 +1152,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#c084fc',
     desc: 'Passiva do Assassino: amplia ataques pelas costas (sinergia com Vulnerável) e gera escudo leve.',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 16, turnStartShield: 5, summary: '+16% Costas • +5 Esc/t' },
-      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 22, turnStartShield: 8, summary: '+22% Costas • +8 Esc/t' },
-      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 28, turnStartShield: 12, collisionBonusPct: 20, summary: '+28% Costas • +12 Esc/t' },
+      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 22, turnStartShield: 6, summary: '+22% Costas • +6 Esc/t' },
+      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 30, turnStartShield: 10, summary: '+30% Costas • +10 Esc/t' },
+      { pa: 0, minRange: 0, maxRange: 0, extraBackstabPct: 38, turnStartShield: 14, collisionBonusPct: 20, summary: '+38% Costas • +14 Esc/t' },
     ],
   },
   execucao_sombria: {
@@ -1884,6 +1884,7 @@ export function resolveSkill(def: SkillDef, level = 1): ResolvedSkill {
     minRange: spec.minRange,
     maxRange: spec.maxRange,
     dmg: spec.dmg,
+    hits: spec.hits,
     heal: spec.heal,
     shield: spec.shield,
     grantPm: spec.grantPm,

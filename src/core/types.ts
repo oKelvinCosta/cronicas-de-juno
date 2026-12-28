@@ -182,6 +182,7 @@ export interface SkillLevelSpec {
   minRange: number;
   maxRange: number;
   dmg?: number;
+  hits?: number;
   heal?: number;
   shield?: number;
   grantPm?: number;
@@ -386,6 +387,7 @@ export interface ResolvedSkill {
   minRange: number;
   maxRange: number;
   dmg?: number;
+  hits?: number;
   heal?: number;
   shield?: number;
   grantPm?: number;

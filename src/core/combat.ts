@@ -1527,39 +1527,45 @@ export function executeSkill(
         swapTargetUnit = target;
       }
       const calc = calcSkillDamage(state, caster, target, sk, attackOrigin);
-      const tags: string[] = [];
-      let finalDmg = calc.dmg;
-
-      if ((caster.critPct ?? 0) > 0 && rng() * 100 < caster.critPct!) {
-        finalDmg = Math.round(finalDmg * 1.5);
-        tags.push('CRÍTICO!');
-      }
+      const hitCount = Math.max(1, sk.hits ?? 1);
 
       if (calc.elevModPct > 0) {
-        tags.push('ALTURA↑');
         bonusFury += 5;
         for (const { id, def, spec } of casterPassives) {
           if (spec.extraElevPct) triggeredPassives.set(id, { name: def.name, label: 'Vantagem!' });
         }
       }
       if (calc.facingTag === 'backstab') {
-        tags.push(target.statuses.vulnerable > 0 ? 'COSTAS!+' : 'COSTAS!');
         bonusFury += 10;
         state.backstabsCount++;
         backstabsInAction++;
         for (const { id, def, spec } of casterPassives) {
           if (spec.extraBackstabPct) triggeredPassives.set(id, { name: def.name, label: 'Golpe Letal!' });
         }
+      } else if (calc.facingTag === 'flank') {
+        bonusFury += 4;
       }
-      else if (calc.facingTag === 'flank') { tags.push('FLANCO'); bonusFury += 4; }
-      if (calc.lightBonus) tags.push('LUZ★');
       if (caster.druidForm === 'wolf' || caster.druidForm === 'bear') {
         for (const { id, def, spec } of casterPassives) {
           if (spec.beastBonusDmgPct) triggeredPassives.set(id, { name: def.name, label: 'Fúria Bestial!' });
         }
       }
 
-      applyDamage(state, target, finalDmg, sk.color, events, tags.join(' '), caster, save);
+      for (let h = 0; h < hitCount; h++) {
+        if (!target.alive || target.falling) break;
+        const tags: string[] = [];
+        let finalDmg = calc.dmg;
+        if ((caster.critPct ?? 0) > 0 && rng() * 100 < caster.critPct!) {
+          finalDmg = Math.round(finalDmg * 1.5);
+          tags.push('CRÍTICO!');
+        }
+        if (calc.elevModPct > 0) tags.push('ALTURA↑');
+        if (calc.facingTag === 'backstab') tags.push(target.statuses.vulnerable > 0 ? 'COSTAS!+' : 'COSTAS!');
+        else if (calc.facingTag === 'flank') tags.push('FLANCO');
+        if (calc.lightBonus) tags.push('LUZ★');
+        if (hitCount > 1) tags.push(`${h + 1}/${hitCount}`);
+        applyDamage(state, target, finalDmg, sk.color, events, tags.join(' '), caster, save);
+      }
 
       if (target.alive && sk.appliesVulnerable) {
         target.statuses.vulnerable = Math.max(target.statuses.vulnerable, sk.appliesVulnerable);
