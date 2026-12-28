@@ -390,7 +390,7 @@ export function buildTowerFloorStage(floor: number, allStages: StageDef[] = STAG
     name: `Torre de Ymir — Andar ${f}`,
     subtitle: `${kindTag} • ${baseStage.name}`,
     turnLimit: kind === 'boss' ? 24 : 20,
-    maxDeploy: Math.min(5, Math.max(4, baseStage.maxDeploy ?? 5)),
+    maxDeploy: f >= 4 ? 4 : 3,
     spawns: [...heroSlots.map((h) => ({ ...h })), ...enemySpawns],
   };
 }

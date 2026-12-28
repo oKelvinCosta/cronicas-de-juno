@@ -23,6 +23,7 @@ export interface HudCallbacks {
   onNextStage: () => void;
   onOpenSquadFromEnd: () => void;
   onOpenWorldMap: () => void;
+  onExitWithoutSave?: () => void;
   onToggleAuto: () => void;
   onToggleRolePanel: () => void;
   onSetHeroAIRole: (heroId: string, role: HeroAIRole) => void;
@@ -149,6 +150,13 @@ export class GameHUD {
       this.closeHudMenu();
       this.cb.onOpenWorldMap();
     };
+    const exitNoSaveBtn = document.getElementById('menuExitNoSaveBtn');
+    if (exitNoSaveBtn) {
+      exitNoSaveBtn.onclick = () => {
+        this.closeHudMenu();
+        this.cb.onExitWithoutSave?.();
+      };
+    }
 
     el('autoBtn').onclick = () => this.cb.onToggleAuto();
     el('autoRoleCloseBtn').onclick = () => this.cb.onToggleRolePanel();

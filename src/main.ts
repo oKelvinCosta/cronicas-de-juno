@@ -1,9 +1,10 @@
 import './styles/game.css';
 import './ui/sharedStyles.css';
-import type { CombatEvent, DeploymentEntry, SpriteId, StageDef, TileRef } from './core/types.ts';
+import type { CombatEvent, DeploymentEntry, SaveData, SpriteId, StageDef, TileRef } from './core/types.ts';
 import { checkBattleEnd, createInitialState } from './core/combat.ts';
 import { TacticalEngine } from './core/engine.ts';
 import {
+  cloneSave,
   hasSavedProgress,
   isSandboxMode,
   loadSave,
@@ -909,6 +910,7 @@ async function bootstrap(): Promise<void> {
     last = performance.now();
 
     const activeDeployment = currentBattleDeployment.length > 0 ? currentBattleDeployment : undefined;
+    battleStartSaveSnapshot = cloneSave(engine.save);
     const events = engine.loadStage(stage, activeDeployment);
     if (startFuryOverride !== null) {
       engine.setFury(startFuryOverride);
@@ -1488,6 +1490,7 @@ async function bootstrap(): Promise<void> {
     onBackToMap: () => {
       sfx.unlock();
       sfx.click();
+      pendingTowerPreview = null;
       openWorldMap();
     },
     onOpenSquad: () => {
@@ -1498,15 +1501,28 @@ async function bootstrap(): Promise<void> {
     onPlayBattle: (deployment) => {
       sfx.unlock();
       sfx.click();
+      if (pendingTowerPreview) {
+        const { floor, freshRun, stage } = pendingTowerPreview;
+        pendingTowerPreview = null;
+        startTowerFloor(floor, freshRun, deployment, stage);
+        return;
+      }
       startBattle(stageIdx, deployment, true, false);
     },
     onWatchIntro: (deployment) => {
       sfx.unlock();
       sfx.click();
+      if (pendingTowerPreview) {
+        const { floor, freshRun, stage } = pendingTowerPreview;
+        pendingTowerPreview = null;
+        startTowerFloor(floor, freshRun, deployment, stage);
+        return;
+      }
       startBattle(stageIdx, deployment, true, true);
     },
     onDeploymentChanged: (deployment) => {
-      syncPreviewDeploymentToEngine(stagesRef[stageIdx], deployment, false);
+      const targetStage = pendingTowerPreview ? pendingTowerPreview.stage : stagesRef[stageIdx];
+      syncPreviewDeploymentToEngine(targetStage, deployment, false);
     },
     onToast: (msg) => hud.toast(msg),
     onPlaySfx: (kind) => {
@@ -1553,18 +1569,80 @@ async function bootstrap(): Promise<void> {
   }
 
   let towerHeroHp: Record<string, number> | undefined;
+  let battleStartSaveSnapshot: SaveData | null = null;
+  let pendingTowerPreview: { floor: number; freshRun: boolean; stage: StageDef } | null = null;
 
-  function startTowerFloor(floor: number, freshRun = false): void {
+  function openTowerPreview(floor: number, freshRun = false): void {
     const f = Math.max(1, Math.floor(floor));
     if (freshRun) towerHeroHp = undefined;
     const towerStage = buildTowerFloorStage(f, stagesRef);
+    pendingTowerPreview = { floor: f, freshRun, stage: towerStage };
+
+    aiToken++;
+    cinematic.dismissAll();
+    hud.setDialogueHidden(false);
+    ui.started = false;
+    ui.busy = false;
+    ui.autoMode = false;
+    ui.mode = 'move';
+    ui.selectedSkillId = null;
+    ui.pendingTargetTile = null;
+    ui.showSkills = false;
+    ui.hoverTile = null;
+    ui.stageIndex = stageIdx;
+    ui.totalStages = stagesRef.length;
+    hideAllScreens();
+    hud.showBattleHUD(false);
+    currentScreen = 'preview';
+    last = performance.now();
+
+    stagePreview.show(engine, towerStage, engine.save.lastDeployment);
+    syncPreviewDeploymentToEngine(towerStage, stagePreview.getDeployment(), true);
+    void preloadStageAssets(towerStage);
+    music.preload(getTowerFloorKind(f) === 'boss' ? 'battle_boss' : getBattleTrack(towerStage));
+    music.play('worldmap');
+  }
+
+  function exitBattleWithoutSaving(): void {
+    aiToken++;
+    cinematic.dismissAll();
+    hud.setDialogueHidden(false);
+    const inTower = Boolean(engine.state.towerFloor);
+    if (battleStartSaveSnapshot) {
+      const restored = cloneSave(battleStartSaveSnapshot);
+      engine.replaceSave(restored);
+      persistSave(restored);
+      battleStartSaveSnapshot = null;
+    }
+    if (inTower) towerHeroHp = undefined;
+    pendingTowerPreview = null;
+    openWorldMap();
+    hud.toast('Saiu da batalha sem salvar o progresso.', 2400);
+  }
+
+  function startTowerFloor(
+    floor: number,
+    freshRun = false,
+    deployment?: DeploymentEntry[],
+    presetStage?: StageDef
+  ): void {
+    const f = Math.max(1, Math.floor(floor));
+    if (freshRun) towerHeroHp = undefined;
+    const towerStage = presetStage ?? buildTowerFloorStage(f, stagesRef);
     const kind = getTowerFloorKind(f);
+
+    if (deployment && deployment.length > 0) {
+      currentBattleDeployment = deployment.slice(0, towerStage.maxDeploy ?? 4).map((d) => ({ ...d }));
+      setLastDeployment(engine.save, currentBattleDeployment);
+      persistSave(engine.save);
+    } else if (freshRun) {
+      currentBattleDeployment = [];
+    }
 
     aiToken++;
     cinematic.dismissAll();
     hud.setDialogueHidden(false);
     lastTurnTeam = null;
-    currentBattleDeployment = [];
     ui.stageIndex = stageIdx;
     ui.totalStages = stagesRef.length;
     ui.busy = false;
@@ -1578,7 +1656,9 @@ async function bootstrap(): Promise<void> {
     currentScreen = 'battle';
     last = performance.now();
 
-    const events = engine.loadStage(towerStage, undefined, {
+    battleStartSaveSnapshot = cloneSave(engine.save);
+    const activeDep = currentBattleDeployment.length > 0 ? currentBattleDeployment : undefined;
+    const events = engine.loadStage(towerStage, activeDep, {
       floor: f,
       initialHeroHp: towerHeroHp,
     });
@@ -1647,7 +1727,7 @@ async function bootstrap(): Promise<void> {
         applyTowerRecommendedBuild(engine.save);
         refreshActiveUiAfterSandboxChange();
       }
-      startTowerFloor(1, true);
+      openTowerPreview(1, true);
     },
     onSaveMutated: (msg) => {
       refreshActiveUiAfterSandboxChange();
@@ -1682,7 +1762,7 @@ async function bootstrap(): Promise<void> {
     },
     onBattleRestart: () => {
       if (engine.state.stage.id === TRAINING_ARENA_STAGE.id) startTrainingArena();
-      else if (engine.state.towerFloor) startTowerFloor(engine.state.towerFloor, false);
+      else if (engine.state.towerFloor) startTowerFloor(engine.state.towerFloor, false, currentBattleDeployment);
       else startBattle(stageIdx, currentBattleDeployment, false);
     },
     onBattleWinNow: () => {
@@ -1706,7 +1786,7 @@ async function bootstrap(): Promise<void> {
       if (engine.state.stage.id === TRAINING_ARENA_STAGE.id) {
         startTrainingArena();
       } else if (engine.state.towerFloor) {
-        startTowerFloor(1, true);
+        openTowerPreview(1, true);
       } else if (engine.state.ended) {
         openStagePreview(stageIdx);
       } else {
@@ -1728,7 +1808,7 @@ async function bootstrap(): Promise<void> {
           }
         }
         towerHeroHp = nextHp;
-        startTowerFloor(curTowerFloor + 1, false);
+        openTowerPreview(curTowerFloor + 1, false);
         if (isRestFloor) {
           shopModal.show(engine, 'equip', 'shop-juno-1');
           hud.toast(`🛌 Descanso após Andar ${curTowerFloor}: +50% HP e Loja aberta!`, 3200);
@@ -1770,6 +1850,15 @@ async function bootstrap(): Promise<void> {
       sfx.unlock();
       sfx.click();
       openWorldMap();
+    },
+    onExitWithoutSave: () => {
+      sfx.unlock();
+      sfx.click();
+      if (ui.started && !engine.state.ended) {
+        const ok = window.confirm('Sair da batalha sem salvar o progresso atual (XP e loot desta luta serão descartados)?');
+        if (!ok) return;
+      }
+      exitBattleWithoutSaving();
     },
     onToggleAuto: () => {
       sfx.unlock();

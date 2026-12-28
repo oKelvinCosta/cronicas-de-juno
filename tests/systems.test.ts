@@ -1261,6 +1261,9 @@ test('Torre de Ymir: unlock gate, Mini-Boss @ 3 / Boss @ 6, scaling, HP carryove
   const f6Leader = f6.spawns.find((s) => s.team === 'enemy')!;
   assert.equal(f3Leader.isBoss, true);
   assert.equal(f6Leader.isBoss, true);
+  assert.equal(f1.maxDeploy, 3);
+  assert.equal(f3.maxDeploy, 3);
+  assert.equal(f6.maxDeploy, 4);
   assert.ok(f6Leader.maxHp > f3Leader.maxHp);
   assert.ok(f3Leader.maxHp > f1Enemy.maxHp);
   assert.equal(f6Leader.maxPa, 3);
