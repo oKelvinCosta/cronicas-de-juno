@@ -361,10 +361,10 @@ html, body {
 .unit-title-row { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
 #cardName { font-size: 13px; font-weight: 700; color: #fff8e7; white-space: nowrap; }
 #cardLvl { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: rgba(14, 20, 34, 0.9); border: 1px solid rgba(223, 195, 125, 0.55); color: #fde68a; }
-.unit-stats-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; }
+.unit-stats-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12px; }
 #cardHpText { font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
-#cardShieldText { font-size: 11px; font-weight: 700; color: #7dd3fc; margin-left: 4px; }
-#cardPmText { font-size: 11px; font-weight: 700; color: #93c5fd; }
+#cardShieldText { font-size: 11px; font-weight: 700; color: #7dd3fc; margin-left: 5px; white-space: nowrap; }
+#cardPmText { font-size: 11px; font-weight: 700; color: #93c5fd; white-space: nowrap; }
 .pa-row { margin-top: 5px; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; color: #d8c89c; }
 #cardPaDiamonds { display: flex; gap: 6px; }
 .pa-gem { width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid rgba(236, 214, 150, 0.8); background: rgba(14, 20, 34, 0.85); display: inline-block; transition: all 0.16s ease; }
