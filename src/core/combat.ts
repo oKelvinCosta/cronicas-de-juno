@@ -62,6 +62,7 @@ import {
   rollEnemyDrop,
   rollStageClearBonus,
 } from './drops.ts';
+import { computeTowerClearReward, recordTowerFloor } from './tower.ts';
 
 function buildHeroSpawnFallback(heroId: string, x: number, y: number, layerId?: string): StageUnitSpawn {
   const baseStats = DEFAULT_HERO_SPAWN_BASE[heroId] ?? { maxHp: 110, maxPa: 2, maxPm: 4, spd: 13, jump: 1 };
@@ -108,7 +109,8 @@ export function createInitialState(
   stage: StageDef,
   save?: SaveData,
   deployment?: DeploymentEntry[],
-  campaignGraph?: import('./types.ts').CampaignGraph
+  campaignGraph?: import('./types.ts').CampaignGraph,
+  towerOpts?: { floor?: number; initialHeroHp?: Record<string, number> }
 ): GameState {
   if (stage.layers && stage.layers.length > 0) {
     syncElevMapFromLayers(stage);
@@ -225,7 +227,10 @@ export function createInitialState(
       y: s.y,
       layerId: resolvedLayerId,
       facing: s.facing,
-      hp: maxHp,
+      hp:
+        s.team === 'hero' && towerOpts?.initialHeroHp && typeof towerOpts.initialHeroHp[s.id] === 'number'
+          ? Math.max(1, Math.min(maxHp, Math.round(towerOpts.initialHeroHp[s.id])))
+          : maxHp,
       maxHp,
       pa: maxPa,
       maxPa,
@@ -307,6 +312,7 @@ export function createInitialState(
     lastBattleLoot: undefined,
     lootApplied: false,
     campaignGraph,
+    ...(towerOpts?.floor ? { towerFloor: towerOpts.floor } : {}),
     ended: false,
     winner: null,
   };
@@ -466,15 +472,24 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
     state.ended = true;
     state.winner = 'hero';
     const rankRes = computeBattleRank(state);
-    const clearBonus = rollStageClearBonus(state.stage.id, rankRes.rank);
-    mergeLoot(state.pendingLoot, clearBonus);
-    state.lastBattleLoot = cloneLoot(state.pendingLoot);
-
-    if (save) {
-      unlockNextCampaignStage(save, state.stage.id, undefined, state.campaignGraph);
-      recordStageRank(save, state.stage.id, rankRes.rank);
+    if (state.towerFloor && save) {
+      const towerClear = computeTowerClearReward(state.towerFloor, save);
+      mergeLoot(state.pendingLoot, towerClear);
+      state.lastBattleLoot = cloneLoot(state.pendingLoot);
+      recordTowerFloor(save, state.towerFloor);
       applyBattleLootToSave(save, state.pendingLoot);
       state.lootApplied = true;
+    } else {
+      const clearBonus = rollStageClearBonus(state.stage.id, rankRes.rank);
+      mergeLoot(state.pendingLoot, clearBonus);
+      state.lastBattleLoot = cloneLoot(state.pendingLoot);
+
+      if (save) {
+        unlockNextCampaignStage(save, state.stage.id, undefined, state.campaignGraph);
+        recordStageRank(save, state.stage.id, rankRes.rank);
+        applyBattleLootToSave(save, state.pendingLoot);
+        state.lootApplied = true;
+      }
     }
     const stageXp = computeStageClearXp(state);
     const deployedIds = new Set<string>();

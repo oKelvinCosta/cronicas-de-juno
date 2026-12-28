@@ -10,6 +10,7 @@ import {
   setHeroLevel,
   unlockAllStagesInSave,
 } from '../core/progression.ts';
+import { applyTowerRecommendedBuild } from '../core/tower.ts';
 
 export interface SandboxPanelCallbacks {
   getEngine: () => TacticalEngine;
@@ -18,6 +19,7 @@ export interface SandboxPanelCallbacks {
   onEnterSandbox: (openArena?: boolean) => void;
   onExitSandbox: () => void;
   onStartTrainingArena: () => void;
+  onStartTower: (withRecommendedBuild?: boolean) => void;
   onSaveMutated: (toast: string) => void;
   onBattleFillFury: () => void;
   onBattleRestoreActive: () => void;
@@ -109,7 +111,17 @@ export class SandboxPanelUI {
         this.syncBadge();
       };
 
-      actions.append(enterBtn, arenaBtn);
+      const towerBtn = document.createElement('button');
+      towerBtn.type = 'button';
+      towerBtn.className = 'jsb-btn gold';
+      towerBtn.textContent = '🗼 Torre de Ymir (Build Nvl 10)';
+      towerBtn.onclick = () => {
+        this.close();
+        this.cb.onStartTower(true);
+        this.syncBadge();
+      };
+
+      actions.append(enterBtn, arenaBtn, towerBtn);
       body.appendChild(actions);
 
       card.append(head, body);
@@ -124,7 +136,7 @@ export class SandboxPanelUI {
 
     // 1. Arena de Treino & Utilitários
     const quickSec = document.createElement('div');
-    quickSec.innerHTML = `<div class="jsb-sec-label">Laboratório &amp; Recursos</div>`;
+    quickSec.innerHTML = `<div class="jsb-sec-label">Laboratório, Torre &amp; Recursos</div>`;
     const quickRow = document.createElement('div');
     quickRow.className = 'jsb-btn-row';
 
@@ -135,6 +147,25 @@ export class SandboxPanelUI {
     arenaBtn.onclick = () => {
       this.close();
       this.cb.onStartTrainingArena();
+    };
+
+    const towerStartBtn = document.createElement('button');
+    towerStartBtn.type = 'button';
+    towerStartBtn.className = 'jsb-btn primary';
+    towerStartBtn.textContent = '🗼 Ir p/ Torre de Ymir';
+    towerStartBtn.onclick = () => {
+      this.close();
+      this.cb.onStartTower(false);
+    };
+
+    const towerBuildBtn = document.createElement('button');
+    towerBuildBtn.type = 'button';
+    towerBuildBtn.className = 'jsb-btn gold';
+    towerBuildBtn.textContent = '⚡ Build Torre (Nvl 10)';
+    towerBuildBtn.onclick = () => {
+      applyTowerRecommendedBuild(save);
+      this.cb.onSaveMutated('Build recomendada da Torre aplicada (Nvl 10 • Tier 2 • Épicos & Cartas de Chefe)!');
+      this.open();
     };
 
     const unlockBtn = document.createElement('button');
@@ -157,7 +188,7 @@ export class SandboxPanelUI {
       this.open();
     };
 
-    quickRow.append(arenaBtn, unlockBtn, gearBtn);
+    quickRow.append(arenaBtn, towerStartBtn, towerBuildBtn, unlockBtn, gearBtn);
     quickSec.appendChild(quickRow);
     body.appendChild(quickSec);
 

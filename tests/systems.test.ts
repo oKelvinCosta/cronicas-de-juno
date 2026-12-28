@@ -1220,3 +1220,79 @@ test('Boss cards grant +PA (capped at +1), +PM, and +KB Resist in derived stats 
   assert.equal(h1.pa, 3);
   assert.equal(h1.maxPm, after.maxPm);
 });
+
+test('Torre de Ymir: unlock gate, Mini-Boss @ 3 / Boss @ 6, scaling, HP carryover & Sandbox build preset', async () => {
+  const {
+    applyTowerRecommendedBuild,
+    buildTowerFloorStage,
+    computeTowerClearReward,
+    getTowerFloorKind,
+    isTowerUnlocked,
+    recordTowerFloor,
+  } = await import('../src/core/tower.ts');
+  const { setSandboxMode } = await import('../src/core/progression.ts');
+
+  // Cadence check: Mini-Boss every 3 floors (3, 9, 15...), Boss every 6 floors (6, 12, 18...)
+  assert.equal(getTowerFloorKind(1), 'normal');
+  assert.equal(getTowerFloorKind(2), 'normal');
+  assert.equal(getTowerFloorKind(3), 'miniboss');
+  assert.equal(getTowerFloorKind(4), 'normal');
+  assert.equal(getTowerFloorKind(5), 'normal');
+  assert.equal(getTowerFloorKind(6), 'boss');
+  assert.equal(getTowerFloorKind(9), 'miniboss');
+  assert.equal(getTowerFloorKind(12), 'boss');
+
+  // Unlock gate: locked until campaign cleared, unlocked in Sandbox
+  const save = createDefaultSave();
+  setSandboxMode(false);
+  assert.equal(isTowerUnlocked(save), false);
+  setSandboxMode(true);
+  assert.equal(isTowerUnlocked(save), true);
+  setSandboxMode(false);
+  save.completedStages.push('stage5-santuario');
+  assert.equal(isTowerUnlocked(save), true);
+
+  // Scaling check: floor 6 boss stronger than floor 1 normal
+  const f1 = buildTowerFloorStage(1, STAGES);
+  const f3 = buildTowerFloorStage(3, STAGES);
+  const f6 = buildTowerFloorStage(6, STAGES);
+  const f1Enemy = f1.spawns.find((s) => s.team === 'enemy')!;
+  const f3Leader = f3.spawns.find((s) => s.team === 'enemy')!;
+  const f6Leader = f6.spawns.find((s) => s.team === 'enemy')!;
+  assert.equal(f3Leader.isBoss, true);
+  assert.equal(f6Leader.isBoss, true);
+  assert.ok(f6Leader.maxHp > f3Leader.maxHp);
+  assert.ok(f3Leader.maxHp > f1Enemy.maxHp);
+  assert.equal(f6Leader.maxPa, 3);
+
+  // Boss floor guarantees a boss card reward
+  const bossReward = computeTowerClearReward(6, save, () => 0.1);
+  assert.ok(bossReward.cards.length >= 1);
+  assert.ok(bossReward.gold > 250);
+
+  // Record best floor
+  assert.equal(recordTowerFloor(save, 4), true);
+  assert.equal(save.bestTowerFloor, 4);
+  assert.equal(recordTowerFloor(save, 2), false);
+  assert.equal(save.bestTowerFloor, 4);
+
+  // Recommended Lv 10 build preset upgrades all 6 heroes cleanly
+  const buildSave = createDefaultSave();
+  applyTowerRecommendedBuild(buildSave);
+  for (const hid of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']) {
+    const hp = buildSave.heroes[hid];
+    assert.equal(hp.level, 10);
+    assert.ok(hp.classId && hp.classId !== 'swordsman' && hp.classId !== 'archer_novice' && hp.classId !== 'acolyte');
+    assert.ok(hp.equippedCards.every(Boolean));
+  }
+
+  // HP carryover works in createInitialState
+  const st = createInitialState(f1, buildSave, undefined, undefined, {
+    floor: 2,
+    initialHeroHp: { h1: 77 },
+  });
+  assert.equal(st.towerFloor, 2);
+  const h1 = st.units.find((u) => u.id === 'h1')!;
+  assert.equal(h1.hp, 77);
+});
+

@@ -216,6 +216,9 @@ export function cloneSave(save: SaveData): SaveData {
     ...(save.demoEnding ? { demoEnding: save.demoEnding } : {}),
     ...(Array.isArray(save.unlockedEndings) ? { unlockedEndings: [...save.unlockedEndings] } : {}),
     ...(save.moralChoices ? { moralChoices: { ...save.moralChoices } } : {}),
+    ...(typeof save.bestTowerFloor === 'number' && save.bestTowerFloor > 0
+      ? { bestTowerFloor: Math.floor(save.bestTowerFloor) }
+      : {}),
   };
 }
 
@@ -474,6 +477,9 @@ export function loadSave(): SaveData {
         mc.esgoto6 = parsed.moralChoices.esgoto6;
       }
       if (mc.esgoto4 || mc.esgoto6) base.moralChoices = mc;
+    }
+    if (typeof parsed.bestTowerFloor === 'number' && Number.isFinite(parsed.bestTowerFloor) && parsed.bestTowerFloor > 0) {
+      base.bestTowerFloor = Math.floor(parsed.bestTowerFloor);
     }
 
     return base;

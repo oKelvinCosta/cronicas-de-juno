@@ -36,6 +36,12 @@ import type { CampaignGraph } from './core/types.ts';
 import { SKILLS } from './data/skills.ts';
 import { STAGES } from './data/stages.ts';
 import { TRAINING_ARENA_STAGE } from './data/trainingStage.ts';
+import {
+  TOWER_HEAL_BETWEEN_FLOORS_PCT,
+  applyTowerRecommendedBuild,
+  buildTowerFloorStage,
+  getTowerFloorKind,
+} from './core/tower.ts';
 import { HERO_LORE, JUNO1_PROOF_ECHO, STAGE_NARRATIVES, ULTIMATE_QUOTES, type DialogueLine } from './data/dialogue.ts';
 import { SoundEngine } from './audio/sfx.ts';
 import { MusicEngine, themeToBattleTrack, type MusicTrack } from './audio/music.ts';
@@ -1278,6 +1284,11 @@ async function bootstrap(): Promise<void> {
       sfx.click();
       shopModal.show(engine, 'equip', outpostId);
     },
+    onStartTower: () => {
+      sfx.unlock();
+      sfx.click();
+      startTowerFloor(1, true);
+    },
     onOpenCampaignFlow: () => {
       sfx.unlock();
       sfx.click();
@@ -1541,6 +1552,52 @@ async function bootstrap(): Promise<void> {
     hud.toast('🏟 Arena de Treino — Teste classes, linha reta, troca, abismo e arco!', 3000);
   }
 
+  let towerHeroHp: Record<string, number> | undefined;
+
+  function startTowerFloor(floor: number, freshRun = false): void {
+    const f = Math.max(1, Math.floor(floor));
+    if (freshRun) towerHeroHp = undefined;
+    const towerStage = buildTowerFloorStage(f, stagesRef);
+    const kind = getTowerFloorKind(f);
+
+    aiToken++;
+    cinematic.dismissAll();
+    hud.setDialogueHidden(false);
+    lastTurnTeam = null;
+    currentBattleDeployment = [];
+    ui.stageIndex = stageIdx;
+    ui.totalStages = stagesRef.length;
+    ui.busy = false;
+    ui.autoMode = false;
+    ui.mode = 'move';
+    ui.selectedSkillId = null;
+    ui.pendingTargetTile = null;
+    ui.showSkills = false;
+    ui.hoverTile = null;
+    hideAllScreens();
+    currentScreen = 'battle';
+    last = performance.now();
+
+    const events = engine.loadStage(towerStage, undefined, {
+      floor: f,
+      initialHeroHp: towerHeroHp,
+    });
+    renderer.resetVisuals(engine);
+    refreshStageChips();
+    void preloadStageAssets(towerStage);
+    unlockAudioAndPlay(kind === 'boss' ? 'battle_boss' : getBattleTrack(towerStage));
+    ui.started = true;
+    hud.showBattleHUD(true);
+    battleLog.clear();
+    battleLog.setVisible(true);
+    showThreat = false;
+    syncThreatBtn();
+    applyEvents(events);
+    hud.update(engine, ui);
+    const badge = kind === 'boss' ? '👑 BOSS' : kind === 'miniboss' ? '⚔ MINI-BOSS' : '🗼';
+    hud.toast(`${badge} Torre de Ymir — Andar ${f}!`, 2800);
+  }
+
   function refreshActiveUiAfterSandboxChange(): void {
     refreshWorldMap();
     hud.updateTitlePointsBadge(engine);
@@ -1567,7 +1624,7 @@ async function bootstrap(): Promise<void> {
     onExitSandbox: () => {
       setSandboxMode(false);
       engine.replaceSave(loadSave());
-      if (engine.state.stage.id === TRAINING_ARENA_STAGE.id) {
+      if (engine.state.stage.id === TRAINING_ARENA_STAGE.id || engine.state.towerFloor) {
         openWorldMap();
       } else {
         refreshActiveUiAfterSandboxChange();
@@ -1580,6 +1637,17 @@ async function bootstrap(): Promise<void> {
         engine.replaceSave(loadSave());
       }
       startTrainingArena();
+    },
+    onStartTower: (withRecommendedBuild) => {
+      if (!isSandboxMode()) {
+        setSandboxMode(true);
+        engine.replaceSave(loadSave());
+      }
+      if (withRecommendedBuild) {
+        applyTowerRecommendedBuild(engine.save);
+        refreshActiveUiAfterSandboxChange();
+      }
+      startTowerFloor(1, true);
     },
     onSaveMutated: (msg) => {
       refreshActiveUiAfterSandboxChange();
@@ -1614,6 +1682,7 @@ async function bootstrap(): Promise<void> {
     },
     onBattleRestart: () => {
       if (engine.state.stage.id === TRAINING_ARENA_STAGE.id) startTrainingArena();
+      else if (engine.state.towerFloor) startTowerFloor(engine.state.towerFloor, false);
       else startBattle(stageIdx, currentBattleDeployment, false);
     },
     onBattleWinNow: () => {
@@ -1636,6 +1705,8 @@ async function bootstrap(): Promise<void> {
     onResetStage: () => {
       if (engine.state.stage.id === TRAINING_ARENA_STAGE.id) {
         startTrainingArena();
+      } else if (engine.state.towerFloor) {
+        startTowerFloor(1, true);
       } else if (engine.state.ended) {
         openStagePreview(stageIdx);
       } else {
@@ -1643,6 +1714,29 @@ async function bootstrap(): Promise<void> {
       }
     },
     onNextStage: () => {
+      const curTowerFloor = engine.state.towerFloor;
+      if (curTowerFloor) {
+        const isRestFloor = curTowerFloor % 3 === 0;
+        const healPct = isRestFloor ? 0.5 : TOWER_HEAL_BETWEEN_FLOORS_PCT;
+        const nextHp: Record<string, number> = {};
+        for (const u of engine.state.units) {
+          if (u.team !== 'hero' || u.isSummon) continue;
+          if (!u.alive || u.falling) {
+            nextHp[u.id] = Math.round(u.maxHp * (isRestFloor ? 0.5 : 0.35));
+          } else {
+            nextHp[u.id] = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * healPct));
+          }
+        }
+        towerHeroHp = nextHp;
+        startTowerFloor(curTowerFloor + 1, false);
+        if (isRestFloor) {
+          shopModal.show(engine, 'equip', 'shop-juno-1');
+          hud.toast(`🛌 Descanso após Andar ${curTowerFloor}: +50% HP e Loja aberta!`, 3200);
+        } else {
+          hud.toast(`💚 Cura parcial (+${Math.round(healPct * 100)}% HP) ao subir!`, 2200);
+        }
+        return;
+      }
       const curId = stagesRef[stageIdx]?.id;
       if (curId) {
         const nextIds = getNextCampaignStageIds(campaignGraph, curId);

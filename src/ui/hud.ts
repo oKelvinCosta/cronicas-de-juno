@@ -560,9 +560,17 @@ export class GameHUD {
 
     this.updateTitlePointsBadge(engine);
     const nextBtn = el<HTMLButtonElement>('nextStageBtn');
-    const graphNext = engine.campaignGraph?.nodes.find((n) => n.stageId === engine.state.stage.id)?.nextIds ?? [];
-    const hasNext = engine.campaignGraph ? graphNext.length > 0 : stageIdx + 1 < totalStages;
-    nextBtn.classList.toggle('hidden', !(win && !isCustom && hasNext));
+    const towerFloor = engine.state.towerFloor;
+    if (towerFloor) {
+      const restNote = towerFloor % 3 === 0 ? ' (Cura + Loja)' : '';
+      nextBtn.textContent = `Andar ${towerFloor + 1}${restNote} ▶`;
+      nextBtn.classList.toggle('hidden', !win);
+    } else {
+      nextBtn.textContent = 'Próxima Fase ▶';
+      const graphNext = engine.campaignGraph?.nodes.find((n) => n.stageId === engine.state.stage.id)?.nextIds ?? [];
+      const hasNext = engine.campaignGraph ? graphNext.length > 0 : stageIdx + 1 < totalStages;
+      nextBtn.classList.toggle('hidden', !(win && !isCustom && hasNext));
+    }
     el('endModal').classList.remove('hidden');
   }
 

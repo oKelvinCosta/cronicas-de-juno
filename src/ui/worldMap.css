@@ -1531,6 +1531,17 @@ html.is-touch .wmh-drawer-body {
 .wmh-region-node.esgoto .wmh-region-medallion {
   background: linear-gradient(145deg, #a7f3d0, #34d399 45%, #115e59);
 }
+.wmh-region-node.tower .wmh-region-medallion {
+  background: linear-gradient(145deg, #e9d5ff, #9333ea 52%, #3b0764);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7), 0 0 22px rgba(168, 85, 247, 0.36);
+}
+.wmh-region-act.tower {
+  background: linear-gradient(135deg, #6b21a8, #c084fc);
+  color: #faf5ff;
+}
+.wmh-region-title-plate.tower {
+  border-color: rgba(192, 132, 252, 0.72);
+}
 .wmh-region-node.locked .wmh-region-medallion {
   filter: grayscale(0.72) brightness(0.76);
   background: linear-gradient(145deg, #94a3b8, #475569);

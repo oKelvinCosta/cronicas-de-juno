@@ -460,6 +460,7 @@ export interface SaveData {
     esgoto4?: Act1ShardChoice;
     esgoto6?: Act1ProofChoice;
   };
+  bestTowerFloor?: number;
 }
 
 export type Act1ShardChoice = 'absorb' | 'share';
@@ -725,6 +726,7 @@ export interface GameState {
   lastBattleLoot?: BattleLoot;
   lootApplied?: boolean;
   campaignGraph?: CampaignGraph;
+  towerFloor?: number;
   ended: boolean;
   winner: Team | null;
 }

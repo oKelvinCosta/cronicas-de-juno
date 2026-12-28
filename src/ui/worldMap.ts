@@ -21,6 +21,7 @@ import {
 } from '../data/drops.ts';
 import { DEMO_EVOLUTION_LEVEL, getCardEquippedCount, findEquipmentOwner } from '../core/progression.ts';
 import { SHOP_OUTPOSTS, isShopOutpostUnlocked } from '../data/shops.ts';
+import { isTowerUnlocked } from '../core/tower.ts';
 import { createQualityCycleButton } from './qualityToggle.ts';
 import {
   cleanStageDisplayName,
@@ -35,6 +36,7 @@ export interface WorldMapCallbacks {
   onStartStage: (idx: number) => void; // abre Preview da Fase!
   onOpenSquad?: () => void;
   onOpenShop?: (outpostId?: string) => void;
+  onStartTower?: () => void;
   onOpenCampaignFlow?: () => void;
   onOpenEditor?: (stageId?: string) => void;
   onOpenTitle?: () => void;
@@ -617,7 +619,34 @@ export class WorldMapUI {
           </button>
         `;
       })
-      .join('');
+      .join('') +
+      (() => {
+        const towerUnlocked = isTowerUnlocked(save);
+        const bestFloor = save.bestTowerFloor ?? 0;
+        const progTxt = bestFloor > 0 ? `Andar ${bestFloor}` : 'Infinita';
+        return `
+          <button
+            type="button"
+            class="wmh-region-node tower ${towerUnlocked ? '' : 'locked'}"
+            style="left:52%;top:72%"
+            data-hub-tower="1"
+            data-unlocked="${towerUnlocked ? '1' : '0'}"
+            title="Torre de Ymir${towerUnlocked ? '' : ' — Conclua a campanha para liberar (ou use o Modo Teste)'}"
+            aria-label="Torre de Ymir${towerUnlocked ? '' : ' — Bloqueada'}"
+          >
+            <div class="wmh-region-medallion tower">
+              <img src="./assets/bg/intro-ymir.webp" alt="Torre de Ymir" />
+              <span class="wmh-region-act tower">ENDLESS</span>
+              <span class="wmh-region-prog">${escapeHtml(progTxt)}</span>
+              ${towerUnlocked ? '' : '<span class="wmh-region-lock" aria-hidden="true">🔒</span>'}
+            </div>
+            <div class="wmh-region-title-plate tower">
+              <strong>Torre de Ymir</strong>
+              <span>Mini-Boss 3 • Boss 6 • Sem fim</span>
+            </div>
+          </button>
+        `;
+      })();
 
     const regionPinsHtml = mapNodes
       .map((n) => {
@@ -971,6 +1000,21 @@ export class WorldMapUI {
         }
         this.openRegion(rid);
       });
+    });
+
+    this.stageLayer.querySelector<HTMLButtonElement>('[data-hub-tower]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const btn = e.currentTarget as HTMLButtonElement;
+      const unlocked = btn.dataset.unlocked === '1';
+      if (suppressNodeClick) {
+        suppressNodeClick = false;
+        return;
+      }
+      if (!unlocked) {
+        this.showLockWarning('🔒 Conclua a campanha para liberar a Torre de Ymir (ou ative no Modo Teste)');
+        return;
+      }
+      this.cb.onStartTower?.();
     });
 
     this.stageLayer.querySelector<HTMLButtonElement>('#wmEnterRegionBtn')?.addEventListener('click', (e) => {

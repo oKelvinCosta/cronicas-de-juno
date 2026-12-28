@@ -93,8 +93,12 @@ export class TacticalEngine {
     this.state.campaignGraph = graph;
   }
 
-  loadStage(stage: StageDef, deployment?: DeploymentEntry[]): CombatEvent[] {
-    this.state = createInitialState(stage, this.save, deployment, this.campaignGraph);
+  loadStage(
+    stage: StageDef,
+    deployment?: DeploymentEntry[],
+    towerOpts?: { floor?: number; initialHeroHp?: Record<string, number> }
+  ): CombatEvent[] {
+    this.state = createInitialState(stage, this.save, deployment, this.campaignGraph, towerOpts);
     return startActiveTurn(this.state, this.save);
   }
 
