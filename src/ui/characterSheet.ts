@@ -783,7 +783,10 @@ export class CharacterSheetUI {
       </div>
 
       <div class="jcs-ov-gear-block">
-        <div class="jcs-ov-sec-tag">Equipamentos ✦</div>
+        <div class="jcs-ov-sec-tag" style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
+          <span>Equipamentos ✦</span>
+          <button type="button" data-auto-equip="1" class="juno-btn-glass" style="padding:2px 8px;font-size:10px;font-weight:800;border-radius:999px;color:#fde047;border-color:rgba(250,204,21,0.5)" title="Equipa automaticamente os melhores itens livres da mochila">⚡ Otimizar</button>
+        </div>
         <div class="jcs-ov-gear-row">${gearHtml}</div>
       </div>
 
@@ -821,6 +824,9 @@ export class CharacterSheetUI {
         this.openEquipPickerSlot = btn.dataset.openSlot as EquipSlot;
         this.render();
       });
+    });
+    ov.querySelector<HTMLButtonElement>('[data-auto-equip]')?.addEventListener('click', () => {
+      this.runAutoEquip(engine, curCls);
     });
     ov.querySelectorAll<HTMLButtonElement>('[data-open-evolve]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -922,65 +928,7 @@ export class CharacterSheetUI {
     autoBtn.style.cssText = 'padding:2px 8px;font-size:10px;font-weight:800;border-radius:999px;color:#fde047;border-color:rgba(250,204,21,0.45)';
     autoBtn.title = 'Equipa automaticamente os melhores itens livres da mochila';
     autoBtn.textContent = '⚡ Otimizar';
-    autoBtn.onclick = () => {
-      const spawnBase = engine.state.stage.spawns.find((s) => s.id === this.heroId);
-      const scoreDerived = (d: DerivedHeroStats): number => {
-        const isCaster = ['mage', 'wizard', 'alchemist', 'acolyte', 'priestess', 'draco'].includes(curCls.id);
-        const isRanged = ['archer_novice', 'hunter', 'druid'].includes(curCls.id);
-        const isTank = ['guardian', 'bastion'].includes(curCls.id);
-        return (
-          d.atk * (isCaster ? 0.8 : isTank ? 1.6 : 2.1) +
-          d.matk * (isCaster ? 2.3 : 0.7) +
-          d.rangedAtk * (isRanged ? 2.3 : 0.6) +
-          d.def * (isTank ? 2.0 : 1.4) +
-          d.mdef * (isTank ? 1.6 : 1.2) +
-          d.maxHp * (isTank ? 0.4 : 0.25) +
-          d.spd * 1.5 +
-          d.critPct * 1.0 +
-          d.evasionPct * 1.0 +
-          d.startShield * 0.7
-        );
-      };
-      let changed = 0;
-      for (const slot of EQUIP_SLOTS) {
-        const curProg = engine.save.heroes[this.heroId];
-        if (!curProg) break;
-        const curMain = resolveOwnedEquipmentRef(curProg.equipped?.mainHand, engine.save.ownedEquipment);
-        if (slot === 'offHand' && curMain?.def.kind === 'weapon2h') continue;
-        let bestScore = scoreDerived(computeHeroDerivedStats(this.heroId, curProg, spawnBase, engine.save.ownedEquipment));
-        let bestId: string | null = null;
-        for (const owned of engine.save.ownedEquipment) {
-          const ref = resolveOwnedEquipmentRef(owned.instanceId, engine.save.ownedEquipment);
-          if (!ref) continue;
-          const owner = findEquipmentOwner(engine.save, owned.instanceId);
-          if (owner) continue; // only free unequipped items (never steal from allies)
-          if (!canClassUseEquipment(curCls.id, ref.def, slot)) continue;
-          const simProg: HeroProgress = {
-            ...curProg,
-            equipped: { ...curProg.equipped, [slot]: owned.instanceId },
-          };
-          if (ref.def.kind === 'weapon2h') simProg.equipped.offHand = null;
-          const sc = scoreDerived(computeHeroDerivedStats(this.heroId, simProg, spawnBase, engine.save.ownedEquipment));
-          if (sc > bestScore + 0.5) {
-            bestScore = sc;
-            bestId = owned.instanceId;
-          }
-        }
-        if (bestId) {
-          const res = engine.equipHeroItem(this.heroId, bestId, slot);
-          if (res.ok) changed++;
-        }
-      }
-      if (changed > 0) {
-        this.cb.onPlaySfx?.('equip');
-        this.cb.onToast?.(`⚡ ${changed} equipamento(s) aprimorado(s)!`);
-        this.cb.onDataChanged();
-        this.render();
-      } else {
-        this.cb.onPlaySfx?.('click');
-        this.cb.onToast?.('✓ Já está com os melhores itens livres!');
-      }
-    };
+    autoBtn.onclick = () => this.runAutoEquip(engine, curCls);
     eqRight.append(dwTag, autoBtn);
     eqTitle.append(eqLbl, eqRight);
     equipBox.appendChild(eqTitle);
@@ -1985,5 +1933,65 @@ export class CharacterSheetUI {
     };
     backdrop.appendChild(modal);
     return backdrop;
+  }
+
+  private runAutoEquip(engine: TacticalEngine, curCls: HeroClassDef): void {
+    const spawnBase = engine.state.stage.spawns.find((s) => s.id === this.heroId);
+    const scoreDerived = (d: DerivedHeroStats): number => {
+      const isCaster = ['mage', 'wizard', 'alchemist', 'acolyte', 'priestess', 'draco'].includes(curCls.id);
+      const isRanged = ['archer_novice', 'hunter', 'druid'].includes(curCls.id);
+      const isTank = ['guardian', 'bastion'].includes(curCls.id);
+      return (
+        d.atk * (isCaster ? 0.8 : isTank ? 1.6 : 2.1) +
+        d.matk * (isCaster ? 2.3 : 0.7) +
+        d.rangedAtk * (isRanged ? 2.3 : 0.6) +
+        d.def * (isTank ? 2.0 : 1.4) +
+        d.mdef * (isTank ? 1.6 : 1.2) +
+        d.maxHp * (isTank ? 0.4 : 0.25) +
+        d.spd * 1.5 +
+        d.critPct * 1.0 +
+        d.evasionPct * 1.0 +
+        d.startShield * 0.7
+      );
+    };
+    let changed = 0;
+    for (const slot of EQUIP_SLOTS) {
+      const curProg = engine.save.heroes[this.heroId];
+      if (!curProg) break;
+      const curMain = resolveOwnedEquipmentRef(curProg.equipped?.mainHand, engine.save.ownedEquipment);
+      if (slot === 'offHand' && curMain?.def.kind === 'weapon2h') continue;
+      let bestScore = scoreDerived(computeHeroDerivedStats(this.heroId, curProg, spawnBase, engine.save.ownedEquipment));
+      let bestId: string | null = null;
+      for (const owned of engine.save.ownedEquipment) {
+        const ref = resolveOwnedEquipmentRef(owned.instanceId, engine.save.ownedEquipment);
+        if (!ref) continue;
+        const owner = findEquipmentOwner(engine.save, owned.instanceId);
+        if (owner) continue; // only free unequipped items (never steal from allies)
+        if (!canClassUseEquipment(curCls.id, ref.def, slot)) continue;
+        const simProg: HeroProgress = {
+          ...curProg,
+          equipped: { ...curProg.equipped, [slot]: owned.instanceId },
+        };
+        if (ref.def.kind === 'weapon2h') simProg.equipped.offHand = null;
+        const sc = scoreDerived(computeHeroDerivedStats(this.heroId, simProg, spawnBase, engine.save.ownedEquipment));
+        if (sc > bestScore + 0.5) {
+          bestScore = sc;
+          bestId = owned.instanceId;
+        }
+      }
+      if (bestId) {
+        const res = engine.equipHeroItem(this.heroId, bestId, slot);
+        if (res.ok) changed++;
+      }
+    }
+    if (changed > 0) {
+      this.cb.onPlaySfx?.('equip');
+      this.cb.onToast?.(`⚡ ${changed} equipamento(s) aprimorado(s)!`);
+      this.cb.onDataChanged();
+      this.render();
+    } else {
+      this.cb.onPlaySfx?.('click');
+      this.cb.onToast?.('✓ Já está com os melhores itens livres!');
+    }
   }
 }
