@@ -578,15 +578,27 @@ export class GameHUD {
     // Turn order CT ribbon (cached signature avoids destroying portraits on unrelated updates)
     const ribbon = el('turnRibbon');
     const turnUnits = engine.getTurnRibbon(6);
-    const ribbonSig = turnUnits.map((u, i) => `${u.id}:${u.sprite}:${i === 0 ? 1 : 0}`).join('|');
+    const castByUnit = new Map<string, string>();
+    for (const c of engine.state.pendingCasts ?? []) {
+      castByUnit.set(c.casterId, c.skillName);
+    }
+    const ribbonSig = turnUnits
+      .map((u, i) => `${u.id}:${u.sprite}:${i === 0 ? 1 : 0}:${castByUnit.has(u.id) ? 1 : 0}:${u.immuneToRingout ? 1 : 0}:${u.providesCover ? 1 : 0}`)
+      .join('|');
     if (ribbonSig !== this.lastTurnRibbonSig) {
       this.lastTurnRibbonSig = ribbonSig;
       ribbon.innerHTML = '';
       turnUnits.forEach((u, i) => {
         const chip = document.createElement('div');
-        chip.className = `ct-chip ${u.team} ${i === 0 ? 'active' : ''}`;
-        chip.title = `${u.name} (Vel ${u.spd})`;
-        chip.innerHTML = `<img src="${PORTRAIT_URLS[u.sprite]}" alt="${u.name}" />`;
+        const castName = castByUnit.get(u.id);
+        chip.className = `ct-chip ${u.team} ${i === 0 ? 'active' : ''}${castName ? ' casting' : ''}`;
+        const extras: string[] = [];
+        if (castName) extras.push(`Conjurando ${castName}!`);
+        if (u.immuneToRingout) extras.push('Imune ao abismo');
+        if (u.providesCover) extras.push('Cobertura móvel');
+        chip.title = `${u.name} (Vel ${u.spd})${extras.length ? ` • ${extras.join(' • ')}` : ''}`;
+        const badge = castName ? '⏳' : u.immuneToRingout ? '🪽' : u.providesCover ? '🛡' : '';
+        chip.innerHTML = `<img src="${PORTRAIT_URLS[u.sprite]}" alt="${u.name}" />${badge ? `<span class="ct-badge${castName ? ' cast' : ''}">${badge}</span>` : ''}`;
         ribbon.appendChild(chip);
       });
     }

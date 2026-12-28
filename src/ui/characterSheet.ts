@@ -1472,14 +1472,24 @@ export class CharacterSheetUI {
       }
 
       // Explicit Scaling & Crit card
+      const hitCount = Math.max(1, spec.hits ?? 1);
+      const estDmgLabel =
+        estDmg === null
+          ? null
+          : hitCount > 1
+          ? `~${estDmg}×${hitCount} (~${estDmg * hitCount})`
+          : `~${estDmg}`;
       const scaleCard = document.createElement('div');
       scaleCard.className = 'jcs-scale-card';
       scaleCard.innerHTML = `
         <div class="jcs-scale-row"><span>Escala com:</span><strong>${scaleInfo.label}</strong></div>
         <div class="jcs-scale-row" style="font-size:9.8px;color:#9eb0c9"><span>Fórmula:</span><span>${scaleInfo.formula}</span></div>
-        ${estDmg !== null ? `<div class="jcs-scale-row"><span>Dano estimado (base):</span><strong style="color:#fca5a5">~${estDmg}</strong></div>` : ''}
+        ${estDmgLabel !== null ? `<div class="jcs-scale-row"><span>Dano estimado (base):</span><strong style="color:#fca5a5">${estDmgLabel}</strong></div>` : ''}
         ${estHeal !== null ? `<div class="jcs-scale-row"><span>Cura estimada (MATK):</span><strong style="color:#86efac">+${estHeal} HP</strong></div>` : ''}
-        <div class="jcs-scale-row"><span>Crítico via SOR:</span><strong style="color:${estDmg !== null ? '#fde047' : '#94a3b8'}">${estDmg !== null ? `${derived.critPct}% (1.5× dano)` : 'Não aplicável'}</strong></div>
+        <div class="jcs-scale-row"><span>Crítico via SOR:</span><strong style="color:${estDmg !== null ? '#fde047' : '#94a3b8'}">${estDmg !== null ? `${derived.critPct}% (1.5×${hitCount > 1 ? ' por hit' : ' dano'})` : 'Não aplicável'}</strong></div>
+        ${spec.cancelsCasts ? `<div class="jcs-scale-row"><span>Efeito tático:</span><strong style="color:#fbbf24">⚡ Interrompe conjuração</strong></div>` : ''}
+        ${spec.summonUnit === 'earth-drake' ? `<div class="jcs-scale-row"><span>Efeito tático:</span><strong style="color:#86efac">🐉 Invoca Draco Terrestre (cobertura)</strong></div>` : ''}
+        ${spec.transformsTo === 'draco' ? `<div class="jcs-scale-row"><span>Efeito tático:</span><strong style="color:#fca5a5">🪽 Voo • Imune ao abismo</strong></div>` : ''}
       `;
       insp.appendChild(scaleCard);
 
