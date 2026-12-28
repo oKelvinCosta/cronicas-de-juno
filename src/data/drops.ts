@@ -141,18 +141,19 @@ export const ENEMY_DROP_TABLES: Partial<Record<SpriteId, EnemyDropEntry>> = {
       },
     ],
     cardId: 'card_harpy_queen',
-    cardChance: 0.45,
+    cardChance: 0.75,
   },
   'stone-golem': {
     goldMin: 28,
     goldMax: 44,
-    equipChance: 0.55,
+    equipChance: 0.58,
     equipPool: [
       {
         defId: 'montante_calcario',
         rarityWeights: [
-          { rarity: 'uncommon', weight: 60 },
+          { rarity: 'uncommon', weight: 55 },
           { rarity: 'rare', weight: 40 },
+          { rarity: 'epic', weight: 5 },
         ],
       },
       {
@@ -165,24 +166,24 @@ export const ENEMY_DROP_TABLES: Partial<Record<SpriteId, EnemyDropEntry>> = {
       {
         defId: 'brigantina_ferro',
         rarityWeights: [
-          { rarity: 'uncommon', weight: 65 },
-          { rarity: 'rare', weight: 35 },
+          { rarity: 'uncommon', weight: 60 },
+          { rarity: 'rare', weight: 40 },
         ],
       },
     ],
-    cardId: 'card_stone_sentinel',
-    cardChance: 0.35,
+    cardId: 'card_golem_core',
+    cardChance: 0.42,
   },
   'cloud-mage': {
     goldMin: 26,
     goldMax: 40,
-    equipChance: 0.5,
+    equipChance: 0.52,
     equipPool: [
       {
         defId: 'orbe_alquimico',
         rarityWeights: [
-          { rarity: 'uncommon', weight: 60 },
-          { rarity: 'rare', weight: 40 },
+          { rarity: 'uncommon', weight: 55 },
+          { rarity: 'rare', weight: 45 },
         ],
       },
       {
@@ -195,24 +196,24 @@ export const ENEMY_DROP_TABLES: Partial<Record<SpriteId, EnemyDropEntry>> = {
       {
         defId: 'veste_oraculo',
         rarityWeights: [
-          { rarity: 'uncommon', weight: 60 },
-          { rarity: 'rare', weight: 40 },
+          { rarity: 'uncommon', weight: 55 },
+          { rarity: 'rare', weight: 45 },
         ],
       },
     ],
-    cardId: 'card_harpy_storm',
-    cardChance: 0.3,
+    cardId: 'card_cloud_archmage',
+    cardChance: 0.4,
   },
   'shield-warden': {
     goldMin: 24,
     goldMax: 38,
-    equipChance: 0.48,
+    equipChance: 0.5,
     equipPool: [
       {
         defId: 'adaga_sombra',
         rarityWeights: [
-          { rarity: 'uncommon', weight: 60 },
-          { rarity: 'rare', weight: 40 },
+          { rarity: 'uncommon', weight: 55 },
+          { rarity: 'rare', weight: 45 },
         ],
       },
       {
@@ -225,13 +226,13 @@ export const ENEMY_DROP_TABLES: Partial<Record<SpriteId, EnemyDropEntry>> = {
       {
         defId: 'cota_alvorada',
         rarityWeights: [
-          { rarity: 'uncommon', weight: 65 },
-          { rarity: 'rare', weight: 35 },
+          { rarity: 'uncommon', weight: 60 },
+          { rarity: 'rare', weight: 40 },
         ],
       },
     ],
-    cardId: 'card_stone_sentinel',
-    cardChance: 0.3,
+    cardId: 'card_iron_warden',
+    cardChance: 0.38,
   },
   'sewer-rat': {
     goldMin: 8,
@@ -254,7 +255,7 @@ export const ENEMY_DROP_TABLES: Partial<Record<SpriteId, EnemyDropEntry>> = {
       },
     ],
     cardId: 'card_sewer_rat',
-    cardChance: 0.22,
+    cardChance: 0.25,
   },
   'sludge-slime': {
     goldMin: 11,
@@ -277,7 +278,7 @@ export const ENEMY_DROP_TABLES: Partial<Record<SpriteId, EnemyDropEntry>> = {
       },
     ],
     cardId: 'card_sludge_slime',
-    cardChance: 0.24,
+    cardChance: 0.28,
   },
   'sewer-goblin': {
     goldMin: 14,
@@ -307,40 +308,40 @@ export const ENEMY_DROP_TABLES: Partial<Record<SpriteId, EnemyDropEntry>> = {
       },
     ],
     cardId: 'card_sewer_goblin',
-    cardChance: 0.26,
+    cardChance: 0.3,
   },
   'rat-king': {
-    goldMin: 42,
-    goldMax: 65,
-    equipChance: 0.85,
+    goldMin: 48,
+    goldMax: 72,
+    equipChance: 0.9,
     equipPool: [
       {
         defId: 'clava_sol',
         rarityWeights: [
-          { rarity: 'uncommon', weight: 55 },
-          { rarity: 'rare', weight: 40 },
-          { rarity: 'epic', weight: 5 },
+          { rarity: 'uncommon', weight: 45 },
+          { rarity: 'rare', weight: 45 },
+          { rarity: 'epic', weight: 10 },
         ],
       },
       {
         defId: 'brigantina_ferro',
         rarityWeights: [
-          { rarity: 'uncommon', weight: 55 },
-          { rarity: 'rare', weight: 40 },
-          { rarity: 'epic', weight: 5 },
+          { rarity: 'uncommon', weight: 45 },
+          { rarity: 'rare', weight: 45 },
+          { rarity: 'epic', weight: 10 },
         ],
       },
       {
         defId: 'orbe_alquimico',
         rarityWeights: [
-          { rarity: 'uncommon', weight: 55 },
-          { rarity: 'rare', weight: 40 },
-          { rarity: 'epic', weight: 5 },
+          { rarity: 'uncommon', weight: 45 },
+          { rarity: 'rare', weight: 45 },
+          { rarity: 'epic', weight: 10 },
         ],
       },
     ],
     cardId: 'card_rat_king',
-    cardChance: 0.5,
+    cardChance: 0.78,
   },
 };
 
@@ -348,65 +349,81 @@ export interface StageClearBonusConfig {
   baseGold: number;
   rankGold: Record<BattleRank, number>;
   sentinelCardChance: Record<BattleRank, number>;
+  bonusCardId?: string;
+  bonusCardChance?: Record<BattleRank, number>;
 }
 
 export const STAGE_CLEAR_BONUS_BY_ID: Record<string, StageClearBonusConfig> = {
   // Esgoto da Capital de Baixo (Fases 1-6, Nvl 1 -> 5)
   'esgoto-1-grade': {
-    baseGold: 35,
-    rankGold: { S: 25, A: 15, B: 5 },
-    sentinelCardChance: { S: 0.45, A: 0.2, B: 0 },
-  },
-  'esgoto-2-canal': {
-    baseGold: 45,
-    rankGold: { S: 30, A: 18, B: 8 },
+    baseGold: 40,
+    rankGold: { S: 25, A: 15, B: 8 },
     sentinelCardChance: { S: 0.5, A: 0.25, B: 0 },
   },
+  'esgoto-2-canal': {
+    baseGold: 52,
+    rankGold: { S: 32, A: 18, B: 10 },
+    sentinelCardChance: { S: 0.55, A: 0.3, B: 0 },
+  },
   'esgoto-3-comportas': {
-    baseGold: 55,
-    rankGold: { S: 38, A: 22, B: 10 },
-    sentinelCardChance: { S: 0.55, A: 0.28, B: 0 },
+    baseGold: 68,
+    rankGold: { S: 42, A: 24, B: 12 },
+    sentinelCardChance: { S: 0.6, A: 0.32, B: 0 },
+    bonusCardId: 'card_sewer_goblin',
+    bonusCardChance: { S: 0.7, A: 0.4, B: 0.2 },
   },
   'esgoto-4-passarela': {
-    baseGold: 65,
-    rankGold: { S: 45, A: 25, B: 12 },
-    sentinelCardChance: { S: 0.6, A: 0.3, B: 0 },
+    baseGold: 78,
+    rankGold: { S: 48, A: 28, B: 14 },
+    sentinelCardChance: { S: 0.62, A: 0.35, B: 0 },
+    bonusCardId: 'card_wind_strider',
+    bonusCardChance: { S: 0.65, A: 0.35, B: 0.15 },
   },
   'esgoto-5-cisterna': {
-    baseGold: 78,
-    rankGold: { S: 52, A: 30, B: 14 },
-    sentinelCardChance: { S: 0.65, A: 0.35, B: 0 },
+    baseGold: 92,
+    rankGold: { S: 58, A: 32, B: 16 },
+    sentinelCardChance: { S: 0.68, A: 0.38, B: 0 },
   },
   'esgoto-6-fosso-hidra': {
-    baseGold: 110,
-    rankGold: { S: 70, A: 40, B: 18 },
-    sentinelCardChance: { S: 0.8, A: 0.45, B: 0 },
+    baseGold: 135,
+    rankGold: { S: 85, A: 48, B: 22 },
+    sentinelCardChance: { S: 0.85, A: 0.5, B: 0 },
+    bonusCardId: 'card_rat_king',
+    bonusCardChance: { S: 1.0, A: 0.65, B: 0.35 },
   },
   // Platôs de Juno (Fases 7-11, Nvl 5 -> 9)
   'cliff-of-harpies': {
-    baseGold: 115,
-    rankGold: { S: 70, A: 40, B: 18 },
-    sentinelCardChance: { S: 0.75, A: 0.4, B: 0 },
+    baseGold: 130,
+    rankGold: { S: 80, A: 45, B: 20 },
+    sentinelCardChance: { S: 0.75, A: 0.42, B: 0 },
   },
   'broken-wind-bridge': {
-    baseGold: 135,
-    rankGold: { S: 80, A: 45, B: 20 },
+    baseGold: 155,
+    rankGold: { S: 95, A: 52, B: 24 },
     sentinelCardChance: { S: 0.8, A: 0.45, B: 0 },
+    bonusCardId: 'card_wind_strider',
+    bonusCardChance: { S: 0.8, A: 0.45, B: 0.2 },
   },
   'shattered-sky-altar': {
-    baseGold: 160,
-    rankGold: { S: 95, A: 55, B: 24 },
+    baseGold: 185,
+    rankGold: { S: 110, A: 62, B: 28 },
     sentinelCardChance: { S: 0.85, A: 0.5, B: 0 },
+    bonusCardId: 'card_cloud_archmage',
+    bonusCardChance: { S: 0.9, A: 0.55, B: 0.25 },
   },
   'stage4-cidadela': {
-    baseGold: 190,
-    rankGold: { S: 115, A: 65, B: 28 },
+    baseGold: 220,
+    rankGold: { S: 130, A: 75, B: 32 },
     sentinelCardChance: { S: 0.9, A: 0.55, B: 0 },
+    bonusCardId: 'card_golem_core',
+    bonusCardChance: { S: 0.85, A: 0.5, B: 0.25 },
   },
   'stage5-santuario': {
-    baseGold: 240,
-    rankGold: { S: 140, A: 80, B: 35 },
+    baseGold: 290,
+    rankGold: { S: 165, A: 95, B: 45 },
     sentinelCardChance: { S: 1.0, A: 0.65, B: 0 },
+    bonusCardId: 'card_ymir_echo',
+    bonusCardChance: { S: 1.0, A: 0.75, B: 0.4 },
   },
 };
 

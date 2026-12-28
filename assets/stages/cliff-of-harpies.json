@@ -877,7 +877,7 @@
       "x": 14,
       "y": 5,
       "facing": "W",
-      "maxHp": 170,
+      "maxHp": 201,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -887,10 +887,10 @@
         "raio_borrasca",
         "garras"
       ],
-      "atk": 16,
-      "matk": 22,
-      "def": 10,
-      "mdef": 12
+      "atk": 19,
+      "matk": 25,
+      "def": 12,
+      "mdef": 14
     },
     {
       "id": "h1",
@@ -958,7 +958,7 @@
       "x": 15,
       "y": 2,
       "facing": "W",
-      "maxHp": 247,
+      "maxHp": 291,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 13,
@@ -971,10 +971,10 @@
         "garras",
         "meteoro_convergente"
       ],
-      "atk": 22,
-      "matk": 24,
-      "def": 13,
-      "mdef": 13
+      "atk": 25,
+      "matk": 27,
+      "def": 15,
+      "mdef": 15
     },
     {
       "id": "e3",
@@ -988,7 +988,7 @@
       "x": 15,
       "y": 7,
       "facing": "W",
-      "maxHp": 147,
+      "maxHp": 173,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -999,10 +999,10 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 21,
-      "matk": 14,
-      "def": 9,
-      "mdef": 8
+      "atk": 24,
+      "matk": 17,
+      "def": 11,
+      "mdef": 10
     },
     {
       "id": "e4",
@@ -1016,7 +1016,7 @@
       "x": 12,
       "y": 11,
       "facing": "W",
-      "maxHp": 136,
+      "maxHp": 160,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 14,
@@ -1027,10 +1027,10 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 18,
-      "matk": 16,
-      "def": 9,
-      "mdef": 8
+      "atk": 21,
+      "matk": 19,
+      "def": 11,
+      "mdef": 10
     }
   ],
   "maxDeploy": 4,

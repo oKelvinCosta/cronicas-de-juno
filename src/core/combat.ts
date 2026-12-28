@@ -200,7 +200,7 @@ export function createInitialState(
 
     const maxHp = derived ? derived.maxHp : s.maxHp + (classDef?.bonusHp ?? 0);
     const maxPa = s.team === 'hero'
-      ? (classDef && classDef.tier >= 2 ? 3 : 2)
+      ? Math.min(4, (classDef && classDef.tier >= 2 ? 3 : 2) + (derived?.bonusPa ?? 0))
       : s.maxPa;
     const maxPm = derived ? derived.maxPm : s.maxPm + (classDef?.bonusPm ?? 0);
     const spd = derived ? derived.spd : s.spd + (classDef?.bonusSpd ?? 0);
@@ -263,7 +263,7 @@ export function createInitialState(
         (s.team === 'hero' && save?.moralChoices?.esgoto6 === 'hold' ? 18 : 0),
       regenPerTurn: derived?.regenPerTurn ?? 0,
       kbBonus: derived?.kbBonus ?? 0,
-      kbResist: s.kbResist ?? 0,
+      kbResist: (s.kbResist ?? 0) + (derived?.kbResist ?? 0),
       backstabBonusPct: derived?.backstabBonusPct ?? 0,
       highGroundBonusPct: derived?.highGroundBonusPct ?? 0,
       collisionDmgRedPct: derived?.collisionDmgRedPct ?? 0,

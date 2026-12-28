@@ -20,6 +20,7 @@ import {
   STAGE_CLEAR_BONUS_BY_ID,
 } from '../data/drops.ts';
 import { DEMO_EVOLUTION_LEVEL, getCardEquippedCount, findEquipmentOwner } from '../core/progression.ts';
+import { SHOP_OUTPOSTS, isShopOutpostUnlocked } from '../data/shops.ts';
 import { createQualityCycleButton } from './qualityToggle.ts';
 import {
   cleanStageDisplayName,
@@ -33,7 +34,7 @@ export interface WorldMapCallbacks {
   onSelectStage: (idx: number) => void;
   onStartStage: (idx: number) => void; // abre Preview da Fase!
   onOpenSquad?: () => void;
-  onOpenShop?: () => void;
+  onOpenShop?: (outpostId?: string) => void;
   onOpenCampaignFlow?: () => void;
   onOpenEditor?: (stageId?: string) => void;
   onOpenTitle?: () => void;
@@ -130,6 +131,7 @@ function formatStatBonuses(b: HeroStatBonuses): string[] {
   if (b.mdef) out.push(`+${b.mdef} DEFM`);
   if (b.spd) out.push(`+${b.spd} Vel`);
   if (b.jump) out.push(`+${b.jump} Salto`);
+  if (b.maxPa) out.push(`+${b.maxPa} PA`);
   if (b.maxPm) out.push(`+${b.maxPm} PM`);
   if (b.critPct) out.push(`+${b.critPct}% Crít`);
   if (b.evasionPct) out.push(`+${b.evasionPct}% Esq`);
@@ -141,6 +143,7 @@ function formatStatBonuses(b: HeroStatBonuses): string[] {
   if (b.startShield) out.push(`+${b.startShield} Escudo inicial`);
   if (b.regenPerTurn) out.push(`+${b.regenPerTurn} Regen/t`);
   if (b.kbBonus) out.push(`+${b.kbBonus} KB`);
+  if (b.kbResist) out.push(`+${b.kbResist} Resist. KB`);
   if (b.backstabBonusPct) out.push(`+${b.backstabBonusPct}% Costas`);
   if (b.highGroundBonusPct) out.push(`+${b.highGroundBonusPct}% Terreno Alto`);
   if (b.collisionDmgRedPct) out.push(`-${b.collisionDmgRedPct}% Colisão receb.`);
@@ -525,6 +528,17 @@ export class WorldMapUI {
           `;
         }
       }
+      // Route spur to post-boss shop outpost (Ferreira Bruna) after Esgoto 6
+      for (const op of SHOP_OUTPOSTS) {
+        if (op.regionId !== this.activeRegionId || op.id !== 'shop-esgoto-2') continue;
+        const fromNode = nodeById.get(op.unlockAfterStageId);
+        if (!fromNode) continue;
+        const lit = isShopOutpostUnlocked(save, op);
+        routeSvg += `
+          <path d="M ${fromNode.x} ${fromNode.y} L ${op.mapX} ${op.mapY}" class="wmh-route-shadow" />
+          <path d="M ${fromNode.x} ${fromNode.y} L ${op.mapX} ${op.mapY}" class="wmh-route-line wmh-route-shop ${lit ? 'lit' : 'locked'}" />
+        `;
+      }
     }
 
     const activeLocalIdx = mapNodes.findIndex((n) => n.st.id === activeStage.id);
@@ -648,6 +662,38 @@ export class WorldMapUI {
               <span>${escapeHtml(n.displayName)}</span>
             </div>
             ${miniStars}
+          </button>
+        `;
+      })
+      .join('');
+
+    const shopPinsHtml = SHOP_OUTPOSTS.filter((op) => op.regionId === this.activeRegionId)
+      .map((op) => {
+        const unlocked = isShopOutpostUnlocked(save, op);
+        const lockPin = unlocked
+          ? `<span class="wmh-shop-badge" aria-hidden="true">🏪</span>`
+          : `<span class="wmh-pin lock" aria-hidden="true">🔒</span>`;
+        const tip = unlocked
+          ? `${op.name} — ${op.npcName} (Forja até ${EQUIP_RARITY_LABEL[op.maxForgeRarity]})`
+          : `Conclua a fase anterior para liberar ${op.name}`;
+        return `
+          <button
+            type="button"
+            class="wmh-shop-node ${unlocked ? '' : 'locked'}"
+            style="left:${op.mapX}%;top:${op.mapY}%"
+            data-shop-outpost="${escapeHtml(op.id)}"
+            data-unlocked="${unlocked ? '1' : '0'}"
+            title="${escapeHtml(tip)}"
+            aria-label="${escapeHtml(tip)}"
+          >
+            <div class="wmh-shop-ring">
+              <img src="${escapeHtml(op.npcPortrait)}" alt="${escapeHtml(op.npcName)}" />
+              ${lockPin}
+            </div>
+            <div class="wmh-shop-label">
+              <span class="wmh-shop-tier">T${op.tier}</span>
+              <span>${escapeHtml(op.npcName.split(' ').slice(-1)[0])}</span>
+            </div>
           </button>
         `;
       })
@@ -778,7 +824,7 @@ export class WorldMapUI {
         </svg>
 
         <div class="wmh-nodes">
-          ${isHub ? hubNodesHtml : regionPinsHtml}
+          ${isHub ? hubNodesHtml : `${regionPinsHtml}${shopPinsHtml}`}
         </div>
       </div>
 
@@ -992,6 +1038,32 @@ export class WorldMapUI {
           return;
         }
         this.cb.onStartStage(idx);
+      });
+    });
+
+    this.stageLayer.querySelectorAll<HTMLButtonElement>('.wmh-shop-node').forEach((btn) => {
+      const outpostId = btn.dataset.shopOutpost;
+      const unlocked = btn.dataset.unlocked === '1';
+
+      btn.addEventListener('mouseenter', () => {
+        if (isTouchMode()) return;
+        if (!unlocked) {
+          this.showLockWarning('🔒 Conclua a fase anterior para liberar este entreposto');
+        }
+      });
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (suppressNodeClick) {
+          e.preventDefault();
+          suppressNodeClick = false;
+          return;
+        }
+        if (!unlocked) {
+          this.showLockWarning('🔒 Conclua a fase anterior para liberar este entreposto');
+          return;
+        }
+        this.cb.onOpenShop?.(outpostId);
       });
     });
 
@@ -1298,9 +1370,15 @@ export class WorldMapUI {
       });
     }
 
-    const validCards = Object.entries(save.ownedCards ?? {}).filter(
-      ([cid, qty]) => qty > 0 && Boolean(CARDS[cid])
-    );
+    const rarityOrder: Record<EquipRarity, number> = { epic: 4, rare: 3, uncommon: 2, common: 1 };
+    const validCards = Object.entries(save.ownedCards ?? {})
+      .filter(([cid, qty]) => qty > 0 && Boolean(CARDS[cid]))
+      .sort(([ca], [cb]) => {
+        const ra = rarityOrder[CARDS[ca].rarity] ?? 0;
+        const rb = rarityOrder[CARDS[cb].rarity] ?? 0;
+        if (ra !== rb) return rb - ra;
+        return CARDS[ca].name.localeCompare(CARDS[cb].name, 'pt-BR');
+      });
     for (const [cid, qty] of validCards) {
       const card = CARDS[cid];
       const col = EQUIP_RARITY_COLOR[card.rarity] ?? '#d9a938';
@@ -1315,7 +1393,7 @@ export class WorldMapUI {
         name: card.name,
         rarity: card.rarity,
         color: col,
-        sub: `${EQUIP_RARITY_LABEL[card.rarity]} • Carta Tática`,
+        sub: `${EQUIP_RARITY_LABEL[card.rarity]} • Carta${card.rarity === 'epic' ? ' (Máx 1/herói)' : ''}`,
         qty,
         equipped: used > 0,
         ownerLabel: `Em uso: ${used}/${qty}`,
@@ -1343,21 +1421,24 @@ export class WorldMapUI {
     const gridHtml =
       filtered.length === 0
         ? '<div class="wmh-empty">Nenhum item neste filtro.</div>'
-        : `<div class="wmh-bag-grid juno-scroll">${filtered
+        : `<div class="wmh-bag-grid ${this.bagTab === 'card' ? 'cards-mode' : ''} juno-scroll">${filtered
             .map((it) => {
               const active = sel?.key === it.key ? 'active' : '';
               const pin = it.equipped ? '<span class="wmh-bag-pin" title="Equipado"></span>' : '';
               const qty = it.qty > 1 ? `<span class="wmh-bag-qty">×${it.qty}</span>` : '';
+              const shortCardName = it.cat === 'card' ? it.name.replace(/^Carta\s+/i, '') : '';
               return `
                 <button
                   type="button"
-                  class="wmh-bag-tile ${active}"
+                  class="wmh-bag-tile ${it.cat === 'card' ? 'is-card' : ''} ${active}"
                   style="--r-col:${escapeHtml(it.color)}"
                   data-bag-key="${escapeHtml(it.key)}"
                   aria-label="${escapeHtml(it.name)}"
+                  title="${escapeHtml(it.name)}"
                 >
                   ${pin}
                   <span class="wmh-bag-ico">${escapeHtml(it.icon)}</span>
+                  ${shortCardName ? `<span class="wmh-bag-card-name">${escapeHtml(shortCardName)}</span>` : ''}
                   ${qty}
                 </button>
               `;

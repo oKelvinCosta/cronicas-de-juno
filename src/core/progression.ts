@@ -1134,20 +1134,50 @@ export function resetHeroSkills(save: SaveData, heroId: string): boolean {
 
 // ── LOJA & FERREIRO ─────────────────────────────────────────────────────────
 export const SHOP_CARD_PRICES: Record<string, number> = {
-  card_stone_sentinel: 90,
-  card_harpy_wind: 130,
-  card_harpy_claw: 145,
-  card_harpy_storm: 210,
-  card_harpy_queen: 360,
+  card_sewer_rat: 75,
+  card_sludge_slime: 85,
+  card_stone_sentinel: 95,
+  card_sewer_goblin: 145,
+  card_harpy_wind: 135,
+  card_harpy_claw: 150,
+  card_wind_strider: 210,
+  card_harpy_storm: 225,
+  card_iron_warden: 275,
+  card_rat_king: 320,
+  card_cloud_archmage: 325,
+  card_golem_core: 420,
+  card_harpy_queen: 460,
+  card_ymir_echo: 620,
 };
 
 export const BLACKSMITH_UPGRADE_COST: Partial<Record<EquipRarity, { next: EquipRarity; cost: number }>> = {
   common: { next: 'uncommon', cost: 95 },
   uncommon: { next: 'rare', cost: 185 },
+  rare: { next: 'epic', cost: 340 },
 };
 
-export function getEquipmentUpgradeInfo(rarity: EquipRarity): { next: EquipRarity; cost: number } | null {
-  return BLACKSMITH_UPGRADE_COST[rarity] ?? null;
+const FORGE_RARITY_RANK: Record<EquipRarity, number> = {
+  common: 1,
+  uncommon: 2,
+  rare: 3,
+  epic: 4,
+};
+
+export function getEquipmentPrice(defId: string, rarity: EquipRarity = 'common'): number {
+  const def = EQUIPMENT[defId];
+  const basePrice = Math.max(20, def?.price ?? 100);
+  const mult = rarity === 'epic' ? 3.2 : rarity === 'rare' ? 2.2 : rarity === 'uncommon' ? 1.5 : 1;
+  return Math.round(basePrice * mult);
+}
+
+export function getEquipmentUpgradeInfo(
+  rarity: EquipRarity,
+  maxRarity: EquipRarity = 'epic'
+): { next: EquipRarity; cost: number } | null {
+  const info = BLACKSMITH_UPGRADE_COST[rarity];
+  if (!info) return null;
+  if (FORGE_RARITY_RANK[info.next] > FORGE_RARITY_RANK[maxRarity]) return null;
+  return info;
 }
 
 export function getShopEquipmentIds(): string[] {
@@ -1165,9 +1195,7 @@ export function buyEquipment(
 ): { ok: boolean; item?: OwnedEquipment; cost?: number; reason?: string } {
   const def = EQUIPMENT[defId];
   if (!def) return { ok: false, reason: 'Item inválido.' };
-  const basePrice = Math.max(20, def.price ?? 100);
-  const mult = rarity === 'rare' ? 2.2 : rarity === 'uncommon' ? 1.5 : 1;
-  const cost = Math.round(basePrice * mult);
+  const cost = getEquipmentPrice(defId, rarity);
   if ((save.gold ?? 0) < cost) return { ok: false, cost, reason: 'Ouro insuficiente.' };
 
   const uniqueSuffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -1184,10 +1212,11 @@ export function buyEquipment(
 
 export function buyCard(
   save: SaveData,
-  cardId: string
+  cardId: string,
+  overridePrice?: number
 ): { ok: boolean; cost?: number; reason?: string } {
   const def = CARDS[cardId];
-  const cost = SHOP_CARD_PRICES[cardId];
+  const cost = typeof overridePrice === 'number' ? overridePrice : SHOP_CARD_PRICES[cardId];
   if (!def || typeof cost !== 'number') return { ok: false, reason: 'Carta inválida.' };
   if ((save.gold ?? 0) < cost) return { ok: false, cost, reason: 'Ouro insuficiente.' };
 
@@ -1200,12 +1229,13 @@ export function buyCard(
 
 export function upgradeEquipmentRarity(
   save: SaveData,
-  instanceId: string
+  instanceId: string,
+  maxRarity: EquipRarity = 'epic'
 ): { ok: boolean; nextRarity?: EquipRarity; cost?: number; reason?: string } {
   const eq = save.ownedEquipment.find((e) => e.instanceId === instanceId);
   if (!eq) return { ok: false, reason: 'Equipamento não encontrado.' };
-  const info = getEquipmentUpgradeInfo(eq.rarity);
-  if (!info) return { ok: false, reason: 'Raridade máxima atingida.' };
+  const info = getEquipmentUpgradeInfo(eq.rarity, maxRarity);
+  if (!info) return { ok: false, reason: 'Limite de forja deste ferreiro atingido.' };
   if ((save.gold ?? 0) < info.cost) return { ok: false, cost: info.cost, reason: 'Ouro insuficiente.' };
 
   save.gold -= info.cost;
@@ -1214,4 +1244,5 @@ export function upgradeEquipmentRarity(
   persistSave(save);
   return { ok: true, nextRarity: info.next, cost: info.cost };
 }
+
 

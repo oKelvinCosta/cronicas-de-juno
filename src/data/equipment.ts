@@ -345,8 +345,10 @@ export const EQUIPMENT: Record<string, EquipmentDef> = {
 
 export const DISCRETE_BONUS_KEYS = new Set<keyof HeroStatBonuses>([
   'jump',
+  'maxPa',
   'maxPm',
   'kbBonus',
+  'kbResist',
   'turn1BonusPm',
   'spd',
 ]);

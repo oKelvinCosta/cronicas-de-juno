@@ -1273,10 +1273,10 @@ async function bootstrap(): Promise<void> {
       sfx.click();
       openSquad();
     },
-    onOpenShop: () => {
+    onOpenShop: (outpostId) => {
       sfx.unlock();
       sfx.click();
-      shopModal.show(engine);
+      shopModal.show(engine, 'equip', outpostId);
     },
     onOpenCampaignFlow: () => {
       sfx.unlock();

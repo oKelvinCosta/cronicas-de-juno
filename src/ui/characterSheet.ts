@@ -32,7 +32,7 @@ import type {
   SkillDef,
   SkillLevelSpec,
 } from '../core/types.ts';
-import { CARDS, CARD_IDS } from '../data/cards.ts';
+import { CARDS } from '../data/cards.ts';
 import {
   DEMO_EVOLUTION_LEVEL,
   HERO_BASE_CLASS,
@@ -122,6 +122,7 @@ const RARITY_RANK: Record<EquipRarity, number> = {
 };
 
 const SECONDARY_STAT_META: Array<{ key: keyof DerivedHeroStats; label: string; suffix?: string; prefix?: string }> = [
+  { key: 'bonusPa', label: 'PA Bônus', prefix: '+' },
   { key: 'collisionBonusPct', label: 'Colisão', prefix: '+', suffix: '%' },
   { key: 'vsFlyingBonusPct', label: 'Vs Voador', prefix: '+', suffix: '%' },
   { key: 'elemDmgPct', label: 'Elemental', prefix: '+', suffix: '%' },
@@ -133,6 +134,7 @@ const SECONDARY_STAT_META: Array<{ key: keyof DerivedHeroStats; label: string; s
   { key: 'startShield', label: 'Escudo Inicial', prefix: '+' },
   { key: 'regenPerTurn', label: 'Regen / Turno', prefix: '+' },
   { key: 'kbBonus', label: 'Empurrão Melee', prefix: '+' },
+  { key: 'kbResist', label: 'Resist. KB', prefix: '+' },
   { key: 'turn1BonusPm', label: 'PM Turno 1', prefix: '+' },
   { key: 'jump', label: 'Salto' },
 ];
@@ -145,6 +147,7 @@ const BONUS_LABELS: Array<{ key: keyof HeroStatBonuses; label: string; suffix?: 
   { key: 'def', label: 'DEF', prefix: '+' },
   { key: 'mdef', label: 'DEFM', prefix: '+' },
   { key: 'spd', label: 'Vel', prefix: '+' },
+  { key: 'maxPa', label: 'PA', prefix: '+' },
   { key: 'maxPm', label: 'PM', prefix: '+' },
   { key: 'jump', label: 'Salto', prefix: '+' },
   { key: 'critPct', label: 'Crit', prefix: '+', suffix: '%' },
@@ -160,6 +163,7 @@ const BONUS_LABELS: Array<{ key: keyof HeroStatBonuses; label: string; suffix?: 
   { key: 'startShield', label: 'Esc Ini', prefix: '+' },
   { key: 'regenPerTurn', label: 'Regen', prefix: '+', suffix: '/t' },
   { key: 'kbBonus', label: 'KB Melee', prefix: '+' },
+  { key: 'kbResist', label: 'Resist. KB', prefix: '+' },
   { key: 'turn1BonusPm', label: 'PM T1', prefix: '+' },
 ];
 
@@ -257,6 +261,7 @@ export class CharacterSheetUI {
   private detailsExpanded = false;
   private selectedSkillId: string | null = null;
   private selectedCardSlot: 0 | 1 | 2 = 0;
+  private cardFilter: 'all' | 'owned' = 'all';
   private openEquipPickerSlot: EquipSlot | null = null;
   private evoModalOpen = false;
   private pendingLeaveAction: (() => void) | null = null;
@@ -1555,9 +1560,10 @@ export class CharacterSheetUI {
     hdr.className = 'jcs-sec-title';
     const equippedCards = prog.equippedCards ?? [null, null, null];
     const epicUsed = equippedCards.filter((cid) => cid && CARDS[cid]?.rarity === 'epic').length;
+    const paChip = derived.bonusPa > 0 ? ` • <strong style="color:#fde047">+${derived.bonusPa} PA</strong>` : '';
     hdr.innerHTML = `
       <span>Slots de Cartas (Clique em um slot para selecionar)</span>
-      <span style="font-size:11px;color:#cbd5e1">Boss/Épica: <strong style="color:#f472b6">${epicUsed}/${MAX_EQUIPPED_BOSS_CARDS}</strong> • HP ${derived.maxHp} • ATK ${derived.atk} • MATK ${derived.matk}</span>
+      <span style="font-size:11px;color:#cbd5e1">Boss/Épica: <strong style="color:#f472b6">${epicUsed}/${MAX_EQUIPPED_BOSS_CARDS}</strong>${paChip} • PM ${derived.maxPm} • HP ${derived.maxHp} • ATK ${derived.atk} • MATK ${derived.matk}</span>
     `;
     wrap.appendChild(hdr);
 
@@ -1605,14 +1611,59 @@ export class CharacterSheetUI {
     }
     wrap.appendChild(slotsRow);
 
-    const invTitle = document.createElement('div');
-    invTitle.className = 'jcs-sec-title';
-    invTitle.textContent = 'Coleção de Cartas';
-    wrap.appendChild(invTitle);
+    const allCardIds = Object.keys(CARDS).filter((cid) => Boolean(CARDS[cid]));
+    const ownedUniqueCount = allCardIds.filter((cid) => (engine.save.ownedCards?.[cid] ?? 0) > 0).length;
+    const ownedTotalCopies = allCardIds.reduce((sum, cid) => sum + Math.max(0, engine.save.ownedCards?.[cid] ?? 0), 0);
+
+    const invHead = document.createElement('div');
+    invHead.className = 'jcs-sec-title';
+    invHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';
+    invHead.innerHTML = `
+      <span>Coleção de Cartas • <strong style="color:#86efac">${ownedUniqueCount}/${allCardIds.length}</strong> obtidas (${ownedTotalCopies} cópias)</span>
+    `;
+    const filterWrap = document.createElement('div');
+    filterWrap.style.cssText = 'display:inline-flex;gap:6px';
+    const makeFilterBtn = (mode: 'all' | 'owned', label: string) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = this.cardFilter === mode ? 'juno-btn-gold' : 'juno-btn-glass';
+      b.style.cssText = 'padding:3px 9px;font-size:10.5px';
+      b.textContent = label;
+      b.onclick = () => {
+        this.cardFilter = mode;
+        this.cb.onPlaySfx?.('click');
+        this.render();
+      };
+      return b;
+    };
+    filterWrap.append(
+      makeFilterBtn('owned', `Obtidas (${ownedUniqueCount})`),
+      makeFilterBtn('all', `Todas (${allCardIds.length})`)
+    );
+    invHead.appendChild(filterWrap);
+    wrap.appendChild(invHead);
+
+    const sortedCardIds = allCardIds
+      .filter((cid) => this.cardFilter === 'all' || (engine.save.ownedCards?.[cid] ?? 0) > 0)
+      .sort((a, b) => {
+        const qa = (engine.save.ownedCards?.[a] ?? 0) > 0 ? 1 : 0;
+        const qb = (engine.save.ownedCards?.[b] ?? 0) > 0 ? 1 : 0;
+        if (qa !== qb) return qb - qa;
+        const ra = RARITY_RANK[CARDS[a].rarity] ?? 0;
+        const rb = RARITY_RANK[CARDS[b].rarity] ?? 0;
+        if (ra !== rb) return rb - ra;
+        return CARDS[a].name.localeCompare(CARDS[b].name, 'pt-BR');
+      });
 
     const grid = document.createElement('div');
     grid.className = 'jcs-card-grid';
-    for (const cid of CARD_IDS) {
+    if (sortedCardIds.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'grid-column:1/-1;text-align:center;color:#9eb0c9;padding:18px;font-size:12px';
+      empty.textContent = 'Nenhuma carta obtida ainda. Derrote inimigos, chefes ou visite uma Loja!';
+      grid.appendChild(empty);
+    }
+    for (const cid of sortedCardIds) {
       const def = CARDS[cid];
       if (!def) continue;
       const qty = engine.save.ownedCards?.[cid] ?? 0;
@@ -1620,8 +1671,11 @@ export class CharacterSheetUI {
       const avail = Math.max(0, qty - used);
       const card = document.createElement('div');
       card.className = 'jcs-card jcs-inv-card';
-      card.style.opacity = qty > 0 ? '1' : '0.48';
-      card.style.borderColor = `${def.accent}66`;
+      card.style.opacity = qty > 0 ? '1' : '0.46';
+      card.style.borderColor = qty > 0 ? def.accent : `${def.accent}44`;
+      if (qty > 0) {
+        card.style.boxShadow = `0 0 0 1px ${def.accent}33, inset 0 0 16px ${def.accent}12`;
+      }
       card.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <div style="display:flex;align-items:center;gap:7px">
@@ -1631,7 +1685,7 @@ export class CharacterSheetUI {
               <div style="font-size:9.5px;color:#9eb0c9">${EQUIP_RARITY_LABEL[def.rarity]}${def.rarity === 'epic' ? ' • Máx 1/herói' : ''}</div>
             </div>
           </div>
-          <span class="jcs-pill">${avail}/${qty}</span>
+          <span class="jcs-pill" style="${qty > 0 ? 'background:rgba(16,185,129,0.22);border-color:rgba(52,211,153,0.65);color:#bbf7d0' : ''}">${qty > 0 ? `${avail}/${qty}` : '0'}</span>
         </div>
         <div style="font-size:10.5px;color:#86efac;font-weight:700">${escapeHtml(formatBonusesShort(def.effects))}</div>
         <div style="font-size:10.5px;color:#cbd5e1;line-height:1.3">${escapeHtml(def.desc)}</div>

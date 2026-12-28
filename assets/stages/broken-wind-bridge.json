@@ -1156,7 +1156,7 @@
       "x": 4,
       "y": 2,
       "facing": "W",
-      "maxHp": 273,
+      "maxHp": 328,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 10,
@@ -1169,10 +1169,10 @@
         "garras",
         "sopro_tempestade"
       ],
-      "atk": 22,
-      "matk": 27,
-      "def": 13,
-      "mdef": 14
+      "atk": 26,
+      "matk": 31,
+      "def": 15,
+      "mdef": 16
     },
     {
       "id": "e1",
@@ -1186,7 +1186,7 @@
       "x": 8,
       "y": 2,
       "facing": "W",
-      "maxHp": 183,
+      "maxHp": 220,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -1198,10 +1198,10 @@
         "raio_borrasca",
         "garras"
       ],
-      "atk": 17,
-      "matk": 23,
-      "def": 12,
-      "mdef": 13
+      "atk": 21,
+      "matk": 27,
+      "def": 14,
+      "mdef": 15
     },
     {
       "id": "e3",
@@ -1215,7 +1215,7 @@
       "x": 1,
       "y": 0,
       "facing": "W",
-      "maxHp": 183,
+      "maxHp": 220,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -1227,10 +1227,10 @@
         "raio_borrasca",
         "garras"
       ],
-      "atk": 17,
-      "matk": 23,
-      "def": 12,
-      "mdef": 13
+      "atk": 21,
+      "matk": 27,
+      "def": 14,
+      "mdef": 15
     },
     {
       "id": "e4",
@@ -1244,7 +1244,7 @@
       "x": 1,
       "y": 3,
       "facing": "W",
-      "maxHp": 160,
+      "maxHp": 192,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 15,
@@ -1256,10 +1256,10 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 22,
-      "matk": 15,
-      "def": 10,
-      "mdef": 8
+      "atk": 26,
+      "matk": 19,
+      "def": 12,
+      "mdef": 10
     },
     {
       "id": "e5",
@@ -1273,7 +1273,7 @@
       "x": 5,
       "y": 1,
       "facing": "W",
-      "maxHp": 146,
+      "maxHp": 175,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 12,
@@ -1285,10 +1285,10 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 20,
-      "matk": 17,
-      "def": 9,
-      "mdef": 9
+      "atk": 24,
+      "matk": 21,
+      "def": 11,
+      "mdef": 11
     },
     {
       "id": "e6",
@@ -1302,7 +1302,7 @@
       "x": 2,
       "y": 2,
       "facing": "W",
-      "maxHp": 146,
+      "maxHp": 175,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 12,
@@ -1314,10 +1314,10 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 20,
-      "matk": 17,
-      "def": 9,
-      "mdef": 9
+      "atk": 24,
+      "matk": 21,
+      "def": 11,
+      "mdef": 11
     },
     {
       "id": "h1",

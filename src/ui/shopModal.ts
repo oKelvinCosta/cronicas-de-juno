@@ -1,12 +1,10 @@
 import './shopModal.css';
 import type { TacticalEngine } from '../core/engine.ts';
 import {
-  SHOP_CARD_PRICES,
   buyCard,
   buyEquipment,
+  getEquipmentPrice,
   getEquipmentUpgradeInfo,
-  getShopCardIds,
-  getShopEquipmentIds,
   upgradeEquipmentRarity,
 } from '../core/progression.ts';
 import {
@@ -17,6 +15,12 @@ import {
 } from '../data/equipment.ts';
 import { CARDS } from '../data/cards.ts';
 import { HERO_LORE } from '../data/dialogue.ts';
+import {
+  SHOP_OUTPOSTS,
+  getDefaultShopOutpost,
+  getShopOutpost,
+  isShopOutpostUnlocked,
+} from '../data/shops.ts';
 import type { HeroStatBonuses, ItemKind } from '../core/types.ts';
 import { escapeHtml } from './sharedStyles.ts';
 
@@ -38,6 +42,7 @@ const STAT_LABEL_PT: Partial<Record<keyof HeroStatBonuses, string>> = {
   mdef: 'MDEF',
   spd: 'VEL',
   jump: 'PULO',
+  maxPa: 'PA',
   maxPm: 'PM',
   critPct: 'CRIT%',
   evasionPct: 'ESQ%',
@@ -48,9 +53,25 @@ const STAT_LABEL_PT: Partial<Record<keyof HeroStatBonuses, string>> = {
   furyGainPct: 'FÚRIA%',
   startShield: 'ESC',
   regenPerTurn: 'REGEN',
+  kbResist: 'RES.KB',
 };
 
-function formatStatDiff(defId: string, curRarity: Parameters<typeof resolveEquipmentStats>[1], nextRarity: Parameters<typeof resolveEquipmentStats>[1]): string {
+function formatStatSummary(stats: HeroStatBonuses): string {
+  const parts: string[] = [];
+  for (const key of Object.keys(STAT_LABEL_PT) as Array<keyof HeroStatBonuses>) {
+    const val = stats[key];
+    if (typeof val === 'number' && val !== 0) {
+      parts.push(`+${val} ${STAT_LABEL_PT[key]}`);
+    }
+  }
+  return parts.join(' • ');
+}
+
+function formatStatDiff(
+  defId: string,
+  curRarity: Parameters<typeof resolveEquipmentStats>[1],
+  nextRarity: Parameters<typeof resolveEquipmentStats>[1]
+): string {
   const cur = resolveEquipmentStats(defId, curRarity);
   const nxt = resolveEquipmentStats(defId, nextRarity);
   const parts: string[] = [];
@@ -61,7 +82,9 @@ function formatStatDiff(defId: string, curRarity: Parameters<typeof resolveEquip
     if (a === b) parts.push(`${STAT_LABEL_PT[key]} ${a}`);
     else parts.push(`${STAT_LABEL_PT[key]} ${a} → ${b}`);
   }
-  return parts.length > 0 ? parts.join(' • ') : 'Aprimora atributos base e bônus especiais mantendo o item equipado.';
+  return parts.length > 0
+    ? parts.join(' • ')
+    : 'Aprimora atributos base e bônus especiais mantendo o item equipado.';
 }
 
 export interface ShopModalCallbacks {
@@ -72,6 +95,7 @@ export class ShopModalUI {
   private cb: ShopModalCallbacks;
   private backdrop: HTMLDivElement | null = null;
   private activeTab: ShopTab = 'equip';
+  private activeOutpostId: string | null = null;
   private engineRef: TacticalEngine | null = null;
   private escHandler = (e: KeyboardEvent): void => {
     if (e.key === 'Escape') {
@@ -84,9 +108,11 @@ export class ShopModalUI {
     this.cb = cb;
   }
 
-  show(engine: TacticalEngine, initialTab: ShopTab = 'equip'): void {
+  show(engine: TacticalEngine, initialTab: ShopTab = 'equip', outpostId?: string): void {
     this.engineRef = engine;
     this.activeTab = initialTab;
+    const requested = getShopOutpost(outpostId);
+    this.activeOutpostId = requested ? requested.id : getDefaultShopOutpost(engine.save).id;
     this.render();
   }
 
@@ -104,6 +130,10 @@ export class ShopModalUI {
     if (!engine) return;
     const save = engine.save;
 
+    const outpost = getShopOutpost(this.activeOutpostId) ?? getDefaultShopOutpost(save);
+    this.activeOutpostId = outpost.id;
+    const maxForgeLabel = EQUIP_RARITY_LABEL[outpost.maxForgeRarity];
+
     const backdrop = document.createElement('div');
     backdrop.className = 'jshop-backdrop';
     backdrop.onclick = (e) => {
@@ -114,13 +144,14 @@ export class ShopModalUI {
     card.className = 'jshop-card';
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-modal', 'true');
-    card.setAttribute('aria-label', 'Loja e Ferreiro');
+    card.setAttribute('aria-label', `${outpost.name} — ${outpost.npcName}`);
 
     const head = document.createElement('div');
     head.className = 'jshop-head';
     head.innerHTML = `
       <div class="jshop-title-wrap">
-        <h2 class="jshop-title">🏪 Loja &amp; Ferreiro</h2>
+        <h2 class="jshop-title">🏪 ${escapeHtml(outpost.name)}</h2>
+        <span class="jshop-tier-pill">Tier ${outpost.tier}</span>
         <span class="jshop-gold">🪙 ${save.gold}</span>
       </div>
     `;
@@ -132,12 +163,50 @@ export class ShopModalUI {
     closeBtn.onclick = () => this.hide();
     head.appendChild(closeBtn);
 
-    const upgradeable = save.ownedEquipment.filter((eq) => getEquipmentUpgradeInfo(eq.rarity) !== null);
+    // Outpost switcher row (lets player jump between unlocked NPC merchants)
+    const outpostBar = document.createElement('div');
+    outpostBar.className = 'jshop-outposts';
+    for (const op of SHOP_OUTPOSTS) {
+      const unlocked = isShopOutpostUnlocked(save, op) || op.id === SHOP_OUTPOSTS[0].id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `jshop-op-btn ${op.id === outpost.id ? 'active' : ''}`;
+      btn.disabled = !unlocked;
+      btn.title = unlocked
+        ? `${op.npcName} — ${op.name} (Forja até ${EQUIP_RARITY_LABEL[op.maxForgeRarity]})`
+        : 'Conclua mais fases para liberar este entreposto';
+      btn.textContent = unlocked ? `${op.shortName} • ${op.npcName.split(' ')[op.npcName.split(' ').length - 1]}` : `🔒 ${op.shortName}`;
+      btn.onclick = () => {
+        if (!unlocked) return;
+        this.activeOutpostId = op.id;
+        this.render();
+      };
+      outpostBar.appendChild(btn);
+    }
+
+    // NPC Persona & Greeting Banner
+    const npcBanner = document.createElement('div');
+    npcBanner.className = 'jshop-npc';
+    npcBanner.innerHTML = `
+      <img class="jshop-npc-img" src="${escapeHtml(outpost.npcPortrait)}" alt="${escapeHtml(outpost.npcName)}" />
+      <div class="jshop-npc-copy">
+        <div class="jshop-npc-name-row">
+          <strong>${escapeHtml(outpost.npcName)}</strong>
+          <span>${escapeHtml(outpost.npcRole)}</span>
+          <span class="jshop-forge-cap">🔨 Forja até ${escapeHtml(maxForgeLabel)}</span>
+        </div>
+        <p class="jshop-npc-quote">“${escapeHtml(outpost.greeting)}”</p>
+      </div>
+    `;
+
+    const upgradeable = save.ownedEquipment.filter(
+      (eq) => getEquipmentUpgradeInfo(eq.rarity, outpost.maxForgeRarity) !== null
+    );
     const tabs = document.createElement('div');
     tabs.className = 'jshop-tabs';
     const tabDefs: Array<{ id: ShopTab; label: string }> = [
-      { id: 'equip', label: '⚔ Equipamentos' },
-      { id: 'cards', label: '🃏 Cartas' },
+      { id: 'equip', label: `⚔ Equipamentos (${outpost.equipment.length})` },
+      { id: 'cards', label: `🃏 Cartas (${outpost.cards.length})` },
       { id: 'forge', label: upgradeable.length > 0 ? `🔨 Ferreiro (${upgradeable.length})` : '🔨 Ferreiro' },
     ];
     for (const td of tabDefs) {
@@ -156,17 +225,20 @@ export class ShopModalUI {
     body.className = 'jshop-body juno-scroll';
 
     if (this.activeTab === 'equip') {
-      const ids = getShopEquipmentIds();
-      for (const defId of ids) {
-        const def = EQUIPMENT[defId];
+      for (const listing of outpost.equipment) {
+        const def = EQUIPMENT[listing.defId];
         if (!def) continue;
-        const cost = Math.max(20, def.price ?? 100);
-        const ownedCount = save.ownedEquipment.filter((e) => e.defId === defId).length;
+        const cost = getEquipmentPrice(listing.defId, listing.rarity);
+        const ownedCount = save.ownedEquipment.filter(
+          (e) => e.defId === listing.defId && e.rarity === listing.rarity
+        ).length;
         const canAfford = save.gold >= cost;
+        const rCol = EQUIP_RARITY_COLOR[listing.rarity] ?? '#cbd5e1';
+        const statsLine = formatStatSummary(resolveEquipmentStats(listing.defId, listing.rarity));
 
         const el = document.createElement('div');
         el.className = 'jshop-item';
-        el.style.setProperty('--r-col', EQUIP_RARITY_COLOR.common);
+        el.style.setProperty('--r-col', rCol);
         el.innerHTML = `
           <div class="jshop-item-head">
             <span class="jshop-ico">${escapeHtml(def.icon)}</span>
@@ -175,30 +247,30 @@ export class ShopModalUI {
               <div class="jshop-item-sub">${escapeHtml(ITEM_KIND_PT[def.kind] ?? def.kind)} • Possui: ${ownedCount}</div>
             </div>
           </div>
-          <div class="jshop-item-desc">${escapeHtml(def.desc)}</div>
+          <div class="jshop-item-desc">${escapeHtml(statsLine || def.desc)}</div>
           <div class="jshop-item-foot">
-            <span class="jshop-tag">${EQUIP_RARITY_LABEL.common}</span>
+            <span class="jshop-tag">${EQUIP_RARITY_LABEL[listing.rarity]}</span>
             <button type="button" class="jshop-buy-btn" ${canAfford ? '' : 'disabled'}>🪙 ${cost}</button>
           </div>
         `;
         const buyBtn = el.querySelector<HTMLButtonElement>('.jshop-buy-btn');
         buyBtn?.addEventListener('click', () => {
-          const res = buyEquipment(save, defId, 'common');
+          const res = buyEquipment(save, listing.defId, listing.rarity);
           if (!res.ok) return;
-          this.cb.onMutated(`${def.name} comprado por ${res.cost} ouro!`);
+          this.cb.onMutated(`${def.name} (${EQUIP_RARITY_LABEL[listing.rarity]}) comprado por ${res.cost} ouro!`);
           this.render();
         });
         body.appendChild(el);
       }
     } else if (this.activeTab === 'cards') {
-      const ids = getShopCardIds();
-      for (const cardId of ids) {
-        const cdef = CARDS[cardId];
-        const cost = SHOP_CARD_PRICES[cardId];
-        if (!cdef || typeof cost !== 'number') continue;
-        const ownedCount = save.ownedCards?.[cardId] ?? 0;
+      for (const listing of outpost.cards) {
+        const cdef = CARDS[listing.cardId];
+        const cost = listing.price;
+        if (!cdef) continue;
+        const ownedCount = save.ownedCards?.[listing.cardId] ?? 0;
         const canAfford = save.gold >= cost;
         const rCol = EQUIP_RARITY_COLOR[cdef.rarity] ?? '#cbd5e1';
+        const statsLine = formatStatSummary(cdef.effects);
 
         const el = document.createElement('div');
         el.className = 'jshop-item';
@@ -212,15 +284,15 @@ export class ShopModalUI {
               <div class="jshop-item-sub">${escapeHtml(cdef.subtitle)} • Possui: ${ownedCount}</div>
             </div>
           </div>
-          <div class="jshop-item-desc">${escapeHtml(cdef.desc)}</div>
+          <div class="jshop-item-desc">${escapeHtml(statsLine ? `${statsLine} — ${cdef.desc}` : cdef.desc)}</div>
           <div class="jshop-item-foot">
-            <span class="jshop-tag">${EQUIP_RARITY_LABEL[cdef.rarity]}</span>
+            <span class="jshop-tag">${EQUIP_RARITY_LABEL[cdef.rarity]}${cdef.rarity === 'epic' ? ' • Máx 1/herói' : ''}</span>
             <button type="button" class="jshop-buy-btn" ${canAfford ? '' : 'disabled'}>🪙 ${cost}</button>
           </div>
         `;
         const buyBtn = el.querySelector<HTMLButtonElement>('.jshop-buy-btn');
         buyBtn?.addEventListener('click', () => {
-          const res = buyCard(save, cardId);
+          const res = buyCard(save, listing.cardId, cost);
           if (!res.ok) return;
           this.cb.onMutated(`${cdef.name} adquirida por ${res.cost} ouro!`);
           this.render();
@@ -231,12 +303,15 @@ export class ShopModalUI {
       if (upgradeable.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'jshop-empty';
-        empty.textContent = 'Todos os seus equipamentos já estão em raridade Rara ou Épica!';
+        empty.textContent =
+          outpost.maxForgeRarity === 'epic'
+            ? 'Todos os seus equipamentos já estão em raridade Épica!'
+            : `Todos os seus equipamentos já atingiram o limite de forja deste entreposto (${maxForgeLabel}). Libere o próximo entreposto para forjar até Épico!`;
         body.appendChild(empty);
       } else {
         for (const eq of upgradeable) {
           const def = EQUIPMENT[eq.defId];
-          const info = getEquipmentUpgradeInfo(eq.rarity);
+          const info = getEquipmentUpgradeInfo(eq.rarity, outpost.maxForgeRarity);
           if (!def || !info) continue;
           const canAfford = save.gold >= info.cost;
           const ownerEntry = Object.entries(save.heroes).find(([, h]) =>
@@ -246,7 +321,7 @@ export class ShopModalUI {
           const ownerTag = ownerName ? ` • Equipado em ${ownerName}` : '';
           const diffText = formatStatDiff(eq.defId, eq.rarity, info.next);
           const rCol = EQUIP_RARITY_COLOR[eq.rarity] ?? '#cbd5e1';
-          const nextCol = EQUIP_RARITY_COLOR[info.next] ?? '#60a5fa';
+          const nextCol = EQUIP_RARITY_COLOR[info.next] ?? '#c084fc';
 
           const el = document.createElement('div');
           el.className = 'jshop-item';
@@ -267,7 +342,7 @@ export class ShopModalUI {
           `;
           const buyBtn = el.querySelector<HTMLButtonElement>('.jshop-buy-btn');
           buyBtn?.addEventListener('click', () => {
-            const res = upgradeEquipmentRarity(save, eq.instanceId);
+            const res = upgradeEquipmentRarity(save, eq.instanceId, outpost.maxForgeRarity);
             if (!res.ok) return;
             this.cb.onMutated(`${def.name} forjado para ${EQUIP_RARITY_LABEL[res.nextRarity!]}!`);
             this.render();
@@ -277,7 +352,7 @@ export class ShopModalUI {
       }
     }
 
-    card.append(head, tabs, body);
+    card.append(head, outpostBar, npcBanner, tabs, body);
     backdrop.appendChild(card);
     document.body.appendChild(backdrop);
     window.addEventListener('keydown', this.escHandler);

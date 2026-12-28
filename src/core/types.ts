@@ -260,6 +260,7 @@ export interface HeroStatBonuses {
   mdef?: number;
   spd?: number;
   jump?: number;
+  maxPa?: number;
   maxPm?: number;
   critPct?: number;
   evasionPct?: number;
@@ -324,6 +325,7 @@ export interface DerivedHeroStats {
   mdef: number;
   spd: number;
   jump: number;
+  bonusPa: number;
   maxPm: number;
   critPct: number;
   evasionPct: number;
@@ -335,6 +337,7 @@ export interface DerivedHeroStats {
   startShield: number;
   regenPerTurn: number;
   kbBonus: number;
+  kbResist: number;
   backstabBonusPct: number;
   highGroundBonusPct: number;
   collisionDmgRedPct: number;

@@ -222,10 +222,11 @@ test('equipment hand rules: dual wield restriction, 2H auto-clear, off-hand 50% 
   assert.equal(save.heroes.h2.equipped.mainHand, null, 'Switching to Druid clears incompatible sabre_vento');
 });
 
-test('9 cards catalog (5 Juno + 4 Esgoto), starter card inventory & repeatable 3-slot stacking', () => {
-  assert.equal(Object.keys(CARDS).length, 9);
+test('14 cards catalog (with boss +PA/+PM cards & generic icon), starter card inventory & repeatable 3-slot stacking', () => {
+  assert.equal(Object.keys(CARDS).length, 14);
   for (const cid of CARD_IDS) {
     assert.ok(CARDS[cid], `Card ${cid} must exist`);
+    assert.equal(CARDS[cid].icon, '🃏', `Card ${cid} must use generic card icon`);
   }
 
   const save = createDefaultSave();
@@ -405,7 +406,7 @@ test('drops system rolls enemy loot on kill/ring-out, delivers + saves on victor
   assert.deepEqual(queenLoot.cards, ['card_harpy_queen']);
 
   const clearS = rollStageClearBonus('cliff-of-harpies', 'S', () => 0.1);
-  assert.equal(clearS.gold, 185);
+  assert.equal(clearS.gold, 210);
   assert.deepEqual(clearS.cards, ['card_stone_sentinel']);
 
   // Victory flow: kills enemy -> pendingLoot -> win -> applied to save & returned by getLastBattleLoot()
@@ -1145,12 +1146,77 @@ test('SP respec refunds spent points and Shop/Blacksmith buys & upgrades safely'
     assert.equal(up2.nextRarity, 'rare');
     assert.equal(save.heroes.h1.equipped.mainHand, eqRes.item!.instanceId);
 
-    // Blacksmith stops at rare
-    const up3 = upgradeEquipmentRarity(save, eqRes.item!.instanceId);
-    assert.equal(up3.ok, false);
+    // Blacksmith cap: stops at rare on Entreposto I (maxRarity: 'rare'), upgrades to epic on Entreposto II/III!
+    const up3Blocked = upgradeEquipmentRarity(save, eqRes.item!.instanceId, 'rare');
+    assert.equal(up3Blocked.ok, false);
+    save.gold = 500;
+    const up3 = upgradeEquipmentRarity(save, eqRes.item!.instanceId, 'epic');
+    assert.equal(up3.ok, true);
+    assert.equal(up3.nextRarity, 'epic');
+    assert.equal(save.heroes.h1.equipped.mainHand, eqRes.item!.instanceId);
+    // Stops at epic
+    const up4 = upgradeEquipmentRarity(save, eqRes.item!.instanceId, 'epic');
+    assert.equal(up4.ok, false);
   } finally {
     (globalThis as { localStorage?: unknown }).localStorage = prevStorage;
   }
 });
 
+test('Progressive NPC Shop Outposts unlock every 3 stages with better gear, cards, and forge caps', async () => {
+  const { SHOP_OUTPOSTS, isShopOutpostUnlocked, getDefaultShopOutpost } = await import('../src/data/shops.ts');
+  const { rollStageClearBonus } = await import('../src/core/drops.ts');
 
+  assert.equal(SHOP_OUTPOSTS.length, 3);
+  const save = createDefaultSave();
+  assert.equal(isShopOutpostUnlocked(save, SHOP_OUTPOSTS[0]), false);
+  assert.equal(isShopOutpostUnlocked(save, SHOP_OUTPOSTS[1]), false);
+  assert.equal(isShopOutpostUnlocked(save, SHOP_OUTPOSTS[2]), false);
+  assert.equal(getDefaultShopOutpost(save).id, 'shop-esgoto-1');
+
+  save.completedStages.push('esgoto-3-comportas');
+  assert.equal(isShopOutpostUnlocked(save, SHOP_OUTPOSTS[0]), true);
+  assert.equal(isShopOutpostUnlocked(save, SHOP_OUTPOSTS[1]), false);
+  assert.equal(SHOP_OUTPOSTS[0].maxForgeRarity, 'rare');
+
+  save.completedStages.push('esgoto-6-fosso-hidra');
+  assert.equal(isShopOutpostUnlocked(save, SHOP_OUTPOSTS[1]), true);
+  assert.equal(SHOP_OUTPOSTS[1].maxForgeRarity, 'epic');
+  assert.equal(getDefaultShopOutpost(save).id, 'shop-esgoto-2');
+
+  save.completedStages.push('shattered-sky-altar');
+  assert.equal(isShopOutpostUnlocked(save, SHOP_OUTPOSTS[2]), true);
+  assert.equal(getDefaultShopOutpost(save).id, 'shop-juno-1');
+  // Outpost III sells epic equipment & boss +PA cards
+  assert.ok(SHOP_OUTPOSTS[2].equipment.some((e) => e.rarity === 'epic'));
+  assert.ok(SHOP_OUTPOSTS[2].cards.some((c) => c.cardId === 'card_ymir_echo'));
+
+  // Rank S clear of Esgoto 6 & Juno 5 guarantee boss cards (with deterministic rng = 0)
+  const e6Loot = rollStageClearBonus('esgoto-6-fosso-hidra', 'S', () => 0);
+  assert.ok(e6Loot.cards.includes('card_rat_king'));
+  const j5Loot = rollStageClearBonus('stage5-santuario', 'S', () => 0);
+  assert.ok(j5Loot.cards.includes('card_ymir_echo'));
+});
+
+test('Boss cards grant +PA (capped at +1), +PM, and +KB Resist in derived stats and combat spawn', () => {
+  const save = createDefaultSave();
+  save.ownedCards.card_ymir_echo = 1;
+  save.ownedCards.card_rat_king = 1;
+  save.ownedCards.card_golem_core = 1;
+
+  const base = computeHeroDerivedStats('h1', save.heroes.h1, STAGES[0].spawns[0], save.ownedEquipment);
+  assert.equal(equipCard(save, 'h1', 0, 'card_ymir_echo').ok, true);
+  assert.equal(equipCard(save, 'h1', 1, 'card_rat_king').ok, true);
+  // Epic card cap still strictly blocks a 2nd epic card on the same hero
+  assert.equal(equipCard(save, 'h1', 2, 'card_golem_core').ok, false);
+
+  const after = computeHeroDerivedStats('h1', save.heroes.h1, STAGES[0].spawns[0], save.ownedEquipment);
+  assert.equal(after.bonusPa, 1, 'Eco de Ymir grants +1 PA bonus');
+  assert.equal(after.maxPm - base.maxPm, 2, 'Eco de Ymir (+1 PM) + Rei dos Esgotos (+1 PM) stack to +2 PM');
+
+  // Verify combat spawn actually applies bonusPa to unit.maxPa (Tier 1 base 2 -> 3)
+  const st = createInitialState(STAGES[0], save);
+  const h1 = st.units.find((u) => u.id === 'h1')!;
+  assert.equal(h1.maxPa, 3);
+  assert.equal(h1.pa, 3);
+  assert.equal(h1.maxPm, after.maxPm);
+});

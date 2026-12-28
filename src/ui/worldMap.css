@@ -1080,9 +1080,35 @@ dialog.wmh-dialog::backdrop {
   background: rgba(54, 46, 30, 0.88);
   box-shadow: 0 0 0 1px #f3d78a, 0 0 14px rgba(243, 215, 138, 0.3);
 }
+.wmh-bag-grid.cards-mode {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+}
+.wmh-bag-tile.is-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 4px;
+}
+.wmh-bag-card-name {
+  font-size: 9px;
+  font-weight: 800;
+  color: #f8fafc;
+  text-align: center;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
 .wmh-bag-ico {
   font-size: 26px;
   line-height: 1;
+}
+.wmh-bag-tile.is-card .wmh-bag-ico {
+  font-size: 20px;
 }
 .wmh-bag-pin {
   position: absolute;
@@ -1692,3 +1718,92 @@ html.is-touch .wmh-drawer-body {
     text-overflow: ellipsis;
   }
 }
+
+/* ── Entrepostos de Loja & Ferreiro (NPCs a cada 3 fases) ── */
+.wmh-route-shop.lit {
+  stroke: #fbbf24;
+  stroke-dasharray: 2 2;
+}
+.wmh-shop-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+.wmh-shop-node:hover:not(.locked) {
+  transform: translate(-50%, -54%) scale(1.08);
+  z-index: 8;
+}
+.wmh-shop-node.locked {
+  filter: grayscale(0.75) brightness(0.78);
+  cursor: not-allowed;
+}
+.wmh-shop-ring {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2.5px solid #fbbf24;
+  background: radial-gradient(circle at 35% 30%, #451a03, #0f172a);
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.85), 0 0 18px rgba(251, 191, 36, 0.55);
+  overflow: visible;
+}
+.wmh-shop-ring img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+.wmh-shop-badge {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  background: linear-gradient(135deg, #b45309, #facc15);
+  border: 1.5px solid #0f172a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.wmh-shop-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(24, 18, 10, 0.92);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fef08a;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+.wmh-shop-tier {
+  color: #f59e0b;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+@media (max-width: 720px), (max-height: 500px) {
+  .wmh-shop-ring {
+    width: 40px;
+    height: 40px;
+  }
+  .wmh-shop-label {
+    font-size: 9px;
+    padding: 1px 6px;
+  }
+}
+

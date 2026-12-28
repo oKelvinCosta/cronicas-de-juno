@@ -88,6 +88,7 @@ function addBonuses(
   acc.mdef += s(bonus.mdef);
   acc.spd += s(bonus.spd);
   acc.jump += s(bonus.jump);
+  acc.bonusPa += s(bonus.maxPa);
   acc.maxPm += s(bonus.maxPm);
   acc.critPct += s(bonus.critPct);
   acc.evasionPct += s(bonus.evasionPct);
@@ -99,6 +100,7 @@ function addBonuses(
   acc.startShield += s(bonus.startShield);
   acc.regenPerTurn += s(bonus.regenPerTurn);
   acc.kbBonus += s(bonus.kbBonus);
+  acc.kbResist += s(bonus.kbResist);
   acc.backstabBonusPct += s(bonus.backstabBonusPct);
   acc.highGroundBonusPct += s(bonus.highGroundBonusPct);
   acc.collisionDmgRedPct += s(bonus.collisionDmgRedPct);
@@ -124,6 +126,7 @@ export function computeHeroDerivedStats(
     mdef: 0,
     spd: (spawnBase?.spd ?? fallbackBase.spd) + (classDef?.bonusSpd ?? 0),
     jump: (spawnBase?.jump ?? fallbackBase.jump) + (classDef?.bonusJump ?? 0),
+    bonusPa: 0,
     maxPm: (spawnBase?.maxPm ?? fallbackBase.maxPm) + (classDef?.bonusPm ?? 0),
     critPct: 0,
     evasionPct: 0,
@@ -135,6 +138,7 @@ export function computeHeroDerivedStats(
     startShield: 0,
     regenPerTurn: 0,
     kbBonus: 0,
+    kbResist: 0,
     backstabBonusPct: 0,
     highGroundBonusPct: 0,
     collisionDmgRedPct: 0,
@@ -187,12 +191,14 @@ export function computeHeroDerivedStats(
   }
 
   out.maxHp = Math.max(1, out.maxHp);
+  out.bonusPa = Math.max(0, Math.min(1, out.bonusPa));
   out.maxPm = Math.max(1, out.maxPm);
   out.spd = Math.max(1, out.spd);
   out.jump = Math.max(1, out.jump);
   out.critPct = Math.min(70, Math.max(0, out.critPct));
   out.evasionPct = Math.min(45, Math.max(0, out.evasionPct));
   out.collisionDmgRedPct = Math.min(80, Math.max(0, out.collisionDmgRedPct));
+  out.kbResist = Math.max(0, Math.min(3, out.kbResist));
 
   return out;
 }

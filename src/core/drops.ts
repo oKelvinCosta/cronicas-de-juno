@@ -98,6 +98,10 @@ export function rollStageClearBonus(
   if (cardChance > 0 && rng() < cardChance) {
     cards.push('card_stone_sentinel');
   }
+  const bonusChance = cfg.bonusCardChance?.[rank] ?? 0;
+  if (cfg.bonusCardId && bonusChance > 0 && rng() < bonusChance) {
+    cards.push(cfg.bonusCardId);
+  }
   return { gold, equipment: [], cards };
 }
 
