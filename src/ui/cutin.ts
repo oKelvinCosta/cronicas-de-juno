@@ -73,6 +73,7 @@ const HOTKEYS: Array<{ key: string; label: string }> = [
   { key: 'Z', label: 'Desfazer' },
   { key: 'Q / E', label: 'Girar câmera' },
   { key: 'R', label: 'Centralizar' },
+  { key: 'F', label: 'Focar conjurador / ativo' },
   { key: 'Espaço / Enter', label: 'Passar turno / Avançar (segure Passar p/ girar)' },
   { key: 'H / ?', label: 'Guia Tático' },
   { key: 'Esc', label: 'Voltar / Fechar' },

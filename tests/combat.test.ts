@@ -1720,6 +1720,43 @@ test('AI prefers multi-hit Corte Gêmeo over Corte Furtivo and prioritizes Rugid
   assert.equal(decB.skill?.id, 'rugido_guardiao', 'AI must prioritize Rugido do Guardião to cancel active enemy cast');
 });
 
+test('MVP tracking (heroDamageMap, heroKillsMap), castsCanceledCount, and Interruptor rank badge', () => {
+  const save = createDefaultSave();
+  save.heroes.h6.level = 5;
+  assert.equal(evolveHeroClass(save, 'h6', 'bastion'), true);
+  const eng = new TacticalEngine(makeFlatStage(8, true), SKILLS, save, [
+    { heroId: 'h1', x: 3, y: 4 },
+    { heroId: 'h6', x: 4, y: 4 },
+  ]);
+  const st = eng.state;
+  const h6 = st.units.find((u) => u.id === 'h6')!;
+  const foe = st.units.find((u) => u.id === 'e1')!;
+  st.units.find((u) => u.id === 'e2')!.alive = false;
+  st.units.find((u) => u.id === 'e3')!.alive = false;
+  foe.x = 5; foe.y = 4; foe.hp = 40; foe.maxHp = 40; foe.pa = 2; foe.def = 0;
+  foe.skills = ['terremoto_ymir'];
+  h6.pa = 3;
+
+  executeSkill(st, foe, resolveSkill(SKILLS.terremoto_ymir, 1), { x: 5, y: 4 }, undefined, { rng: () => 0.99 });
+  assert.equal(st.pendingCasts.length, 1);
+
+  executeSkill(st, h6, resolveSkill(SKILLS.rugido_guardiao, 1), { x: 5, y: 4 }, save, { rng: () => 0.99 });
+  assert.ok(st.castsCanceledCount >= 1, 'Canceling enemy cast must increment castsCanceledCount');
+  assert.ok((st.heroDamageMap.h6 ?? 0) > 0, 'Hero damage map must track damage dealt by h6');
+
+  const rank = computeBattleRank(st);
+  assert.ok(rank.highlights.some((h) => /Interruptor/i.test(h)), 'Rank highlights must include Interruptor badge');
+
+  // Finish the enemy with h6
+  foe.hp = 10;
+  executeSkill(st, h6, resolveSkill(SKILLS.corte_brasa, 1), { x: 5, y: 4 }, save, { rng: () => 0.99 });
+  assert.equal(st.heroKillsMap.h6, 1, 'Hero kills map must credit h6');
+
+  const mvp = eng.getBattleMvp();
+  assert.ok(mvp && mvp.heroId === 'h6' && mvp.kills === 1 && mvp.damage > 0, 'MVP must select h6 with 1 kill and tracked damage');
+});
+
+
 
 
 

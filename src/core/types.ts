@@ -711,6 +711,10 @@ export interface GameState {
   fury: number;              // Shared Juno Fury meter 0..100
   ultimatesUsed: number;
   backstabsCount: number;
+  castsCanceledCount: number;
+  heroDamageMap: Record<string, number>;
+  heroKillsMap: Record<string, number>;
+  previousBestRank?: 'S' | 'A' | 'B' | null;
   xpEarnedThisBattle: Record<string, number>;
   levelsGainedThisBattle: Record<string, number>;
   undoStack: MoveUndoSnapshot[];

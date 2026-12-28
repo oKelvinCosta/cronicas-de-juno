@@ -411,4 +411,26 @@ export class TacticalEngine {
         };
       });
   }
+
+  getBattleMvp(): { heroId: string; name: string; sprite: Unit['sprite']; damage: number; kills: number } | null {
+    const heroes = this.state.units.filter((u) => u.team === 'hero' && !u.isSummon);
+    let best: { heroId: string; name: string; sprite: Unit['sprite']; damage: number; kills: number; score: number } | null = null;
+    for (const h of heroes) {
+      const damage = this.state.heroDamageMap?.[h.id] ?? 0;
+      const kills = this.state.heroKillsMap?.[h.id] ?? 0;
+      const score = kills * 60 + damage;
+      if (score <= 0) continue;
+      if (!best || score > best.score) {
+        best = { heroId: h.id, name: h.name, sprite: h.sprite, damage, kills, score };
+      }
+    }
+    if (!best) return null;
+    return {
+      heroId: best.heroId,
+      name: best.name,
+      sprite: best.sprite,
+      damage: best.damage,
+      kills: best.kills,
+    };
+  }
 }

@@ -871,15 +871,33 @@ export class HD2DRenderer {
             const ry = caster ? (p.sy - cp.sy) / d : 0;
             this.animator.triggerHurt(u.id, rx, ry, isBig || ev.amount >= 32);
           }
-          this.pushFloat(
-            p.sx,
-            p.sy - p.tw * 0.84,
-            ev.amount > 0 ? `-${ev.amount}` : `ESC ${ev.absorbed}`,
-            ev.amount > 0 ? (isCrit || ev.tag?.includes('COSTAS') ? '#fde047' : ev.color) : '#7dd3fc',
-            isCrit ? 26 : isBig ? 23 : 19,
-            isCrit ? 1.32 : 1.18,
-            ev.tag || (ev.absorbed > 0 && ev.amount > 0 ? `(-${ev.absorbed} esc)` : undefined)
-          );
+          const hitMatch = ev.tag?.match(/(\d+)\/(\d+)/);
+          const hitIdx = hitMatch ? Math.max(0, Number(hitMatch[1]) - 1) : 0;
+          const isMultiHit = Boolean(hitMatch && Number(hitMatch[2]) > 1);
+          const floatX = p.sx + (isMultiHit ? (hitIdx % 2 === 0 ? -16 : 20) * this.cam.zoom : 0);
+          const floatY = p.sy - p.tw * 0.84 - (isMultiHit ? hitIdx * 18 * this.cam.zoom : 0);
+          const spawnFloat = (): void => {
+            this.pushFloat(
+              floatX,
+              floatY,
+              ev.amount > 0 ? `-${ev.amount}` : `ESC ${ev.absorbed}`,
+              ev.amount > 0 ? (isCrit || ev.tag?.includes('COSTAS') ? '#fde047' : ev.color) : '#7dd3fc',
+              isCrit ? 27 : isBig ? 23 : isMultiHit ? 21 : 19,
+              isCrit ? 1.38 : 1.18,
+              ev.tag || (ev.absorbed > 0 && ev.amount > 0 ? `(-${ev.absorbed} esc)` : undefined)
+            );
+          };
+          if (isMultiHit && hitIdx > 0) {
+            window.setTimeout(() => {
+              spawnFloat();
+              this.spawnSparks(p.sx + 6, p.sy - p.tw * 0.42, isCrit ? '#fde047' : ev.color, 10, 130);
+            }, hitIdx * 115);
+          } else {
+            spawnFloat();
+          }
+          if (isCrit) {
+            this.vfx.addGroundRune(p.sx, p.sy, p.tw * 0.72, '#fde047', 0.48);
+          }
           if (u?.flying) {
             this.spawnFeathers(
               p.sx,
@@ -1072,8 +1090,11 @@ export class HD2DRenderer {
         }
         case 'cast-cancel': {
           const p = this.projectRef(engine, ev.at);
-          this.vfx.addGroundRune(p.sx, p.sy, p.tw * 1.1, '#7dd3fc', 0.65);
-          this.pushFloat(p.sx, p.sy - 40, 'INTERROMPIDO!', '#7dd3fc', 18, 1.35, ev.skillName);
+          this.vfx.addGroundRune(p.sx, p.sy, p.tw * 1.25, '#38bdf8', 0.8);
+          this.spawnSparks(p.sx, p.sy - p.tw * 0.42, '#7dd3fc', 16, 155);
+          this.shake(7, 0.24);
+          this.triggerCameraPulse(p.sx, p.sy, 0.026);
+          this.pushFloat(p.sx, p.sy - 44, '⚡ INTERROMPIDO!', '#7dd3fc', 20, 1.5, ev.skillName);
           break;
         }
         case 'transform': {
@@ -1925,6 +1946,23 @@ export class HD2DRenderer {
 
       // Epicenter pulsing ring + split damage counter
       const ep = this.projectRef(engine, cast.target);
+      if (owner.x !== cast.target.x || owner.y !== cast.target.y) {
+        const op = this.projectRef(engine, { x: owner.x, y: owner.y, layerId: owner.layerId });
+        const startY = op.sy - op.tw * 0.56;
+        const midX = (op.sx + ep.sx) * 0.5;
+        const arcLift = Math.max(28, Math.hypot(ep.sx - op.sx, ep.sy - startY) * 0.28) * this.cam.zoom;
+        const midY = Math.min(startY, ep.sy) - arcLift;
+        ctx.save();
+        ctx.strokeStyle = cast.splitDamage ? 'rgba(253, 224, 71, 0.72)' : 'rgba(248, 113, 113, 0.72)';
+        ctx.lineWidth = 2.0 * this.cam.zoom;
+        ctx.setLineDash([7 * this.cam.zoom, 6 * this.cam.zoom]);
+        ctx.lineDashOffset = -time * 38 * this.cam.zoom;
+        ctx.beginPath();
+        ctx.moveTo(op.sx, startY);
+        ctx.quadraticCurveTo(midX, midY, ep.sx, ep.sy);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.save();
       const ringR = (0.35 + ((time * 1.15) % 1) * 0.65) * ep.tw * 0.9;
       ctx.globalAlpha = Math.max(0.08, 0.85 * (1 - ((time * 1.15) % 1)));

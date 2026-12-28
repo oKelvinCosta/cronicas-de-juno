@@ -799,8 +799,15 @@ export class WorldMapUI {
               ? `<div class="wmh-brand-pill">
                    <strong>MAPA MUNDI</strong>
                    <span class="wmh-company-sub">Nvl ${avgLevel}${canAnyEvolve ? ' • ★' : ''}${(() => {
-                     const n = new Set([...(save.unlockedEndings ?? []), ...(save.demoEnding ? [save.demoEnding] : [])]).size;
-                     return n > 0 ? ` • Finais ${n}/2` : '';
+                     const totalDone = esgotoDone + junoDone;
+                     const totalAll = esgotoNodes.length + junoNodes.length;
+                     const rankSCount = Object.values(save.bestRanks ?? {}).filter((r) => r === 'S').length;
+                     const endings = new Set([...(save.unlockedEndings ?? []), ...(save.demoEnding ? [save.demoEnding] : [])]).size;
+                     const parts: string[] = [];
+                     if (totalAll > 0) parts.push(`${totalDone}/${totalAll} Fases`);
+                     if (rankSCount > 0) parts.push(`Rank S: ${rankSCount}`);
+                     if (endings > 0) parts.push(`Finais ${endings}/2`);
+                     return parts.length ? ` • ${parts.join(' • ')}` : '';
                    })()}</span>
                  </div>`
               : `<nav class="wmh-region-tabs" aria-label="Trocar região">

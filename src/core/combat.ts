@@ -296,6 +296,10 @@ export function createInitialState(
     fury: 15 + (save?.moralChoices?.esgoto6 === 'leak' ? 20 : 0), // Nerfed per GDD 01-combate.md; Act I leak adds +20 spark
     ultimatesUsed: 0,
     backstabsCount: 0,
+    castsCanceledCount: 0,
+    heroDamageMap: {},
+    heroKillsMap: {},
+    previousBestRank: save?.bestRanks?.[stage.id] ?? null,
     xpEarnedThisBattle: {},
     levelsGainedThisBattle: {},
     undoStack: [],
@@ -378,6 +382,7 @@ function cancelUnitCasts(state: GameState, unitId: string, events: CombatEvent[]
   const remaining: TelegraphedCast[] = [];
   for (const c of state.pendingCasts) {
     if (c.casterId === unitId) {
+      state.castsCanceledCount = (state.castsCanceledCount ?? 0) + 1;
       events.push({ type: 'cast-cancel', castId: c.id, casterId: c.casterId, skillName: c.skillName, at: c.target });
     } else {
       remaining.push(c);
@@ -399,6 +404,7 @@ function handleEnemyDefeat(
   const rolled = rollEnemyDrop(target.sprite, save, Math.random, state.pendingLoot.equipment);
   mergeLoot(state.pendingLoot, rolled);
   if (attacker && attacker.team === 'hero') {
+    state.heroKillsMap[attacker.id] = (state.heroKillsMap[attacker.id] ?? 0) + 1;
     grantXp(state, attacker, xpAmount, events, save);
   }
 }
@@ -424,6 +430,10 @@ function applyDamage(
   }
 
   target.hp = Math.max(0, target.hp - dmg);
+  const dealtTotal = dmg + absorbed;
+  if (attacker && attacker.team === 'hero' && target.team === 'enemy' && dealtTotal > 0) {
+    state.heroDamageMap[attacker.id] = (state.heroDamageMap[attacker.id] ?? 0) + dealtTotal;
+  }
   events.push({
     type: 'damage',
     unitId: target.id,

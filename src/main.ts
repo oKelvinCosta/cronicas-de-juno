@@ -261,6 +261,7 @@ async function bootstrap(): Promise<void> {
 
   const battleLog = new BattleLogUI();
   let showThreat = false;
+  let lastFocusedCastId: string | null = null;
   const threatBtnEl = document.getElementById('threatBtn') as HTMLButtonElement | null;
   const syncThreatBtn = (): void => {
     if (!threatBtnEl) return;
@@ -2266,6 +2267,24 @@ async function bootstrap(): Promise<void> {
     }
     if (e.key === 'r' || e.key === 'R') {
       centerCamera();
+      return;
+    }
+    if (e.key === 'f' || e.key === 'F') {
+      const casts = engine.state.pendingCasts ?? [];
+      if (casts.length > 0 && lastFocusedCastId !== casts[0].id) {
+        const c = casts[0];
+        const owner = engine.state.units.find((u) => u.id === c.casterId);
+        lastFocusedCastId = c.id;
+        renderer.focusOnTarget(engine, owner ? owner.id : c.target);
+        hud.toast(`⏳ Foco: ${owner?.name ?? 'Inimigo'} conjurando ${c.skillName}!`, 1700);
+      } else {
+        lastFocusedCastId = null;
+        const act = engine.getActive();
+        if (act) {
+          renderer.focusOnTarget(engine, act.id);
+          hud.toast(`◎ Foco: ${act.name}`, 1100);
+        }
+      }
       return;
     }
     if (e.key === 'q' || e.key === 'Q') {

@@ -22,7 +22,7 @@ export interface ViewportInfo {
   touch: boolean;
 }
 
-export const APP_VERSION = 'v1.5.3-mobile';
+export const APP_VERSION = 'v1.6.0-mobile';
 
 const SHORT_MAX_H = 500;
 const NARROW_MAX_W = 600;

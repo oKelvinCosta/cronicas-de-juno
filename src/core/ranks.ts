@@ -42,6 +42,7 @@ export function computeBattleRank(state: GameState): RankResult {
   rawScore += state.fallKills * 22;
   rawScore += state.barrelExplosions * 14;
   rawScore += state.backstabsCount * 10;
+  rawScore += (state.castsCanceledCount ?? 0) * 18;
   rawScore += state.ultimatesUsed * 16;
   rawScore += Math.min(28, Math.floor(state.collisionDamageTotal / 14) * 7);
 
@@ -94,6 +95,13 @@ function pickHighlights(
 
   if (!isDefeat && fallenHeroes === 0 && survivingHeroes > 0) {
     candidates.push({ text: 'Sem Baixas', priority: 95 });
+  }
+
+  if ((state.castsCanceledCount ?? 0) > 0) {
+    candidates.push({
+      text: state.castsCanceledCount > 1 ? `Interruptor x${state.castsCanceledCount}` : 'Interruptor!',
+      priority: 92 + state.castsCanceledCount * 3,
+    });
   }
 
   if (state.ultimatesUsed > 0) {

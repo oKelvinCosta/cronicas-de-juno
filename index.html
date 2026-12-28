@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
   <title>Crônicas de Juno — HD-2D Tactical RPG</title>
-  <link rel="stylesheet" href="./dist/game.css?v=1.5.3" />
+  <link rel="stylesheet" href="./dist/game.css?v=1.6.0" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -225,10 +225,22 @@
       <div id="endRankWrap" class="rank-wrap hidden">
         <div id="endRankMedal" class="rank-medal S">S</div>
         <div class="rank-info">
-          <div id="endRankLabel" class="rank-label">Lenda de Juno</div>
+          <div class="rank-label-row">
+            <div id="endRankLabel" class="rank-label">Lenda de Juno</div>
+            <span id="endNewRecordBadge" class="new-record-pill hidden">NOVO RECORDE!</span>
+          </div>
           <div id="endRankBadges" class="rank-badges"></div>
         </div>
       </div>
+      <div id="endMvpWrap" class="mvp-card hidden">
+        <img id="endMvpPortrait" class="mvp-portrait" src="" alt="" />
+        <div class="mvp-meta">
+          <div class="mvp-eyebrow">👑 MVP da Batalha</div>
+          <div id="endMvpName" class="mvp-name">—</div>
+          <div id="endMvpStats" class="mvp-stats">—</div>
+        </div>
+      </div>
+      <div id="endEvolHint" class="evol-callout hidden"></div>
       <div class="stats-grid">
         <div><div class="stat-lbl">Turnos</div><div id="statTurns" class="stat-val">0</div></div>
         <div><div class="stat-lbl">Quedas</div><div id="statFalls" class="stat-val" style="color:#fb923c">0</div></div>
@@ -249,6 +261,6 @@
     </div>
   </div>
 
-  <script src="./dist/game.js?v=1.5.3"></script>
+  <script src="./dist/game.js?v=1.6.0"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@ import type { TacticalEngine } from '../core/engine.ts';
 import { distM, getEffectiveKnockback, isTileBlocked, predictKnockback } from '../core/rules.ts';
 import { CARDS } from '../data/cards.ts';
 import { EQUIPMENT, EQUIP_RARITY_COLOR, EQUIP_RARITY_LABEL } from '../data/equipment.ts';
-import { DEFAULT_HERO_AI_ROLES } from '../core/progression.ts';
+import { DEFAULT_HERO_AI_ROLES, canHeroEvolve } from '../core/progression.ts';
 import { computeBattleRank } from '../core/ranks.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
 import { cleanStageDisplayName } from './sharedStyles.ts';
@@ -433,15 +433,20 @@ export class GameHUD {
     el('statColl').textContent = String(engine.state.collisionDamageTotal);
     el('statBarrels').textContent = String(engine.state.barrelExplosions);
 
-    // Battle Rank medal (S / A / B)
+    // Battle Rank medal (S / A / B) + New Record detection
     const rankRes = computeBattleRank(engine.state);
+    const rankOrder: Record<'B' | 'A' | 'S', number> = { B: 1, A: 2, S: 3 };
+    const prevRank = engine.state.previousBestRank ?? null;
+    const isNewRecord = win && (!prevRank || rankOrder[rankRes.rank] > rankOrder[prevRank]);
     const rankWrap = el('endRankWrap');
+    const newRecBadge = document.getElementById('endNewRecordBadge');
     if (win) {
       rankWrap.classList.remove('hidden');
       const medal = el('endRankMedal');
       medal.textContent = rankRes.rank;
       medal.className = `rank-medal ${rankRes.rank}`;
       el('endRankLabel').textContent = rankRes.label;
+      if (newRecBadge) newRecBadge.classList.toggle('hidden', !isNewRecord);
       const bBox = el('endRankBadges');
       bBox.innerHTML = '';
       for (const h of rankRes.highlights) {
@@ -452,6 +457,43 @@ export class GameHUD {
       }
     } else {
       rankWrap.classList.add('hidden');
+      if (newRecBadge) newRecBadge.classList.add('hidden');
+    }
+
+    // MVP da Batalha card
+    const mvpWrap = document.getElementById('endMvpWrap');
+    if (mvpWrap) {
+      const mvp = engine.getBattleMvp();
+      if (win && mvp) {
+        const img = document.getElementById('endMvpPortrait') as HTMLImageElement | null;
+        if (img) {
+          img.src = PORTRAIT_URLS[mvp.sprite];
+          img.alt = mvp.name;
+        }
+        el('endMvpName').textContent = mvp.name;
+        const parts: string[] = [];
+        if (mvp.kills > 0) parts.push(`${mvp.kills} abate${mvp.kills === 1 ? '' : 's'}`);
+        if (mvp.damage > 0) parts.push(`${mvp.damage} dano total`);
+        el('endMvpStats').textContent = parts.join(' • ');
+        mvpWrap.classList.remove('hidden');
+      } else {
+        mvpWrap.classList.add('hidden');
+      }
+    }
+
+    // Smart evolution ready callout
+    const evolHint = document.getElementById('endEvolHint');
+    if (evolHint) {
+      const evolReadyIds = Object.keys(engine.save.heroes).filter((id) => canHeroEvolve(engine.save, id));
+      if (win && evolReadyIds.length > 0) {
+        evolHint.textContent =
+          evolReadyIds.length === 1
+            ? '✨ 1 herói atingiu o Nível 5 e pode EVOLUIR de classe!'
+            : `✨ ${evolReadyIds.length} heróis podem EVOLUIR de classe na Equipe!`;
+        evolHint.classList.remove('hidden');
+      } else {
+        evolHint.classList.add('hidden');
+      }
     }
 
     // XP gained summary per hero
@@ -909,7 +951,13 @@ export class GameHUD {
     this.lastTargetUnitId = target.id;
     this.lastTargetHp = target.hp;
     this.renderStatusRow(el('targetStatusRow'), target);
-    el('targetType').textContent = `${target.role} • Salto ${target.jump}`;
+    const traitParts: string[] = [`${target.role} • Salto ${target.jump}`];
+    if (target.immuneToRingout) traitParts.push('🪽 Imune abismo');
+    if (target.providesCover) traitParts.push('🛡 Cobertura');
+    if ((target.kbResist ?? 0) > 0) traitParts.push(`🧱 Res. KB ${target.kbResist}`);
+    const activeCast = engine.state.pendingCasts?.find((c) => c.casterId === target!.id);
+    if (activeCast) traitParts.push(`⏳ Conjurando ${activeCast.skillName}`);
+    el('targetType').textContent = traitParts.join(' • ');
     el<HTMLImageElement>('targetPortrait').src = PORTRAIT_URLS[target.sprite];
 
     let prevText = '';
@@ -917,19 +965,28 @@ export class GameHUD {
     const previewTile = ui.pendingTargetTile ?? ui.hoverTile;
     if (act && act.team === 'hero' && ui.mode === 'skill' && ui.selectedSkillId && previewTile) {
       const pv = engine.preview(ui.selectedSkillId, previewTile);
+      const selSk = engine.getActiveSkill(ui.selectedSkillId);
       if (pv && pv.valid) {
         const ro = pv.knockbacks.find((k) => k.targetId === target!.id && k.outcome === 'ringout');
         const boom = pv.triggersBarrel;
         const chainCount = pv.chainBarrelTiles?.length ?? 0;
+        const hitCount = Math.max(1, selSk?.hits ?? 1);
+        const kbInfo = pv.knockbacks.find((k) => k.targetId === target!.id);
+        const kbBonus = kbInfo ? (kbInfo.collisionDmg ?? 0) + (kbInfo.fallDmg ?? 0) : 0;
+        const totalEst = (pv.dmg ?? 0) * hitCount + kbBonus;
+        const isLethal = Boolean(ro) || (totalEst > 0 && totalEst >= target.hp + target.statuses.shield);
         if (ro) prevText = '💀 QUEDA NO ABISMO!';
-        else if (boom) prevText = chainCount > 1 ? `🔥 CADEIA x${chainCount} + ~${pv.dmg ?? 0}` : `🔥 EXPLOSÃO + ~${pv.dmg ?? 0}`;
+        else if (boom) prevText = chainCount > 1 ? `🔥 CADEIA x${chainCount} + ~${totalEst}` : `🔥 EXPLOSÃO + ~${totalEst}`;
         else if (pv.dmg) {
           const tags: string[] = [];
+          if (isLethal) tags.push('💀ABATE!');
+          if (selSk?.cancelsCasts && activeCast) tags.push('⚡CANCELA!');
           if (pv.facingTag === 'backstab') tags.push('COSTAS!');
           else if (pv.facingTag === 'flank') tags.push('FLANCO');
           if (pv.elevModPct > 0) tags.push(`ALT+${pv.elevModPct}%`);
-          if (pv.lightBonus) tags.push('LUZ★');
-          prevText = `Prev: -${pv.dmg}${tags.length ? ' • ' + tags.join(' ') : ''}`;
+          if (pv.lightBonus) tags.push('VOA★');
+          const hitStr = hitCount > 1 ? `-${pv.dmg}×${hitCount}` : `-${pv.dmg}`;
+          prevText = `Prev: ${hitStr}${tags.length ? ' • ' + tags.join(' ') : ''}`;
         }
       }
     }
