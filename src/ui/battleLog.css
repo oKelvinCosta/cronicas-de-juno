@@ -36,6 +36,12 @@
   filter: brightness(1.12);
 }
 
+.jlog-toggle.has-unread {
+  border-color: #fbbf24;
+  background: rgba(58, 40, 14, 0.88);
+  color: #fef08a;
+}
+
 .jlog-panel {
   pointer-events: auto;
   width: min(300px, 78vw);

@@ -18,6 +18,7 @@ import {
   calcSkillDamage,
   calcSkillHeal,
   getEffectiveMaxRange,
+  getEnemyThreatTiles,
   getProp,
   getReachable,
   getTerrain,
@@ -194,9 +195,9 @@ test('archer passive Olho da Altitude boosts range & high-ground damage', () => 
   assert.equal(getEffectiveMaxRange(state, archer, sk), 4); // 3 base + 1 capped bonus at elev >= 2
 
   const calc = calcSkillDamage(state, archer, harpy, sk);
-  assert.equal(calc.elevModPct, 52); // 30% base (2*15%) + 22% Olho da Altitude Lv 3
+  assert.equal(calc.elevModPct, 44); // 30% base (2*15%) + 14% Olho da Altitude Lv 3
   assert.equal(calc.facingTag, 'backstab');
-  assert.equal(calc.facingModPct, 42); // 30% backstab + 12% passive Lv 3
+  assert.equal(calc.facingModPct, 38); // 30% backstab + 8% passive Lv 3
 });
 
 test('KB 2 triggers Ring-Out on painted Stage 1 cliff edge & awards XP/Level Up', () => {
@@ -441,7 +442,7 @@ test('reordering layers with reindexLayersAsFloors directly impacts Archer Olho 
   archer.x = 2; archer.y = 2; // now Z2!
   foe.x = 4; foe.y = 2; foe.facing = 'W'; // now Z0!
   assert.equal(getEffectiveMaxRange(state, archer, sk), 4, 'Archer gains +1 range after dragging its layer to top!');
-  assert.equal(calcSkillDamage(state, archer, foe, sk).elevModPct, 52, 'Archer gains full high-ground bonus!');
+  assert.equal(calcSkillDamage(state, archer, foe, sk).elevModPct, 44, 'Archer gains full high-ground bonus!');
 });
 
 test('auto-battle hero AI roles change combat decisions meaningfully', () => {
@@ -1633,6 +1634,57 @@ test('Thief and Assassin rebalance: Corte Gêmeo executes 2 real hits and outsca
     assert.ok((t2.turnStartShield ?? 0) > (t1.turnStartShield ?? 0), `Olho Letal Lv${lv} shield must exceed Instinto Ladino`);
   }
 });
+
+test('global Tier 1 vs Tier 2 balance invariants and Draco ultimate cap', () => {
+  for (const lv of [1, 2, 3] as const) {
+    const i = lv - 1;
+    // Archer T1 vs Hunter T2 passive
+    assert.ok(
+      (SKILLS.mira_vento.levels[i].extraElevPct ?? 0) > (SKILLS.olho_altitude.levels[i].extraElevPct ?? 0),
+      `Mira dos Ventos Lv${lv} must beat Olho da Altitude high-ground bonus`
+    );
+    assert.ok(
+      (SKILLS.mira_vento.levels[i].extraBackstabPct ?? 0) > (SKILLS.olho_altitude.levels[i].extraBackstabPct ?? 0),
+      `Mira dos Ventos Lv${lv} must beat Olho da Altitude backstab bonus`
+    );
+    // Swordsman T1 vs Knight & Berserk T2 actives
+    const est = SKILLS.estocada.levels[i].dmg ?? 0;
+    const haste = SKILLS.investida_lanca.levels[i].dmg ?? 0;
+    const perf = SKILLS.estocada_perfurante.levels[i].dmg ?? 0;
+    const sang = SKILLS.golpe_sangrento.levels[i].dmg ?? 0;
+    assert.ok(haste > est, `Golpe de Haste Lv${lv} (1 PA) must outdamage Estocada Real (1 PA)`);
+    assert.ok(sang > est, `Corte Sangrento Lv${lv} (1 PA) must outdamage Estocada Real (1 PA)`);
+    assert.ok(perf >= est * 1.8, `Lança Perfurante Lv${lv} (2 PA AoE line) must stay competitive vs 2× Estocada Real`);
+    // Draco ultimate stays aligned with other Tier 2 ultimates (<= 55 dmg at Lv3)
+    const dracoUlt = SKILLS.chama_altos_ceus.levels[i].dmg ?? 0;
+    const corsairUlt = SKILLS.salva_canhao.levels[i].dmg ?? 0;
+    assert.ok(dracoUlt <= corsairUlt, `Chama dos Altos Céus Lv${lv} must not exceed Salva de Canhão`);
+  }
+  assert.equal(SKILLS.investida_lanca.name, 'Golpe de Haste');
+});
+
+test('getEnemyThreatTiles computes move + attack threat zone and excludes defeated enemies', () => {
+  const save = createDefaultSave();
+  const st = createInitialState(makeFlatStage(8, false), save, [{ heroId: 'h1', x: 0, y: 0 }]);
+  const e1 = st.units.find((u) => u.id === 'e1')!;
+  const e2 = st.units.find((u) => u.id === 'e2')!;
+  const e3 = st.units.find((u) => u.id === 'e3')!;
+  e2.alive = false;
+  e3.alive = false;
+  e1.x = 4; e1.y = 4;
+  e1.pm = 0; e1.maxPm = 2;
+  e1.skills = ['estocada']; // 1-range melee skill
+
+  const threats = getEnemyThreatTiles(st, SKILLS);
+  assert.ok(threats.length > 0, 'Alive enemy with melee skill must project threat tiles');
+  // Max Manhattan distance from (4,4) with maxPm 2 + range 1 is 3
+  assert.ok(threats.some((t) => t.x === 7 && t.y === 4), 'Tile at distance maxPm+range (7,4) must be threatened');
+  assert.ok(!threats.some((t) => t.x === 0 && t.y === 0), 'Distant hero tile (0,0) must not be threatened');
+
+  e1.alive = false;
+  assert.equal(getEnemyThreatTiles(st, SKILLS).length, 0, 'Defeated enemies must project no threat tiles');
+});
+
 
 
 

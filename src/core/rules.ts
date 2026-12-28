@@ -1270,3 +1270,84 @@ export function previewSkill(
     triggersBarrel: false,
   };
 }
+
+/**
+ * Computes all board tiles threatened by alive enemies (move range + longest damage skill range).
+ * Pure helper used by the tactical Danger Zone overlay (HUD button / shortcut T).
+ */
+export function getEnemyThreatTiles(
+  state: GameState,
+  skillDefs: Record<string, SkillDef> = SKILLS
+): TileRef[] {
+  const threatMap = new Map<string, TileRef>();
+  const allTiles: TileRef[] = hasIndependentLayers(state.stage)
+    ? getAllStageTiles(state.stage).map((t) => refOf(t.x, t.y, t.layerId || undefined))
+    : (() => {
+        const list: TileRef[] = [];
+        for (let y = 0; y < state.gridSize; y++) {
+          for (let x = 0; x < state.gridSize; x++) {
+            if (getElev(state, x, y) >= 0) {
+              list.push(refOf(x, y));
+            }
+          }
+        }
+        return list;
+      })();
+
+  const enemies = state.units.filter((u) => u.team === 'enemy' && u.alive && !u.falling);
+  for (const enemy of enemies) {
+    const dmgSkills: ResolvedSkill[] = [];
+    for (const sid of enemy.skills) {
+      const def = skillDefs[sid];
+      if (!def || def.isPassive || def.isUltimate) continue;
+      const sk = resolveSkill(def, enemy.skillLevels?.[sid] ?? 1);
+      if (sk.kind !== 'damage' && sk.kind !== 'dash') continue;
+      if ((enemy.skillCooldowns?.[sk.id] ?? 0) > 1) continue;
+      dmgSkills.push(sk);
+    }
+    if (dmgSkills.length === 0) continue;
+
+    // Include enemy's current position plus reachable positions using maxPm
+    const proxy: Unit = { ...enemy, pm: Math.max(0, enemy.maxPm || enemy.pm || 0) };
+    const reachNodes = getReachable(state, proxy);
+    const origins: TileRef[] = [
+      refOf(enemy.x, enemy.y, enemy.layerId),
+      ...reachNodes.map((n) => refOf(n.x, n.y, n.layerId)),
+    ];
+
+    const radialMax = dmgSkills
+      .filter((s) => !s.requiresLine)
+      .reduce((acc, s) => Math.max(acc, getEffectiveMaxRange(state, enemy, s)), 0);
+    const lineMax = dmgSkills
+      .filter((s) => s.requiresLine)
+      .reduce((acc, s) => Math.max(acc, getEffectiveMaxRange(state, enemy, s)), 0);
+    const minRadial = dmgSkills
+      .filter((s) => !s.requiresLine)
+      .reduce((acc, s) => Math.min(acc, s.minRange), radialMax > 0 ? Infinity : 0);
+
+    for (const tile of allTiles) {
+      const lid = tile.layerId || undefined;
+      const tk = tileKey(tile.x, tile.y, lid);
+      if (threatMap.has(tk)) continue;
+      let hit = false;
+      for (const org of origins) {
+        const dx = Math.abs(tile.x - org.x);
+        const dy = Math.abs(tile.y - org.y);
+        const d = dx + dy;
+        if (d === 0) continue;
+        if (radialMax > 0 && d >= minRadial && d <= radialMax) {
+          hit = true;
+          break;
+        }
+        if (lineMax > 0 && (dx === 0 || dy === 0) && d <= lineMax) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
+        threatMap.set(tk, refOf(tile.x, tile.y, lid));
+      }
+    }
+  }
+  return Array.from(threatMap.values());
+}

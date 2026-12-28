@@ -69,6 +69,7 @@ const HOTKEYS: Array<{ key: string; label: string }> = [
   { key: 'A', label: 'Ações' },
   { key: '1–5', label: 'Skills' },
   { key: 'U', label: 'Suprema (100%)' },
+  { key: 'T', label: 'Zona de ameaça' },
   { key: 'Z', label: 'Desfazer' },
   { key: 'Q / E', label: 'Girar câmera' },
   { key: 'R', label: 'Centralizar' },

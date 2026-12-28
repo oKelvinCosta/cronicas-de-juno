@@ -30,9 +30,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#bae6fd',
     desc: 'Corte preciso de aço com baixo custo de PA.',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 18, summary: '18 dano • 1 PA' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 23, summary: '23 dano • 1 PA' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 28, appliesVulnerable: 1, summary: '28 dano + Vulnerável (1t)' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 13, summary: '13 dano • 1 PA' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 17, summary: '17 dano • 1 PA' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 21, appliesVulnerable: 1, summary: '21 dano + Vulnerável (1t)' },
     ],
   },
   impacto: {
@@ -170,9 +170,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#86efac',
     desc: 'Passiva: multiplica o domínio do Arqueiro em platôs altos.',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 10, summary: '+10% dano de terreno alto' },
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 16, extraBackstabPct: 8, summary: '+16% alto • +8% costas' },
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 22, extraBackstabPct: 12, extraRangeHigh: 1, summary: '+22% alto • +1 Alc arco' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 6, summary: '+6% dano de terreno alto' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 10, extraBackstabPct: 4, summary: '+10% alto • +4% costas' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 14, extraBackstabPct: 8, extraRangeHigh: 1, summary: '+14% alto • +8% costas • +1 Alc arco' },
     ],
   },
 
@@ -382,14 +382,14 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#38bdf8',
     desc: 'Estocada em média distância que perfura todos os inimigos consecutivos em linha reta!',
     levels: [
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 22, aoe: 'line', lineLength: 3, summary: '22 dano • Linha reta 3 • CD 1t' },
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 27, aoe: 'line', lineLength: 3, summary: '27 dano • Linha reta 3 • CD 1t' },
-      { pa: 2, cooldown: 1, minRange: 1, maxRange: 4, dmg: 32, aoe: 'line', lineLength: 4, appliesVulnerable: 1, summary: '32 dano • Linha 4 + Vuln • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 26, aoe: 'line', lineLength: 3, summary: '26 dano • Linha reta 3 • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 3, dmg: 32, aoe: 'line', lineLength: 3, summary: '32 dano • Linha reta 3 • CD 1t' },
+      { pa: 2, cooldown: 1, minRange: 1, maxRange: 4, dmg: 38, aoe: 'line', lineLength: 4, appliesVulnerable: 1, summary: '38 dano • Linha 4 + Vuln • CD 1t' },
     ],
   },
   investida_lanca: {
     id: 'investida_lanca',
-    name: 'Golpe de Aste',
+    name: 'Golpe de Haste',
     icon: '↗',
     kind: 'damage',
     element: 'physical',
@@ -398,9 +398,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#60a5fa',
     desc: 'Ataque rápido em linha reta (1 PA) que atravessa 2 ou 3 células consecutivas.',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 2, dmg: 14, aoe: 'line', lineLength: 2, summary: '14 dano • Linha 2 (1 PA)' },
-      { pa: 1, minRange: 1, maxRange: 2, dmg: 18, aoe: 'line', lineLength: 2, summary: '18 dano • Linha 2 (1 PA)' },
-      { pa: 1, minRange: 1, maxRange: 3, dmg: 22, aoe: 'line', lineLength: 3, kb: 1, summary: '22 dano • Linha 3 + KB 1' },
+      { pa: 1, minRange: 1, maxRange: 2, dmg: 16, aoe: 'line', lineLength: 2, summary: '16 dano • Linha 2 (1 PA)' },
+      { pa: 1, minRange: 1, maxRange: 2, dmg: 20, aoe: 'line', lineLength: 2, summary: '20 dano • Linha 2 (1 PA)' },
+      { pa: 1, minRange: 1, maxRange: 3, dmg: 25, aoe: 'line', lineLength: 3, kb: 1, summary: '25 dano • Linha 3 + KB 1' },
     ],
   },
   bandeira_guerra: {
@@ -983,9 +983,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#4ade80',
     desc: 'Passiva do Caçador: melhora precisão em altitude e dano pelas costas.',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 8, extraBackstabPct: 6, summary: '+8% alto • +6% costas' },
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 14, extraBackstabPct: 10, extraRangeHigh: 1, summary: '+14% alto • +10% costas • +1 Alc' },
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 20, extraBackstabPct: 14, extraRangeHigh: 1, summary: '+20% alto • +14% costas • +1 Alc' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 12, extraBackstabPct: 8, summary: '+12% alto • +8% costas' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 18, extraBackstabPct: 12, extraRangeHigh: 1, summary: '+18% alto • +12% costas • +1 Alc' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 24, extraBackstabPct: 16, extraRangeHigh: 1, summary: '+24% alto • +16% costas • +1 Alc' },
     ],
   },
   prece_aurora: {
@@ -1859,9 +1859,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#ef4444',
     desc: 'Arte Suprema do Draco: sobrevoo incendiário em raio 3 que ignora obstáculos e assume a forma de Draco Voador!',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 4, dmg: 46, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '46 Fogo Raio 3 • Queima 3t • Forma Draco' },
-      { pa: 0, minRange: 0, maxRange: 4, dmg: 58, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '58 Fogo Raio 3 • Queima 3t • Forma Draco' },
-      { pa: 0, minRange: 0, maxRange: 5, dmg: 70, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '70 Fogo Raio 3 • Queima 3t • Forma Draco' },
+      { pa: 0, minRange: 0, maxRange: 4, dmg: 36, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '36 Fogo Raio 3 • Queima 3t • Forma Draco' },
+      { pa: 0, minRange: 0, maxRange: 4, dmg: 44, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '44 Fogo Raio 3 • Queima 3t • Forma Draco' },
+      { pa: 0, minRange: 0, maxRange: 5, dmg: 52, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '52 Fogo Raio 3 • Queima 3t • Forma Draco' },
     ],
   },
 };

@@ -148,6 +148,7 @@ html, body {
 .hud-pill:hover { filter: brightness(1.18); border-color: var(--gold-bright); }
 .hud-icon-btn { width: 34px; height: 34px; padding: 0; border-radius: 999px; justify-content: center; font-size: 13.5px; }
 .hud-pill.auto-on { border-color: #fde047; background: linear-gradient(135deg, rgba(164, 114, 24, 0.95), rgba(102, 66, 14, 0.96)); }
+.hud-pill.threat-on { border-color: #f87171; background: linear-gradient(135deg, rgba(153, 27, 27, 0.94), rgba(88, 16, 16, 0.96)); color: #fee2e2; box-shadow: 0 0 12px rgba(248, 113, 113, 0.45); }
 .gem-dot { width: 8px; height: 8px; transform: rotate(45deg); background: #fcd34d; box-shadow: 0 0 7px #fcd34d; display: inline-block; }
 .stage-pill-static { cursor: default; }
 .stage-pill-static:hover { filter: none; }

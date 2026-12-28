@@ -13,11 +13,56 @@ import {
   EQUIP_RARITY_COLOR,
   EQUIP_RARITY_LABEL,
   EQUIPMENT,
+  resolveEquipmentStats,
 } from '../data/equipment.ts';
 import { CARDS } from '../data/cards.ts';
+import { HERO_LORE } from '../data/dialogue.ts';
+import type { HeroStatBonuses, ItemKind } from '../core/types.ts';
 import { escapeHtml } from './sharedStyles.ts';
 
 type ShopTab = 'equip' | 'cards' | 'forge';
+
+const ITEM_KIND_PT: Record<ItemKind, string> = {
+  weapon1h: 'Arma 1M',
+  weapon2h: 'Arma 2M',
+  shield: 'Escudo',
+  armor: 'Armadura',
+};
+
+const STAT_LABEL_PT: Partial<Record<keyof HeroStatBonuses, string>> = {
+  maxHp: 'HP',
+  atk: 'ATK',
+  matk: 'MATK',
+  rangedAtk: 'DIST',
+  def: 'DEF',
+  mdef: 'MDEF',
+  spd: 'VEL',
+  jump: 'PULO',
+  maxPm: 'PM',
+  critPct: 'CRIT%',
+  evasionPct: 'ESQ%',
+  collisionBonusPct: 'COL%',
+  vsFlyingBonusPct: 'VOA%',
+  elemDmgPct: 'ELEM%',
+  healBonusPct: 'CURA%',
+  furyGainPct: 'FÚRIA%',
+  startShield: 'ESC',
+  regenPerTurn: 'REGEN',
+};
+
+function formatStatDiff(defId: string, curRarity: Parameters<typeof resolveEquipmentStats>[1], nextRarity: Parameters<typeof resolveEquipmentStats>[1]): string {
+  const cur = resolveEquipmentStats(defId, curRarity);
+  const nxt = resolveEquipmentStats(defId, nextRarity);
+  const parts: string[] = [];
+  for (const key of Object.keys(STAT_LABEL_PT) as Array<keyof HeroStatBonuses>) {
+    const a = cur[key] ?? 0;
+    const b = nxt[key] ?? 0;
+    if (a === 0 && b === 0) continue;
+    if (a === b) parts.push(`${STAT_LABEL_PT[key]} ${a}`);
+    else parts.push(`${STAT_LABEL_PT[key]} ${a} → ${b}`);
+  }
+  return parts.length > 0 ? parts.join(' • ') : 'Aprimora atributos base e bônus especiais mantendo o item equipado.';
+}
 
 export interface ShopModalCallbacks {
   onMutated: (toast: string) => void;
@@ -28,6 +73,12 @@ export class ShopModalUI {
   private backdrop: HTMLDivElement | null = null;
   private activeTab: ShopTab = 'equip';
   private engineRef: TacticalEngine | null = null;
+  private escHandler = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      this.hide();
+    }
+  };
 
   constructor(cb: ShopModalCallbacks) {
     this.cb = cb;
@@ -40,6 +91,7 @@ export class ShopModalUI {
   }
 
   hide(): void {
+    window.removeEventListener('keydown', this.escHandler);
     if (this.backdrop) {
       this.backdrop.remove();
       this.backdrop = null;
@@ -80,12 +132,13 @@ export class ShopModalUI {
     closeBtn.onclick = () => this.hide();
     head.appendChild(closeBtn);
 
+    const upgradeable = save.ownedEquipment.filter((eq) => getEquipmentUpgradeInfo(eq.rarity) !== null);
     const tabs = document.createElement('div');
     tabs.className = 'jshop-tabs';
     const tabDefs: Array<{ id: ShopTab; label: string }> = [
       { id: 'equip', label: '⚔ Equipamentos' },
       { id: 'cards', label: '🃏 Cartas' },
-      { id: 'forge', label: '🔨 Ferreiro' },
+      { id: 'forge', label: upgradeable.length > 0 ? `🔨 Ferreiro (${upgradeable.length})` : '🔨 Ferreiro' },
     ];
     for (const td of tabDefs) {
       const btn = document.createElement('button');
@@ -119,7 +172,7 @@ export class ShopModalUI {
             <span class="jshop-ico">${escapeHtml(def.icon)}</span>
             <div class="jshop-item-meta">
               <div class="jshop-item-name">${escapeHtml(def.name)}</div>
-              <div class="jshop-item-sub">${escapeHtml(def.kind)} • Possui: ${ownedCount}</div>
+              <div class="jshop-item-sub">${escapeHtml(ITEM_KIND_PT[def.kind] ?? def.kind)} • Possui: ${ownedCount}</div>
             </div>
           </div>
           <div class="jshop-item-desc">${escapeHtml(def.desc)}</div>
@@ -175,7 +228,6 @@ export class ShopModalUI {
         body.appendChild(el);
       }
     } else {
-      const upgradeable = save.ownedEquipment.filter((eq) => getEquipmentUpgradeInfo(eq.rarity) !== null);
       if (upgradeable.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'jshop-empty';
@@ -190,7 +242,9 @@ export class ShopModalUI {
           const ownerEntry = Object.entries(save.heroes).find(([, h]) =>
             Object.values(h.equipped ?? {}).includes(eq.instanceId)
           );
-          const ownerTag = ownerEntry ? ` • Equipado` : '';
+          const ownerName = ownerEntry ? (HERO_LORE[ownerEntry[0]]?.canonicalName ?? ownerEntry[0]) : null;
+          const ownerTag = ownerName ? ` • Equipado em ${ownerName}` : '';
+          const diffText = formatStatDiff(eq.defId, eq.rarity, info.next);
           const rCol = EQUIP_RARITY_COLOR[eq.rarity] ?? '#cbd5e1';
           const nextCol = EQUIP_RARITY_COLOR[info.next] ?? '#60a5fa';
 
@@ -202,10 +256,10 @@ export class ShopModalUI {
               <span class="jshop-ico">${escapeHtml(def.icon)}</span>
               <div class="jshop-item-meta">
                 <div class="jshop-item-name">${escapeHtml(def.name)}</div>
-                <div class="jshop-item-sub">${EQUIP_RARITY_LABEL[eq.rarity]} → <span style="color:${nextCol};font-weight:800">${EQUIP_RARITY_LABEL[info.next]}</span>${ownerTag}</div>
+                <div class="jshop-item-sub">${EQUIP_RARITY_LABEL[eq.rarity]} → <span style="color:${nextCol};font-weight:800">${EQUIP_RARITY_LABEL[info.next]}</span>${escapeHtml(ownerTag)}</div>
               </div>
             </div>
-            <div class="jshop-item-desc">Aprimora atributos base e bônus especiais mantendo o item equipado.</div>
+            <div class="jshop-item-desc">${escapeHtml(diffText)}</div>
             <div class="jshop-item-foot">
               <span class="jshop-tag" style="color:${nextCol}">Forjar ${EQUIP_RARITY_LABEL[info.next]}</span>
               <button type="button" class="jshop-buy-btn" ${canAfford ? '' : 'disabled'}>🔨 🪙 ${info.cost}</button>
@@ -226,6 +280,7 @@ export class ShopModalUI {
     card.append(head, tabs, body);
     backdrop.appendChild(card);
     document.body.appendChild(backdrop);
+    window.addEventListener('keydown', this.escHandler);
     this.backdrop = backdrop;
   }
 }

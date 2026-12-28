@@ -280,6 +280,12 @@ async function bootstrap(): Promise<void> {
           else if (sk?.id.includes('flecha') || sk?.id.includes('tiro') || sk?.id.includes('chuva')) sfx.arrow();
           else if (sk?.id === 'raio_borrasca' || sk?.id === 'relampago_nuvem' || sk?.id === 'relampago_cadeia') sfx.thunder();
           else if (sk?.id === 'rajada_real') { sfx.windGust(); sfx.bossRoar(); }
+          else if (sk?.id === 'ataque_duplo') { sfx.slash(); setTimeout(() => sfx.slash(), 95); }
+          else if (sk?.id === 'rugido_guardiao') { sfx.bossRoar(); sfx.shieldSlam(); }
+          else if (sk?.id === 'invocar_draco_terra') { sfx.shieldSlam(); sfx.bossRoar(); }
+          else if (sk?.id === 'sopro_celeste' || sk?.id === 'chama_altos_ceus') { sfx.fireCast(); sfx.windGust(); }
+          else if (sk?.id === 'rasante_garras') { sfx.windGust(); sfx.slash(); }
+          else if (sk?.id === 'muralha_escama' || sk?.id === 'escama_runica' || sk?.id === 'bastiao_obsidiana') { sfx.shield(); }
           else if (sk?.element === 'fire' && sk.kind === 'damage') sfx.fireCast();
           else if (sk?.element === 'light' && sk.kind === 'damage') sfx.solar();
           else if (sk?.id.includes('impacto') || sk?.id === 'investida_escudo' || sk?.id === 'esmagamento_sismico') sfx.shieldSlam();
@@ -319,7 +325,13 @@ async function bootstrap(): Promise<void> {
         case 'transform':
           sfx.heal();
           hud.toast(
-            ev.form === 'wolf' ? '🐺 Forma de Lobo ativada!' : ev.form === 'bear' ? '🐻 Forma de Urso ativada!' : '🌿 Forma Humana restaurada!',
+            ev.form === 'wolf'
+              ? '🐺 Forma de Lobo ativada!'
+              : ev.form === 'bear'
+              ? '🐻 Forma de Urso ativada!'
+              : ev.form === 'draco'
+              ? '🪽 Forma de Draco Voador ativada! (Imune ao abismo)'
+              : '🌿 Forma Humana restaurada!',
             1800
           );
           break;
@@ -2191,6 +2203,24 @@ async function bootstrap(): Promise<void> {
     { passive: false }
   );
 
+  let showThreat = false;
+  const threatBtnEl = document.getElementById('threatBtn') as HTMLButtonElement | null;
+  const syncThreatBtn = (): void => {
+    if (!threatBtnEl) return;
+    threatBtnEl.classList.toggle('threat-on', showThreat);
+    threatBtnEl.setAttribute('aria-pressed', showThreat ? 'true' : 'false');
+  };
+  const toggleThreatOverlay = (): void => {
+    showThreat = !showThreat;
+    syncThreatBtn();
+    sfx.click();
+    hud.toast(
+      showThreat ? '⚠ Zona de ameaça inimiga visível (T)' : 'Zona de ameaça oculta',
+      1500
+    );
+  };
+  threatBtnEl?.addEventListener('click', toggleThreatOverlay);
+
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || cinematic.isBlocking()) return;
 
@@ -2220,6 +2250,10 @@ async function bootstrap(): Promise<void> {
     if (currentScreen !== 'battle' || !ui.started) return;
     if (e.key === 'h' || e.key === 'H' || e.key === '?') {
       cinematic.toggleHelpModal();
+      return;
+    }
+    if (e.key === 't' || e.key === 'T') {
+      toggleThreatOverlay();
       return;
     }
     if (e.key === 'u' || e.key === 'U') {
@@ -2320,6 +2354,7 @@ async function bootstrap(): Promise<void> {
         deployTiles: isPreview ? stagePreview.getDeployTiles() : undefined,
         selectedDeployHeroId: isPreview ? stagePreview.getSelectedHeroId() : null,
         pendingTargetTile: ui.started ? ui.pendingTargetTile : null,
+        showThreat: ui.started && showThreat,
       };
       renderer.render(engine, renderInput, dt, now / 1000);
     }

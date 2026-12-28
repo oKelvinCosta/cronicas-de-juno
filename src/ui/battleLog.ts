@@ -17,6 +17,7 @@ export class BattleLogUI {
   private list: HTMLUListElement;
   private entries: LogEntry[] = [];
   private open = false;
+  private unreadCount = 0;
 
   constructor() {
     this.wrap = document.createElement('div');
@@ -48,7 +49,11 @@ export class BattleLogUI {
     this.toggleBtn.onclick = () => {
       this.open = !this.open;
       this.panel.classList.toggle('hidden', !this.open);
-      if (this.open) this.scrollToBottom();
+      if (this.open) {
+        this.unreadCount = 0;
+        this.syncToggleLabel();
+        this.scrollToBottom();
+      }
     };
 
     this.wrap.append(this.panel, this.toggleBtn);
@@ -56,16 +61,30 @@ export class BattleLogUI {
     this.render();
   }
 
+  private syncToggleLabel(): void {
+    if (this.unreadCount > 0 && !this.open) {
+      const cap = this.unreadCount > 9 ? '9+' : String(this.unreadCount);
+      this.toggleBtn.textContent = `📜 Log (${cap})`;
+      this.toggleBtn.classList.add('has-unread');
+    } else {
+      this.toggleBtn.textContent = '📜 Log';
+      this.toggleBtn.classList.remove('has-unread');
+    }
+  }
+
   setVisible(visible: boolean): void {
     this.wrap.classList.toggle('hidden', !visible);
     if (!visible) {
       this.open = false;
       this.panel.classList.add('hidden');
+      this.syncToggleLabel();
     }
   }
 
   clear(): void {
     this.entries = [];
+    this.unreadCount = 0;
+    this.syncToggleLabel();
     this.render();
   }
 
@@ -73,12 +92,12 @@ export class BattleLogUI {
     const unitName = (id: string): string =>
       state.units.find((u) => u.id === id)?.name ?? id;
 
-    let added = false;
+    let added = 0;
     for (const ev of events) {
       switch (ev.type) {
         case 'turn-start':
           this.push(`── Turno ${ev.turnNumber}: ${unitName(ev.unitId)} ──`, 'turn');
-          added = true;
+          added++;
           break;
         case 'damage': {
           const tName = unitName(ev.unitId);
@@ -88,53 +107,85 @@ export class BattleLogUI {
             const tag = ev.tag ? ` (${ev.tag})` : '';
             this.push(`${tName} sofreu ${ev.amount} de dano${tag}`, 'dmg');
           }
-          added = true;
+          added++;
           break;
         }
         case 'self-damage':
           this.push(`${unitName(ev.unitId)} sacrificou ${ev.amount} HP`, 'dmg');
-          added = true;
+          added++;
           break;
         case 'heal':
           this.push(`${unitName(ev.unitId)} recuperou +${ev.amount} HP`, 'heal');
-          added = true;
+          added++;
           break;
         case 'shield':
           this.push(`${unitName(ev.unitId)} ganhou +${ev.amount} Escudo`, 'shield');
-          added = true;
+          added++;
           break;
         case 'swap':
           this.push(`⇄ TROCA: ${unitName(ev.unitId)} ⇄ ${unitName(ev.targetId)}`, 'swap');
-          added = true;
+          added++;
+          break;
+        case 'transform': {
+          const formTxt =
+            ev.form === 'wolf'
+              ? '🐺 Lobo'
+              : ev.form === 'bear'
+              ? '🐻 Urso'
+              : ev.form === 'draco'
+              ? '🪽 Draco Voador'
+              : '🌿 Humana';
+          this.push(`${unitName(ev.unitId)} assumiu Forma ${formTxt}`, 'swap');
+          added++;
+          break;
+        }
+        case 'cast-start': {
+          const tip = ev.splitDamage ? ' (dividir!)' : ev.blockedByObstacles ? ' (usar cobertura!)' : '';
+          this.push(`⏳ ${unitName(ev.casterId)} conjurando ${ev.skillName}${tip}`, 'warn');
+          added++;
+          break;
+        }
+        case 'cast-detonate':
+          this.push(`🌋 ${ev.skillName} detonou (${ev.targetCount} alvo${ev.targetCount === 1 ? '' : 's'})`, 'dmg');
+          added++;
+          break;
+        case 'cast-cancel':
+          this.push(`⚡ Conjuração de ${ev.skillName} (${unitName(ev.casterId)}) interrompida!`, 'shield');
+          added++;
           break;
         case 'banner':
           if (ev.action === 'place') this.push(`⚑ ${ev.name} erguida!`, 'shield');
           else if (ev.action === 'buff') this.push(`⚑ ${ev.name}: ${ev.label ?? 'buff'}`, 'shield');
           else if (ev.action === 'hit') this.push(`⚑ ${ev.name} atingida (${ev.label ?? ''})`, 'warn');
           else if (ev.action === 'destroy') this.push(`⚑ ${ev.name} destruída!`, 'dmg');
-          added = true;
+          added++;
           break;
         case 'ringout':
           this.push(`💀 RING-OUT! ${unitName(ev.unitId)} caiu no abismo!`, 'warn');
-          added = true;
+          added++;
           break;
         case 'barrel-explode':
           this.push('💥 Barril explosivo detonado!', 'warn');
-          added = true;
+          added++;
           break;
         case 'combo':
           this.push(`⚡ ${ev.label}${ev.sub ? ` — ${ev.sub}` : ''}`, 'warn');
-          added = true;
+          added++;
           break;
         case 'end':
           this.push(ev.winner === 'hero' ? '🏆 Vitória!' : '☠ Derrota.', 'turn');
-          added = true;
+          added++;
           break;
       }
     }
-    if (added) {
+    if (added > 0) {
       this.render();
-      if (this.open) this.scrollToBottom();
+      if (this.open) {
+        this.scrollToBottom();
+      } else {
+        this.unreadCount += added;
+        this.syncToggleLabel();
+      }
     }
   }
 

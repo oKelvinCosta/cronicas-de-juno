@@ -207,6 +207,7 @@ export interface RenderInputState {
   deployTiles?: TileRef[];
   selectedDeployHeroId?: string | null;
   pendingTargetTile?: TileRef | null;
+  showThreat?: boolean;
 }
 
 export class HD2DRenderer {
@@ -260,6 +261,9 @@ export class HD2DRenderer {
   private lastHoverPreviewKey = '';
   private cachedHoverPreview: SkillPreview | null = null;
   private cachedPreviewAffectedKeys = new Set<string>();
+  private cachedThreatSig = '';
+  private cachedThreatSet = new Set<string>();
+  private activePreviewDmgByUnit = new Map<string, { totalDmg: number; lethal: boolean }>();
 
   setSpeedScale(scale: number): void {
     this.speedScale = Math.max(0.5, Math.min(3, scale));
@@ -449,6 +453,7 @@ export class HD2DRenderer {
       this.cachedReachSig = '';
       this.cachedSkillTilesSig = '';
       this.lastHoverPreviewKey = '';
+      this.cachedThreatSig = '';
     }
     return { tiles: this.cachedStageTiles, buckets: this.cachedStageBuckets };
   }
@@ -780,6 +785,61 @@ export class HD2DRenderer {
             case 'cem_sois':
               this.vfx.playLightPillar(cp.sx, cp.sy, '#fb923c', z * 1.3, true);
               this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.6, '#fde047', 1.6);
+              break;
+            case 'ataque_duplo':
+              this.vfx.playSlash(tp.sx, tp.sy - tp.tw * 0.34, '#e879f9', z * 1.05, false);
+              this.vfx.playClawSlash(tp.sx, tp.sy - tp.tw * 0.38, z * 1.0);
+              this.spawnSparks(tp.sx, tp.sy - tp.tw * 0.32, '#f0abfc', 12, 145);
+              break;
+            case 'corte_brasa':
+              this.vfx.playSlash(tp.sx, tp.sy - tp.tw * 0.34, '#fb923c', z * 1.05, false);
+              this.spawnSparks(tp.sx, tp.sy - tp.tw * 0.32, '#fde047', 9, 120);
+              break;
+            case 'escama_runica':
+              this.vfx.playBastion(cp.sx, cp.sy, z * 0.9);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 0.62, '#fbbf24', 0.9);
+              break;
+            case 'muralha_escama':
+              this.vfx.playBastion(tp.sx, tp.sy, z * 1.15);
+              this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 1.15, '#f59e0b', 1.1);
+              break;
+            case 'invocar_draco_terra':
+              this.vfx.playShieldSlam(tp.sx, tp.sy - tp.tw * 0.16, nx, ny, z * 1.1);
+              this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 0.95, '#f59e0b', 1.2);
+              this.shake(6, 0.2);
+              break;
+            case 'rugido_guardiao':
+              this.vfx.playShieldSlam(cp.sx, cp.sy - cp.tw * 0.22, nx, ny, z * 1.28);
+              this.vfx.playWindVortex(cp.sx, cp.sy, z * 1.15, 1.35);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.25, '#fb923c', 1.1);
+              this.triggerCameraPulse(cp.sx, cp.sy, 0.032);
+              break;
+            case 'bastiao_obsidiana':
+              this.vfx.playLightPillar(cp.sx, cp.sy, '#f59e0b', z * 1.35, true);
+              this.vfx.playBastion(cp.sx, cp.sy, z * 1.3);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 1.7, '#fde047', 1.6);
+              break;
+            case 'forma_draco':
+              this.vfx.playWindVortex(cp.sx, cp.sy, z * 1.1, 1.2);
+              this.vfx.addGroundRune(cp.sx, cp.sy, cp.tw * 0.95, '#ef4444', 1.0);
+              this.spawnSparks(cp.sx, cp.sy - cp.tw * 0.36, '#fb923c', 14, 155);
+              break;
+            case 'sopro_celeste':
+              this.vfx.playSolarBeam(cp.sx, cp.sy - cp.tw * 0.42, tp.sx, tp.sy - tp.tw * 0.28, z * 1.15);
+              this.vfx.playBarrelExplosion(tp.sx, tp.sy, z * 0.72);
+              this.spawnSparks(tp.sx, tp.sy - tp.tw * 0.28, '#fde047', 14, 165);
+              break;
+            case 'rasante_garras':
+              this.vfx.playSolarDash(cp.sx, cp.sy - tp.tw * 0.3, tp.sx, tp.sy - tp.tw * 0.28, z * 1.15);
+              this.vfx.playClawSlash(tp.sx, tp.sy - tp.tw * 0.34, z * 1.22);
+              this.spawnSparks(tp.sx, tp.sy - tp.tw * 0.3, '#f97316', 12, 145);
+              break;
+            case 'chama_altos_ceus':
+              this.vfx.playLightPillar(tp.sx, tp.sy, '#ef4444', z * 1.4, true);
+              this.vfx.playBarrelExplosion(tp.sx, tp.sy, z * 1.1);
+              this.vfx.addGroundRune(tp.sx, tp.sy, tp.tw * 1.8, '#fb923c', 1.7);
+              this.triggerCameraPulse(tp.sx, tp.sy, 0.042);
+              this.shake(10, 0.32);
               break;
             default:
               if (sk.levels.some((l) => l.aoe === 'line')) {
@@ -2470,6 +2530,24 @@ export class HD2DRenderer {
     const hpPct = Math.max(0, u.hp / u.maxHp);
     ctx.fillStyle = u.team === 'hero' ? '#63c5ea' : u.isBoss ? '#d94848' : '#e0635a';
     ctx.fillRect(bx, by, bw * hpPct, bh);
+    const pvDmg = this.activePreviewDmgByUnit.get(u.id);
+    if (pvDmg && pvDmg.totalDmg > 0 && u.hp > 0) {
+      const hpDmg = Math.max(0, pvDmg.totalDmg - u.statuses.shield);
+      const afterPct = pvDmg.lethal ? 0 : Math.max(0, (u.hp - hpDmg) / u.maxHp);
+      const cutPct = Math.max(0, hpPct - afterPct);
+      if (cutPct > 0.005 || pvDmg.lethal) {
+        const pulseAlpha = 0.52 + 0.36 * Math.sin(time * 11);
+        ctx.fillStyle = pvDmg.lethal
+          ? `rgba(254, 240, 138, ${pulseAlpha})`
+          : `rgba(255, 255, 255, ${pulseAlpha})`;
+        ctx.fillRect(bx + bw * afterPct, by, bw * (pvDmg.lethal ? hpPct : cutPct), bh);
+      }
+      if (pvDmg.lethal) {
+        ctx.strokeStyle = `rgba(254, 226, 226, ${0.65 + 0.35 * Math.sin(time * 12)})`;
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(bx - 1.5, by - 1.5, bw + 3, bh + 3);
+      }
+    }
     if (u.statuses.shield > 0) {
       ctx.fillStyle = 'rgba(224, 248, 255, 0.94)';
       ctx.fillRect(bx, by, bw * Math.min(1, u.statuses.shield / u.maxHp), bh * 0.48);
@@ -2718,11 +2796,22 @@ export class HD2DRenderer {
           const isPrimary = Boolean(targetUnit && u.id === targetUnit.id && pv.dmg !== undefined);
           const calc = isPrimary ? null : calcSkillDamage(engine.state, act, u, sk);
           const dmgVal = isPrimary ? pv.dmg! : calc!.dmg;
+          const hitCount = Math.max(1, sk.hits ?? 1);
+          const totalSkillDmg = dmgVal * hitCount;
           const facingTag = isPrimary ? pv.facingTag : calc!.facingTag;
           const elevModPct = isPrimary ? pv.elevModPct : calc!.elevModPct;
           const lightBonus = isPrimary ? pv.lightBonus : calc!.lightBonus;
 
+          const kbInfo = pv.knockbacks.find((k) => k.targetId === u.id);
+          const kbBonusDmg = kbInfo ? (kbInfo.collisionDmg ?? 0) + (kbInfo.fallDmg ?? 0) : 0;
+          const chainHit = chainDmgByUnit.get(u.id);
+          const totalIncoming = totalSkillDmg + (chainHit?.dmg ?? 0) + kbBonusDmg;
+          const isLethal = kbInfo?.outcome === 'ringout' || totalIncoming >= u.hp + u.statuses.shield;
+          const isCasting = Boolean(engine.state.pendingCasts?.some((c) => c.casterId === u.id));
+
           const modTags: string[] = [];
+          if (isLethal) modTags.push('💀ABATE!');
+          if (sk.cancelsCasts && isCasting) modTags.push('⚡CANCELA');
           if (facingTag === 'backstab') modTags.push('★COSTAS');
           else if (facingTag === 'flank') modTags.push('FLANCO');
           if (elevModPct > 0) modTags.push('↑ALT');
@@ -2730,10 +2819,10 @@ export class HD2DRenderer {
           if (pv.missChancePct && pv.missChancePct > 0) modTags.push(`ERR ${pv.missChancePct}%`);
           if (pv.swapTarget) modTags.push('⇄TROCA');
 
-          const chainHit = chainDmgByUnit.get(u.id);
-          const dmgText = chainHit ? `-${dmgVal} 🔥-${chainHit.dmg}` : `-${dmgVal}`;
+          const hitLabel = hitCount > 1 ? `-${dmgVal}×${hitCount}` : `-${dmgVal}`;
+          const dmgText = chainHit ? `${hitLabel} 🔥-${chainHit.dmg}` : hitLabel;
           const modText = modTags.join(' ');
-          this.drawConsolidatedDamagePill(up.sx, py, dmgText, modText);
+          this.drawConsolidatedDamagePill(up.sx, py, dmgText, modText, isLethal);
         } else if (
           u.team === act.team &&
           (pv.heal || pv.shield) &&
@@ -2822,7 +2911,7 @@ export class HD2DRenderer {
     ctx.restore();
   }
 
-  private drawConsolidatedDamagePill(cx: number, py: number, dmgText: string, modText: string): void {
+  private drawConsolidatedDamagePill(cx: number, py: number, dmgText: string, modText: string, isLethal = false): void {
     if (!modText) {
       this.drawSinglePreviewPill(
         cx,
@@ -2849,17 +2938,17 @@ export class HD2DRenderer {
     const totalTextW = w1 + w2;
     const tw = totalTextW + padX * 2;
     const startX = cx - totalTextW / 2;
-    ctx.fillStyle = 'rgba(20, 16, 26, 0.92)';
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.90)';
-    ctx.lineWidth = 1.2;
+    ctx.fillStyle = isLethal ? 'rgba(69, 10, 10, 0.94)' : 'rgba(20, 16, 26, 0.92)';
+    ctx.strokeStyle = isLethal ? 'rgba(248, 113, 113, 0.98)' : 'rgba(250, 204, 21, 0.90)';
+    ctx.lineWidth = isLethal ? 1.6 : 1.2;
     ctx.beginPath();
     ctx.roundRect(cx - tw / 2, py, tw, pillH, r);
     ctx.fill();
     ctx.stroke();
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#fecaca';
+    ctx.fillStyle = isLethal ? '#fff1f2' : '#fecaca';
     ctx.fillText(leftPart, startX, py + pillH / 2 + 0.5);
-    ctx.fillStyle = '#fde047';
+    ctx.fillStyle = isLethal ? '#fde047' : '#fde047';
     ctx.fillText(modText, startX + w1, py + pillH / 2 + 0.5);
     ctx.restore();
   }
@@ -3065,6 +3154,51 @@ export class HD2DRenderer {
       hoverPreview = this.cachedHoverPreview;
     }
 
+    this.activePreviewDmgByUnit.clear();
+    if (hoverPreview?.valid && activeSkill && act && (activeSkill.kind === 'damage' || activeSkill.kind === 'dash') && activeSkill.dmg) {
+      const targetRef0 = hoverPreview.affectedTiles[0];
+      const primaryUnit0 = targetRef0 ? getUnitAt(engine.state, targetRef0.x, targetRef0.y, targetRef0.layerId) : null;
+      const chainById = new Map<string, number>();
+      if (hoverPreview.chainHitTargets) {
+        for (const ht of hoverPreview.chainHitTargets) chainById.set(ht.unitId, ht.dmg);
+      }
+      const hits = Math.max(1, activeSkill.hits ?? 1);
+      for (const c of hoverPreview.affectedTiles) {
+        const u = getUnitAt(engine.state, c.x, c.y, c.layerId);
+        if (!u || u.team === act.team || this.activePreviewDmgByUnit.has(u.id)) continue;
+        const isPrimary = Boolean(primaryUnit0 && u.id === primaryUnit0.id && hoverPreview.dmg !== undefined);
+        const dmgVal = isPrimary ? hoverPreview.dmg! : calcSkillDamage(engine.state, act, u, activeSkill).dmg;
+        const kbInfo = hoverPreview.knockbacks.find((k) => k.targetId === u.id);
+        const kbBonus = kbInfo ? (kbInfo.collisionDmg ?? 0) + (kbInfo.fallDmg ?? 0) : 0;
+        const totalDmg = dmgVal * hits + (chainById.get(u.id) ?? 0) + kbBonus;
+        const lethal = kbInfo?.outcome === 'ringout' || totalDmg >= u.hp + u.statuses.shield;
+        this.activePreviewDmgByUnit.set(u.id, { totalDmg, lethal });
+      }
+      for (const [uid, cDmg] of chainById) {
+        if (this.activePreviewDmgByUnit.has(uid)) continue;
+        const u = engine.state.units.find((x) => x.id === uid);
+        if (!u || !u.alive) continue;
+        this.activePreviewDmgByUnit.set(uid, {
+          totalDmg: cDmg,
+          lethal: cDmg >= u.hp + u.statuses.shield,
+        });
+      }
+    }
+
+    let threatSet: Set<string> = HD2DRenderer.EMPTY_TILE_SET;
+    if (input.started && input.showThreat && !engine.state.ended) {
+      const threatSig = act ? stateSig : `${engine.state.stage.id}|${engine.state.turnNumber}|${engine.state.units.length}`;
+      if (threatSig !== this.cachedThreatSig) {
+        this.cachedThreatSig = threatSig;
+        const nextThreat = new Set<string>();
+        for (const t of engine.getEnemyThreatTiles()) {
+          nextThreat.add(tileKey(t.x, t.y, t.layerId));
+        }
+        this.cachedThreatSet = nextThreat;
+      }
+      threatSet = this.cachedThreatSet;
+    }
+
     const size = engine.state.gridSize;
     const pulse = Math.sin(time * 4.2);
     const deployPulse = 0.5 + Math.sin(time * 4.6) * 0.5;
@@ -3087,6 +3221,20 @@ export class HD2DRenderer {
             const lid = tile.layerId || undefined;
             const tk = tileKey(wx, wy, lid);
 
+            if (threatSet.has(tk) && !moveSet.has(tk) && !atkSet.has(tk)) {
+              this.drawPaintedTileQuad(
+                engine,
+                wx,
+                wy,
+                elev,
+                'rgba(220, 38, 38, 0.20)',
+                'rgba(248, 113, 113, 0.62)',
+                1.4 * this.cam.zoom,
+                0.86 + pulse * 0.03,
+                false,
+                offsetZ
+              );
+            }
             if (moveSet.has(tk)) {
               this.drawPaintedTileQuad(
                 engine,
@@ -3240,6 +3388,17 @@ export class HD2DRenderer {
           const k = `${wx},${wy}`;
           this.drawBlock(engine, wx, wy, elev, time, pal);
           const p = this.project(engine, wx, wy, elev);
+          if (threatSet.has(k) && !moveSet.has(k) && !atkSet.has(k)) {
+            this.drawTileHighlight(
+              p.sx,
+              p.sy,
+              p.tw,
+              p.th,
+              'rgba(220, 38, 38, 0.20)',
+              'rgba(248, 113, 113, 0.62)',
+              pulse
+            );
+          }
           if (moveSet.has(k)) {
             this.drawTileHighlight(p.sx, p.sy, p.tw, p.th, 'rgba(56, 152, 248, 0.34)', 'rgba(186, 230, 253, 0.96)', pulse);
           }

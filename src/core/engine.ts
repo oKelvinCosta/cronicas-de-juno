@@ -35,6 +35,7 @@ import {
 import {
   getActiveUnit,
   getElev,
+  getEnemyThreatTiles,
   getProp,
   getReachable,
   getSkillExtendedTiles,
@@ -345,6 +346,11 @@ export class TacticalEngine {
     const sk = getUnitSkill(u, skillId, this.skills);
     if (!sk) return null;
     return previewSkill(this.state, u, sk, target);
+  }
+
+  getEnemyThreatTiles(): TileRef[] {
+    if (this.state.ended) return [];
+    return getEnemyThreatTiles(this.state, this.skills);
   }
 
   canUndoMove(): boolean {

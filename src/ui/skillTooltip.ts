@@ -186,13 +186,38 @@ function buildSpecChips(
     if (skill.arcShot) chips.push({ text: 'Tiro em Arco', cls: '' });
   }
 
-  if (spec.dmg) chips.push({ text: `⚔ ${spec.dmg} Dano`, cls: 'dmg' });
+  if (spec.dmg) {
+    const hitCount = Math.max(1, spec.hits ?? 1);
+    const dmgLabel =
+      hitCount > 1
+        ? `⚔ ${spec.dmg}×${hitCount} (${spec.dmg * hitCount}) Dano`
+        : `⚔ ${spec.dmg} Dano`;
+    chips.push({ text: dmgLabel, cls: 'dmg' });
+  }
   if (spec.heal) chips.push({ text: `✚ +${spec.heal} Cura`, cls: 'heal' });
   if (spec.shield) chips.push({ text: `🛡 +${spec.shield} Escudo`, cls: 'shield' });
   if (spec.kb) chips.push({ text: `⇄ Empurrão ${spec.kb}`, cls: 'kb' });
   if (spec.pull) chips.push({ text: `🪝 Puxa ${spec.pull} tile${spec.pull > 1 ? 's' : ''}`, cls: 'kb' });
+  if (spec.swapWithTarget) chips.push({ text: '⇄ Troca de Posição', cls: 'extra' });
   if (spec.summonProp === 'barrel-explosive') chips.push({ text: '🛢 Planta Barril', cls: 'extra' });
+  if (spec.summonUnit === 'earth-drake') chips.push({ text: '🐉 Invoca Draco Terrestre', cls: 'shield' });
+  if (spec.bannerSpec) {
+    chips.push({
+      text: `⚑ Bandeira (+${spec.bannerSpec.dmgBonusPct}% Dano • +${spec.bannerSpec.shieldPerTurn} Esc/t)`,
+      cls: 'shield',
+    });
+  }
   if (spec.grantPm) chips.push({ text: `» +${spec.grantPm} PM`, cls: 'extra' });
+  if (spec.hpCostPct) chips.push({ text: `💔 Custo: ${spec.hpCostPct}% HP`, cls: 'kb' });
+  if (spec.hpCostFlat) chips.push({ text: `💔 Custo: ${spec.hpCostFlat} HP`, cls: 'kb' });
+  if (spec.castTurns && spec.castTurns > 0) {
+    chips.push({ text: `⏳ Conjura ${spec.castTurns}t`, cls: 'kb' });
+  }
+  if (spec.cancelsCasts) chips.push({ text: '⚡ Interrompe Conjuração', cls: 'kb' });
+  if (spec.blockedByObstacles) chips.push({ text: '🧱 Obstáculos Protegem', cls: 'shield' });
+  if (spec.ignoreObstacles) chips.push({ text: '☄ Ignora Obstáculos', cls: 'extra' });
+  if (spec.splitDamage) chips.push({ text: '÷N Divide Dano no Grupo', cls: 'extra' });
+  if (spec.lowHpMaxBonusPct) chips.push({ text: `🩸 Até +${spec.lowHpMaxBonusPct}% (HP baixo)`, cls: 'dmg' });
 
   if (spec.dmg || spec.heal) {
     const scaleMode =
@@ -214,7 +239,11 @@ function buildSpecChips(
         : '✦ Escala: MATK (INT)';
     chips.push({ text: scaleLabel, cls: 'extra' });
     if (spec.dmg) {
-      chips.push({ text: '★ Crítico via SOR (+50%)', cls: 'extra' });
+      const hitCount = Math.max(1, spec.hits ?? 1);
+      chips.push({
+        text: hitCount > 1 ? `★ Crítico por hit (+50%)` : '★ Crítico via SOR (+50%)',
+        cls: 'extra',
+      });
     }
     if (spec.heal && scaleMode !== 'matk') {
       chips.push({ text: '✚ Cura escala c/ MATK (INT)', cls: 'heal' });
@@ -230,7 +259,13 @@ function buildSpecChips(
   }
 
   if (spec.transformsTo) {
-    chips.push({ text: `Forma ${FORM_LABEL[spec.transformsTo]}`, cls: 'extra' });
+    chips.push({
+      text:
+        spec.transformsTo === 'draco'
+          ? '🪽 Forma Draco • Imune a Abismo'
+          : `Forma ${FORM_LABEL[spec.transformsTo]}`,
+      cls: 'extra',
+    });
   }
   if (spec.dmgReductionPct) chips.push({ text: `🛡 -${spec.dmgReductionPct}% Dano`, cls: 'shield' });
   if (spec.turnStartShield) chips.push({ text: `🛡 +${spec.turnStartShield} Esc/t`, cls: 'shield' });

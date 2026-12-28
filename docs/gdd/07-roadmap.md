@@ -22,14 +22,16 @@
 - [x] **Conjurações telegráficas em área (estilo *Terremoto* RO)**: 4 skills para inimigos fortes/mini-bosses/bosses (`terremoto_ymir`, `sopro_tempestade`, `meteoro_convergente`, `detonacao_sucata`) com aviso de 1 turno, cobertura por obstáculos (`🛡`), divisão de dano no grupo (`÷N`), interrupção ao derrotar o conjurador, IA ciente das áreas e VFX dedicado (`v1.4.4-mobile`).
 - [x] **Escolhas morais do Ato I, XP igualitário e balanceamento (`v1.4.5-mobile`)**: despertar dramático do Fragmento na **Fase 4** (evolução Nv 5 + `absorb`/`share`), **A Prova de Varek** na **Fase 6** (`leak`/`hold` + eco em Juno I + bônus leves), registro no Códice, XP de fase igual para todos os heróis (+bônus de abate), empurrão inimigo reduzido (`55%` + `CD 2t`) e curva de dificuldade +2 níveis da Fase 3 em diante.
 - [x] **Novo herói `h6` Kael — linha Dracônica (`v1.4.6-mobile`)**: classe base **Guardião** (`2 PA`), evoluções **Bastião** (tank + invocação de **Draco Terrestre** com cobertura real `🛡` + `Rugido` que cancela conjurações) e **Draco** (transformação em **Draco Voador** imune a Ring-Out no abismo), com 5 sprites, 5 retratos e 3 ilustrações gerados na referência do Mago.
+- [x] **UI de Skills, Confirmação Rápida & Rebalanceamento H4 (`v1.4.7`–`v1.4.9`)**: página de skills em 3 passos didáticos sem sticky bloqueante, confirmação de skills/suprema por 2º toque no alvo ou na skill, multi-hit real no **Corte Gêmeo** (`16×2`) e rebalanceamento de Gatuno/Assassino.
+- [x] **Tática & Polimento Completo (`v1.5.0`)**: rebalanceamento global Tier 1 vs Tier 2 (**Arqueiro/Caçador**, **Espadachim/Lanceiro/Berserk**, Suprema **Draco** e correção *Golpe de Haste*), preview de combate com **multi-hit (`-16×2`)**, **`💀ABATE!`**, **`⚡CANCELA`** e **barra de HP fantasma**, **Zona de Ameaça Inimiga** (botão `⚠` / tecla `T`), tooltips PT-BR completos (todos os efeitos táticos), **VFX/SFX exclusivos** para **Kael** e **Corte Gêmeo**, correção do toast de forma **Draco**, Loja/Ferreiro com diff de atributos, nomes PT-BR e `Esc`, e Log de Combate com eventos de conjuração/transformação e badge de não lidos.
 
 ## Tarefas Leves (boas para fazer com modelo econômico / Helium Low) `[PLANEJADO]`
 - [ ] Preencher os detalhes `[REVISAR]` das Fases 4–5 em [04-campanha-fases.md](./04-campanha-fases.md).
-- [ ] Preencher os nomes/papéis das classes H4/H5 e novos monstros em [02-classes-skills.md](./02-classes-skills.md).
+- [ ] Preencher os nomes/papéis das classes H4/H5/H6 e novos monstros em [02-classes-skills.md](./02-classes-skills.md).
 - [x] Atualizar `README.md` para refletir estado atual (`v1.4.0-mobile`).
 - [ ] Revisar/arquivar `HANDOFF.md.txt` (ainda aponta para a fase inicial de protótipo).
 - [x] Revisar diálogos das fases (`src/data/dialogue.ts`) com a lore *Ecos de Ymir*.
-- [ ] Revisar tooltips PT-BR (`src/ui/skillTooltip.ts`) e planejar tutorial *spotlight* nas 2 primeiras fases.
+- [x] Revisar tooltips PT-BR (`src/ui/skillTooltip.ts`) (restam apenas os tutoriais *spotlight* nas 2 primeiras fases).
 - [x] Adicionar testes unitários para cooldown, respec SP, Sandbox e Loja/Ferreiro.
 
 ## Tarefas Maiores (melhor fazer com cota cheia) `[PLANEJADO]`
