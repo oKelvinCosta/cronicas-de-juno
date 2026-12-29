@@ -48,8 +48,10 @@ import {
 import { chooseBestAction } from './ai.ts';
 import {
   MAX_EQUIPPED_SKILLS,
+  MILESTONE_SKILL_POINTS,
   applyRoStatsAllocation,
   canHeroEvolve,
+  countMilestonesUpTo,
   createDefaultSave,
   equipCard,
   equipHeroSkill,
@@ -404,14 +406,17 @@ export class TacticalEngine {
       .filter((u) => u.team === 'hero')
       .map((u) => {
         const levelsGained = this.state.levelsGainedThisBattle[u.id] ?? 0;
+        const newLevel = this.save.heroes[u.id]?.level ?? u.lvl;
+        const oldLevel = Math.max(1, newLevel - levelsGained);
+        const milestones = Math.max(0, countMilestonesUpTo(newLevel) - countMilestonesUpTo(oldLevel));
         return {
           unitId: u.id,
           name: u.name,
           sprite: u.sprite,
           xpGained: this.state.xpEarnedThisBattle[u.id] ?? 0,
           levelsGained,
-          newLevel: this.save.heroes[u.id]?.level ?? u.lvl,
-          skillPointsEarned: levelsGained,
+          newLevel,
+          skillPointsEarned: milestones * MILESTONE_SKILL_POINTS,
         };
       });
   }

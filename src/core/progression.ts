@@ -1001,24 +1001,46 @@ export function recordStageRank(save: SaveData, stageId: string, rank: 'S' | 'A'
   }
 }
 
+export const MILESTONE_STAT_POINTS = 6;
+export const MILESTONE_SKILL_POINTS = 2;
+
+/** Milestones trigger at odd levels >= 3 (3, 5, 7, 9, 11...), matching Outposts & Evolution! */
+export function isMilestoneLevel(level: number): boolean {
+  const lv = Math.floor(level);
+  return lv >= 3 && lv % 2 === 1;
+}
+
+export function countMilestonesUpTo(level: number): number {
+  return Math.max(0, Math.floor((Math.floor(level) - 1) / 2));
+}
+
+export function getNextMilestoneLevel(level: number): number {
+  const lv = Math.max(1, Math.floor(level));
+  return lv % 2 === 1 ? lv + 2 : lv + 1;
+}
+
 export function awardHeroXp(
   hp: HeroProgress,
   amount: number
-): { levelsGained: number; newLevel: number } {
+): { levelsGained: number; newLevel: number; milestonesHit: number } {
   let levelsGained = 0;
+  let milestonesHit = 0;
   hp.xp += Math.max(0, Math.round(amount));
   while (hp.xp >= xpForNextLevel(hp.level)) {
     hp.xp -= xpForNextLevel(hp.level);
     hp.level++;
-    hp.skillPoints++;
-    hp.statPoints = (hp.statPoints ?? 0) + STAT_POINTS_PER_LEVEL;
     levelsGained++;
+    if (isMilestoneLevel(hp.level)) {
+      hp.skillPoints += MILESTONE_SKILL_POINTS;
+      hp.statPoints = (hp.statPoints ?? 0) + MILESTONE_STAT_POINTS;
+      milestonesHit++;
+    }
   }
-  return { levelsGained, newLevel: hp.level };
+  return { levelsGained, newLevel: hp.level, milestonesHit };
 }
 
 /**
- * Sandbox helper: sets a hero's level cleanly, keeping linear AP (+3/lv) and SP (+1/lv).
+ * Sandbox helper: sets a hero's level cleanly, keeping Milestone AP (+6) and SP (+2) at Lv 3, 5, 7, 9...
  * If dropping below the hero's evolution level (5), resets class/skills back to Tier 1 base.
  */
 export function setHeroLevel(save: SaveData, heroId: string, targetLevel: number): boolean {
@@ -1028,17 +1050,18 @@ export function setHeroLevel(save: SaveData, heroId: string, targetLevel: number
   if (clamped === hp.level) return true;
 
   if (clamped > hp.level) {
-    const diff = clamped - hp.level;
+    const msDiff = countMilestonesUpTo(clamped) - countMilestonesUpTo(hp.level);
     hp.level = clamped;
     hp.xp = 0;
-    hp.statPoints = (hp.statPoints ?? 0) + diff * STAT_POINTS_PER_LEVEL;
-    hp.skillPoints = (hp.skillPoints ?? 0) + diff;
+    hp.statPoints = (hp.statPoints ?? 0) + msDiff * MILESTONE_STAT_POINTS;
+    hp.skillPoints = (hp.skillPoints ?? 0) + msDiff * MILESTONE_SKILL_POINTS;
   } else {
+    const msTotal = countMilestonesUpTo(clamped);
     hp.level = clamped;
     hp.xp = 0;
     hp.roStats = getBaseRoStatsForHero(heroId);
-    hp.statPoints = Math.max(0, (clamped - 1) * STAT_POINTS_PER_LEVEL);
-    hp.skillPoints = Math.max(0, clamped - 1);
+    hp.statPoints = msTotal * MILESTONE_STAT_POINTS;
+    hp.skillPoints = msTotal * MILESTONE_SKILL_POINTS;
     const keepClass = clamped >= DEMO_EVOLUTION_LEVEL && hp.classId && HERO_CLASSES[hp.classId]?.tier === 2;
     if (!keepClass) {
       hp.classId = HERO_BASE_CLASS[heroId];

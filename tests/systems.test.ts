@@ -1059,8 +1059,8 @@ test('sandbox mode isolates save key, adjusts hero levels cleanly, grants gear a
     assert.equal(sb.heroes.h1.skillPoints, 4);
     assert.equal(evolveHeroClass(sb, 'h1', 'knight'), true);
     assert.equal(setHeroLevel(sb, 'h1', 10), true);
-    assert.equal(sb.heroes.h1.statPoints, 27);
-    assert.equal(sb.heroes.h1.skillPoints, 9);
+    assert.equal(sb.heroes.h1.statPoints, 24);
+    assert.equal(sb.heroes.h1.skillPoints, 8);
 
     // Grant gear & unlock stages inside sandbox
     grantSandboxGear(sb);
@@ -1107,15 +1107,15 @@ test('SP respec refunds spent points and Shop/Blacksmith buys & upgrades safely'
   };
   try {
     const save = createDefaultSave();
-    setHeroLevel(save, 'h1', 4); // +3 SP
-    assert.equal(save.heroes.h1.skillPoints, 3);
+    setHeroLevel(save, 'h1', 4); // Marco 1 (Lv 3) => +2 SP
+    assert.equal(save.heroes.h1.skillPoints, 2);
     assert.equal(upgradeHeroSkill(save, 'h1', 'estocada'), true); // Lv 1 -> 2
     assert.equal(upgradeHeroSkill(save, 'h1', 'impacto'), true); // Lv 1 -> 2
-    assert.equal(save.heroes.h1.skillPoints, 1);
+    assert.equal(save.heroes.h1.skillPoints, 0);
 
     // Respec refunds both spent points cleanly
     assert.equal(resetHeroSkills(save, 'h1'), true);
-    assert.equal(save.heroes.h1.skillPoints, 3);
+    assert.equal(save.heroes.h1.skillPoints, 2);
     assert.equal(save.heroes.h1.skills.estocada, 1);
     assert.equal(save.heroes.h1.skills.impacto, 1);
     assert.equal(resetHeroSkills(save, 'h1'), false, 'Nothing left to refund');
@@ -1298,4 +1298,39 @@ test('Torre de Ymir: unlock gate, Mini-Boss @ 3 / Boss @ 6, scaling, HP carryove
   const h1 = st.units.find((u) => u.id === 'h1')!;
   assert.equal(h1.hp, 77);
 });
+
+test('Milestones grant AP/SP only at Lv 3,5,7,9... and all equipment/cards have at most 3 attributes', () => {
+  const save = createDefaultSave();
+  const h1 = save.heroes.h1;
+
+  // Lv 1 -> Lv 2 grants 0 AP / 0 SP (no nagging between milestones)
+  const r1 = awardHeroXp(h1, 100);
+  assert.equal(h1.level, 2);
+  assert.equal(r1.milestonesHit, 0);
+  assert.equal(h1.statPoints, 0);
+  assert.equal(h1.skillPoints, 0);
+
+  // Lv 2 -> Lv 3 (Marco 1!) grants +6 AP / +2 SP
+  const r2 = awardHeroXp(h1, 140);
+  assert.equal(h1.level, 3);
+  assert.equal(r2.milestonesHit, 1);
+  assert.equal(h1.statPoints, 6);
+  assert.equal(h1.skillPoints, 2);
+
+  // Every equipment item has 1..3 distinct attributes total (baseStats + specialStats)
+  for (const [id, eq] of Object.entries(EQUIPMENT)) {
+    const keys = new Set([
+      ...Object.keys(eq.baseStats ?? {}),
+      ...Object.keys(eq.specialStats ?? {}),
+    ]);
+    assert.ok(keys.size >= 1 && keys.size <= 3, `Equipment ${id} has ${keys.size} stats (expected 1-3)`);
+  }
+
+  // Every card has 1..3 distinct attributes in effects
+  for (const [id, card] of Object.entries(CARDS)) {
+    const keys = Object.keys(card.effects ?? {});
+    assert.ok(keys.length >= 1 && keys.length <= 3, `Card ${id} has ${keys.length} stats (expected 1-3)`);
+  }
+});
+
 

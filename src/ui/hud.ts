@@ -514,7 +514,13 @@ export class GameHUD {
         <img src="${PORTRAIT_URLS[s.sprite]}" alt="${s.name}" />
         <div class="xp-row-meta">
           <div class="xp-row-name">${s.name} <span>Nvl ${s.newLevel}</span></div>
-          <div class="xp-row-gain">+${s.xpGained} XP ${s.levelsGained > 0 ? `<strong class="lvl-pill">↑ +${s.levelsGained} pt</strong>` : ''}</div>
+          <div class="xp-row-gain">+${s.xpGained} XP ${
+            s.skillPointsEarned > 0
+              ? `<strong class="lvl-pill">★ MARCO! +${s.skillPointsEarned} SP</strong>`
+              : s.levelsGained > 0
+              ? `<strong class="lvl-pill">↑ +${s.levelsGained} Nvl</strong>`
+              : ''
+          }</div>
         </div>
       `;
       xpBox.appendChild(row);

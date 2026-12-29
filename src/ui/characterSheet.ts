@@ -668,7 +668,7 @@ export class CharacterSheetUI {
 
         <div class="jcs-ov-meta-row">
           <div class="jcs-ov-lv-card">
-            <div><small>Nível</small><b>${prog.level}</b></div>
+            <div><small>Nível • Marco ${prog.level % 2 === 1 ? prog.level + 2 : prog.level + 1}</small><b>${prog.level}</b></div>
             <button type="button" class="juno-btn-plus" data-open-drawer="attrs" title="Alocar atributos">+</button>
           </div>
           <div class="jcs-ov-lv-card">

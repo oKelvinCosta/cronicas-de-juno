@@ -222,7 +222,8 @@ test('KB 2 triggers Ring-Out on painted Stage 1 cliff edge & awards XP/Level Up'
   assert.ok(events.some((e) => e.type === 'ringout'));
   assert.equal(queen.alive, false);
   assert.ok(save.heroes.h1.level >= 2);
-  assert.ok(save.heroes.h1.skillPoints >= 1);
+  const expectedMilestones = Math.max(0, Math.floor((save.heroes.h1.level - 1) / 2));
+  assert.equal(save.heroes.h1.skillPoints, expectedMilestones * 2);
 });
 
 test('knockback into explosive barrel on Stage 1 detonates & deals collateral damage', () => {

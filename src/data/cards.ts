@@ -27,10 +27,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'common',
     accent: '#a8a29e',
-    desc: 'Reflexos afiados dos túneis: +1 Vel e +2% Crítico.',
+    desc: '+1 Vel e +3% Crítico.',
     effects: {
       spd: 1,
-      critPct: 2,
+      critPct: 3,
     },
   },
   card_sludge_slime: {
@@ -40,9 +40,9 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'common',
     accent: '#4ade80',
-    desc: 'Resistência corrosiva: +8 HP e +2 DEFM.',
+    desc: '+10 HP e +2 DEFM.',
     effects: {
-      maxHp: 8,
+      maxHp: 10,
       mdef: 2,
     },
   },
@@ -53,10 +53,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'common',
     accent: '#94a3b8',
-    desc: 'Estabiliza a postura em penhascos: +6 HP e +2 DEF.',
+    desc: '+8 HP e +3 DEF.',
     effects: {
-      maxHp: 6,
-      def: 2,
+      maxHp: 8,
+      def: 3,
     },
   },
   card_sewer_goblin: {
@@ -66,10 +66,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'uncommon',
     accent: '#fb923c',
-    desc: 'Especialista em empurrões: +3 ATK e +10% dano de Colisão.',
+    desc: '+3 ATK e +12% dano de Colisão.',
     effects: {
       atk: 3,
-      collisionBonusPct: 10,
+      collisionBonusPct: 12,
     },
   },
   card_harpy_wind: {
@@ -79,10 +79,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'uncommon',
     accent: '#a78bfa',
-    desc: 'Infunde leve agilidade aérea: +1 Vel e +4% Esquiva.',
+    desc: '+1 Vel e +5% Esquiva.',
     effects: {
       spd: 1,
-      evasionPct: 4,
+      evasionPct: 5,
     },
   },
   card_harpy_claw: {
@@ -92,10 +92,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'uncommon',
     accent: '#fb923c',
-    desc: 'Afia golpes oportunistas: +3 ATK e +3% Crítico.',
+    desc: '+4 ATK e +4% Crítico.',
     effects: {
-      atk: 3,
-      critPct: 3,
+      atk: 4,
+      critPct: 4,
     },
   },
   card_wind_strider: {
@@ -105,10 +105,9 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'uncommon',
     accent: '#2dd4bf',
-    desc: 'Mobilidade tática nas pontes e dutos: +1 PM e +1 Vel.',
+    desc: 'Mobilidade pura: +1 PM.',
     effects: {
       maxPm: 1,
-      spd: 1,
     },
   },
   card_harpy_storm: {
@@ -118,10 +117,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'rare',
     accent: '#38bdf8',
-    desc: 'Amplifica artes sagradas e elementais: +4 MATK e +5% Dano Elemental.',
+    desc: '+5 MATK e +6% Dano Elemental.',
     effects: {
-      matk: 4,
-      elemDmgPct: 5,
+      matk: 5,
+      elemDmgPct: 6,
     },
   },
   card_rat_king: {
@@ -131,12 +130,11 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'rare',
     accent: '#10b981',
-    desc: 'Relíquia do chefe do subsolo: +16 HP, +4 ATK, +1 PM e +8% Colisão.',
+    desc: 'Relíquia do subsolo: +20 HP, +5 ATK e +1 PM.',
     effects: {
-      maxHp: 16,
-      atk: 4,
+      maxHp: 20,
+      atk: 5,
       maxPm: 1,
-      collisionBonusPct: 8,
     },
   },
   card_iron_warden: {
@@ -146,11 +144,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'rare',
     accent: '#93c5fd',
-    desc: 'Postura impenetrável na linha de frente: +18 HP, +4 DEF e +12 Escudo inicial.',
+    desc: '+22 HP e +5 DEF.',
     effects: {
-      maxHp: 18,
-      def: 4,
-      startShield: 12,
+      maxHp: 22,
+      def: 5,
     },
   },
   card_cloud_archmage: {
@@ -160,11 +157,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'rare',
     accent: '#818cf8',
-    desc: 'Passo leve entre tempestades: +5 MATK, +1 PM e +6% Dano Elemental.',
+    desc: '+6 MATK e +1 PM.',
     effects: {
-      matk: 5,
+      matk: 6,
       maxPm: 1,
-      elemDmgPct: 6,
     },
   },
   card_golem_core: {
@@ -174,10 +170,9 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'epic',
     accent: '#f59e0b',
-    desc: 'Relíquia de chefe (máx. 1 Épica/herói): +28 HP, +5 DEF e +1 Resist. KB.',
+    desc: 'Relíquia (máx. 1 Épica/herói): +32 HP e +1 Resist. KB.',
     effects: {
-      maxHp: 28,
-      def: 5,
+      maxHp: 32,
       kbResist: 1,
     },
   },
@@ -188,12 +183,11 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'epic',
     accent: '#f43f5e',
-    desc: 'Relíquia de chefe (máx. 1 Épica/herói): +1 PA, +4 ATK, +4 MATK e +8% vs Voador.',
+    desc: 'Relíquia (máx. 1 Épica/herói): +1 PA, +5 ATK e +5 MATK.',
     effects: {
       maxPa: 1,
-      atk: 4,
-      matk: 4,
-      vsFlyingBonusPct: 8,
+      atk: 5,
+      matk: 5,
     },
   },
   card_ymir_echo: {
@@ -203,11 +197,10 @@ export const CARDS: Record<string, CardDef> = {
     icon: '🃏',
     rarity: 'epic',
     accent: '#c084fc',
-    desc: 'Relíquia suprema (máx. 1 Épica/herói): +1 PA, +1 PM e +12% ganho de Fúria.',
+    desc: 'Relíquia suprema (máx. 1 Épica/herói): +1 PA e +1 PM.',
     effects: {
       maxPa: 1,
       maxPm: 1,
-      furyGainPct: 12,
     },
   },
 };
