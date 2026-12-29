@@ -107,11 +107,11 @@ export const SKILLS: Record<string, SkillDef> = {
     statType: 'rangedAtk',
     arcShot: true,
     color: '#86efac',
-    desc: 'Disparo longo em arco. Ganha alcance bônus em altitude elevada.',
+    desc: 'Disparo ágil (1 PA) em arco. Permite atirar 2× por turno e ganha alcance no alto.',
     levels: [
-      { pa: 2, minRange: 2, maxRange: 3, dmg: 22, summary: '22 dano • Alc 2–3' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 28, summary: '28 dano • Alc 2–4' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 34, appliesVulnerable: 1, summary: '34 dano • Alc 2–4 + Vuln' },
+      { pa: 1, minRange: 1, maxRange: 3, dmg: 18, summary: '18 dano • 1 PA • Alc 1–3' },
+      { pa: 1, minRange: 1, maxRange: 4, dmg: 23, summary: '23 dano • 1 PA • Alc 1–4' },
+      { pa: 1, minRange: 1, maxRange: 4, dmg: 28, appliesVulnerable: 1, summary: '28 dano • 1 PA + Vuln' },
     ],
   },
   tiro_repulsor: {
@@ -123,11 +123,11 @@ export const SKILLS: Record<string, SkillDef> = {
     statType: 'rangedAtk',
     requiresLoS: true,
     color: '#fdba74',
-    desc: 'Flecha de impacto (2 PA) que empurra inimigos próximos.',
+    desc: 'Flecha de impacto (1 PA) que empurra inimigos próximos.',
     levels: [
-      { pa: 2, minRange: 2, maxRange: 3, dmg: 16, kb: 1, summary: '16 dano • Alc 2–3 • KB 1' },
-      { pa: 2, minRange: 2, maxRange: 3, dmg: 21, kb: 1, summary: '21 dano • Alc 2–3 • KB 1' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 26, kb: 1, summary: '26 dano • Alc 2–4 • KB 1' },
+      { pa: 1, minRange: 1, maxRange: 3, dmg: 14, kb: 1, summary: '14 dano • 1 PA • Alc 1–3 • KB 1' },
+      { pa: 1, minRange: 1, maxRange: 3, dmg: 18, kb: 1, summary: '18 dano • 1 PA • Alc 1–3 • KB 1' },
+      { pa: 1, minRange: 1, maxRange: 4, dmg: 22, kb: 1, summary: '22 dano • 1 PA • Alc 1–4 • KB 1' },
     ],
   },
   chuva_flechas: {
@@ -141,9 +141,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#6ee7b7',
     desc: 'Saraivada em cruz — pode atingir até +2 células extras com chance de erro.',
     levels: [
-      { pa: 2, minRange: 2, maxRange: 3, dmg: 16, aoe: 'cross', summary: '16 AoE cruz • Alc 2–3' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 21, aoe: 'cross', summary: '21 AoE cruz • Alc 2–4' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 26, aoe: 'cross', appliesVulnerable: 1, summary: '26 AoE cruz + Vuln (1t)' },
+      { pa: 2, minRange: 2, maxRange: 3, dmg: 20, aoe: 'cross', summary: '20 AoE cruz • Alc 2–3' },
+      { pa: 2, minRange: 2, maxRange: 4, dmg: 26, aoe: 'cross', summary: '26 AoE cruz • Alc 2–4' },
+      { pa: 2, minRange: 2, maxRange: 4, dmg: 32, aoe: 'cross', appliesVulnerable: 1, summary: '32 AoE cruz + Vuln (1t)' },
     ],
   },
   salto_acrobatico: {
@@ -170,9 +170,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#86efac',
     desc: 'Passiva: multiplica o domínio do Arqueiro em platôs altos.',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 6, summary: '+6% dano de terreno alto' },
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 10, extraBackstabPct: 4, summary: '+10% alto • +4% costas' },
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 14, extraBackstabPct: 8, extraRangeHigh: 1, summary: '+14% alto • +8% costas • +1 Alc arco' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 8, summary: '+8% dano de terreno alto' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 12, extraBackstabPct: 5, summary: '+12% alto • +5% costas' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 16, extraBackstabPct: 9, extraRangeHigh: 1, summary: '+16% alto • +9% costas • +1 Alc arco' },
     ],
   },
 
@@ -968,9 +968,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#4ade80',
     desc: 'Disparo tático de 1 PA que expõe a guarda do alvo (+Vulnerável) e atinge até +2 células com chance de erro.',
     levels: [
-      { pa: 1, minRange: 2, maxRange: 3, dmg: 12, appliesVulnerable: 2, summary: '12 dano • 1 PA + Vuln (2t)' },
-      { pa: 1, minRange: 2, maxRange: 4, dmg: 16, appliesVulnerable: 2, grantPm: 1, summary: '16 dano + Vuln (2t) + 1 PM' },
-      { pa: 1, minRange: 2, maxRange: 4, dmg: 20, appliesVulnerable: 2, grantPm: 1, bonusVsFlying: 0.15, summary: '20 dano (+15% Voador) + Vuln 2t' },
+      { pa: 1, minRange: 2, maxRange: 3, dmg: 16, appliesVulnerable: 2, summary: '16 dano • 1 PA + Vuln (2t)' },
+      { pa: 1, minRange: 2, maxRange: 4, dmg: 21, appliesVulnerable: 2, grantPm: 1, summary: '21 dano + Vuln (2t) + 1 PM' },
+      { pa: 1, minRange: 2, maxRange: 4, dmg: 26, appliesVulnerable: 2, grantPm: 1, bonusVsFlying: 0.15, summary: '26 dano (+15% Voador) + Vuln 2t' },
     ],
   },
   mira_vento: {
@@ -983,9 +983,9 @@ export const SKILLS: Record<string, SkillDef> = {
     color: '#4ade80',
     desc: 'Passiva do Caçador: melhora precisão em altitude e dano pelas costas.',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 12, extraBackstabPct: 8, summary: '+12% alto • +8% costas' },
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 18, extraBackstabPct: 12, extraRangeHigh: 1, summary: '+18% alto • +12% costas • +1 Alc' },
-      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 24, extraBackstabPct: 16, extraRangeHigh: 1, summary: '+24% alto • +16% costas • +1 Alc' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 14, extraBackstabPct: 8, summary: '+14% alto • +8% costas' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 20, extraBackstabPct: 12, extraRangeHigh: 1, summary: '+20% alto • +12% costas • +1 Alc' },
+      { pa: 0, minRange: 0, maxRange: 0, extraElevPct: 26, extraBackstabPct: 16, extraRangeHigh: 1, summary: '+26% alto • +16% costas • +1 Alc' },
     ],
   },
   prece_aurora: {

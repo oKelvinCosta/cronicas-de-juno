@@ -5,6 +5,7 @@ import {
   MAX_EQUIPPED_PASSIVES,
   MAX_EQUIPPED_SKILLS,
   MAX_SKILL_LEVEL,
+  canEditHeroBuild,
   findEquipmentOwner,
   getCardEquippedCount,
   xpForNextLevel,
@@ -652,6 +653,9 @@ export class CharacterSheetUI {
     const aiOrder: HeroAIRole[] = ['guardian', 'tactical', 'aggressive', 'support'];
     const curAi = (prog.aiRole ?? 'tactical') as HeroAIRole;
     const tierStars = curCls.tier >= 2 ? '★★' : '★<span class="off">★</span>';
+    const editGate = canEditHeroBuild(engine.save, this.heroId);
+    const allLocked = !editGate.attrs && !editGate.skills && !editGate.gear;
+    const lockStyle = 'opacity:0.5;cursor:not-allowed;';
 
     // ── COLUNA ESQUERDA ──────────────────────────────────────────────
     const left = document.createElement('section');
@@ -668,8 +672,8 @@ export class CharacterSheetUI {
 
         <div class="jcs-ov-meta-row">
           <div class="jcs-ov-lv-card">
-            <div><small>Nível • Marco ${prog.level % 2 === 1 ? prog.level + 2 : prog.level + 1}</small><b>${prog.level}</b></div>
-            <button type="button" class="juno-btn-plus" data-open-drawer="attrs" title="Alocar atributos">+</button>
+            <div><small>Nível • Marco ${editGate.nextMilestone}</small><b>${prog.level}</b></div>
+            <button type="button" class="juno-btn-plus" data-open-drawer="attrs" aria-disabled="${!editGate.attrs}" style="${editGate.attrs ? '' : lockStyle}" title="${escapeHtml(editGate.attrs ? 'Alocar atributos' : editGate.reason)}">${editGate.attrs ? '+' : '🔒'}</button>
           </div>
           <div class="jcs-ov-lv-card">
             <div><small>Classe</small><b>Tier ${curCls.tier}</b></div>
@@ -681,6 +685,11 @@ export class CharacterSheetUI {
           <span>Poder Tático</span>
           <b>🔥 ${power}</b>
         </div>
+        ${
+          allLocked
+            ? `<div style="margin-top:6px;padding:4px 8px;border-radius:8px;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.35);font-size:10px;color:#cbd5e1;text-align:center;">🔒 Edição liberada no Marco (Nvl ${editGate.nextMilestone})</div>`
+            : ''
+        }
       </div>
 
       <div class="jcs-ov-trait">
@@ -702,9 +711,9 @@ export class CharacterSheetUI {
       <div class="jcs-ov-attrs-block">
         <div class="jcs-ov-sec-label">
           <span>✦ Atributos ${freePts > 0 ? `<span class="jcs-red-badge">${freePts}</span>` : ''}</span>
-          <span class="jcs-ov-pts-hint ${freePts > 0 ? 'hot' : ''}">${freePts > 0 ? `${freePts} pts livres` : 'Toque p/ editar'}</span>
+          <span class="jcs-ov-pts-hint ${freePts > 0 ? 'hot' : ''}">${freePts > 0 ? `${freePts} pts livres` : editGate.attrs ? 'Toque p/ editar' : '🔒 Marco Nvl ' + editGate.nextMilestone}</span>
         </div>
-        <button type="button" class="jcs-ov-attr-grid" data-open-drawer="attrs" aria-label="Abrir alocação de atributos">
+        <button type="button" class="jcs-ov-attr-grid" data-open-drawer="attrs" aria-disabled="${!editGate.attrs}" style="${editGate.attrs ? '' : lockStyle}" title="${escapeHtml(editGate.attrs ? 'Abrir alocação de atributos' : editGate.reason)}" aria-label="Abrir alocação de atributos">
           <span class="jcs-ov-stat"><span>ATK</span><b>${derived.atk}</b></span>
           <span class="jcs-ov-stat"><span>MATK</span><b>${derived.matk}</b></span>
           <span class="jcs-ov-stat"><span>DEF</span><b>${derived.def}</b></span>
@@ -730,7 +739,7 @@ export class CharacterSheetUI {
             ? `<button type="button" class="juno-btn-ornate jcs-ov-evo-btn" data-open-evolve>${curCls.tier === 1 ? 'Evoluir' : 'Ramos'}${canEvolve ? ' <span class="jcs-red-badge">!</span>' : ''}</button>`
             : ''
         }
-        <button type="button" class="juno-btn-chip" data-open-drawer="cards">🃏 ${cardCount}/3 Cartas</button>
+        <button type="button" class="juno-btn-chip" data-open-drawer="cards" aria-disabled="${!editGate.gear}" style="${editGate.gear ? '' : lockStyle}" title="${escapeHtml(editGate.gear ? 'Gerenciar cartas' : editGate.reason)}">${editGate.gear ? '🃏' : '🔒'} ${cardCount}/3 Cartas</button>
       </div>
     `;
 
@@ -749,9 +758,10 @@ export class CharacterSheetUI {
         <button
           type="button"
           class="jcs-ov-gear-slot ${ref ? 'filled' : ''}"
-          style="--r-col:${escapeHtml(rCol)}"
+          style="--r-col:${escapeHtml(rCol)};${editGate.gear ? '' : lockStyle}"
           data-open-slot="${slot}"
-          title="${escapeHtml(ref ? ref.def.name : SLOT_LABELS[slot])}"
+          aria-disabled="${!editGate.gear}"
+          title="${escapeHtml(editGate.gear ? (ref ? ref.def.name : SLOT_LABELS[slot]) : editGate.reason)}"
         >
           <span class="jcs-ov-gear-ico">${escapeHtml(ico)}</span>
           <small>${escapeHtml(lbl)}</small>
@@ -767,11 +777,11 @@ export class CharacterSheetUI {
       if (def) {
         const isUlt = Boolean(curCls.ultimateId && sid === curCls.ultimateId);
         skOrbsHtml.push(
-          `<button type="button" class="jcs-ov-sk-orb ${isUlt ? 'ult' : ''}" data-open-skill="${escapeHtml(sid)}" title="${escapeHtml(def.name)}">${escapeHtml(def.icon)}</button>`
+          `<button type="button" class="jcs-ov-sk-orb ${isUlt ? 'ult' : ''}" data-open-skill="${escapeHtml(sid)}" aria-disabled="${!editGate.skills}" style="${editGate.skills ? '' : lockStyle}" title="${escapeHtml(editGate.skills ? def.name : editGate.reason)}">${escapeHtml(def.icon)}</button>`
         );
       } else {
         skOrbsHtml.push(
-          `<button type="button" class="jcs-ov-sk-orb empty" data-open-drawer="skills" aria-label="Equipar skill">+</button>`
+          `<button type="button" class="jcs-ov-sk-orb empty" data-open-drawer="skills" aria-disabled="${!editGate.skills}" style="${editGate.skills ? '' : lockStyle}" title="${escapeHtml(editGate.skills ? 'Equipar skill' : editGate.reason)}" aria-label="Equipar skill">${editGate.skills ? '+' : '🔒'}</button>`
         );
       }
     }
@@ -790,7 +800,7 @@ export class CharacterSheetUI {
       <div class="jcs-ov-gear-block">
         <div class="jcs-ov-sec-tag" style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
           <span>Equipamentos ✦</span>
-          <button type="button" data-auto-equip="1" class="juno-btn-glass" style="padding:2px 8px;font-size:10px;font-weight:800;border-radius:999px;color:#fde047;border-color:rgba(250,204,21,0.5)" title="Equipa automaticamente os melhores itens livres da mochila">⚡ Otimizar</button>
+          <button type="button" data-auto-equip="1" aria-disabled="${!editGate.gear}" class="juno-btn-glass" style="padding:2px 8px;font-size:10px;font-weight:800;border-radius:999px;color:#fde047;border-color:rgba(250,204,21,0.5);${editGate.gear ? '' : lockStyle}" title="${escapeHtml(editGate.gear ? 'Equipa automaticamente os melhores itens livres da mochila' : editGate.reason)}">${editGate.gear ? '⚡ Otimizar' : '🔒 Bloqueado'}</button>
         </div>
         <div class="jcs-ov-gear-row">${gearHtml}</div>
       </div>
@@ -798,7 +808,7 @@ export class CharacterSheetUI {
       <div class="jcs-ov-skills-block">
         <div class="jcs-ov-sec-tag">Skills Equipadas ${prog.skillPoints > 0 ? `<span class="jcs-red-badge">${prog.skillPoints}</span>` : ''} ✦</div>
         <div class="jcs-ov-skills-dock">
-          <button type="button" class="jcs-ov-sk-swap ${prog.skillPoints > 0 ? 'has-badge' : ''}" data-open-drawer="skills" title="Abrir árvore de skills" aria-label="Gerenciar skills">⇄${prog.skillPoints > 0 ? `<span class="jcs-red-badge float">${prog.skillPoints}</span>` : ''}</button>
+          <button type="button" class="jcs-ov-sk-swap ${prog.skillPoints > 0 ? 'has-badge' : ''}" data-open-drawer="skills" aria-disabled="${!editGate.skills}" style="${editGate.skills ? '' : lockStyle}" title="${escapeHtml(editGate.skills ? 'Abrir árvore de skills' : editGate.reason)}" aria-label="Gerenciar skills">${editGate.skills ? '⇄' : '🔒'}${prog.skillPoints > 0 ? `<span class="jcs-red-badge float">${prog.skillPoints}</span>` : ''}</button>
           ${skOrbsHtml.join('')}
         </div>
       </div>
@@ -810,6 +820,18 @@ export class CharacterSheetUI {
     ov.querySelectorAll<HTMLButtonElement>('[data-open-drawer]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const d = btn.dataset.openDrawer as SheetTab;
+        if (d === 'attrs' && !editGate.attrs) {
+          this.cb.onToast?.(editGate.reason);
+          return;
+        }
+        if (d === 'skills' && !editGate.skills) {
+          this.cb.onToast?.(editGate.reason);
+          return;
+        }
+        if (d === 'cards' && !editGate.gear) {
+          this.cb.onToast?.(editGate.reason);
+          return;
+        }
         this.cb.onPlaySfx?.('click');
         this.activeDrawer = d;
         this.render();
@@ -817,6 +839,10 @@ export class CharacterSheetUI {
     });
     ov.querySelectorAll<HTMLButtonElement>('[data-open-skill]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!editGate.skills) {
+          this.cb.onToast?.(editGate.reason);
+          return;
+        }
         this.selectedSkillId = btn.dataset.openSkill ?? null;
         this.cb.onPlaySfx?.('click');
         this.activeDrawer = 'skills';
@@ -825,12 +851,20 @@ export class CharacterSheetUI {
     });
     ov.querySelectorAll<HTMLButtonElement>('[data-open-slot]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!editGate.gear) {
+          this.cb.onToast?.(editGate.reason);
+          return;
+        }
         this.cb.onPlaySfx?.('click');
         this.openEquipPickerSlot = btn.dataset.openSlot as EquipSlot;
         this.render();
       });
     });
     ov.querySelector<HTMLButtonElement>('[data-auto-equip]')?.addEventListener('click', () => {
+      if (!editGate.gear) {
+        this.cb.onToast?.(editGate.reason);
+        return;
+      }
       this.runAutoEquip(engine, curCls);
     });
     ov.querySelectorAll<HTMLButtonElement>('[data-open-evolve]').forEach((btn) => {
@@ -1990,6 +2024,11 @@ export class CharacterSheetUI {
   }
 
   private runAutoEquip(engine: TacticalEngine, curCls: HeroClassDef): void {
+    const editGate = canEditHeroBuild(engine.save, this.heroId);
+    if (!editGate.gear) {
+      this.cb.onToast?.(editGate.reason);
+      return;
+    }
     const spawnBase = engine.state.stage.spawns.find((s) => s.id === this.heroId);
     const scoreDerived = (d: DerivedHeroStats): number => {
       const isCaster = ['mage', 'wizard', 'alchemist', 'acolyte', 'priestess', 'draco'].includes(curCls.id);

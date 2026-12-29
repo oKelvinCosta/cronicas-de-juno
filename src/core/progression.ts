@@ -1019,6 +1019,45 @@ export function getNextMilestoneLevel(level: number): number {
   return lv % 2 === 1 ? lv + 2 : lv + 1;
 }
 
+/**
+ * Editing attributes, skills and equipment is strictly allowed in:
+ * - Sandbox mode
+ * - Hero has unspent Milestone points (AP/SP)
+ * - Hero can Evolve (Tier 1 -> Tier 2)
+ */
+export function canEditHeroBuild(
+  save: SaveData,
+  heroId: string
+): { attrs: boolean; skills: boolean; gear: boolean; nextMilestone: number; reason: string } {
+  const hp = save.heroes[heroId];
+  if (!hp) {
+    return { attrs: false, skills: false, gear: false, nextMilestone: 3, reason: '' };
+  }
+  const nextMilestone = getNextMilestoneLevel(hp.level);
+  if (isSandboxMode()) {
+    return { attrs: true, skills: true, gear: true, nextMilestone, reason: '' };
+  }
+  const hasStatPts = (hp.statPoints ?? 0) > 0;
+  const hasSkillPts = (hp.skillPoints ?? 0) > 0;
+  const canEvo = canHeroEvolve(save, heroId);
+  const allowed = hasStatPts || hasSkillPts || canEvo;
+  return {
+    attrs: hasStatPts || canEvo,
+    skills: hasSkillPts || canEvo,
+    gear: allowed,
+    nextMilestone,
+    reason: `🔒 Edição liberada apenas nos Marcos (Nvl ${nextMilestone}) ou na Evolução!`,
+  };
+}
+
+export function anyHeroCanEditBuild(save: SaveData): boolean {
+  if (isSandboxMode()) return true;
+  return Object.keys(save.heroes).some((hid) => {
+    const c = canEditHeroBuild(save, hid);
+    return c.attrs || c.skills || c.gear;
+  });
+}
+
 export function awardHeroXp(
   hp: HeroProgress,
   amount: number

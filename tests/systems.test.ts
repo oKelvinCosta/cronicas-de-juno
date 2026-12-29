@@ -5,9 +5,11 @@ import {
   DEMO_EVOLUTION_LEVEL,
   MAX_EQUIPPED_SKILLS,
   allocateRoStat,
+  anyHeroCanEditBuild,
   applyRoStatsAllocation,
   awardHeroXp,
   canClassDualWield,
+  canEditHeroBuild,
   cloneSave,
   createDefaultSave,
   equipCard,
@@ -1303,19 +1305,31 @@ test('Milestones grant AP/SP only at Lv 3,5,7,9... and all equipment/cards have 
   const save = createDefaultSave();
   const h1 = save.heroes.h1;
 
+  // Locked at Lv 1 (outside Sandbox / Milestones / Evolution)
+  assert.equal(canEditHeroBuild(save, 'h1').attrs, false);
+  assert.equal(canEditHeroBuild(save, 'h1').skills, false);
+  assert.equal(canEditHeroBuild(save, 'h1').gear, false);
+  assert.equal(anyHeroCanEditBuild(save), false);
+
   // Lv 1 -> Lv 2 grants 0 AP / 0 SP (no nagging between milestones)
   const r1 = awardHeroXp(h1, 100);
   assert.equal(h1.level, 2);
   assert.equal(r1.milestonesHit, 0);
   assert.equal(h1.statPoints, 0);
   assert.equal(h1.skillPoints, 0);
+  assert.equal(canEditHeroBuild(save, 'h1').gear, false);
+  assert.equal(anyHeroCanEditBuild(save), false);
 
-  // Lv 2 -> Lv 3 (Marco 1!) grants +6 AP / +2 SP
+  // Lv 2 -> Lv 3 (Marco 1!) grants +6 AP / +2 SP and unlocks editing
   const r2 = awardHeroXp(h1, 140);
   assert.equal(h1.level, 3);
   assert.equal(r2.milestonesHit, 1);
   assert.equal(h1.statPoints, 6);
   assert.equal(h1.skillPoints, 2);
+  assert.equal(canEditHeroBuild(save, 'h1').attrs, true);
+  assert.equal(canEditHeroBuild(save, 'h1').skills, true);
+  assert.equal(canEditHeroBuild(save, 'h1').gear, true);
+  assert.equal(anyHeroCanEditBuild(save), true);
 
   // Every equipment item has 1..3 distinct attributes total (baseStats + specialStats)
   for (const [id, eq] of Object.entries(EQUIPMENT)) {

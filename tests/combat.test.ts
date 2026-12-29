@@ -127,7 +127,7 @@ test('hero can cast a skill or pass turn immediately WITHOUT moving first', () =
   assert.ok(target.hp < oldHp);
   assert.equal(a2.x, startPos.x);
   assert.equal(a2.y, startPos.y);
-  assert.equal(a2.pa, a2.maxPa - 2);
+  assert.equal(a2.pa, a2.maxPa - 1);
 });
 
 test('movement respects jump height and undo restores position & PM', () => {
@@ -195,9 +195,9 @@ test('archer passive Olho da Altitude boosts range & high-ground damage', () => 
   assert.equal(getEffectiveMaxRange(state, archer, sk), 4); // 3 base + 1 capped bonus at elev >= 2
 
   const calc = calcSkillDamage(state, archer, harpy, sk);
-  assert.equal(calc.elevModPct, 44); // 30% base (2*15%) + 14% Olho da Altitude Lv 3
+  assert.equal(calc.elevModPct, 46); // 30% base (2*15%) + 16% Olho da Altitude Lv 3
   assert.equal(calc.facingTag, 'backstab');
-  assert.equal(calc.facingModPct, 38); // 30% backstab + 8% passive Lv 3
+  assert.equal(calc.facingModPct, 39); // 30% backstab + 9% passive Lv 3
 });
 
 test('KB 2 triggers Ring-Out on painted Stage 1 cliff edge & awards XP/Level Up', () => {
@@ -443,7 +443,7 @@ test('reordering layers with reindexLayersAsFloors directly impacts Archer Olho 
   archer.x = 2; archer.y = 2; // now Z2!
   foe.x = 4; foe.y = 2; foe.facing = 'W'; // now Z0!
   assert.equal(getEffectiveMaxRange(state, archer, sk), 4, 'Archer gains +1 range after dragging its layer to top!');
-  assert.equal(calcSkillDamage(state, archer, foe, sk).elevModPct, 44, 'Archer gains full high-ground bonus!');
+  assert.equal(calcSkillDamage(state, archer, foe, sk).elevModPct, 46, 'Archer gains full high-ground bonus!');
 });
 
 test('auto-battle hero AI roles change combat decisions meaningfully', () => {

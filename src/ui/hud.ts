@@ -3,7 +3,7 @@ import type { TacticalEngine } from '../core/engine.ts';
 import { distM, getEffectiveKnockback, isTileBlocked, predictKnockback } from '../core/rules.ts';
 import { CARDS } from '../data/cards.ts';
 import { EQUIPMENT, EQUIP_RARITY_COLOR, EQUIP_RARITY_LABEL } from '../data/equipment.ts';
-import { DEFAULT_HERO_AI_ROLES, canHeroEvolve } from '../core/progression.ts';
+import { DEFAULT_HERO_AI_ROLES, anyHeroCanEditBuild, canHeroEvolve, getNextMilestoneLevel } from '../core/progression.ts';
 import { computeBattleRank } from '../core/ranks.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
 import { cleanStageDisplayName } from './sharedStyles.ts';
@@ -489,15 +489,27 @@ export class GameHUD {
       }
     }
 
-    // Smart evolution ready callout
+    // Smart evolution ready / Milestone lock callout
+    const canEditBuild = anyHeroCanEditBuild(engine.save);
+    const openTreeBtn = document.getElementById('openTreeEndBtn') as HTMLButtonElement | null;
+    if (openTreeBtn) {
+      openTreeBtn.classList.toggle('hidden', !canEditBuild);
+      openTreeBtn.disabled = !canEditBuild;
+    }
+
     const evolHint = document.getElementById('endEvolHint');
     if (evolHint) {
-      const evolReadyIds = Object.keys(engine.save.heroes).filter((id) => canHeroEvolve(engine.save, id));
+      const heroEntries = Object.entries(engine.save.heroes);
+      const evolReadyIds = heroEntries.filter(([id]) => canHeroEvolve(engine.save, id));
       if (win && evolReadyIds.length > 0) {
         evolHint.textContent =
           evolReadyIds.length === 1
             ? '✨ 1 herói atingiu o Nível 5 e pode EVOLUIR de classe!'
             : `✨ ${evolReadyIds.length} heróis podem EVOLUIR de classe na Equipe!`;
+        evolHint.classList.remove('hidden');
+      } else if (!canEditBuild && heroEntries.length > 0) {
+        const nextMs = Math.min(...heroEntries.map(([, hp]) => getNextMilestoneLevel(hp.level)));
+        evolHint.textContent = `🔒 Ajustes de atributos, skills e equipamentos liberam no próximo Marco (Nvl ${nextMs}).`;
         evolHint.classList.remove('hidden');
       } else {
         evolHint.classList.add('hidden');
