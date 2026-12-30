@@ -372,3 +372,52 @@
     margin: 5px 12px 0;
   }
 }
+
+.jshop-camp-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 14px 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.jshop-camp-bar.open {
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(6, 78, 59, 0.34);
+  color: #a7f3d0;
+}
+
+.jshop-camp-bar.closed {
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  background: rgba(120, 53, 15, 0.32);
+  color: #fde68a;
+}
+
+.jshop-camp-btn {
+  flex-shrink: 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.85), rgba(146, 64, 14, 0.92));
+  color: #fefce8;
+  font: 800 11px/1 Inter, system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.jshop-camp-bar.open .jshop-camp-btn {
+  border-color: rgba(110, 231, 183, 0.72);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.85), rgba(5, 150, 105, 0.92));
+}
+
+.jshop-camp-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

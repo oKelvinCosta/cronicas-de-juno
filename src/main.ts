@@ -5,9 +5,14 @@ import { checkBattleEnd, createInitialState } from './core/combat.ts';
 import { TacticalEngine } from './core/engine.ts';
 import {
   cloneSave,
+  closeCamp,
+  getNextTeamMilestoneLevel,
+  hasPendingCampActions,
   hasSavedProgress,
+  isCampOpen,
   isSandboxMode,
   loadSave,
+  openCamp,
   persistSave,
   resetSave,
   setLastDeployment,
@@ -279,7 +284,14 @@ async function bootstrap(): Promise<void> {
     onMutated: (msg) => {
       sfx.click();
       refreshActiveUiAfterSandboxChange();
+      if (currentScreen === 'map') refreshWorldMap();
       hud.toast(msg, 2200);
+    },
+    onOpenSquad: () => {
+      sfx.unlock();
+      sfx.click();
+      shopModal.hide();
+      openSquad();
     },
   });
 
@@ -805,7 +817,23 @@ async function bootstrap(): Promise<void> {
     if (playTitleMusic) music.play('worldmap');
   }
 
+  function confirmCloseCampBeforeBattle(): boolean {
+    if (!isSandboxMode() && isCampOpen(engine.save) && hasPendingCampActions(engine.save)) {
+      return window.confirm(
+        'Você ainda tem pontos ou evolução pendentes! Ao iniciar a batalha, o Acampamento fechará até o próximo Marco. Iniciar mesmo assim?'
+      );
+    }
+    return true;
+  }
+
   function openSquad(): void {
+    if (!isCampOpen(engine.save)) {
+      hud.toast(
+        `🔒 Equipe disponível apenas nos Acampamentos (Marco Nvl ${getNextTeamMilestoneLevel(engine.save)}, Entreposto ou ao Reagrupar).`,
+        2600
+      );
+      return;
+    }
     hideAllScreens();
     hud.showBattleHUD(false);
     currentScreen = 'squad';
@@ -813,6 +841,13 @@ async function bootstrap(): Promise<void> {
   }
 
   function openSheet(heroId: string): void {
+    if (!isCampOpen(engine.save)) {
+      hud.toast(
+        `🔒 Equipe disponível apenas nos Acampamentos (Marco Nvl ${getNextTeamMilestoneLevel(engine.save)}, Entreposto ou ao Reagrupar).`,
+        2600
+      );
+      return;
+    }
     hideAllScreens();
     hud.showBattleHUD(false);
     currentScreen = 'sheet';
@@ -910,6 +945,9 @@ async function bootstrap(): Promise<void> {
     last = performance.now();
 
     const activeDeployment = currentBattleDeployment.length > 0 ? currentBattleDeployment : undefined;
+    if (!isSandboxMode() && stage.id !== TRAINING_ARENA_STAGE.id) {
+      closeCamp(engine.save);
+    }
     battleStartSaveSnapshot = cloneSave(engine.save);
     const events = engine.loadStage(stage, activeDeployment);
     if (startFuryOverride !== null) {
@@ -1289,7 +1327,7 @@ async function bootstrap(): Promise<void> {
     onStartTower: () => {
       sfx.unlock();
       sfx.click();
-      startTowerFloor(1, true);
+      openTowerPreview(1, true);
     },
     onOpenCampaignFlow: () => {
       sfx.unlock();
@@ -1501,6 +1539,7 @@ async function bootstrap(): Promise<void> {
     onPlayBattle: (deployment) => {
       sfx.unlock();
       sfx.click();
+      if (!confirmCloseCampBeforeBattle()) return;
       if (pendingTowerPreview) {
         const { floor, freshRun, stage } = pendingTowerPreview;
         pendingTowerPreview = null;
@@ -1512,6 +1551,7 @@ async function bootstrap(): Promise<void> {
     onWatchIntro: (deployment) => {
       sfx.unlock();
       sfx.click();
+      if (!confirmCloseCampBeforeBattle()) return;
       if (pendingTowerPreview) {
         const { floor, freshRun, stage } = pendingTowerPreview;
         pendingTowerPreview = null;
@@ -1656,6 +1696,9 @@ async function bootstrap(): Promise<void> {
     currentScreen = 'battle';
     last = performance.now();
 
+    if (!isSandboxMode()) {
+      closeCamp(engine.save);
+    }
     battleStartSaveSnapshot = cloneSave(engine.save);
     const activeDep = currentBattleDeployment.length > 0 ? currentBattleDeployment : undefined;
     const events = engine.loadStage(towerStage, activeDep, {
@@ -1844,6 +1887,10 @@ async function bootstrap(): Promise<void> {
     onOpenSquadFromEnd: () => {
       sfx.unlock();
       sfx.click();
+      if (engine.state.ended && engine.state.winner === 'enemy') {
+        openCamp(engine.save);
+        hud.toast('🏕 Acampamento de reagrupamento aberto! Ajuste sua build (0 XP na derrota).', 2600);
+      }
       openSquad();
     },
     onOpenWorldMap: () => {

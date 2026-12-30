@@ -1289,10 +1289,10 @@
       "x": 6,
       "y": 3,
       "facing": "W",
-      "maxHp": 458,
+      "maxHp": 577,
       "maxPa": 3,
       "maxPm": 3,
-      "spd": 10,
+      "spd": 11,
       "jump": 2,
       "flying": true,
       "isBoss": true,
@@ -1303,10 +1303,10 @@
         "sopro_tempestade",
         "terremoto_ymir"
       ],
-      "atk": 33,
-      "matk": 36,
-      "def": 19,
-      "mdef": 20
+      "atk": 40,
+      "matk": 43,
+      "def": 22,
+      "mdef": 23
     },
     {
       "id": "e2",
@@ -1320,10 +1320,10 @@
       "x": 4,
       "y": 5,
       "facing": "W",
-      "maxHp": 234,
+      "maxHp": 295,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 12,
+      "spd": 13,
       "jump": 2,
       "flying": true,
       "layerId": "layer-1",
@@ -1332,10 +1332,10 @@
         "rajada_vento"
       ],
       "isBoss": false,
-      "atk": 29,
-      "matk": 27,
-      "def": 16,
-      "mdef": 16
+      "atk": 35,
+      "matk": 32,
+      "def": 19,
+      "mdef": 19
     },
     {
       "id": "e3",
@@ -1349,10 +1349,10 @@
       "x": 7,
       "y": 5,
       "facing": "W",
-      "maxHp": 234,
+      "maxHp": 295,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 12,
+      "spd": 13,
       "jump": 2,
       "flying": true,
       "layerId": "layer-1",
@@ -1361,10 +1361,10 @@
         "rajada_vento"
       ],
       "isBoss": false,
-      "atk": 29,
-      "matk": 27,
-      "def": 16,
-      "mdef": 16
+      "atk": 35,
+      "matk": 32,
+      "def": 19,
+      "mdef": 19
     },
     {
       "id": "e4",
@@ -1378,10 +1378,10 @@
       "x": 6,
       "y": 7,
       "facing": "W",
-      "maxHp": 257,
+      "maxHp": 324,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 15,
+      "spd": 16,
       "jump": 2,
       "flying": true,
       "layerId": "layer-1",
@@ -1390,10 +1390,10 @@
         "rajada_vento"
       ],
       "isBoss": false,
-      "atk": 32,
-      "matk": 25,
-      "def": 17,
-      "mdef": 14
+      "atk": 38,
+      "matk": 30,
+      "def": 20,
+      "mdef": 16
     },
     {
       "id": "e5",
@@ -1407,10 +1407,10 @@
       "x": 3,
       "y": 7,
       "facing": "W",
-      "maxHp": 257,
+      "maxHp": 324,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 15,
+      "spd": 16,
       "jump": 2,
       "flying": true,
       "layerId": "layer-1",
@@ -1419,10 +1419,10 @@
         "rajada_vento"
       ],
       "isBoss": false,
-      "atk": 32,
-      "matk": 25,
-      "def": 17,
-      "mdef": 14
+      "atk": 38,
+      "matk": 30,
+      "def": 20,
+      "mdef": 16
     },
     {
       "id": "e6",
@@ -1436,10 +1436,10 @@
       "x": 8,
       "y": 7,
       "facing": "W",
-      "maxHp": 298,
+      "maxHp": 375,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 16,
+      "spd": 17,
       "jump": 2,
       "flying": true,
       "layerId": "layer-1",
@@ -1448,10 +1448,10 @@
         "garras"
       ],
       "isBoss": false,
-      "atk": 28,
-      "matk": 34,
-      "def": 17,
-      "mdef": 19
+      "atk": 34,
+      "matk": 41,
+      "def": 20,
+      "mdef": 22
     },
     {
       "id": "e7",
@@ -1465,10 +1465,10 @@
       "x": 4,
       "y": 3,
       "facing": "W",
-      "maxHp": 298,
+      "maxHp": 375,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 16,
+      "spd": 17,
       "jump": 2,
       "flying": true,
       "layerId": "layer-2",
@@ -1477,10 +1477,10 @@
         "garras"
       ],
       "isBoss": false,
-      "atk": 28,
-      "matk": 34,
-      "def": 17,
-      "mdef": 19
+      "atk": 34,
+      "matk": 41,
+      "def": 20,
+      "mdef": 22
     }
   ],
   "maxDeploy": 5,

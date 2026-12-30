@@ -1,10 +1,13 @@
 import './shopModal.css';
 import type { TacticalEngine } from '../core/engine.ts';
 import {
+  PAID_CAMP_COST,
   buyCard,
   buyEquipment,
   getEquipmentPrice,
   getEquipmentUpgradeInfo,
+  isCampOpen,
+  openPaidCamp,
   upgradeEquipmentRarity,
 } from '../core/progression.ts';
 import {
@@ -89,6 +92,7 @@ function formatStatDiff(
 
 export interface ShopModalCallbacks {
   onMutated: (toast: string) => void;
+  onOpenSquad?: () => void;
 }
 
 export class ShopModalUI {
@@ -133,6 +137,7 @@ export class ShopModalUI {
     const outpost = getShopOutpost(this.activeOutpostId) ?? getDefaultShopOutpost(save);
     this.activeOutpostId = outpost.id;
     const maxForgeLabel = EQUIP_RARITY_LABEL[outpost.maxForgeRarity];
+    const campOpen = isCampOpen(save);
 
     const backdrop = document.createElement('div');
     backdrop.className = 'jshop-backdrop';
@@ -199,6 +204,41 @@ export class ShopModalUI {
       </div>
     `;
 
+    // Camp Window status bar (open = direct Equipe shortcut; closed = pay 60g to open Camp)
+    const campBar = document.createElement('div');
+    campBar.className = `jshop-camp-bar ${campOpen ? 'open' : 'closed'}`;
+    if (campOpen) {
+      const copy = document.createElement('span');
+      copy.textContent = '🏕 Acampamento Aberto — Equipe, Loja e Ferreiro liberados até a próxima luta';
+      campBar.appendChild(copy);
+      if (this.cb.onOpenSquad) {
+        const goBtn = document.createElement('button');
+        goBtn.type = 'button';
+        goBtn.className = 'jshop-camp-btn';
+        goBtn.textContent = '⚔ Ir para Equipe';
+        goBtn.onclick = () => {
+          this.hide();
+          this.cb.onOpenSquad?.();
+        };
+        campBar.appendChild(goBtn);
+      }
+    } else {
+      const copy = document.createElement('span');
+      copy.textContent = '🔒 Fora de Marco — monte acampamento para negociar, forjar e abrir a Equipe';
+      const payBtn = document.createElement('button');
+      payBtn.type = 'button';
+      payBtn.className = 'jshop-camp-btn';
+      payBtn.disabled = save.gold < PAID_CAMP_COST;
+      payBtn.textContent = `🏕 Montar Acampamento (🪙 ${PAID_CAMP_COST})`;
+      payBtn.onclick = () => {
+        const r = openPaidCamp(save, PAID_CAMP_COST);
+        if (!r.ok) return;
+        this.cb.onMutated('🏕 Acampamento montado! Loja, Ferreiro e Equipe liberados até a próxima batalha!');
+        this.render();
+      };
+      campBar.append(copy, payBtn);
+    }
+
     const upgradeable = save.ownedEquipment.filter(
       (eq) => getEquipmentUpgradeInfo(eq.rarity, outpost.maxForgeRarity) !== null
     );
@@ -250,11 +290,12 @@ export class ShopModalUI {
           <div class="jshop-item-desc">${escapeHtml(statsLine || def.desc)}</div>
           <div class="jshop-item-foot">
             <span class="jshop-tag">${EQUIP_RARITY_LABEL[listing.rarity]}</span>
-            <button type="button" class="jshop-buy-btn" ${canAfford ? '' : 'disabled'}>🪙 ${cost}</button>
+            <button type="button" class="jshop-buy-btn" ${campOpen && canAfford ? '' : 'disabled'} ${campOpen ? '' : 'title="Monte acampamento para negociar e equipar"'}>🪙 ${cost}</button>
           </div>
         `;
         const buyBtn = el.querySelector<HTMLButtonElement>('.jshop-buy-btn');
         buyBtn?.addEventListener('click', () => {
+          if (!campOpen) return;
           const res = buyEquipment(save, listing.defId, listing.rarity);
           if (!res.ok) return;
           this.cb.onMutated(`${def.name} (${EQUIP_RARITY_LABEL[listing.rarity]}) comprado por ${res.cost} ouro!`);
@@ -287,11 +328,12 @@ export class ShopModalUI {
           <div class="jshop-item-desc">${escapeHtml(statsLine ? `${statsLine} — ${cdef.desc}` : cdef.desc)}</div>
           <div class="jshop-item-foot">
             <span class="jshop-tag">${EQUIP_RARITY_LABEL[cdef.rarity]}${cdef.rarity === 'epic' ? ' • Máx 1/herói' : ''}</span>
-            <button type="button" class="jshop-buy-btn" ${canAfford ? '' : 'disabled'}>🪙 ${cost}</button>
+            <button type="button" class="jshop-buy-btn" ${campOpen && canAfford ? '' : 'disabled'} ${campOpen ? '' : 'title="Monte acampamento para negociar e equipar"'}>🪙 ${cost}</button>
           </div>
         `;
         const buyBtn = el.querySelector<HTMLButtonElement>('.jshop-buy-btn');
         buyBtn?.addEventListener('click', () => {
+          if (!campOpen) return;
           const res = buyCard(save, listing.cardId, cost);
           if (!res.ok) return;
           this.cb.onMutated(`${cdef.name} adquirida por ${res.cost} ouro!`);
@@ -337,11 +379,12 @@ export class ShopModalUI {
             <div class="jshop-item-desc">${escapeHtml(diffText)}</div>
             <div class="jshop-item-foot">
               <span class="jshop-tag" style="color:${nextCol}">Forjar ${EQUIP_RARITY_LABEL[info.next]}</span>
-              <button type="button" class="jshop-buy-btn" ${canAfford ? '' : 'disabled'}>🔨 🪙 ${info.cost}</button>
+              <button type="button" class="jshop-buy-btn" ${campOpen && canAfford ? '' : 'disabled'} ${campOpen ? '' : 'title="Monte acampamento para negociar e equipar"'}>🔨 🪙 ${info.cost}</button>
             </div>
           `;
           const buyBtn = el.querySelector<HTMLButtonElement>('.jshop-buy-btn');
           buyBtn?.addEventListener('click', () => {
+            if (!campOpen) return;
             const res = upgradeEquipmentRarity(save, eq.instanceId, outpost.maxForgeRarity);
             if (!res.ok) return;
             this.cb.onMutated(`${def.name} forjado para ${EQUIP_RARITY_LABEL[res.nextRarity!]}!`);
@@ -352,7 +395,7 @@ export class ShopModalUI {
       }
     }
 
-    card.append(head, outpostBar, npcBanner, tabs, body);
+    card.append(head, outpostBar, npcBanner, campBar, tabs, body);
     backdrop.appendChild(card);
     document.body.appendChild(backdrop);
     window.addEventListener('keydown', this.escHandler);

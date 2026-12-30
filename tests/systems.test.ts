@@ -4,6 +4,7 @@ import { TacticalEngine } from '../src/core/engine.ts';
 import {
   DEMO_EVOLUTION_LEVEL,
   MAX_EQUIPPED_SKILLS,
+  PAID_CAMP_COST,
   allocateRoStat,
   anyHeroCanEditBuild,
   applyRoStatsAllocation,
@@ -11,14 +12,18 @@ import {
   canClassDualWield,
   canEditHeroBuild,
   cloneSave,
+  closeCamp,
   createDefaultSave,
   equipCard,
   equipHeroSkill,
   equipItem,
   evolveHeroClass,
   getHeroSkillPool,
+  isCampOpen,
   isStageUnlocked,
   loadSave,
+  openCamp,
+  openPaidCamp,
   persistSave,
   resetHeroRoStats,
   SAVE_KEY,
@@ -463,6 +468,9 @@ test('drops system rolls enemy loot on kill/ring-out, delivers + saves on victor
   assert.equal(saveLose.gold, loseGoldStart, 'Defeat must NOT grant pending gold');
   assert.equal(saveLose.ownedEquipment.length, loseEqCountStart, 'Defeat must NOT grant pending equipment');
   assert.deepEqual(saveLose.ownedCards, loseCardsBefore, 'Defeat must NOT grant pending cards');
+  assert.equal(saveLose.heroes.h1.xp, 0, 'Defeat must NOT grant kill XP');
+  assert.equal(saveLose.heroes.h1.level, 1, 'Defeat must NOT grant level up');
+  assert.equal(Object.keys(engLose.state.xpEarnedThisBattle).length, 0, 'Defeat must clear xpEarnedThisBattle');
 
   // Helper test: applyBattleLootToSave
   applyBattleLootToSave(saveLose, { gold: 50, equipment: [], cards: ['card_harpy_wind'] });
@@ -1305,11 +1313,25 @@ test('Milestones grant AP/SP only at Lv 3,5,7,9... and all equipment/cards have 
   const save = createDefaultSave();
   const h1 = save.heroes.h1;
 
-  // Locked at Lv 1 (outside Sandbox / Milestones / Evolution)
+  // Camp starts closed at Lv 1 (outside Sandbox / Camp Window)
+  assert.equal(isCampOpen(save), false);
   assert.equal(canEditHeroBuild(save, 'h1').attrs, false);
   assert.equal(canEditHeroBuild(save, 'h1').skills, false);
   assert.equal(canEditHeroBuild(save, 'h1').gear, false);
   assert.equal(anyHeroCanEditBuild(save), false);
+
+  // Paid camp deducts PAID_CAMP_COST (60) and unlocks editing even with 0 pending points
+  const startGold = save.gold;
+  const paidRes = openPaidCamp(save);
+  assert.equal(paidRes.ok, true);
+  assert.equal(paidRes.cost, PAID_CAMP_COST);
+  assert.equal(save.gold, startGold - PAID_CAMP_COST);
+  assert.equal(isCampOpen(save), true);
+  assert.equal(canEditHeroBuild(save, 'h1').attrs, true);
+  assert.equal(canEditHeroBuild(save, 'h1').skills, true);
+  assert.equal(canEditHeroBuild(save, 'h1').gear, true);
+  closeCamp(save);
+  assert.equal(isCampOpen(save), false);
 
   // Lv 1 -> Lv 2 grants 0 AP / 0 SP (no nagging between milestones)
   const r1 = awardHeroXp(h1, 100);
@@ -1320,16 +1342,37 @@ test('Milestones grant AP/SP only at Lv 3,5,7,9... and all equipment/cards have 
   assert.equal(canEditHeroBuild(save, 'h1').gear, false);
   assert.equal(anyHeroCanEditBuild(save), false);
 
-  // Lv 2 -> Lv 3 (Marco 1!) grants +6 AP / +2 SP and unlocks editing
+  // Lv 2 -> Lv 3 (Marco 1!) grants +6 AP / +2 SP
   const r2 = awardHeroXp(h1, 140);
   assert.equal(h1.level, 3);
   assert.equal(r2.milestonesHit, 1);
   assert.equal(h1.statPoints, 6);
   assert.equal(h1.skillPoints, 2);
+
+  // Once Camp is open, editing stays unlocked even when statPoints & skillPoints hit 0
+  openCamp(save);
+  h1.statPoints = 0;
+  h1.skillPoints = 0;
+  assert.equal(isCampOpen(save), true);
   assert.equal(canEditHeroBuild(save, 'h1').attrs, true);
   assert.equal(canEditHeroBuild(save, 'h1').skills, true);
   assert.equal(canEditHeroBuild(save, 'h1').gear, true);
   assert.equal(anyHeroCanEditBuild(save), true);
+
+  // Victory Camp trigger: clearing esgoto-1-grade (non-milestone Lv 1 -> 2) keeps campOpen false
+  const saveE1 = createDefaultSave();
+  const engE1 = new TacticalEngine(STAGES[0], SKILLS, saveE1);
+  engE1.state.units.filter((u) => u.team === 'enemy').forEach((u) => (u.alive = false));
+  engE1.endTurn();
+  assert.equal(saveE1.campOpen, false, 'Non-milestone/non-outpost clear must keep Camp closed');
+
+  // Victory Camp trigger: clearing esgoto-3-comportas (Outpost 1) opens campOpen true
+  const saveE3 = createDefaultSave();
+  const esgoto3 = STAGES.find((s) => s.id === 'esgoto-3-comportas')!;
+  const engE3 = new TacticalEngine(esgoto3, SKILLS, saveE3);
+  engE3.state.units.filter((u) => u.team === 'enemy').forEach((u) => (u.alive = false));
+  engE3.endTurn();
+  assert.equal(saveE3.campOpen, true, 'Outpost unlock stage clear must open Camp');
 
   // Every equipment item has 1..3 distinct attributes total (baseStats + specialStats)
   for (const [id, eq] of Object.entries(EQUIPMENT)) {

@@ -402,11 +402,23 @@ export class TacticalEngine {
   }
 
   getBattleXpSummaries(): BattleXpSummary[] {
+    const isDefeat = this.state.winner === 'enemy';
     return this.state.units
       .filter((u) => u.team === 'hero')
       .map((u) => {
-        const levelsGained = this.state.levelsGainedThisBattle[u.id] ?? 0;
         const newLevel = this.save.heroes[u.id]?.level ?? u.lvl;
+        if (isDefeat) {
+          return {
+            unitId: u.id,
+            name: u.name,
+            sprite: u.sprite,
+            xpGained: 0,
+            levelsGained: 0,
+            newLevel,
+            skillPointsEarned: 0,
+          };
+        }
+        const levelsGained = this.state.levelsGainedThisBattle[u.id] ?? 0;
         const oldLevel = Math.max(1, newLevel - levelsGained);
         const milestones = Math.max(0, countMilestonesUpTo(newLevel) - countMilestonesUpTo(oldLevel));
         return {

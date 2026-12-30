@@ -50,6 +50,7 @@ export const MAX_EQUIPPED_BOSS_CARDS = 1;
 export const STARTING_STAT_POINTS = 0;
 export const STAT_POINTS_PER_LEVEL = 3;
 export const STARTING_GOLD = 150;
+export const PAID_CAMP_COST = 60;
 export const FIRST_STAGE_ID = 'esgoto-1-grade';
 
 export const DEFAULT_HERO_AI_ROLES: Record<string, HeroAIRole> = {
@@ -170,6 +171,7 @@ export function createDefaultSave(): SaveData {
       card_harpy_wind: 1,
     },
     heroes,
+    campOpen: false,
   };
 }
 
@@ -219,6 +221,7 @@ export function cloneSave(save: SaveData): SaveData {
     ...(typeof save.bestTowerFloor === 'number' && save.bestTowerFloor > 0
       ? { bestTowerFloor: Math.floor(save.bestTowerFloor) }
       : {}),
+    ...(typeof save.campOpen === 'boolean' ? { campOpen: save.campOpen } : {}),
   };
 }
 
@@ -480,6 +483,14 @@ export function loadSave(): SaveData {
     }
     if (typeof parsed.bestTowerFloor === 'number' && Number.isFinite(parsed.bestTowerFloor) && parsed.bestTowerFloor > 0) {
       base.bestTowerFloor = Math.floor(parsed.bestTowerFloor);
+    }
+    if (typeof parsed.campOpen === 'boolean') {
+      base.campOpen = parsed.campOpen;
+    } else {
+      base.campOpen = Object.keys(base.heroes).some((hid) => {
+        const hp = base.heroes[hid];
+        return (hp.statPoints ?? 0) > 0 || (hp.skillPoints ?? 0) > 0 || canHeroEvolve(base, hid);
+      });
     }
 
     return base;
@@ -1019,11 +1030,52 @@ export function getNextMilestoneLevel(level: number): number {
   return lv % 2 === 1 ? lv + 2 : lv + 1;
 }
 
+export function isCampOpen(save: SaveData): boolean {
+  return isSandboxMode() || Boolean(save.campOpen);
+}
+
+export function openCamp(save: SaveData): void {
+  save.campOpen = true;
+  persistSave(save);
+}
+
+export function closeCamp(save: SaveData): void {
+  if (save.campOpen) {
+    save.campOpen = false;
+    persistSave(save);
+  }
+}
+
+export function openPaidCamp(
+  save: SaveData,
+  cost = PAID_CAMP_COST
+): { ok: boolean; cost: number; reason?: string } {
+  if (isCampOpen(save)) return { ok: true, cost: 0 };
+  const finalCost = Math.max(0, Math.floor(cost));
+  if ((save.gold ?? 0) < finalCost) {
+    return { ok: false, cost: finalCost, reason: 'Ouro insuficiente para montar acampamento.' };
+  }
+  save.gold = (save.gold ?? 0) - finalCost;
+  save.campOpen = true;
+  persistSave(save);
+  return { ok: true, cost: finalCost };
+}
+
+export function hasPendingCampActions(save: SaveData): boolean {
+  return Object.keys(save.heroes).some((hid) => {
+    const hp = save.heroes[hid];
+    return (hp?.statPoints ?? 0) > 0 || (hp?.skillPoints ?? 0) > 0 || canHeroEvolve(save, hid);
+  });
+}
+
+export function getNextTeamMilestoneLevel(save: SaveData): number {
+  const vals = Object.values(save.heroes).map((hp) => getNextMilestoneLevel(hp.level));
+  return vals.length > 0 ? Math.min(...vals) : 3;
+}
+
 /**
- * Editing attributes, skills and equipment is strictly allowed in:
- * - Sandbox mode
- * - Hero has unspent Milestone points (AP/SP)
- * - Hero can Evolve (Tier 1 -> Tier 2)
+ * Editing attributes, skills and equipment is strictly allowed while a Camp Window is open
+ * (or in Sandbox mode). Inside Camp everything is unlocked so respecs and gear swaps work freely.
  */
 export function canEditHeroBuild(
   save: SaveData,
@@ -1034,28 +1086,20 @@ export function canEditHeroBuild(
     return { attrs: false, skills: false, gear: false, nextMilestone: 3, reason: '' };
   }
   const nextMilestone = getNextMilestoneLevel(hp.level);
-  if (isSandboxMode()) {
-    return { attrs: true, skills: true, gear: true, nextMilestone, reason: '' };
-  }
-  const hasStatPts = (hp.statPoints ?? 0) > 0;
-  const hasSkillPts = (hp.skillPoints ?? 0) > 0;
-  const canEvo = canHeroEvolve(save, heroId);
-  const allowed = hasStatPts || hasSkillPts || canEvo;
+  const open = isCampOpen(save);
   return {
-    attrs: hasStatPts || canEvo,
-    skills: hasSkillPts || canEvo,
-    gear: allowed,
+    attrs: open,
+    skills: open,
+    gear: open,
     nextMilestone,
-    reason: `🔒 Edição liberada apenas nos Marcos (Nvl ${nextMilestone}) ou na Evolução!`,
+    reason: open
+      ? ''
+      : `🔒 Equipe liberada apenas nos Acampamentos (Marco Nvl ${nextMilestone}, Entreposto ou ao Reagrupar)!`,
   };
 }
 
 export function anyHeroCanEditBuild(save: SaveData): boolean {
-  if (isSandboxMode()) return true;
-  return Object.keys(save.heroes).some((hid) => {
-    const c = canEditHeroBuild(save, hid);
-    return c.attrs || c.skills || c.gear;
-  });
+  return isCampOpen(save);
 }
 
 export function awardHeroXp(

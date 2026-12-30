@@ -461,6 +461,7 @@ export interface SaveData {
     esgoto6?: Act1ProofChoice;
   };
   bestTowerFloor?: number;
+  campOpen?: boolean;
 }
 
 export type Act1ShardChoice = 'absorb' | 'share';

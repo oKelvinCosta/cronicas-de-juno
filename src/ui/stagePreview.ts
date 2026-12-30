@@ -3,6 +3,7 @@ import type { DeploymentEntry, HeroProgress, StageDef, TileRef } from '../core/t
 import type { TacticalEngine } from '../core/engine.ts';
 import { resolveStageTile, tileKey } from '../core/customStages.ts';
 import { computeHeroDerivedStats } from '../core/stats.ts';
+import { isCampOpen } from '../core/progression.ts';
 import { resolveOwnedEquipmentRef } from '../data/equipment.ts';
 import { SKILLS } from '../data/skills.ts';
 import { PORTRAIT_URLS, SPRITE_URLS } from '../render/assets.ts';
@@ -567,7 +568,7 @@ export class StagePreviewUI {
 
           <div class="jsp-insp-power-row">
             <span class="jsp-insp-power">⚡ ${heroPower}</span>
-            ${this.cb.onOpenSquad ? `<button id="jspInspDetailsBtn" type="button" class="jsp-insp-details-btn">Detalhes</button>` : ''}
+            ${isCampOpen(engine.save) && this.cb.onOpenSquad ? `<button id="jspInspDetailsBtn" type="button" class="jsp-insp-details-btn">Detalhes</button>` : ''}
           </div>
 
           <div class="jsp-insp-stats">
@@ -620,7 +621,7 @@ export class StagePreviewUI {
             <span>Menu</span>
           </button>
           <div id="jspMenuDrop" class="jsp-menu-drop hidden" role="menu">
-            ${this.cb.onOpenSquad ? `<button id="jspSquadBtn" type="button" class="jsp-menu-item" role="menuitem"><span>✦</span><span>Equipe / Ficha</span></button>` : ''}
+            ${isCampOpen(engine.save) && this.cb.onOpenSquad ? `<button id="jspSquadBtn" type="button" class="jsp-menu-item" role="menuitem"><span>✦</span><span>Equipe / Ficha</span></button>` : ''}
             ${this.cb.onWatchIntro ? `<button id="jspWatchIntroBtn" type="button" class="jsp-menu-item" role="menuitem"><span>🎬</span><span>Ver Cena</span></button>` : ''}
             <button id="jspAutoBtn" type="button" class="jsp-menu-item" role="menuitem"><span>↻</span><span>Auto-posicionar</span></button>
             <button id="jspClearBtn" type="button" class="jsp-menu-item" role="menuitem" ${placedCount === 0 ? 'disabled' : ''}><span>✕</span><span>Limpar campo</span></button>

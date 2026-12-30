@@ -45,6 +45,7 @@ import {
   MAX_EQUIPPED_PASSIVES,
   MAX_EQUIPPED_SKILLS,
   awardHeroXp,
+  canHeroEvolve,
   persistSave,
   recordStageRank,
   unlockNextCampaignStage,
@@ -52,6 +53,7 @@ import {
 import { computeBattleRank } from './ranks.ts';
 import { HERO_BASE_CLASS, HERO_CLASSES, getHeroClassDef } from '../data/classes.ts';
 import { SKILLS } from '../data/skills.ts';
+import { SHOP_OUTPOSTS } from '../data/shops.ts';
 import { getLayerProp, resolveStageTile, syncElevMapFromLayers, tileKey } from './customStages.ts';
 import { DEFAULT_HERO_SPAWN_BASE, computeHeroDerivedStats } from './stats.ts';
 import {
@@ -208,10 +210,10 @@ export function createInitialState(
     const spd = derived ? derived.spd : s.spd + (classDef?.bonusSpd ?? 0);
     const jump = derived ? derived.jump : s.jump + (classDef?.bonusJump ?? 0);
 
-    const defaultEnemyAtk = s.team === 'enemy' ? (s.isBoss ? 8 + level * 2 : 5 + level * 2) : 0;
-    const defaultEnemyMatk = s.team === 'enemy' ? (s.isBoss ? 8 + level * 2 : 4 + level * 2) : 0;
-    const defaultEnemyDef = s.team === 'enemy' ? (s.isBoss ? 5 + level : 2 + level) : 0;
-    const defaultEnemyMdef = s.team === 'enemy' ? (s.isBoss ? 4 + level : 2 + level) : 0;
+    const defaultEnemyAtk = s.team === 'enemy' ? Math.round(s.isBoss ? 10 + level * 2.5 : 7 + level * 2.2) : 0;
+    const defaultEnemyMatk = s.team === 'enemy' ? Math.round(s.isBoss ? 10 + level * 2.5 : 6 + level * 2.2) : 0;
+    const defaultEnemyDef = s.team === 'enemy' ? Math.round(s.isBoss ? 6 + level * 1.2 : 3 + level * 1.15) : 0;
+    const defaultEnemyMdef = s.team === 'enemy' ? Math.round(s.isBoss ? 5 + level * 1.2 : 3 + level * 1.15) : 0;
 
     return {
       id: s.id,
@@ -346,41 +348,19 @@ function grantXp(
   state: GameState,
   unit: Unit | null,
   amount: number,
-  events: CombatEvent[],
-  save?: SaveData
+  events: CombatEvent[]
 ): void {
   if (!unit || unit.team !== 'hero' || amount <= 0) return;
+  // Defer save commit until Victory so defeats grant strictly 0 XP
   state.xpEarnedThisBattle[unit.id] = (state.xpEarnedThisBattle[unit.id] ?? 0) + amount;
-
-  if (save?.heroes[unit.id]) {
-    const hp = save.heroes[unit.id];
-    const res = awardHeroXp(hp, amount);
-    unit.lvl = res.newLevel;
-    unit.xp = hp.xp;
-    if (res.levelsGained > 0) {
-      unit.maxHp += res.levelsGained * 10;
-      unit.hp = Math.min(unit.maxHp, unit.hp + res.levelsGained * 10);
-      state.levelsGainedThisBattle[unit.id] = (state.levelsGainedThisBattle[unit.id] ?? 0) + res.levelsGained;
-    }
-    persistSave(save);
-    events.push({
-      type: 'xp',
-      unitId: unit.id,
-      amount,
-      newLevel: unit.lvl,
-      leveledUp: res.levelsGained > 0,
-      at: { x: unit.x, y: unit.y, layerId: unit.layerId },
-    });
-  } else {
-    events.push({
-      type: 'xp',
-      unitId: unit.id,
-      amount,
-      newLevel: unit.lvl,
-      leveledUp: false,
-      at: { x: unit.x, y: unit.y, layerId: unit.layerId },
-    });
-  }
+  events.push({
+    type: 'xp',
+    unitId: unit.id,
+    amount,
+    newLevel: unit.lvl,
+    leveledUp: false,
+    at: { x: unit.x, y: unit.y, layerId: unit.layerId },
+  });
 }
 
 function cancelUnitCasts(state: GameState, unitId: string, events: CombatEvent[]): void {
@@ -411,7 +391,7 @@ function handleEnemyDefeat(
   mergeLoot(state.pendingLoot, rolled);
   if (attacker && attacker.team === 'hero') {
     state.heroKillsMap[attacker.id] = (state.heroKillsMap[attacker.id] ?? 0) + 1;
-    grantXp(state, attacker, xpAmount, events, save);
+    grantXp(state, attacker, xpAmount, events);
   }
 }
 
@@ -493,23 +473,64 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
     }
     const stageXp = computeStageClearXp(state);
     const deployedIds = new Set<string>();
-    for (const h of state.units.filter((u) => u.team === 'hero' && !u.isSummon)) {
+    const deployedHeroes = state.units.filter((u) => u.team === 'hero' && !u.isSummon);
+    for (const h of deployedHeroes) {
       deployedIds.add(h.id);
-      grantXp(state, h, stageXp, events, save);
+      state.xpEarnedThisBattle[h.id] = (state.xpEarnedThisBattle[h.id] ?? 0) + stageXp;
     }
     // Equal stage clear XP for reserve heroes too — deployed killers pull slightly ahead via kill bonuses!
     if (save) {
       for (const hid of Object.keys(save.heroes)) {
         if (deployedIds.has(hid)) continue;
+        state.xpEarnedThisBattle[hid] = (state.xpEarnedThisBattle[hid] ?? 0) + stageXp;
+      }
+      let hitAnyMilestone = false;
+      for (const [hid, totalXp] of Object.entries(state.xpEarnedThisBattle)) {
+        if (totalXp <= 0) continue;
         const hp = save.heroes[hid];
         if (!hp) continue;
-        const res = awardHeroXp(hp, stageXp);
-        state.xpEarnedThisBattle[hid] = (state.xpEarnedThisBattle[hid] ?? 0) + stageXp;
+        const res = awardHeroXp(hp, totalXp);
+        if (res.milestonesHit > 0) hitAnyMilestone = true;
         if (res.levelsGained > 0) {
-          state.levelsGainedThisBattle[hid] = (state.levelsGainedThisBattle[hid] ?? 0) + res.levelsGained;
+          state.levelsGainedThisBattle[hid] = res.levelsGained;
+        }
+        const u = deployedHeroes.find((x) => x.id === hid);
+        if (u) {
+          u.lvl = res.newLevel;
+          u.xp = hp.xp;
+          if (res.levelsGained > 0) {
+            u.maxHp += res.levelsGained * 10;
+            u.hp = Math.min(u.maxHp, u.hp + res.levelsGained * 10);
+          }
+          events.push({
+            type: 'xp',
+            unitId: u.id,
+            amount: stageXp,
+            newLevel: u.lvl,
+            leveledUp: res.levelsGained > 0,
+            at: { x: u.x, y: u.y, layerId: u.layerId },
+          });
         }
       }
+      const unlocksOutpost =
+        !state.towerFloor && SHOP_OUTPOSTS.some((o) => o.unlockAfterStageId === state.stage.id);
+      const isTowerRest = Boolean(state.towerFloor && state.towerFloor % 3 === 0);
+      const anyCanEvo = Object.keys(save.heroes).some((hid) => canHeroEvolve(save, hid));
+      if (hitAnyMilestone || unlocksOutpost || isTowerRest || anyCanEvo) {
+        save.campOpen = true;
+      }
       persistSave(save);
+    } else {
+      for (const h of deployedHeroes) {
+        events.push({
+          type: 'xp',
+          unitId: h.id,
+          amount: stageXp,
+          newLevel: h.lvl,
+          leveledUp: false,
+          at: { x: h.x, y: h.y, layerId: h.layerId },
+        });
+      }
     }
     events.push({ type: 'end', winner: 'hero' });
     return 'hero';
@@ -519,6 +540,8 @@ export function checkBattleEnd(state: GameState, events: CombatEvent[], save?: S
     state.winner = 'enemy';
     state.lastBattleLoot = createEmptyLoot();
     state.lootApplied = false;
+    state.xpEarnedThisBattle = {};
+    state.levelsGainedThisBattle = {};
     events.push({ type: 'end', winner: 'enemy' });
     return 'enemy';
   }

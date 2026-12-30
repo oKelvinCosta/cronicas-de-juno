@@ -19,7 +19,7 @@ import {
   ENEMY_DROP_TABLES,
   STAGE_CLEAR_BONUS_BY_ID,
 } from '../data/drops.ts';
-import { DEMO_EVOLUTION_LEVEL, getCardEquippedCount, findEquipmentOwner } from '../core/progression.ts';
+import { DEMO_EVOLUTION_LEVEL, getCardEquippedCount, findEquipmentOwner, isCampOpen } from '../core/progression.ts';
 import { SHOP_OUTPOSTS, isShopOutpostUnlocked } from '../data/shops.ts';
 import { isTowerUnlocked } from '../core/tower.ts';
 import { createQualityCycleButton } from './qualityToggle.ts';
@@ -901,26 +901,45 @@ export class WorldMapUI {
             <span aria-hidden="true">🪙</span>
             <strong>${save.gold}</strong>
           </div>
-          <button
-            id="wmMenuBtn"
-            type="button"
-            class="wmh-menu-btn ${hasPendingPoints ? 'attention' : ''}"
-            aria-haspopup="menu"
-            aria-expanded="false"
-            title="Abrir Menu"
-          >
-            <span aria-hidden="true">☰</span>
-            <span>Menu</span>
-            ${hasPendingPoints ? '<span class="wmh-red-dot" aria-hidden="true"></span>' : customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
-          </button>
+          ${(() => {
+            const campOpen = isCampOpen(save);
+            const showAttention = campOpen && hasPendingPoints;
+            return `
+              ${
+                campOpen
+                  ? `<button id="wmCampBtn" type="button" class="wmh-menu-btn attention" title="Acampamento aberto — preparar Equipe">
+                       <span aria-hidden="true">🏕</span>
+                       <span>Equipe</span>
+                       ${showAttention ? '<span class="wmh-red-dot" aria-hidden="true"></span>' : ''}
+                     </button>`
+                  : ''
+              }
+              <button
+                id="wmMenuBtn"
+                type="button"
+                class="wmh-menu-btn ${showAttention ? 'attention' : ''}"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                title="Abrir Menu"
+              >
+                <span aria-hidden="true">☰</span>
+                <span>Menu</span>
+                ${showAttention ? '<span class="wmh-red-dot" aria-hidden="true"></span>' : customStages.length > 0 ? '<span class="wmh-custom-dot" aria-hidden="true"></span>' : ''}
+              </button>
+            `;
+          })()}
         </div>
 
         <div id="wmMenuDrop" class="wmh-menu-drop juno-scroll hidden" role="menu">
-          <button id="wmSquadBtn" type="button" class="wmh-menu-item ${hasPendingPoints ? 'attention' : ''}" role="menuitem">
-            <span>⚔</span>
-            <span>Equipe${canAnyEvolve ? ' ★' : ''}</span>
-            ${hasPendingPoints ? '<span class="wmh-red-dot" aria-hidden="true"></span>' : ''}
-          </button>
+          ${
+            isCampOpen(save)
+              ? `<button id="wmSquadBtn" type="button" class="wmh-menu-item ${hasPendingPoints ? 'attention' : ''}" role="menuitem">
+                   <span>⚔</span>
+                   <span>Equipe${canAnyEvolve ? ' ★' : ''}</span>
+                   ${hasPendingPoints ? '<span class="wmh-red-dot" aria-hidden="true"></span>' : ''}
+                 </button>`
+              : ''
+          }
           <button id="wmBagBtn" type="button" class="wmh-menu-item" role="menuitem">
             <span>❖</span>
             <span>Baú</span>
@@ -1287,6 +1306,11 @@ export class WorldMapUI {
     document.addEventListener('click', onDocClick);
     this.docClickCleanup = () => document.removeEventListener('click', onDocClick);
 
+    this.stageLayer.querySelector<HTMLButtonElement>('#wmCampBtn')?.addEventListener('click', () => {
+      closeMenu();
+      if (this.cb.onOpenSquad) this.cb.onOpenSquad();
+      else this.cb.onOpenClasses?.();
+    });
     this.stageLayer.querySelector<HTMLButtonElement>('#wmSquadBtn')?.addEventListener('click', () => {
       closeMenu();
       if (this.cb.onOpenSquad) this.cb.onOpenSquad();
@@ -1502,7 +1526,11 @@ export class WorldMapUI {
           <div class="wmh-det-stats">${statRowsHtml}</div>
           <div class="wmh-det-owner ${sel.equipped ? 'used' : ''}">${escapeHtml(sel.ownerLabel)}</div>
           <div class="wmh-det-actions">
-            <button type="button" class="juno-btn-gold wmh-det-btn" data-open-squad>Equipar na Equipe</button>
+            ${
+              isCampOpen(save)
+                ? '<button type="button" class="juno-btn-gold wmh-det-btn" data-open-squad>Equipar na Equipe</button>'
+                : '<div class="wmh-det-note" style="text-align:center;opacity:0.75">🔒 Equipe itens durante um Acampamento</div>'
+            }
           </div>
         </aside>
       `

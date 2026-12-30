@@ -877,20 +877,20 @@
       "x": 14,
       "y": 5,
       "facing": "W",
-      "maxHp": 251,
+      "maxHp": 316,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 16,
+      "spd": 17,
       "jump": 2,
       "flying": true,
       "skills": [
         "raio_borrasca",
         "garras"
       ],
-      "atk": 24,
-      "matk": 30,
-      "def": 15,
-      "mdef": 17
+      "atk": 29,
+      "matk": 36,
+      "def": 17,
+      "mdef": 20
     },
     {
       "id": "h1",
@@ -958,10 +958,10 @@
       "x": 15,
       "y": 2,
       "facing": "W",
-      "maxHp": 364,
-      "maxPa": 2,
+      "maxHp": 459,
+      "maxPa": 3,
       "maxPm": 3,
-      "spd": 13,
+      "spd": 14,
       "jump": 2,
       "flying": true,
       "isBoss": true,
@@ -971,10 +971,10 @@
         "garras",
         "meteoro_convergente"
       ],
-      "atk": 30,
-      "matk": 32,
-      "def": 18,
-      "mdef": 18
+      "atk": 36,
+      "matk": 38,
+      "def": 21,
+      "mdef": 21
     },
     {
       "id": "e3",
@@ -988,10 +988,10 @@
       "x": 15,
       "y": 7,
       "facing": "W",
-      "maxHp": 216,
+      "maxHp": 272,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 16,
+      "spd": 17,
       "jump": 2,
       "flying": true,
       "layerId": "layer-0",
@@ -999,10 +999,10 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 29,
-      "matk": 22,
-      "def": 14,
-      "mdef": 13
+      "atk": 35,
+      "matk": 26,
+      "def": 16,
+      "mdef": 15
     },
     {
       "id": "e4",
@@ -1016,10 +1016,10 @@
       "x": 12,
       "y": 11,
       "facing": "W",
-      "maxHp": 200,
+      "maxHp": 252,
       "maxPa": 2,
       "maxPm": 3,
-      "spd": 14,
+      "spd": 15,
       "jump": 2,
       "flying": true,
       "layerId": "layer-0",
@@ -1027,10 +1027,10 @@
         "garras",
         "rajada_vento"
       ],
-      "atk": 26,
-      "matk": 24,
-      "def": 14,
-      "mdef": 13
+      "atk": 31,
+      "matk": 29,
+      "def": 16,
+      "mdef": 15
     }
   ],
   "maxDeploy": 4,

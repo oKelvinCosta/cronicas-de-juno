@@ -330,10 +330,10 @@ export function buildTowerFloorStage(floor: number, allStages: StageDef[] = STAG
   const heroSlots = baseStage.spawns.filter((s) => s.team === 'hero');
   const maxEnemies = Math.min(baseEnemySlots.length, f >= 7 ? 6 : f >= 4 ? 5 : 4);
   const lvl = 9 + f;
-  // Gentle accelerating scaling per floor so builds matter deeply
-  const hpMult = 1 + (f - 1) * 0.14;
-  const offAdd = Math.floor((f - 1) * 2.5);
-  const defAdd = Math.floor((f - 1) * 1.4);
+  // Stronger accelerating scaling per floor so builds matter deeply
+  const hpMult = 1.18 + (f - 1) * 0.17;
+  const offAdd = 4 + Math.floor((f - 1) * 3.0);
+  const defAdd = 2 + Math.floor((f - 1) * 1.6);
 
   const enemySpawns: StageUnitSpawn[] = [];
   for (let i = 0; i < Math.max(1, maxEnemies); i++) {

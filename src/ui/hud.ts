@@ -3,7 +3,7 @@ import type { TacticalEngine } from '../core/engine.ts';
 import { distM, getEffectiveKnockback, isTileBlocked, predictKnockback } from '../core/rules.ts';
 import { CARDS } from '../data/cards.ts';
 import { EQUIPMENT, EQUIP_RARITY_COLOR, EQUIP_RARITY_LABEL } from '../data/equipment.ts';
-import { DEFAULT_HERO_AI_ROLES, anyHeroCanEditBuild, canHeroEvolve, getNextMilestoneLevel } from '../core/progression.ts';
+import { DEFAULT_HERO_AI_ROLES, canHeroEvolve, getNextTeamMilestoneLevel, isCampOpen } from '../core/progression.ts';
 import { computeBattleRank } from '../core/ranks.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
 import { cleanStageDisplayName } from './sharedStyles.ts';
@@ -489,12 +489,20 @@ export class GameHUD {
       }
     }
 
-    // Smart evolution ready / Milestone lock callout
-    const canEditBuild = anyHeroCanEditBuild(engine.save);
+    // Camp Window / Evolution / Defeat Regroup callout
+    const campOpen = isCampOpen(engine.save);
     const openTreeBtn = document.getElementById('openTreeEndBtn') as HTMLButtonElement | null;
+    const btnLabelSpan = openTreeBtn?.querySelector('span:first-child');
     if (openTreeBtn) {
-      openTreeBtn.classList.toggle('hidden', !canEditBuild);
-      openTreeBtn.disabled = !canEditBuild;
+      const showBtn = (win && campOpen) || !win;
+      openTreeBtn.classList.toggle('hidden', !showBtn);
+      openTreeBtn.disabled = !showBtn;
+      if (btnLabelSpan) {
+        btnLabelSpan.textContent = win ? '🏕 Acampamento • Equipe & Build' : '🏕 Reagrupar & Ajustar Build';
+      }
+      if (!win) {
+        document.getElementById('endPtsBadge')?.classList.add('hidden');
+      }
     }
 
     const evolHint = document.getElementById('endEvolHint');
@@ -507,35 +515,55 @@ export class GameHUD {
             ? '✨ 1 herói atingiu o Nível 5 e pode EVOLUIR de classe!'
             : `✨ ${evolReadyIds.length} heróis podem EVOLUIR de classe na Equipe!`;
         evolHint.classList.remove('hidden');
-      } else if (!canEditBuild && heroEntries.length > 0) {
-        const nextMs = Math.min(...heroEntries.map(([, hp]) => getNextMilestoneLevel(hp.level)));
-        evolHint.textContent = `🔒 Ajustes de atributos, skills e equipamentos liberam no próximo Marco (Nvl ${nextMs}).`;
+      } else if (win && campOpen) {
+        evolHint.textContent =
+          '🏕 Acampamento aberto! Ajuste atributos, skills, equipamentos e visite o Entreposto até a próxima luta.';
+        evolHint.classList.remove('hidden');
+      } else if (win && !campOpen && heroEntries.length > 0) {
+        const nextMs = getNextTeamMilestoneLevel(engine.save);
+        evolHint.textContent = `🔒 Próximo Acampamento de build no Marco (Nvl ${nextMs}) ou próximo Entreposto.`;
+        evolHint.classList.remove('hidden');
+      } else if (!win) {
+        evolHint.textContent =
+          '💀 Derrota não concede XP nem espólios. Use "Reagrupar" se precisar ajustar sua build.';
         evolHint.classList.remove('hidden');
       } else {
         evolHint.classList.add('hidden');
       }
     }
 
-    // XP gained summary per hero
+    // XP gained summary per hero (strictly 0 XP on defeat)
     const xpBox = el('xpSummaryList');
     xpBox.innerHTML = '';
-    for (const s of engine.getBattleXpSummaries()) {
+    if (!win) {
       const row = document.createElement('div');
       row.className = 'xp-row';
       row.innerHTML = `
-        <img src="${PORTRAIT_URLS[s.sprite]}" alt="${s.name}" />
         <div class="xp-row-meta">
-          <div class="xp-row-name">${s.name} <span>Nvl ${s.newLevel}</span></div>
-          <div class="xp-row-gain">+${s.xpGained} XP ${
-            s.skillPointsEarned > 0
-              ? `<strong class="lvl-pill">★ MARCO! +${s.skillPointsEarned} SP</strong>`
-              : s.levelsGained > 0
-              ? `<strong class="lvl-pill">↑ +${s.levelsGained} Nvl</strong>`
-              : ''
-          }</div>
+          <div class="xp-row-name">Sem ganho de XP na derrota</div>
+          <div class="xp-row-gain">+0 XP • Nenhum espólio obtido</div>
         </div>
       `;
       xpBox.appendChild(row);
+    } else {
+      for (const s of engine.getBattleXpSummaries()) {
+        const row = document.createElement('div');
+        row.className = 'xp-row';
+        row.innerHTML = `
+          <img src="${PORTRAIT_URLS[s.sprite]}" alt="${s.name}" />
+          <div class="xp-row-meta">
+            <div class="xp-row-name">${s.name} <span>Nvl ${s.newLevel}</span></div>
+            <div class="xp-row-gain">+${s.xpGained} XP ${
+              s.skillPointsEarned > 0
+                ? `<strong class="lvl-pill">★ MARCO! +${s.skillPointsEarned} SP</strong>`
+                : s.levelsGained > 0
+                ? `<strong class="lvl-pill">↑ +${s.levelsGained} Nvl</strong>`
+                : ''
+            }</div>
+          </div>
+        `;
+        xpBox.appendChild(row);
+      }
     }
 
     // Victory Loot Summary (Gold, Equipment & Cards)
