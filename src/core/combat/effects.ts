@@ -20,7 +20,7 @@ import {
 import { getLayerProp } from '../customStages.ts';
 import { mergeLoot, rollEnemyDrop } from '../drops.ts';
 
-export const ENEMY_KB_CHANCE = 0.55;
+export const ENEMY_KB_CHANCE = 0.30;
 export const KILL_BONUS_XP = 6;
 export const BOSS_KILL_BONUS_XP = 15;
 

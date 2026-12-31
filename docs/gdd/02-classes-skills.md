@@ -26,10 +26,10 @@
 |---|---|---|---|---|---|
 | **Rato do Esgoto** | `sewer-rat` • Terrestre / Fera | Esgoto F1–F6, ágil | `mordida_esgoto` | Inimigo inicial do tutorial nos aquedutos. | `[FEITO]` |
 | **Slime de Lodo** | `sludge-slime` • Terrestre / Lodo | Esgoto F1–F6 | `gosma_toxica` | Aplica pressão de área/lodo nos canais. | `[FEITO]` |
-| **Goblin do Esgoto** | `sewer-goblin` • Terrestre / Fera | Esgoto F3–F6 | `empurrao_cano` (`CD 2t`, KB 55%) | Reposiciona e ameaça bordas/barris. | `[FEITO]` |
-| **Rei dos Esgotos** | `rat-king` • Boss / Esgoto | Esgoto F6 (Boss) | `mordida_esgoto`, `detonacao_sucata` (conjuração 1t, cobertura `🛡`) | Chefe do Ato I; sua derrota ativa *A Prova de Varek*. | `[FEITO]` |
-| **Harpia Vento** | `harpy-wind` • Voador / Vento | HP `82–96`, `2 PA`, `3–4 PM` | `garras`, `rajada_vento` (`CD 2t`, KB 55%) | Ágil, flanqueia e empurra (KB). | `[FEITO]` |
-| **Harpia Garra** | `harpy-claw` • Voador / Fera | HP `88–102`, `2 PA`, `3–4 PM` | `garras`, `rajada_vento` (`CD 2t`, KB 55%) | Agressiva, *Rasante* e debuff. | `[FEITO]` |
+| **Goblin do Esgoto** | `sewer-goblin` • Terrestre / Fera | Esgoto F2–F6 | `bomba_sucata` (Alc `1–2/3`, `CD 2t`, KB `30%`), `empurrao_cano` (`CD 2t`, KB `30%`) | Curto/médio alcance, reposiciona com chance reduzida. | `[FEITO]` |
+| **Rei dos Esgotos** | `rat-king` • Boss / Esgoto | Esgoto F6 (Boss) | `rugido_esgoto`, `bomba_sucata`, `mordida_infecta`, `terremoto_ymir` | Chefe do Ato I; sua derrota ativa *A Prova de Varek*. | `[FEITO]` |
+| **Harpia Vento** | `harpy-wind` • Voador / Vento | HP `82–96`, `2 PA`, `3–4 PM` | `garras`, `rajada_vento` (`CD 2t`, KB 30%) | Ágil, flanqueia e empurra (KB). | `[FEITO]` |
+| **Harpia Garra** | `harpy-claw` • Voador / Fera | HP `88–102`, `2 PA`, `3–4 PM` | `garras`, `rajada_vento` (`CD 2t`, KB 30%) | Agressiva, *Rasante* e debuff. | `[FEITO]` |
 | **Harpia Tempestade** | `harpy-storm` • Voador / Raio | HP `116–118`, `2 PA`, `3 PM` | `raio_borrasca`, `garras` | Elite à distância com KB. | `[FEITO]` |
 | **Harpia Rainha** | `harpy-queen` • Boss / Voador | HP `138–196`, `2–3 PA`, `3–4 PM` | `rajada_real`, `raio_borrasca`, `garras`, `sopro_tempestade` / `meteoro_convergente` / `terremoto_ymir` | Alta mobilidade, AoE telegráfico (aviso de 1t) + barra de chefe. | `[FEITO]` |
 | **Golem de Pedra** | `stone-golem` • Terrestre / Tanque | HP `175`, `2 PM`, `spd 8`, `ATK 24`, `DEF 16`, `DEFM 8`, `kbResist 1` | `esmagamento_sismico` (*Golpe Sísmico*: `2 PA`, alc `1`, `26/32/38` dano físico, `KB 1/1/2` + `Vulnerável`) | Tanque lento e resistente a empurrão. Aparece nas **Fases 4–5** de Juno. Dropa `card_stone_sentinel` (`35%`). | `[FEITO]` |

@@ -157,7 +157,7 @@ export const ENEMY_SKILLS: Record<string, SkillDef> = {
     levels: [
       { pa: 1, cooldown: 2, minRange: 1, maxRange: 1, dmg: 12, kb: 1, summary: '12 dano • KB 1 • CD 2t' },
       { pa: 1, cooldown: 2, minRange: 1, maxRange: 1, dmg: 16, kb: 1, summary: '16 dano • KB 1 • CD 2t' },
-      { pa: 1, cooldown: 2, minRange: 1, maxRange: 1, dmg: 20, kb: 2, summary: '20 dano • KB 2 • CD 2t' },
+      { pa: 1, cooldown: 2, minRange: 1, maxRange: 1, dmg: 20, kb: 1, summary: '20 dano • KB 1 • CD 2t' },
     ],
   },
   bomba_sucata: {
@@ -167,13 +167,12 @@ export const ENEMY_SKILLS: Record<string, SkillDef> = {
     kind: 'damage',
     element: 'fire',
     statType: 'rangedAtk',
-    arcShot: true,
     color: '#fb923c',
-    desc: 'Arremessa uma bomba caseira que explode em cruz e empurra os alvos!',
+    desc: 'Arremessa uma bomba caseira de curto alcance que explode em cruz com chance reduzida de empurrão.',
     levels: [
-      { pa: 2, minRange: 2, maxRange: 3, dmg: 14, kb: 1, aoe: 'cross', summary: '14 AoE cruz • KB 1' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 18, kb: 1, aoe: 'cross', summary: '18 AoE cruz • KB 1' },
-      { pa: 2, minRange: 2, maxRange: 4, dmg: 22, kb: 1, aoe: 'cross', summary: '22 AoE cruz • KB 1' },
+      { pa: 2, cooldown: 2, minRange: 1, maxRange: 2, dmg: 14, kb: 1, aoe: 'cross', summary: '14 AoE cruz • Alc 1–2 • KB 1 • CD 2t' },
+      { pa: 2, cooldown: 2, minRange: 1, maxRange: 3, dmg: 18, kb: 1, aoe: 'cross', summary: '18 AoE cruz • Alc 1–3 • KB 1 • CD 2t' },
+      { pa: 2, cooldown: 2, minRange: 1, maxRange: 3, dmg: 22, kb: 1, aoe: 'cross', summary: '22 AoE cruz • Alc 1–3 • KB 1 • CD 2t' },
     ],
   },
   rugido_esgoto: {

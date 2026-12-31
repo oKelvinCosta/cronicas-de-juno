@@ -1496,8 +1496,13 @@ test('equal stage-clear XP awards identical base XP to all heroes with kill bonu
 });
 
 test('enemy knockback skills have cooldown 2 and respect ENEMY_KB_CHANCE', () => {
-  assert.equal(ENEMY_KB_CHANCE, 0.55);
+  assert.equal(ENEMY_KB_CHANCE, 0.30);
   assert.equal(resolveSkill(SKILLS.empurrao_cano, 1).cooldown, 2);
+  assert.equal(resolveSkill(SKILLS.empurrao_cano, 3).kb, 1);
+  assert.equal(Boolean(SKILLS.bomba_sucata.arcShot), false);
+  assert.equal(resolveSkill(SKILLS.bomba_sucata, 1).maxRange, 2);
+  assert.equal(resolveSkill(SKILLS.bomba_sucata, 2).maxRange, 3);
+  assert.equal(resolveSkill(SKILLS.bomba_sucata, 1).cooldown, 2);
   assert.equal(resolveSkill(SKILLS.rajada_vento, 1).cooldown, 2);
 
   const runKb = (roll: number): number => {
