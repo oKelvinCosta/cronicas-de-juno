@@ -23,7 +23,7 @@
       "nextIds": [
         "esgoto-3-comportas"
       ],
-      "region": "Aqueduto • Nvl 2",
+      "region": "Aqueduto • Nvl 1",
       "regionId": "esgoto"
     },
     {
@@ -35,7 +35,7 @@
       "nextIds": [
         "esgoto-4-passarela"
       ],
-      "region": "Represa Alta • Nvl 3",
+      "region": "Represa Alta • Nvl 2",
       "regionId": "esgoto"
     },
     {
@@ -47,7 +47,7 @@
       "nextIds": [
         "esgoto-5-cisterna"
       ],
-      "region": "Fosso Suspenso • Nvl 4",
+      "region": "Fosso Suspenso • Nvl 2",
       "regionId": "esgoto"
     },
     {
@@ -59,7 +59,7 @@
       "nextIds": [
         "esgoto-6-fosso-hidra"
       ],
-      "region": "Anel da Cúpula • Nvl 4",
+      "region": "Anel da Cúpula • Nvl 2",
       "regionId": "esgoto"
     },
     {
@@ -71,7 +71,7 @@
       "nextIds": [
         "cliff-of-harpies"
       ],
-      "region": "Câmara Real • Nvl 5",
+      "region": "Câmara Real • Nvl 3",
       "regionId": "esgoto"
     },
     {
@@ -83,7 +83,7 @@
       "nextIds": [
         "broken-wind-bridge"
       ],
-      "region": "Borda Sul • Nvl 5",
+      "region": "Borda Sul • Nvl 3",
       "regionId": "juno"
     },
     {
@@ -95,7 +95,7 @@
       "nextIds": [
         "shattered-sky-altar"
       ],
-      "region": "Desfiladeiro • Nvl 6",
+      "region": "Desfiladeiro • Nvl 3",
       "regionId": "juno"
     },
     {
@@ -107,7 +107,7 @@
       "nextIds": [
         "stage4-cidadela"
       ],
-      "region": "Cume Solar • Nvl 7",
+      "region": "Cume Solar • Nvl 4",
       "regionId": "juno"
     },
     {
@@ -119,7 +119,7 @@
       "nextIds": [
         "stage5-santuario"
       ],
-      "region": "Muralha Celeste • Nvl 8",
+      "region": "Muralha Celeste • Nvl 4",
       "regionId": "juno"
     },
     {
@@ -129,7 +129,7 @@
       "mapX": 84,
       "mapY": 60,
       "nextIds": [],
-      "region": "Disco Solar • Nvl 9",
+      "region": "Disco Solar • Nvl 5",
       "regionId": "juno"
     }
   ]

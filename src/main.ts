@@ -598,11 +598,6 @@ async function bootstrap(): Promise<void> {
   }
 
   function confirmCloseCampBeforeBattle(): boolean {
-    if (!isSandboxMode() && isCampOpen(engine.save) && hasPendingCampActions(engine.save)) {
-      return window.confirm(
-        'Você ainda tem pontos ou evolução pendentes! Ao iniciar a batalha, o Acampamento fechará até o próximo Marco. Iniciar mesmo assim?'
-      );
-    }
     return true;
   }
 

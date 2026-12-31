@@ -13,8 +13,8 @@
 | **Cartas de monstro** | `[FEITO]` | Cartas coletáveis para equipar/customizar builds. **Todas as cartas usam o mesmo ícone de carta.** |
 | **Drops por fase/inimigo** | `[FEITO]` | Tabela de loot e chances de queda após combate. |
 | **Rank de fase (`S / A / B`)** | `[FEITO]` | Medalha/avaliação ao concluir cada batalha. |
-| **Progressão & XP** | `[FEITO]` | Evolução de nível e recompensas entre fases. |
-| **Loja / Craft / Economia de ouro** | `[PLANEJADO]` | `[REVISAR]` definir se entra no escopo pós-demo. |
+| **Progressão & XP** | `[FEITO]` | Curva `~30% XP/fase` (`300 + (lvl-1)*90`): 1 nível a cada ~3 fases (Campanha F1→F11 vai Nv `1→5`, Torre continua `+1 Nv/3 andares`). Marcos concedem **`+6 AP` e `+2 SP`** em todo nível `>= 2`; **Evolução Tier 2** no **Nv 3**. Gestão de equipe, equipamentos, skills e loja sempre liberados entre batalhas (`isCampOpen`). |
+| **Loja / Ferreiro / Economia de ouro** | `[FEITO]` | Outposts progressivos a cada 3 fases e forja `common → uncommon → rare` liberados livremente no Mapa Geral. |
 
 ## Princípios de Balanceamento
 - **Equipamento ≠ só número maior:** sempre que possível, priorizar escolhas interessantes (ex.: `+PM` vs `+Escudo`, `+dano de KB` vs `+crítico`).

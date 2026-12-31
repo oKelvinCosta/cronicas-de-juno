@@ -532,7 +532,7 @@ export class WorldMapUI implements MapDialogsHost {
               <strong>${escapeHtml(meta.name)}</strong>
               <span>${escapeHtml(meta.levelRange)} • ${escapeHtml(meta.squadRange)}</span>
             </div>
-            ${showEvo ? '<span class="wmh-evo-pill">★ Evolução Nvl 5</span>' : ''}
+            ${showEvo ? `<span class="wmh-evo-pill">★ Evolução Nvl ${DEMO_EVOLUTION_LEVEL}</span>` : ''}
           </button>
         `;
       })
@@ -726,8 +726,8 @@ export class WorldMapUI implements MapDialogsHost {
             <div class="wmh-drawer-body">
               <div class="wmh-meta-chips">
                 <span class="wmh-meta-chip">👥 Até ${activeMaxDeploy} heróis</span>
-                ${activeStage.id === 'esgoto-4-passarela' ? `<span class="wmh-meta-chip evo">★ Marco: Fragmento &amp; Evolução Nvl ${DEMO_EVOLUTION_LEVEL}</span>` : ''}
-                ${canAnyEvolve && activeStage.regionId === 'juno' ? '<span class="wmh-meta-chip evo">★ Evolução pendente na Equipe!</span>' : ''}
+                ${activeStage.id === 'esgoto-4-passarela' ? `<span class="wmh-meta-chip evo">★ Marco: Fragmento de Ymir</span>` : ''}
+                ${canAnyEvolve ? '<span class="wmh-meta-chip evo">★ Evolução disponível na Equipe!</span>' : ''}
               </div>
               <div class="wmh-cond-card win">
                 <span class="wmh-cond-lbl">Vitória</span>
@@ -824,8 +824,8 @@ export class WorldMapUI implements MapDialogsHost {
             return `
               ${
                 campOpen
-                  ? `<button id="wmCampBtn" type="button" class="wmh-menu-btn attention" title="Acampamento aberto — preparar Equipe">
-                       <span aria-hidden="true">🏕</span>
+                  ? `<button id="wmCampBtn" type="button" class="wmh-menu-btn attention" title="Equipe, Skills e Equipamentos">
+                       <span aria-hidden="true">⚔</span>
                        <span>Equipe</span>
                        ${showAttention ? '<span class="wmh-red-dot" aria-hidden="true"></span>' : ''}
                      </button>`

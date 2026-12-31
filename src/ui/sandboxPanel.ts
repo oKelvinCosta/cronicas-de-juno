@@ -114,7 +114,7 @@ export class SandboxPanelUI {
       const towerBtn = document.createElement('button');
       towerBtn.type = 'button';
       towerBtn.className = 'jsb-btn gold';
-      towerBtn.textContent = '🗼 Torre de Ymir (Build Nvl 10)';
+      towerBtn.textContent = '🗼 Torre de Ymir (Build Nvl 5)';
       towerBtn.onclick = () => {
         this.close();
         this.cb.onStartTower(true);
@@ -161,10 +161,10 @@ export class SandboxPanelUI {
     const towerBuildBtn = document.createElement('button');
     towerBuildBtn.type = 'button';
     towerBuildBtn.className = 'jsb-btn gold';
-    towerBuildBtn.textContent = '⚡ Build Torre (Nvl 10)';
+    towerBuildBtn.textContent = '⚡ Build Torre (Nvl 5)';
     towerBuildBtn.onclick = () => {
       applyTowerRecommendedBuild(save);
-      this.cb.onSaveMutated('Build recomendada da Torre aplicada (Nvl 10 • Tier 2 • Épicos & Cartas de Chefe)!');
+      this.cb.onSaveMutated('Build recomendada da Torre aplicada (Nvl 5 • Tier 2 • Épicos & Cartas de Chefe)!');
       this.open();
     };
 
@@ -194,7 +194,7 @@ export class SandboxPanelUI {
 
     // 2. Nível da Equipe (Todos)
     const teamSec = document.createElement('div');
-    teamSec.innerHTML = `<div class="jsb-sec-label">Nível da Equipe (Todos os 5 Heróis)</div>`;
+    teamSec.innerHTML = `<div class="jsb-sec-label">Nível da Equipe (Todos os 6 Heróis)</div>`;
     const teamRow = document.createElement('div');
     teamRow.className = 'jsb-btn-row';
     const applyTeamLevel = (label: string, fn: (hid: string) => void) => {
@@ -212,15 +212,15 @@ export class SandboxPanelUI {
     teamRow.append(
       applyTeamLevel('Todos Lv 1', (hid) => setHeroLevel(save, hid, 1)),
       applyTeamLevel('Todos +1 Nv', (hid) => setHeroLevel(save, hid, (save.heroes[hid]?.level ?? 1) + 1)),
-      applyTeamLevel('Todos Lv 5', (hid) => setHeroLevel(save, hid, 5)),
-      applyTeamLevel('Todos Lv 10', (hid) => setHeroLevel(save, hid, 10))
+      applyTeamLevel('Todos Lv 3', (hid) => setHeroLevel(save, hid, 3)),
+      applyTeamLevel('Todos Lv 5', (hid) => setHeroLevel(save, hid, 5))
     );
     teamSec.appendChild(teamRow);
     body.appendChild(teamSec);
 
     // 3. Por Herói
     const heroSec = document.createElement('div');
-    heroSec.innerHTML = `<div class="jsb-sec-label">Nível por Herói (+3 AP / +1 SP por nível)</div>`;
+    heroSec.innerHTML = `<div class="jsb-sec-label">Nível por Herói (+6 AP / +2 SP por nível)</div>`;
     const heroList = document.createElement('div');
     heroList.className = 'jsb-heroes';
 
@@ -235,7 +235,7 @@ export class SandboxPanelUI {
       info.className = 'jsb-hero-info';
       info.innerHTML = `
         <div class="jsb-hero-name">${cls.emblem} ${cls.name} — Nv ${hp.level}</div>
-        <div class="jsb-hero-meta">${hp.statPoints ?? 0} AP • ${hp.skillPoints ?? 0} SP${hp.level >= 5 && cls.tier === 1 ? ' • ✦ Pode evoluir!' : ''}</div>
+        <div class="jsb-hero-meta">${hp.statPoints ?? 0} AP • ${hp.skillPoints ?? 0} SP${hp.level >= 3 && cls.tier === 1 ? ' • ✦ Pode evoluir!' : ''}</div>
       `;
 
       const btns = document.createElement('div');
@@ -265,8 +265,8 @@ export class SandboxPanelUI {
       btns.append(
         mkMini('1', 1),
         mkMini('+1', hp.level + 1),
+        mkMini('3', 3),
         mkMini('5', 5),
-        mkMini('10', 10),
         resetSpBtn
       );
 
@@ -275,7 +275,7 @@ export class SandboxPanelUI {
       topRow.append(info, btns);
       row.appendChild(topRow);
 
-      if (hp.level >= 5) {
+      if (hp.level >= 3) {
         const tier2Classes = Object.values(HERO_CLASSES).filter((c) => c.heroId === hid && c.tier === 2);
         if (tier2Classes.length > 0) {
           const evoRow = document.createElement('div');

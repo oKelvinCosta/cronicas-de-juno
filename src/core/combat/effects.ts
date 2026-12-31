@@ -21,8 +21,8 @@ import { getLayerProp } from '../customStages.ts';
 import { mergeLoot, rollEnemyDrop } from '../drops.ts';
 
 export const ENEMY_KB_CHANCE = 0.55;
-export const KILL_BONUS_XP = 15;
-export const BOSS_KILL_BONUS_XP = 25;
+export const KILL_BONUS_XP = 6;
+export const BOSS_KILL_BONUS_XP = 15;
 
 export function computeStageClearXp(state: GameState): number {
   const enemies = state.units.filter((u) => u.team === 'enemy');
@@ -30,7 +30,7 @@ export function computeStageClearXp(state: GameState): number {
     ? enemies.reduce((sum, e) => sum + e.lvl, 0) / enemies.length
     : 1;
   const hasBoss = enemies.some((e) => e.isBoss);
-  return Math.round(100 + enemies.length * 10 + avgEnemyLv * 8 + (hasBoss ? 25 : 0));
+  return Math.round(56 + enemies.length * 4 + avgEnemyLv * 11 + (hasBoss ? 20 : 0));
 }
 
 export function addFury(
@@ -143,8 +143,8 @@ export function applyDamage(
     tag,
   });
 
-  if (dmg > 0 && target.team === 'hero') {
-    addFury(state, 4, events, 'dano', target);
+  if (dmg > 0 && target.team === 'hero' && tag !== 'QUEIMADURA') {
+    addFury(state, 2, events, 'dano', target);
   }
 
   if (target.hp <= 0) {
@@ -180,7 +180,7 @@ export function triggerBarrelExplosion(
   state.barrelExplosions++;
   events.push({ type: 'barrel-explode', at: { ...originRef } });
   events.push({ type: 'prop-destroy', at: { ...originRef }, prop: 'barrel-explosive' });
-  if (sourceTeam === 'hero') addFury(state, 10, events, 'barril', caster);
+  if (sourceTeam === 'hero') addFury(state, 5, events, 'barril', caster);
 
   const blast: TileRef[] = [originRef];
   for (const n of getCrossNeighbors(state, originRef)) {
@@ -244,7 +244,7 @@ export function applyKnockback(
     events.push({ type: 'ringout', unitId: target.id, at: { ...pv.to } });
     events.push({ type: 'death', unitId: target.id, at: { ...pv.to }, ringout: true });
     if (sourceTeam === 'hero' && target.team === 'enemy') {
-      addFury(state, 18, events, 'ringout', caster);
+      addFury(state, 8, events, 'ringout', caster);
     }
     handleEnemyDefeat(state, target, caster, events, save, target.isBoss ? BOSS_KILL_BONUS_XP : KILL_BONUS_XP);
     return true;
@@ -291,7 +291,7 @@ export function applyKnockback(
       state.collisionDamageTotal += pv.collisionDmg;
     }
     if (caster && sourceTeam === 'hero') {
-      addFury(state, 7, events, 'colisao', caster);
+      addFury(state, 3, events, 'colisao', caster);
     }
     return false;
   }
@@ -320,7 +320,7 @@ export function applyKnockback(
       }
     }
     if (caster && sourceTeam === 'hero') {
-      addFury(state, 7, events, 'colisao', caster);
+      addFury(state, 3, events, 'colisao', caster);
     }
     return false;
   }
@@ -334,7 +334,7 @@ export function applyKnockback(
     events.push({ type: 'push', unitId: target.id, from, to: { ...pv.to }, kind: 'drop' });
     applyDamage(state, target, pv.fallDmg, '#fb923c', events, 'QUEDA', caster, save);
     if (caster && sourceTeam === 'hero') {
-      addFury(state, 7, events, 'queda', caster);
+      addFury(state, 3, events, 'queda', caster);
     }
     return false;
   }

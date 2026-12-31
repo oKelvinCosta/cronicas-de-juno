@@ -186,7 +186,7 @@ export function executeSkill(
         caster.pm += sk.grantPm;
         events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
       }
-      if (caster.team === 'hero') addFury(state, 3, events, 'metamorfose', caster);
+      if (caster.team === 'hero') addFury(state, 1, events, 'metamorfose', caster);
       return events;
     }
     caster.druidForm = nextForm;
@@ -235,7 +235,7 @@ export function executeSkill(
       caster.pm += sk.grantPm;
       events.push({ type: 'status', unitId: caster.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: caster.x, y: caster.y, layerId: caster.layerId } });
     }
-    if (caster.team === 'hero') addFury(state, 3, events, 'metamorfose', caster);
+    if (caster.team === 'hero') addFury(state, 1, events, 'metamorfose', caster);
     return events;
   }
 
@@ -305,7 +305,7 @@ export function executeSkill(
       label: 'DRACO TERRESTRE!',
       at: { ...resolvedTarget },
     });
-    if (caster.team === 'hero') addFury(state, 5, events, 'invocacao', caster);
+    if (caster.team === 'hero') addFury(state, 2, events, 'invocacao', caster);
     return events;
   }
 
@@ -342,7 +342,7 @@ export function executeSkill(
       maxHp: banner.maxHp,
       label: banner.name.toUpperCase(),
     });
-    if (caster.team === 'hero') addFury(state, 3, events, 'bandeira', caster);
+    if (caster.team === 'hero') addFury(state, 1, events, 'bandeira', caster);
     return events;
   }
 
@@ -356,7 +356,7 @@ export function executeSkill(
       label: sk.summonProp === 'barrel-explosive' ? 'BARRIL!' : 'ROCHA!',
       at: { ...resolvedTarget },
     });
-    if (caster.team === 'hero') addFury(state, 3, events, 'alquimia', caster);
+    if (caster.team === 'hero') addFury(state, 1, events, 'alquimia', caster);
     return events;
   }
 
@@ -428,7 +428,7 @@ export function executeSkill(
       }
     }
     if (acted) {
-      if (!isUlt && caster.team === 'hero') addFury(state, 3, events, 'suporte', caster);
+      if (!isUlt && caster.team === 'hero') addFury(state, 1, events, 'suporte', caster);
     }
     // Global support Ultimate (Hálito do Sol) also repels adjacent enemies!
     const effectiveKb = getEffectiveKnockback(caster, sk);
@@ -639,7 +639,7 @@ export function executeSkill(
         at: { x: caster.x, y: caster.y, layerId: caster.layerId },
       });
     }
-    if (!isUlt && caster.team === 'hero') addFury(state, 5 + Math.min(10, Math.round(bonusFury * 0.5)), events, 'golpe', caster);
+    if (!isUlt && caster.team === 'hero') addFury(state, 2 + Math.min(3, Math.round(bonusFury * 0.25)), events, 'golpe', caster);
   }
 
   for (const c of affected) {

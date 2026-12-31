@@ -202,27 +202,31 @@ test('archer passive Olho da Altitude boosts range & high-ground damage', () => 
 
 test('KB 2 triggers Ring-Out on painted Stage 1 cliff edge & awards XP/Level Up', () => {
   const save = createDefaultSave();
+  save.heroes.h1.xp = 200; // close to Lv 2 so battle clear triggers level-up under 300 XP curve
   save.heroes.h1.skills.impacto = 3; // KB 1 (put target right on edge at x=8!)
   const state = createInitialState(JUNO_STAGES[0], save);
   const knight = state.units.find((u) => u.id === 'h1')!;
+  const harpy = state.units.find((u) => u.id === 'e1')!;
   const queen = state.units.find((u) => u.id === 'e3')!;
+  assert.equal(queen.kbResist, 1, 'Mini-Boss Harpia Rainha resists KB 1');
+  assert.ok(queen.statuses.shield > 0, 'Mini-Boss starts with initial shield');
 
   // Painted Stage 1 row y=2: (7,2)=0, (8,2)=0, (9,2)=-1 (abyss!)
   knight.x = 7; knight.y = 2;
-  queen.x = 8; queen.y = 2;
-  queen.hp = 138;
+  harpy.x = 8; harpy.y = 2;
+  harpy.hp = 138;
 
   const sk = resolveSkill(SKILLS.impacto, 3);
-  const pv = predictKnockback(state, knight, queen, sk.kb!, knight);
+  const pv = predictKnockback(state, knight, harpy, sk.kb!, knight);
   assert.equal(pv.outcome, 'ringout');
 
   // Remove other harpies to trigger victory XP bonus too
-  state.units.filter((u) => u.team === 'enemy' && u.id !== 'e3').forEach((u) => (u.alive = false));
-  const events = executeSkill(state, knight, sk, { x: queen.x, y: queen.y }, save);
+  state.units.filter((u) => u.team === 'enemy' && u.id !== 'e1').forEach((u) => (u.alive = false));
+  const events = executeSkill(state, knight, sk, { x: harpy.x, y: harpy.y }, save);
   assert.ok(events.some((e) => e.type === 'ringout'));
-  assert.equal(queen.alive, false);
+  assert.equal(harpy.alive, false);
   assert.ok(save.heroes.h1.level >= 2);
-  const expectedMilestones = Math.max(0, Math.floor((save.heroes.h1.level - 1) / 2));
+  const expectedMilestones = Math.max(0, save.heroes.h1.level - 1);
   assert.equal(save.heroes.h1.skillPoints, expectedMilestones * 2);
 });
 
@@ -665,10 +669,10 @@ function makeFlatStage(size: number, borderAbyss = true) {
   return st;
 }
 
-test('fury starts at 15, grows on hit/backstab/barrel/ring-out, and caps at 100', () => {
+test('fury starts at 0, grows slowly on hit/backstab/barrel/ring-out, and caps at 100', () => {
   const st = makeFlatStage(10, true);
   const state = createInitialState(st, createDefaultSave());
-  assert.equal(state.fury, 15);
+  assert.equal(state.fury, 0);
 
   const knight = state.units.find((u) => u.id === 'h1')!;
   const archer = state.units.find((u) => u.id === 'h2')!;
@@ -682,30 +686,30 @@ test('fury starts at 15, grows on hit/backstab/barrel/ring-out, and caps at 100'
   e2.x = 7; e2.y = 7;
   e3.x = 7; e3.y = 6;
 
-  // Frontal hit: +5 fury (15 -> 20)
+  // Frontal hit: +2 fury (0 -> 2)
   knight.x = 3; knight.y = 4; knight.pa = 3;
   e1.x = 4; e1.y = 4; e1.facing = 'W'; e1.hp = 200;
   executeSkill(state, knight, resolveSkill(SKILLS.estocada, 1), { x: 4, y: 4 });
-  assert.equal(state.fury, 20);
+  assert.equal(state.fury, 2);
 
-  // Backstab hit: +5 + 5 = +10 fury (20 -> 30)
+  // Backstab hit: +2 + min(3, round(10*0.25)) = +5 fury (2 -> 7)
   e1.facing = 'E';
   executeSkill(state, knight, resolveSkill(SKILLS.estocada, 1), { x: 4, y: 4 });
-  assert.equal(state.fury, 30);
+  assert.equal(state.fury, 7);
   assert.equal(state.backstabsCount, 1);
 
-  // Explosive barrel via knockback: hit (+5) + barrel (+10)
+  // Explosive barrel via knockback: hit (+2) + barrel (+5)
   state.props['6,4'] = 'barrel-explosive';
   e1.x = 5; e1.y = 4; e1.facing = 'W'; e1.hp = 200;
   knight.x = 4; knight.y = 4; knight.pa = 3;
   const beforeBarrel = state.fury;
   const barrelEv = executeSkill(state, knight, resolveSkill(SKILLS.impacto, 1), { x: 5, y: 4 });
   assert.ok(barrelEv.some((e) => e.type === 'barrel-explode'));
-  assert.ok(state.fury > beforeBarrel + 10, `Expected fury gain from barrel + hit, got ${beforeBarrel} -> ${state.fury}`);
+  assert.ok(state.fury >= beforeBarrel + 7, `Expected fury gain from barrel + hit, got ${beforeBarrel} -> ${state.fury}`);
   assert.equal(state.barrelExplosions, 1);
 
   // Ring-Out caps fury at 100 and emits ready: true
-  state.fury = 80;
+  state.fury = 92;
   knight.x = 7; knight.y = 4; knight.pa = 3;
   e1.x = 8; e1.y = 4; e1.facing = 'W'; e1.hp = 120; e1.alive = true; e1.falling = false;
   const roEv = executeSkill(state, knight, resolveSkill(SKILLS.impacto, 1), { x: 8, y: 4 });
@@ -717,8 +721,8 @@ test('fury starts at 15, grows on hit/backstab/barrel/ring-out, and caps at 100'
 test('ultimate investida_imperial hits piercing line, damages/pushes enemies, resets fury and increments ultimatesUsed', () => {
   const st = makeFlatStage(10, true);
   const save = createDefaultSave();
-  // Tier 1 has no ultimate; evolve h1 to Lanceiro (knight, Tier 2) at Lv 5
-  assert.equal(DEMO_EVOLUTION_LEVEL, 5);
+  // Tier 1 has no ultimate; evolve h1 to Lanceiro (knight, Tier 2) at Lv 3
+  assert.equal(DEMO_EVOLUTION_LEVEL, 3);
   save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
   assert.equal(createInitialState(st, save).units.find((u) => u.id === 'h1')!.ultimateId, undefined);
   assert.equal(evolveHeroClass(save, 'h1', 'knight'), true);
@@ -790,9 +794,9 @@ test('ultimate halito_sol globally heals & shields all heroes, cleanses burn, an
   assert.equal(priestess.hp, 40 + expectedHeal);
   assert.equal(knight.hp, 50 + expectedHeal);
   assert.equal(archer.hp, 50 + expectedHeal);
-  assert.equal(priestess.statuses.shield, 10);
-  assert.equal(knight.statuses.shield, 10);
-  assert.equal(archer.statuses.shield, 10);
+  assert.equal(priestess.statuses.shield, 8);
+  assert.equal(knight.statuses.shield, 8);
+  assert.equal(archer.statuses.shield, 8);
   assert.equal(priestess.statuses.burn, 0);
   assert.equal(knight.statuses.burn, 0);
 
@@ -834,7 +838,7 @@ test('ultimate tempestade_plumas uses arcShot range 6 and KB 2 triggers Ring-Out
   assert.equal(e2.alive, false);
   assert.equal(state.fallKills, 2);
   assert.ok(ev.some((e) => e.type === 'fury' && e.amount === -100 && e.total === 0 && e.reason === 'ultimate'));
-  assert.ok(state.fury >= 36, 'Resets to 0 on cast, then 2 Ring-Outs grant Fury');
+  assert.ok(state.fury >= 16, 'Resets to 0 on cast, then 2 Ring-Outs grant Fury');
   assert.equal(state.ultimatesUsed, 1);
 });
 
@@ -986,12 +990,12 @@ test('class system starts at Tier 1 and evolves cleanly at DEMO_EVOLUTION_LEVEL'
   assert.equal(save.heroes.h2.classId, 'archer_novice');
   assert.equal(save.heroes.h3.classId, 'acolyte');
 
-  // Locked before evolution level (Lv 5)
-  assert.equal(DEMO_EVOLUTION_LEVEL, 5);
+  // Locked before evolution level (Lv 3)
+  assert.equal(DEMO_EVOLUTION_LEVEL, 3);
   assert.equal(canHeroEvolve(save, 'h1'), false);
   assert.equal(evolveHeroClass(save, 'h1', 'templar'), false);
 
-  // Unlock at Lv 5
+  // Unlock at Lv 3
   save.heroes.h1.level = DEMO_EVOLUTION_LEVEL;
   save.heroes.h2.level = DEMO_EVOLUTION_LEVEL;
   save.heroes.h3.level = DEMO_EVOLUTION_LEVEL;
@@ -1528,7 +1532,7 @@ test('Act I moral choices apply subtle combat bonuses and persist cleanly', () =
   const stAgg = createInitialState(makeFlatStage(8, true), saveAgg);
   const hAgg = stAgg.units.find((u) => u.id === 'h1')!;
   assert.equal(hAgg.elemDmgPct - hBase.elemDmgPct, 6);
-  assert.equal(stAgg.fury - stBase.fury, 20);
+  assert.equal(stAgg.fury - stBase.fury, 10);
 
   const saveDef = createDefaultSave();
   saveDef.moralChoices = { esgoto4: 'share', esgoto6: 'hold' };
@@ -1756,6 +1760,55 @@ test('MVP tracking (heroDamageMap, heroKillsMap), castsCanceledCount, and Interr
   const mvp = eng.getBattleMvp();
   assert.ok(mvp && mvp.heroId === 'h6' && mvp.kills === 1 && mvp.damage > 0, 'MVP must select h6 with 1 kill and tracked damage');
 });
+
+test('v1.9.4 difficulty rebalance: Boss tanks keep startShield on Turn 1, regen, Juno II bottleneck & Shrine 8 HP / 3% Fury', () => {
+  const save = createDefaultSave();
+  const bridge = JUNO_STAGES.find((s) => s.id === 'broken-wind-bridge')!;
+  const st = createInitialState(bridge, save);
+
+  // Juno II tactical redesign: Sentinela Blindado on bridge, contested shrine at (4,3), Soberana Tempestade Nv 9
+  const sentinela = st.units.find((u) => u.name === 'Sentinela Blindado')!;
+  assert.ok(sentinela, 'Juno II must deploy Sentinela Blindado tank');
+  assert.equal(sentinela.kbResist, 1);
+  assert.equal(st.props['4,3'], 'shrine');
+  assert.equal(st.props['4,9'], undefined);
+
+  const soberana = st.units.find((u) => u.id === 'e6')!;
+  assert.equal(soberana.isBoss, true);
+  assert.equal(soberana.lvl, 9);
+  assert.equal(soberana.kbResist, 1);
+  assert.equal(soberana.statuses.shield, 135, 'Mini-Boss must spawn with startShield');
+  assert.equal(soberana.skillLevels?.raio_borrasca, 3, 'Lv 9 boss unlocks Lv 3 enemy skills');
+
+  // Boss preserves startShield through Turn 1 startActiveTurn!
+  st.turnNumber = 1;
+  st.activeIdx = st.turnOrder.indexOf(soberana.id);
+  startActiveTurn(st, save);
+  assert.equal(soberana.statuses.shield, 135, 'Boss startShield must survive Turn 1');
+
+  // Act Boss (Matriarca Rainha) has kbResist 2, startShield 170, regenPerTurn 20
+  const altar = JUNO_STAGES.find((s) => s.id === 'shattered-sky-altar')!;
+  const stAltar = createInitialState(altar, save);
+  const matriarca = stAltar.units.find((u) => u.isBoss)!;
+  assert.equal(matriarca.kbResist, 2);
+  assert.equal(matriarca.statuses.shield, 170);
+  matriarca.hp = 500;
+  stAltar.activeIdx = stAltar.turnOrder.indexOf(matriarca.id);
+  const bossEvs = startActiveTurn(stAltar, save);
+  assert.ok(bossEvs.some((e) => e.type === 'heal' && e.amount === 20), 'Act Boss regenerates HP per turn');
+  assert.equal(matriarca.hp, 520);
+
+  // Shrine heals 8 HP at turn start without granting extra Fury
+  const h1 = st.units.find((u) => u.id === 'h1')!;
+  h1.hp = 40;
+  h1.x = 4; h1.y = 3;
+  st.fury = 0;
+  st.activeIdx = st.turnOrder.indexOf(h1.id);
+  const heroEvs = startActiveTurn(st, save);
+  assert.ok(heroEvs.some((e) => e.type === 'heal' && e.amount === 8));
+  assert.equal(st.fury, 0);
+});
+
 
 
 

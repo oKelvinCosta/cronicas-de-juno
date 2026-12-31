@@ -13,8 +13,8 @@ export const ENEMY_SKILLS: Record<string, SkillDef> = {
     desc: 'Ataque veloz de garras afiadas.',
     levels: [
       { pa: 1, minRange: 1, maxRange: 1, dmg: 20, summary: '20 dano • 1 PA' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 24, summary: '24 dano • 1 PA' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 28, summary: '28 dano • 1 PA' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 26, summary: '26 dano • 1 PA' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 32, summary: '32 dano • 1 PA' },
     ],
   },
   rajada_vento: {
@@ -44,8 +44,8 @@ export const ENEMY_SKILLS: Record<string, SkillDef> = {
     desc: 'Descarga tempestuosa com empurrão.',
     levels: [
       { pa: 2, minRange: 1, maxRange: 3, dmg: 22, kb: 1, summary: '22 Raio • KB 1' },
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 26, kb: 1, summary: '26 Raio • KB 1' },
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 30, kb: 1, summary: '30 Raio • KB 1' },
+      { pa: 2, minRange: 1, maxRange: 3, dmg: 28, kb: 1, summary: '28 Raio • KB 1' },
+      { pa: 2, minRange: 1, maxRange: 3, dmg: 35, kb: 1, summary: '35 Raio • KB 1' },
     ],
   },
   rajada_real: {
@@ -58,9 +58,9 @@ export const ENEMY_SKILLS: Record<string, SkillDef> = {
     color: '#f472b6',
     desc: 'Vendaval real da Harpia Rainha que arremessa alvos próximos!',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 19, kb: 1, aoe: 'cross', summary: '19 AoE cruz • KB 1' },
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 24, kb: 1, aoe: 'cross', summary: '24 AoE cruz • KB 1' },
+      { pa: 2, minRange: 1, maxRange: 2, dmg: 21, kb: 1, aoe: 'cross', summary: '21 AoE cruz • KB 1' },
       { pa: 2, minRange: 1, maxRange: 2, dmg: 28, kb: 1, aoe: 'cross', summary: '28 AoE cruz • KB 1' },
+      { pa: 2, minRange: 1, maxRange: 2, dmg: 35, kb: 1, aoe: 'cross', summary: '35 AoE cruz • KB 1' },
     ],
   },
 
@@ -107,9 +107,9 @@ export const ENEMY_SKILLS: Record<string, SkillDef> = {
     color: '#f87171',
     desc: 'Avanço pesado de escudo do Sentinela Blindado.',
     levels: [
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 18, summary: '18 dano • 1 PA' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 23, summary: '23 dano • 1 PA' },
-      { pa: 1, minRange: 1, maxRange: 1, dmg: 28, summary: '28 dano • 1 PA' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 19, summary: '19 dano • 1 PA' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 25, summary: '25 dano • 1 PA' },
+      { pa: 1, minRange: 1, maxRange: 1, dmg: 32, summary: '32 dano • 1 PA' },
     ],
   },
 
@@ -186,9 +186,9 @@ export const ENEMY_SKILLS: Record<string, SkillDef> = {
     color: '#10b981',
     desc: 'O Rei dos Esgotos ergue seu cetro lanterna e varre os arredores com onda de lodo e repulsão!',
     levels: [
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 17, kb: 1, aoe: 'cross', appliesVulnerable: 1, summary: '17 Água AoE • KB 1 + Vuln' },
-      { pa: 2, minRange: 1, maxRange: 2, dmg: 21, kb: 1, aoe: 'cross', appliesVulnerable: 1, summary: '21 Água AoE • KB 1 + Vuln' },
-      { pa: 2, minRange: 1, maxRange: 3, dmg: 26, kb: 2, aoe: 'cross', appliesVulnerable: 2, summary: '26 Água AoE • KB 2 + Vuln' },
+      { pa: 2, minRange: 1, maxRange: 2, dmg: 19, kb: 1, aoe: 'cross', appliesVulnerable: 1, summary: '19 Água AoE • KB 1 + Vuln' },
+      { pa: 2, minRange: 1, maxRange: 2, dmg: 25, kb: 1, aoe: 'cross', appliesVulnerable: 1, summary: '25 Água AoE • KB 1 + Vuln' },
+      { pa: 2, minRange: 1, maxRange: 3, dmg: 32, kb: 2, aoe: 'cross', appliesVulnerable: 2, summary: '32 Água AoE • KB 2 + Vuln' },
     ],
   },
   // ── SKILLS TELEGRÁFICAS DE MINI-BOSS, BOSS E ELITE (1 turno de aviso) ────

@@ -1289,10 +1289,10 @@
       "x": 6,
       "y": 3,
       "facing": "W",
-      "maxHp": 577,
+      "maxHp": 920,
       "maxPa": 3,
       "maxPm": 3,
-      "spd": 11,
+      "spd": 15,
       "jump": 2,
       "flying": true,
       "isBoss": true,
@@ -1303,10 +1303,13 @@
         "sopro_tempestade",
         "terremoto_ymir"
       ],
-      "atk": 40,
-      "matk": 43,
-      "def": 22,
-      "mdef": 23
+      "atk": 46,
+      "matk": 50,
+      "def": 27,
+      "mdef": 29,
+      "startShield": 170,
+      "regenPerTurn": 20,
+      "kbResist": 2
     },
     {
       "id": "e2",
@@ -1320,7 +1323,7 @@
       "x": 4,
       "y": 5,
       "facing": "W",
-      "maxHp": 295,
+      "maxHp": 310,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 13,
@@ -1332,10 +1335,10 @@
         "rajada_vento"
       ],
       "isBoss": false,
-      "atk": 35,
-      "matk": 32,
-      "def": 19,
-      "mdef": 19
+      "atk": 38,
+      "matk": 36,
+      "def": 21,
+      "mdef": 22
     },
     {
       "id": "e3",
@@ -1349,7 +1352,7 @@
       "x": 7,
       "y": 5,
       "facing": "W",
-      "maxHp": 295,
+      "maxHp": 310,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 13,
@@ -1361,10 +1364,10 @@
         "rajada_vento"
       ],
       "isBoss": false,
-      "atk": 35,
-      "matk": 32,
-      "def": 19,
-      "mdef": 19
+      "atk": 38,
+      "matk": 36,
+      "def": 21,
+      "mdef": 22
     },
     {
       "id": "e4",
@@ -1378,7 +1381,7 @@
       "x": 6,
       "y": 7,
       "facing": "W",
-      "maxHp": 324,
+      "maxHp": 340,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -1390,10 +1393,10 @@
         "rajada_vento"
       ],
       "isBoss": false,
-      "atk": 38,
-      "matk": 30,
-      "def": 20,
-      "mdef": 16
+      "atk": 41,
+      "matk": 34,
+      "def": 22,
+      "mdef": 20
     },
     {
       "id": "e5",
@@ -1407,7 +1410,7 @@
       "x": 3,
       "y": 7,
       "facing": "W",
-      "maxHp": 324,
+      "maxHp": 340,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
@@ -1419,10 +1422,10 @@
         "rajada_vento"
       ],
       "isBoss": false,
-      "atk": 38,
-      "matk": 30,
-      "def": 20,
-      "mdef": 16
+      "atk": 41,
+      "matk": 34,
+      "def": 22,
+      "mdef": 20
     },
     {
       "id": "e6",
@@ -1436,7 +1439,7 @@
       "x": 8,
       "y": 7,
       "facing": "W",
-      "maxHp": 375,
+      "maxHp": 395,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 17,
@@ -1448,10 +1451,10 @@
         "garras"
       ],
       "isBoss": false,
-      "atk": 34,
-      "matk": 41,
-      "def": 20,
-      "mdef": 22
+      "atk": 36,
+      "matk": 45,
+      "def": 23,
+      "mdef": 25
     },
     {
       "id": "e7",
@@ -1465,7 +1468,7 @@
       "x": 4,
       "y": 3,
       "facing": "W",
-      "maxHp": 375,
+      "maxHp": 395,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 17,
@@ -1477,10 +1480,10 @@
         "garras"
       ],
       "isBoss": false,
-      "atk": 34,
-      "matk": 41,
-      "def": 20,
-      "mdef": 22
+      "atk": 36,
+      "matk": 45,
+      "def": 23,
+      "mdef": 25
     }
   ],
   "maxDeploy": 5,

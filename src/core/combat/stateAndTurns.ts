@@ -165,14 +165,17 @@ export function createInitialState(
       ultimateId = classDef?.ultimateId;
       if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
     } else {
-      for (const sid of s.skills) skillLevels[sid] = 1;
-      if (s.passiveId) skillLevels[s.passiveId] = 1;
+      const enemySkillLvl = s.isBoss
+        ? (level >= 8 ? 3 : level >= 4 ? 2 : 1)
+        : (level >= 9 ? 3 : level >= 5 ? 2 : 1);
+      for (const sid of s.skills) skillLevels[sid] = enemySkillLvl;
+      if (s.passiveId) skillLevels[s.passiveId] = enemySkillLvl;
       const baseSkillsPool = classDef ? classDef.skills : s.skills;
       activeSkills = baseSkillsPool.filter((sid) => (skillLevels[sid] ?? 0) >= 1);
       passiveId = classDef ? classDef.passiveId : s.passiveId;
       equippedPassives = passiveId ? [passiveId] : [];
       ultimateId = classDef ? classDef.ultimateId : s.ultimateId;
-      if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = 1;
+      if (ultimateId && !skillLevels[ultimateId]) skillLevels[ultimateId] = enemySkillLvl;
     }
 
     const spawnTile = resolveStageTile(stage, s.x, s.y, s.layerId);
@@ -190,10 +193,17 @@ export function createInitialState(
     const spd = derived ? derived.spd : s.spd + (classDef?.bonusSpd ?? 0);
     const jump = derived ? derived.jump : s.jump + (classDef?.bonusJump ?? 0);
 
-    const defaultEnemyAtk = s.team === 'enemy' ? Math.round(s.isBoss ? 10 + level * 2.5 : 7 + level * 2.2) : 0;
-    const defaultEnemyMatk = s.team === 'enemy' ? Math.round(s.isBoss ? 10 + level * 2.5 : 6 + level * 2.2) : 0;
-    const defaultEnemyDef = s.team === 'enemy' ? Math.round(s.isBoss ? 6 + level * 1.2 : 3 + level * 1.15) : 0;
-    const defaultEnemyMdef = s.team === 'enemy' ? Math.round(s.isBoss ? 5 + level * 1.2 : 3 + level * 1.15) : 0;
+    const defaultEnemyAtk = s.team === 'enemy' ? Math.round(s.isBoss ? 12 + level * 2.8 : 8 + level * 2.4) : 0;
+    const defaultEnemyMatk = s.team === 'enemy' ? Math.round(s.isBoss ? 12 + level * 2.8 : 7 + level * 2.4) : 0;
+    const defaultEnemyDef = s.team === 'enemy' ? Math.round(s.isBoss ? 7 + level * 1.35 : 4 + level * 1.2) : 0;
+    const defaultEnemyMdef = s.team === 'enemy' ? Math.round(s.isBoss ? 6 + level * 1.35 : 4 + level * 1.2) : 0;
+
+    const bossInitShield = s.team === 'enemy' && s.isBoss
+      ? (s.startShield ?? Math.round(maxHp * 0.18))
+      : 0;
+    const bossRegen = s.team === 'enemy' && s.isBoss
+      ? (s.regenPerTurn ?? (level >= 7 ? Math.round(maxHp * 0.025) : 0))
+      : 0;
 
     return {
       id: s.id,
@@ -248,7 +258,7 @@ export function createInitialState(
         (derived?.startShield ?? 0) +
         (s.team === 'hero' && save?.moralChoices?.esgoto4 === 'share' ? 12 : 0) +
         (s.team === 'hero' && save?.moralChoices?.esgoto6 === 'hold' ? 18 : 0),
-      regenPerTurn: derived?.regenPerTurn ?? 0,
+      regenPerTurn: (derived?.regenPerTurn ?? 0) + bossRegen,
       kbBonus: derived?.kbBonus ?? 0,
       kbResist: (s.kbResist ?? 0) + (derived?.kbResist ?? 0),
       backstabBonusPct: derived?.backstabBonusPct ?? 0,
@@ -257,7 +267,7 @@ export function createInitialState(
       turn1BonusPm: derived?.turn1BonusPm ?? 0,
       alive: true,
       falling: false,
-      statuses: { burn: 0, vulnerable: 0, shield: 0, bonusPm: 0 },
+      statuses: { burn: 0, vulnerable: 0, shield: bossInitShield, bonusPm: 0 },
     };
   });
 
@@ -280,7 +290,7 @@ export function createInitialState(
     fallKills: 0,
     collisionDamageTotal: 0,
     barrelExplosions: 0,
-    fury: 15 + (save?.moralChoices?.esgoto6 === 'leak' ? 20 : 0), // Nerfed per GDD 01-combate.md; Act I leak adds +20 spark
+    fury: 0 + (save?.moralChoices?.esgoto6 === 'leak' ? 10 : 0), // Starts at 0% for slower Ultimate pacing; Act I leak adds +10 spark
     ultimatesUsed: 0,
     backstabsCount: 0,
     castsCanceledCount: 0,
@@ -422,7 +432,9 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
   u.pa = u.maxPa;
   u.pm = u.maxPm + u.statuses.bonusPm;
   u.statuses.bonusPm = 0;
-  u.statuses.shield = 0;
+  if (!(state.turnNumber === 1 && u.team === 'enemy' && u.isBoss)) {
+    u.statuses.shield = 0;
+  }
   u.transformedThisTurn = false;
   if (u.skillCooldowns) {
     for (const [sid, turns] of Object.entries(u.skillCooldowns)) {
@@ -480,10 +492,17 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
         at: cast.target,
       });
 
+      const castOffense =
+        cast.statType === 'matk'
+          ? (u.matk ?? 0)
+          : cast.statType === 'rangedAtk'
+          ? (u.rangedAtk ?? u.atk ?? 0)
+          : (u.atk ?? 0);
+      const totalCastRaw = cast.dmg + Math.round(castOffense * 0.35);
       const sharedRaw =
         cast.splitDamage && targets.length > 0
-          ? Math.max(1, Math.round(cast.dmg / targets.length))
-          : cast.dmg;
+          ? Math.max(1, Math.round(totalCastRaw / targets.length))
+          : totalCastRaw;
       const tag = cast.splitDamage && targets.length > 1
         ? `÷${targets.length}`
         : cast.castLabel;
@@ -647,7 +666,7 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
     u.statuses.vulnerable--;
   }
 
-  // Sun Shrine proximity bonus (+12 HP)
+  // Sun Shrine proximity bonus (+8 HP)
   const uTile = getUnitTile(state, u);
   const nearShrine =
     getProp(state, u.x, u.y, u.layerId) === 'shrine' ||
@@ -656,7 +675,7 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
       return nt ? getProp(state, nt.x, nt.y, nt.layerId || undefined) === 'shrine' : false;
     });
   if (nearShrine && u.alive && u.hp < u.maxHp) {
-    const amt = Math.min(12, u.maxHp - u.hp);
+    const amt = Math.min(8, u.maxHp - u.hp);
     u.hp += amt;
     events.push({ type: 'heal', unitId: u.id, amount: amt, at: { x: u.x, y: u.y, layerId: u.layerId } });
   }

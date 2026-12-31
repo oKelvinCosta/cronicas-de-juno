@@ -194,9 +194,9 @@ export const VANGUARD_SKILLS: Record<string, SkillDef> = {
     color: '#38bdf8',
     desc: 'Arte Suprema do Lanceiro: rajada perfurante longa em linha reta com empurrão!',
     levels: [
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 32, kb: 1, aoe: 'line', lineLength: 4, appliesVulnerable: 2, summary: '32 dano • Linha 4 • KB 1 + Vuln' },
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 39, kb: 1, aoe: 'line', lineLength: 4, appliesVulnerable: 2, summary: '39 dano • Linha 4 • KB 1 + Vuln' },
-      { pa: 0, minRange: 1, maxRange: 5, dmg: 46, kb: 2, aoe: 'line', lineLength: 5, appliesVulnerable: 2, summary: '46 dano • Linha 5 • KB 2 + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 24, kb: 1, aoe: 'line', lineLength: 4, appliesVulnerable: 2, summary: '24 dano • Linha 4 • KB 1 + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 30, kb: 1, aoe: 'line', lineLength: 4, appliesVulnerable: 2, summary: '30 dano • Linha 4 • KB 1 + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 5, dmg: 36, kb: 2, aoe: 'line', lineLength: 5, appliesVulnerable: 2, summary: '36 dano • Linha 5 • KB 2 + Vuln' },
     ],
   },
 
@@ -274,9 +274,9 @@ export const VANGUARD_SKILLS: Record<string, SkillDef> = {
     color: '#ef4444',
     desc: 'Arte Suprema do Berserk: sacrifica 22% do HP máximo por uma explosão de fúria em grande cruz!',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 36, kb: 1, aoe: 'cross2', hpCostPct: 22, appliesVulnerable: 2, summary: '36 Fogo AoE++ • 22% HP • KB 1' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 44, kb: 2, aoe: 'cross2', hpCostPct: 22, appliesVulnerable: 2, summary: '44 Fogo AoE++ • 22% HP • KB 2' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 52, kb: 2, aoe: 'cross2', hpCostPct: 24, appliesVulnerable: 2, summary: '52 Fogo AoE++ • 24% HP • KB 2' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 27, kb: 1, aoe: 'cross2', hpCostPct: 22, appliesVulnerable: 2, summary: '27 Fogo AoE++ • 22% HP • KB 1' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 33, kb: 2, aoe: 'cross2', hpCostPct: 22, appliesVulnerable: 2, summary: '33 Fogo AoE++ • 22% HP • KB 2' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 40, kb: 2, aoe: 'cross2', hpCostPct: 24, appliesVulnerable: 2, summary: '40 Fogo AoE++ • 24% HP • KB 2' },
     ],
   },
 
@@ -369,9 +369,9 @@ export const VANGUARD_SKILLS: Record<string, SkillDef> = {
     color: '#f59e0b',
     desc: 'Arte Suprema legada (Berserk/Guardião): explosão sagrada em grande cruz + escudo aos aliados!',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 42, kb: 1, aoe: 'cross2', shield: 45, summary: '42 Luz AoE++ • KB 1 • +45 Esc aliados' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 52, kb: 2, aoe: 'cross2', shield: 55, summary: '52 Luz AoE++ • KB 2 • +55 Esc aliados' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 64, kb: 2, aoe: 'cross2', shield: 65, summary: '64 Luz AoE++ • KB 2 • +65 Esc aliados' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 30, kb: 1, aoe: 'cross2', shield: 26, summary: '30 Luz AoE++ • KB 1 • +26 Esc aliados' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 38, kb: 2, aoe: 'cross2', shield: 34, summary: '38 Luz AoE++ • KB 2 • +34 Esc aliados' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 46, kb: 2, aoe: 'cross2', shield: 42, summary: '46 Luz AoE++ • KB 2 • +42 Esc aliados' },
     ],
   },
 
@@ -522,9 +522,9 @@ export const VANGUARD_SKILLS: Record<string, SkillDef> = {
     color: '#f59e0b',
     desc: 'Arte Suprema do Bastião: concede Escudo massivo a todo o time e cura completamente o Draco Terrestre!',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, aoe: 'global', shield: 32, heal: 28, cleanseBurn: true, summary: 'Global: +32 Escudo +28 Cura + Purifica' },
-      { pa: 0, minRange: 0, maxRange: 0, aoe: 'global', shield: 42, heal: 38, cleanseBurn: true, summary: 'Global: +42 Escudo +38 Cura + Purifica' },
-      { pa: 0, minRange: 0, maxRange: 0, aoe: 'global', shield: 52, heal: 50, cleanseBurn: true, summary: 'Global: +52 Escudo +50 Cura + Purifica' },
+      { pa: 0, minRange: 0, maxRange: 0, aoe: 'global', shield: 22, heal: 18, cleanseBurn: true, summary: 'Global: +22 Escudo +18 Cura + Purifica' },
+      { pa: 0, minRange: 0, maxRange: 0, aoe: 'global', shield: 28, heal: 25, cleanseBurn: true, summary: 'Global: +28 Escudo +25 Cura + Purifica' },
+      { pa: 0, minRange: 0, maxRange: 0, aoe: 'global', shield: 35, heal: 32, cleanseBurn: true, summary: 'Global: +35 Escudo +32 Cura + Purifica' },
     ],
   },
   forma_draco: {
@@ -600,9 +600,9 @@ export const VANGUARD_SKILLS: Record<string, SkillDef> = {
     color: '#ef4444',
     desc: 'Arte Suprema do Draco: sobrevoo incendiário em raio 3 que ignora obstáculos e assume a forma de Draco Voador!',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 4, dmg: 36, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '36 Fogo Raio 3 • Queima 3t • Forma Draco' },
-      { pa: 0, minRange: 0, maxRange: 4, dmg: 44, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '44 Fogo Raio 3 • Queima 3t • Forma Draco' },
-      { pa: 0, minRange: 0, maxRange: 5, dmg: 52, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '52 Fogo Raio 3 • Queima 3t • Forma Draco' },
+      { pa: 0, minRange: 0, maxRange: 4, dmg: 26, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '26 Fogo Raio 3 • Queima 3t • Forma Draco' },
+      { pa: 0, minRange: 0, maxRange: 4, dmg: 33, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '33 Fogo Raio 3 • Queima 3t • Forma Draco' },
+      { pa: 0, minRange: 0, maxRange: 5, dmg: 40, aoe: 'diamond3', appliesBurn: 3, ignoreObstacles: true, transformsTo: 'draco', summary: '40 Fogo Raio 3 • Queima 3t • Forma Draco' },
     ],
   },
 };

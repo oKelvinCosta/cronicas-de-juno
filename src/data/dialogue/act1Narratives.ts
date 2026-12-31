@@ -227,7 +227,7 @@ export const ACT1_STAGE_NARRATIVES: Record<string, StageNarrative> = {
         emote: 'spark',
         sfx: 'levelup',
         shake: true,
-        text: 'Segurem firme! O poder atravessou meu sangue — não somos mais recrutas descartáveis. As segundas classes despertaram!',
+        text: 'Segurem firme! O poder do Fragmento atravessou o esquadrão — falta pouco para despertarmos nossas segundas classes!',
       },
     ],
     choice: {

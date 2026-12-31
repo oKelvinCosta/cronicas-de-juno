@@ -209,7 +209,7 @@ export class ShopModalUI {
     campBar.className = `jshop-camp-bar ${campOpen ? 'open' : 'closed'}`;
     if (campOpen) {
       const copy = document.createElement('span');
-      copy.textContent = '🏕 Acampamento Aberto — Equipe, Loja e Ferreiro liberados até a próxima luta';
+      copy.textContent = '⚔ Loja, Ferreiro e Equipe liberados entre batalhas';
       campBar.appendChild(copy);
       if (this.cb.onOpenSquad) {
         const goBtn = document.createElement('button');

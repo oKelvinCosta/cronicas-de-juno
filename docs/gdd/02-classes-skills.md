@@ -4,10 +4,11 @@
 > **Regras e tipos:** `src/core/stats.ts`, `src/core/types.ts`
 
 ## Elenco de Heróis
-> **Regras gerais (v1.2.9):**
+> **Regras gerais (v1.9.4):**
 > - **PA:** classes base começam com **`2 PA`**; ao evoluir para **Tier 2**, **todas** ficam com **`3 PA`**.
-> - **Evolução:** desbloqueada no **Nível 5** (`DEMO_EVOLUTION_LEVEL = 5`).
-> - **Progressão por nível:** Lv 1 começa com **0 AP**, **0 SP extras** e as 2 skills base já em Lv 1. Cada nível concede **`+3 AP`** e **`+1 SP`**.
+> - **Evolução:** desbloqueada no **Nível 3** (`DEMO_EVOLUTION_LEVEL = 3`), na transição do Ato I (Esgoto) para o Ato II (Juno).
+> - **Progressão por nível:** Lv 1 começa com **0 AP**, **0 SP extras** e as 2 skills base já em Lv 1. Todo nível `>= 2` concede **`+6 AP`** e **`+2 SP`** (curva `~30% XP/fase`, upando ~1 nível a cada 3 fases).
+> - **Supremas (Tier 2):** custam **`0 PA`** + `100% Fúria` (dano/cura rebalanceados em `~-25%` na `v1.9.4`).
 > - **Arcos (`arcShot`):** atingem até **`+2 células` extras** além do alcance normal com chance de erro (`25%` na +1, `45%` na +2), exibidas em cor âmbar distinta.
 > - **Vulnerável + Costas:** alvo `Vulnerável` sofre `+25%` dano normal e **`+25%` extra em ataques pelas costas (`backstab`)**.
 
@@ -15,10 +16,10 @@
 |---|---|---|---|---|
 | **H1 Marcial** | **Espadachim** | **Lanceiro** (`knight`): linha reta perfurante (`aoe: 'line'`) + *Bandeira de Guerra* destrutível com área de buff (`+dano`/`+Esc`) | **Berserk** (`templar`): sacrifica HP (mín. 1 HP) por dano alto + passiva *Sangue Feroz* escalando com HP perdido | `[FEITO]` |
 | **H2 Floresta** | **Arqueiro** | **Caçador Real** (`hunter`): arco estendido +2 células com chance de erro | **Druida** (`druid`): formas Humano/Lobo/Urso (conversão 50% DIST) | `[FEITO]` |
-| **H3 Devota** | **Noviça** | **Sacerdotisa** (`priestess`): cura/escudo equilibrados + *Hálito do Sol* | **Monge Sagrado** (`monk`): rebalanceado (conversão 40% MATK, danos e stats reduzidos) | `[FEITO]` |
+| **H3 Devota** | **Noviça** | **Sacerdotisa** (`priestess`): cura/escudo equilibrados + *Hálito do Sol* (`+20/+26/+32 HP + 8/11/14 Esc`) | **Monge Sagrado** (`monk`): rebalanceado (conversão 40% MATK, danos e stats reduzidos) | `[FEITO]` |
 | **H4 Sombras** | **Gatuno** | **Assassino** (`assassin`): **Corte Gêmeo** (`hits: 2` reais, `16/20/24 × 2` + `Vuln`), *Troca Sombria* (troca posição com inimigo + Vuln), *Olho Letal* | **Corsário** (`corsair`): puxão (*Arpão dos Céus*), pólvora e colisões | `[FEITO]` |
 | **H5 Arcana** | **Mago** | **Arcanista** (`wizard`): dano elemental em área linearizado | **Alquimista** (`alchemist`): barris explosivos e elixires | `[FEITO]` |
-| **H6 Dracônica** | **Guardião** (`guardian`) | **Bastião** (`bastion`): tank + invocação de **Draco Terrestre** (cobertura móvel `🛡`) + *Rugido do Guardião* (cancela conjurações) | **Draco** (`draco`): transforma-se em **Draco Voador** (atravessa abismos, imune a Ring-Out) + *Chama dos Altos Céus* (`36/44/52`, Raio 3) | `[FEITO]` |
+| **H6 Dracônica** | **Guardião** (`guardian`) | **Bastião** (`bastion`): tank + invocação de **Draco Terrestre** (cobertura móvel `🛡`) + *Rugido do Guardião* (cancela conjurações) | **Draco** (`draco`): transforma-se em **Draco Voador** (atravessa abismos, imune a Ring-Out) + *Chama dos Altos Céus* (`26/33/40`, Raio 3) | `[FEITO]` |
 
 ## Inimigos / Monstros
 | Unidade | Sprite / Tipo | Stats Base (`editor.ts` / Fases) | Skills (`src/data/skills.ts`) | Comportamento / Papel | Status |

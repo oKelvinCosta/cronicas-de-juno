@@ -171,9 +171,9 @@ export const RANGED_SUPPORT_SKILLS: Record<string, SkillDef> = {
     color: '#6ee7b7',
     desc: 'Arte Suprema: Saraivada celeste em arco (até +2 células extras com chance de erro)!',
     levels: [
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 30, kb: 1, aoe: 'cross', appliesVulnerable: 1, summary: '30 AoE • Alc 1–4 • KB 1 + Vuln' },
-      { pa: 0, minRange: 1, maxRange: 5, dmg: 36, kb: 1, aoe: 'cross', appliesVulnerable: 2, summary: '36 AoE • Alc 1–5 • KB 1 + Vuln' },
-      { pa: 0, minRange: 1, maxRange: 5, dmg: 44, kb: 2, aoe: 'cross', appliesVulnerable: 2, summary: '44 AoE • Alc 1–5 • KB 2 + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 23, kb: 1, aoe: 'cross', appliesVulnerable: 1, summary: '23 AoE • Alc 1–4 • KB 1 + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 5, dmg: 28, kb: 1, aoe: 'cross', appliesVulnerable: 2, summary: '28 AoE • Alc 1–5 • KB 1 + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 5, dmg: 34, kb: 2, aoe: 'cross', appliesVulnerable: 2, summary: '34 AoE • Alc 1–5 • KB 2 + Vuln' },
     ],
   },
   halito_sol: {
@@ -188,9 +188,9 @@ export const RANGED_SUPPORT_SKILLS: Record<string, SkillDef> = {
     color: '#fef08a',
     desc: 'Arte Suprema: Restaura todos os aliados e purifica queimaduras!',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, heal: 28, shield: 10, aoe: 'global', cleanseBurn: true, summary: '+28 HP + 10 Esc Global + Purifica' },
-      { pa: 0, minRange: 0, maxRange: 0, heal: 36, shield: 14, aoe: 'global', cleanseBurn: true, summary: '+36 HP + 14 Esc Global + Purifica' },
-      { pa: 0, minRange: 0, maxRange: 0, heal: 44, shield: 18, aoe: 'global', cleanseBurn: true, summary: '+44 HP + 18 Esc Global + Purifica' },
+      { pa: 0, minRange: 0, maxRange: 0, heal: 20, shield: 8, aoe: 'global', cleanseBurn: true, summary: '+20 HP + 8 Esc Global + Purifica' },
+      { pa: 0, minRange: 0, maxRange: 0, heal: 26, shield: 11, aoe: 'global', cleanseBurn: true, summary: '+26 HP + 11 Esc Global + Purifica' },
+      { pa: 0, minRange: 0, maxRange: 0, heal: 32, shield: 14, aoe: 'global', cleanseBurn: true, summary: '+32 HP + 14 Esc Global + Purifica' },
     ],
   },
 
@@ -360,9 +360,9 @@ export const RANGED_SUPPORT_SKILLS: Record<string, SkillDef> = {
     color: '#34d399',
     desc: 'Arte Suprema do Druida: espíritos ancestrais em grande cruz com empurrão e escudo!',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 30, kb: 1, aoe: 'cross2', shield: 16, grantPm: 1, summary: '30 AoE++ • KB 1 • +16 Esc + 1 PM' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 36, kb: 1, aoe: 'cross2', shield: 22, grantPm: 1, summary: '36 AoE++ • KB 1 • +22 Esc + 1 PM' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 44, kb: 2, aoe: 'cross2', shield: 28, grantPm: 1, summary: '44 AoE++ • KB 2 • +28 Esc + 1 PM' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 23, kb: 1, aoe: 'cross2', shield: 12, grantPm: 1, summary: '23 AoE++ • KB 1 • +12 Esc + 1 PM' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 28, kb: 1, aoe: 'cross2', shield: 16, grantPm: 1, summary: '28 AoE++ • KB 1 • +16 Esc + 1 PM' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 34, kb: 2, aoe: 'cross2', shield: 20, grantPm: 1, summary: '34 AoE++ • KB 2 • +20 Esc + 1 PM' },
     ],
   },
   punho_vendaval: {
@@ -452,9 +452,9 @@ export const RANGED_SUPPORT_SKILLS: Record<string, SkillDef> = {
     color: '#fb923c',
     desc: 'Arte Suprema do Monge: rajada sagrada em grande cruz com empurrão!',
     levels: [
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 34, kb: 1, aoe: 'cross2', summary: '34 Luz AoE++ • KB 1' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 42, kb: 1, aoe: 'cross2', summary: '42 Luz AoE++ • KB 1' },
-      { pa: 0, minRange: 0, maxRange: 0, dmg: 50, kb: 2, aoe: 'cross2', summary: '50 Luz AoE++ • KB 2' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 25, kb: 1, aoe: 'cross2', summary: '25 Luz AoE++ • KB 1' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 31, kb: 1, aoe: 'cross2', summary: '31 Luz AoE++ • KB 1' },
+      { pa: 0, minRange: 0, maxRange: 0, dmg: 38, kb: 2, aoe: 'cross2', summary: '38 Luz AoE++ • KB 2' },
     ],
   },
 

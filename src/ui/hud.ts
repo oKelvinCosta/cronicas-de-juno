@@ -3,7 +3,7 @@ import type { TacticalEngine } from '../core/engine.ts';
 import { distM, getEffectiveKnockback, isTileBlocked, predictKnockback } from '../core/rules.ts';
 import { CARDS } from '../data/cards.ts';
 import { EQUIPMENT, EQUIP_RARITY_COLOR, EQUIP_RARITY_LABEL } from '../data/equipment.ts';
-import { DEFAULT_HERO_AI_ROLES, canHeroEvolve, getNextTeamMilestoneLevel, isCampOpen } from '../core/progression.ts';
+import { DEFAULT_HERO_AI_ROLES, canHeroEvolve, getNextTeamMilestoneLevel, hasPendingCampActions, isCampOpen } from '../core/progression.ts';
 import { computeBattleRank } from '../core/ranks.ts';
 import { PORTRAIT_URLS } from '../render/assets.ts';
 import { cleanStageDisplayName } from './sharedStyles.ts';
@@ -489,7 +489,7 @@ export class GameHUD {
       }
     }
 
-    // Camp Window / Evolution / Defeat Regroup callout
+    // Squad / Evolution / Defeat Regroup callout
     const campOpen = isCampOpen(engine.save);
     const openTreeBtn = document.getElementById('openTreeEndBtn') as HTMLButtonElement | null;
     const btnLabelSpan = openTreeBtn?.querySelector('span:first-child');
@@ -498,7 +498,7 @@ export class GameHUD {
       openTreeBtn.classList.toggle('hidden', !showBtn);
       openTreeBtn.disabled = !showBtn;
       if (btnLabelSpan) {
-        btnLabelSpan.textContent = win ? '🏕 Acampamento • Equipe & Build' : '🏕 Reagrupar & Ajustar Build';
+        btnLabelSpan.textContent = win ? '⚔ Equipe & Inventário' : '🏕 Reagrupar & Ajustar Build';
       }
       if (!win) {
         document.getElementById('endPtsBadge')?.classList.add('hidden');
@@ -512,16 +512,16 @@ export class GameHUD {
       if (win && evolReadyIds.length > 0) {
         evolHint.textContent =
           evolReadyIds.length === 1
-            ? '✨ 1 herói atingiu o Nível 5 e pode EVOLUIR de classe!'
+            ? '✨ 1 herói atingiu o Nível 3 e pode EVOLUIR de classe!'
             : `✨ ${evolReadyIds.length} heróis podem EVOLUIR de classe na Equipe!`;
         evolHint.classList.remove('hidden');
-      } else if (win && campOpen) {
+      } else if (win && hasPendingCampActions(engine.save)) {
         evolHint.textContent =
-          '🏕 Acampamento aberto! Ajuste atributos, skills, equipamentos e visite o Entreposto até a próxima luta.';
+          '⚔ Novos pontos disponíveis! Ajuste atributos, skills e equipamentos na Equipe.';
         evolHint.classList.remove('hidden');
-      } else if (win && !campOpen && heroEntries.length > 0) {
+      } else if (win && heroEntries.length > 0) {
         const nextMs = getNextTeamMilestoneLevel(engine.save);
-        evolHint.textContent = `🔒 Próximo Acampamento de build no Marco (Nvl ${nextMs}) ou próximo Entreposto.`;
+        evolHint.textContent = `⚔ Equipe liberada entre fases • Próximo nível: Nvl ${nextMs}.`;
         evolHint.classList.remove('hidden');
       } else if (!win) {
         evolHint.textContent =

@@ -423,7 +423,7 @@ export class CharacterSheetUI implements SheetHost {
     const aiOrder: HeroAIRole[] = ['guardian', 'tactical', 'aggressive', 'support'];
     const curAi = (prog.aiRole ?? 'tactical') as HeroAIRole;
     const tierStars = curCls.tier >= 2 ? '★★' : '★<span class="off">★</span>';
-    const nextMilestone = prog.level % 2 === 1 ? prog.level + 2 : prog.level + 1;
+    const nextMilestone = prog.level + 1;
 
     // ── COLUNA ESQUERDA ──────────────────────────────────────────────
     const left = document.createElement('section');
@@ -440,7 +440,7 @@ export class CharacterSheetUI implements SheetHost {
 
         <div class="jcs-ov-meta-row">
           <div class="jcs-ov-lv-card">
-            <div><small>Nível • Marco ${nextMilestone}</small><b>${prog.level}</b></div>
+            <div><small>Nível • Próx ${nextMilestone}</small><b>${prog.level}</b></div>
             <button type="button" class="juno-btn-plus" data-open-drawer="attrs" title="Alocar atributos">+</button>
           </div>
           <div class="jcs-ov-lv-card">

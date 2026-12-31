@@ -2,10 +2,10 @@ import type { HeroClassId, RoAttrKey, SpriteId } from '../core/types.ts';
 
 /**
  * Class evolution level tuning:
- * - Unlocked at Level 5 for linear campaign pacing.
+ * - Unlocked at Level 3 (transition from Act I Esgoto to Act II Juno at ~1 lv per 3 stages).
  */
-export const RECOMMENDED_EVOLUTION_LEVEL = 5;
-export const DEMO_EVOLUTION_LEVEL = 5;
+export const RECOMMENDED_EVOLUTION_LEVEL = 3;
+export const DEMO_EVOLUTION_LEVEL = 3;
 
 export interface HeroClassDef {
   id: HeroClassId;

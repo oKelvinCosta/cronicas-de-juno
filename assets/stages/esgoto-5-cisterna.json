@@ -513,7 +513,7 @@
       "x": 6,
       "y": 5,
       "facing": "S",
-      "maxHp": 136,
+      "maxHp": 148,
       "maxPa": 2,
       "maxPm": 4,
       "spd": 18,
@@ -538,7 +538,7 @@
       "x": 7,
       "y": 7,
       "facing": "S",
-      "maxHp": 136,
+      "maxHp": 148,
       "maxPa": 2,
       "maxPm": 4,
       "spd": 17,
@@ -563,7 +563,7 @@
       "x": 5,
       "y": 7,
       "facing": "S",
-      "maxHp": 151,
+      "maxHp": 162,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 15,
@@ -589,7 +589,7 @@
       "x": 8,
       "y": 5,
       "facing": "S",
-      "maxHp": 151,
+      "maxHp": 162,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 14,
@@ -615,7 +615,7 @@
       "x": 10,
       "y": 7,
       "facing": "S",
-      "maxHp": 180,
+      "maxHp": 192,
       "maxPa": 2,
       "maxPm": 2,
       "spd": 11,
@@ -623,7 +623,7 @@
       "flying": false,
       "matk": 32,
       "def": 17,
-      "mdef": 15,
+      "mdef": 16,
       "skills": [
         "jato_acido",
         "mordida_infecta"
@@ -641,21 +641,23 @@
       "x": 7,
       "y": 6,
       "facing": "S",
-      "maxHp": 231,
+      "maxHp": 410,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 16,
       "jump": 2,
       "flying": false,
-      "atk": 34,
-      "def": 17,
-      "mdef": 15,
+      "atk": 37,
+      "def": 20,
+      "mdef": 18,
       "isBoss": true,
       "skills": [
         "bomba_sucata",
         "empurrao_cano",
         "detonacao_sucata"
-      ]
+      ],
+      "startShield": 75,
+      "kbResist": 1
     }
   ]
 }

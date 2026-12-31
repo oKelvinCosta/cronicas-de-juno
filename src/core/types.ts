@@ -557,6 +557,8 @@ export interface StageUnitSpawn {
   def?: number;
   mdef?: number;
   kbResist?: number;
+  startShield?: number;
+  regenPerTurn?: number;
   isBoss?: boolean;
   layerId?: string;          // optional editor layer reference for exact visual placement
   skills: string[];

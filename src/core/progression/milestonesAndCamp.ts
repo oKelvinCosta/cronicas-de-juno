@@ -3,7 +3,7 @@ import { STAGES } from '../../data/stages.ts';
 import { FIRST_STAGE_ID, PAID_CAMP_COST, canHeroEvolve, isSandboxMode, persistSave } from './saveStore.ts';
 
 export function xpForNextLevel(level: number): number {
-  return 100 + Math.max(0, level - 1) * 40;
+  return 300 + Math.max(0, level - 1) * 90;
 }
 
 // ── STAGE PROGRESSION & RANKS ───────────────────────────────────────────────
@@ -84,23 +84,24 @@ export function recordStageRank(save: SaveData, stageId: string, rank: 'S' | 'A'
 export const MILESTONE_STAT_POINTS = 6;
 export const MILESTONE_SKILL_POINTS = 2;
 
-/** Milestones trigger at odd levels >= 3 (3, 5, 7, 9, 11...), matching Outposts & Evolution! */
+/** With ~1 level every 3 stages, every level >= 2 is a full build milestone (+6 AP / +2 SP). */
 export function isMilestoneLevel(level: number): boolean {
   const lv = Math.floor(level);
-  return lv >= 3 && lv % 2 === 1;
+  return lv >= 2;
 }
 
 export function countMilestonesUpTo(level: number): number {
-  return Math.max(0, Math.floor((Math.floor(level) - 1) / 2));
+  return Math.max(0, Math.floor(level) - 1);
 }
 
 export function getNextMilestoneLevel(level: number): number {
   const lv = Math.max(1, Math.floor(level));
-  return lv % 2 === 1 ? lv + 2 : lv + 1;
+  return lv + 1;
 }
 
-export function isCampOpen(save: SaveData): boolean {
-  return isSandboxMode() || Boolean(save.campOpen);
+export function isCampOpen(_save: SaveData): boolean {
+  // Squad & Shop editing are freely available between battles; progression is paced by the ~30% XP/stage curve.
+  return true;
 }
 
 export function openCamp(save: SaveData): void {
@@ -139,12 +140,12 @@ export function hasPendingCampActions(save: SaveData): boolean {
 
 export function getNextTeamMilestoneLevel(save: SaveData): number {
   const vals = Object.values(save.heroes).map((hp) => getNextMilestoneLevel(hp.level));
-  return vals.length > 0 ? Math.min(...vals) : 3;
+  return vals.length > 0 ? Math.min(...vals) : 2;
 }
 
 /**
- * Editing attributes, skills and equipment is strictly allowed while a Camp Window is open
- * (or in Sandbox mode). Inside Camp everything is unlocked so respecs and gear swaps work freely.
+ * Editing attributes, skills and equipment is freely allowed outside battle
+ * (keeps Camp API intact for Sandbox/Tower compatibility).
  */
 export function canEditHeroBuild(
   save: SaveData,
@@ -152,7 +153,7 @@ export function canEditHeroBuild(
 ): { attrs: boolean; skills: boolean; gear: boolean; nextMilestone: number; reason: string } {
   const hp = save.heroes[heroId];
   if (!hp) {
-    return { attrs: false, skills: false, gear: false, nextMilestone: 3, reason: '' };
+    return { attrs: false, skills: false, gear: false, nextMilestone: 2, reason: '' };
   }
   const nextMilestone = getNextMilestoneLevel(hp.level);
   const open = isCampOpen(save);
@@ -161,9 +162,7 @@ export function canEditHeroBuild(
     skills: open,
     gear: open,
     nextMilestone,
-    reason: open
-      ? ''
-      : `🔒 Equipe liberada apenas nos Acampamentos (Marco Nvl ${nextMilestone}, Entreposto ou ao Reagrupar)!`,
+    reason: '',
   };
 }
 

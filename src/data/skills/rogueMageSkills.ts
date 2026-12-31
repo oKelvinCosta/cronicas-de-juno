@@ -135,9 +135,9 @@ export const ROGUE_MAGE_SKILLS: Record<string, SkillDef> = {
     color: '#c084fc',
     desc: 'Arte Suprema do Assassino: avança como um relâmpago sombrio e executa em cruz!',
     levels: [
-      { pa: 0, minRange: 1, maxRange: 3, dmg: 34, aoe: 'cross', appliesVulnerable: 2, grantPm: 1, summary: '34 AoE cruz + Vuln + 1 PM' },
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 42, aoe: 'cross', appliesVulnerable: 2, grantPm: 1, summary: '42 AoE cruz + Vuln + 1 PM' },
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 50, aoe: 'cross', appliesVulnerable: 3, grantPm: 1, summary: '50 AoE cruz + Vuln + 1 PM' },
+      { pa: 0, minRange: 1, maxRange: 3, dmg: 25, aoe: 'cross', appliesVulnerable: 2, grantPm: 1, summary: '25 AoE cruz + Vuln + 1 PM' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 31, aoe: 'cross', appliesVulnerable: 2, grantPm: 1, summary: '31 AoE cruz + Vuln + 1 PM' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 38, aoe: 'cross', appliesVulnerable: 3, grantPm: 1, summary: '38 AoE cruz + Vuln + 1 PM' },
     ],
   },
   arpao_tatico: {
@@ -215,9 +215,9 @@ export const ROGUE_MAGE_SKILLS: Record<string, SkillDef> = {
     color: '#fb923c',
     desc: 'Arte Suprema do Corsário: bombardeio naval em grande cruz com empurrão!',
     levels: [
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 36, kb: 1, aoe: 'cross2', appliesBurn: 2, summary: '36 Fogo AoE++ • KB 1 + Queima' },
-      { pa: 0, minRange: 1, maxRange: 5, dmg: 44, kb: 2, aoe: 'cross2', appliesBurn: 2, summary: '44 Fogo AoE++ • KB 2 + Queima' },
-      { pa: 0, minRange: 1, maxRange: 5, dmg: 52, kb: 2, aoe: 'cross2', appliesBurn: 3, summary: '52 Fogo AoE++ • KB 2 + Queima' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 26, kb: 1, aoe: 'cross2', appliesBurn: 2, summary: '26 Fogo AoE++ • KB 1 + Queima' },
+      { pa: 0, minRange: 1, maxRange: 5, dmg: 33, kb: 2, aoe: 'cross2', appliesBurn: 2, summary: '33 Fogo AoE++ • KB 2 + Queima' },
+      { pa: 0, minRange: 1, maxRange: 5, dmg: 40, kb: 2, aoe: 'cross2', appliesBurn: 3, summary: '40 Fogo AoE++ • KB 2 + Queima' },
     ],
   },
 
@@ -356,9 +356,9 @@ export const ROGUE_MAGE_SKILLS: Record<string, SkillDef> = {
     color: '#a78bfa',
     desc: 'Arte Suprema do Arcanista: tempestade em grande cruz que vulnerabiliza inimigos!',
     levels: [
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 32, aoe: 'cross2', bonusVsFlying: 0.2, appliesVulnerable: 1, summary: '32 Raio AoE++ (+20% Voador) + Vuln' },
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 38, aoe: 'cross2', bonusVsFlying: 0.25, appliesVulnerable: 2, summary: '38 Raio AoE++ (+25% Voador) + Vuln' },
-      { pa: 0, minRange: 1, maxRange: 5, dmg: 45, aoe: 'cross2', bonusVsFlying: 0.3, appliesVulnerable: 2, summary: '45 Raio AoE++ (+30% Voador) + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 24, aoe: 'cross2', bonusVsFlying: 0.2, appliesVulnerable: 1, summary: '24 Raio AoE++ (+20% Voador) + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 29, aoe: 'cross2', bonusVsFlying: 0.25, appliesVulnerable: 2, summary: '29 Raio AoE++ (+25% Voador) + Vuln' },
+      { pa: 0, minRange: 1, maxRange: 5, dmg: 35, aoe: 'cross2', bonusVsFlying: 0.3, appliesVulnerable: 2, summary: '35 Raio AoE++ (+30% Voador) + Vuln' },
     ],
   },
   barril_alquimico: {
@@ -434,9 +434,9 @@ export const ROGUE_MAGE_SKILLS: Record<string, SkillDef> = {
     color: '#10b981',
     desc: 'Arte Suprema do Alquimista: explosão dourada em grande cruz que escuda aliados e queima inimigos!',
     levels: [
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 30, aoe: 'cross2', shield: 16, appliesBurn: 2, summary: '30 Fogo AoE++ • +16 Esc + Queima' },
-      { pa: 0, minRange: 1, maxRange: 4, dmg: 36, aoe: 'cross2', shield: 22, appliesBurn: 2, summary: '36 Fogo AoE++ • +22 Esc + Queima' },
-      { pa: 0, minRange: 1, maxRange: 5, dmg: 44, aoe: 'cross2', shield: 28, appliesBurn: 3, summary: '44 Fogo AoE++ • +28 Esc + Queima' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 23, aoe: 'cross2', shield: 12, appliesBurn: 2, summary: '23 Fogo AoE++ • +12 Esc + Queima' },
+      { pa: 0, minRange: 1, maxRange: 4, dmg: 28, aoe: 'cross2', shield: 16, appliesBurn: 2, summary: '28 Fogo AoE++ • +16 Esc + Queima' },
+      { pa: 0, minRange: 1, maxRange: 5, dmg: 34, aoe: 'cross2', shield: 20, appliesBurn: 3, summary: '34 Fogo AoE++ • +20 Esc + Queima' },
     ],
   },
 

@@ -20,7 +20,7 @@ import { createEquipmentInstance } from './drops.ts';
 
 export type TowerFloorKind = 'normal' | 'miniboss' | 'boss';
 
-export const TOWER_RECOMMENDED_LEVEL = 10;
+export const TOWER_RECOMMENDED_LEVEL = 5;
 export const TOWER_HEAL_BETWEEN_FLOORS_PCT = 0.25;
 
 /** Arena pool rotated per floor (reuses rich multi-elevation & ring-out maps). */
@@ -82,7 +82,7 @@ const NORMAL_POOL: EnemyTemplate[] = [
     spd: 13,
     jump: 2,
     maxPm: 3,
-    skills: ['pancada_sucata', 'mordida_infecta'],
+    skills: ['empurrao_cano', 'mordida_infecta'],
     hpBase: 165,
     atkBase: 24,
     matkBase: 12,
@@ -116,7 +116,7 @@ const NORMAL_POOL: EnemyTemplate[] = [
     spd: 15,
     jump: 2,
     maxPm: 3,
-    skills: ['rasante_garras', 'vendaval_harpia'],
+    skills: ['rasante_garras', 'rajada_vento'],
     hpBase: 160,
     atkBase: 22,
     matkBase: 20,
@@ -167,7 +167,7 @@ const NORMAL_POOL: EnemyTemplate[] = [
     spd: 11,
     jump: 1,
     maxPm: 3,
-    skills: ['pancada_sucata'],
+    skills: ['investida_escudo', 'esmagamento_sismico'],
     hpBase: 245,
     atkBase: 26,
     matkBase: 12,
@@ -188,7 +188,7 @@ const MINIBOSS_POOL: EnemyTemplate[] = [
     spd: 11,
     jump: 1,
     maxPm: 2,
-    skills: ['terremoto_ymir', 'pancada_sucata'],
+    skills: ['terremoto_ymir', 'esmagamento_sismico'],
     hpBase: 320,
     atkBase: 32,
     matkBase: 20,
@@ -224,7 +224,7 @@ const MINIBOSS_POOL: EnemyTemplate[] = [
     spd: 14,
     jump: 2,
     maxPm: 3,
-    skills: ['detonacao_sucata', 'pancada_sucata'],
+    skills: ['detonacao_sucata', 'empurrao_cano'],
     hpBase: 300,
     atkBase: 30,
     matkBase: 22,
@@ -251,7 +251,7 @@ const BOSS_POOL: EnemyTemplate[] = [
     matkBase: 36,
     defBase: 18,
     mdefBase: 19,
-    kbResist: 1,
+    kbResist: 2,
   },
   {
     name: 'Monarca dos Abismos',
@@ -263,7 +263,7 @@ const BOSS_POOL: EnemyTemplate[] = [
     spd: 14,
     jump: 2,
     maxPm: 3,
-    skills: ['terremoto_ymir', 'detonacao_sucata', 'pancada_sucata'],
+    skills: ['terremoto_ymir', 'detonacao_sucata', 'empurrao_cano'],
     hpBase: 430,
     atkBase: 34,
     matkBase: 30,
@@ -287,7 +287,7 @@ const BOSS_POOL: EnemyTemplate[] = [
     matkBase: 40,
     defBase: 18,
     mdefBase: 22,
-    kbResist: 1,
+    kbResist: 2,
   },
 ];
 
@@ -329,11 +329,12 @@ export function buildTowerFloorStage(floor: number, allStages: StageDef[] = STAG
   const baseEnemySlots = baseStage.spawns.filter((s) => s.team === 'enemy');
   const heroSlots = baseStage.spawns.filter((s) => s.team === 'hero');
   const maxEnemies = Math.min(baseEnemySlots.length, f >= 7 ? 6 : f >= 4 ? 5 : 4);
-  const lvl = 9 + f;
+  const expectedHeroLv = TOWER_RECOMMENDED_LEVEL + Math.floor((f - 1) / 3);
+  const lvl = expectedHeroLv + 4;
   // Stronger accelerating scaling per floor so builds matter deeply
-  const hpMult = 1.18 + (f - 1) * 0.17;
-  const offAdd = 4 + Math.floor((f - 1) * 3.0);
-  const defAdd = 2 + Math.floor((f - 1) * 1.6);
+  const hpMult = 1.25 + (f - 1) * 0.15;
+  const offAdd = 6 + Math.floor((f - 1) * 3.5);
+  const defAdd = 4 + Math.floor((f - 1) * 1.8);
 
   const enemySpawns: StageUnitSpawn[] = [];
   for (let i = 0; i < Math.max(1, maxEnemies); i++) {
@@ -352,7 +353,11 @@ export function buildTowerFloorStage(floor: number, allStages: StageDef[] = STAG
       tpl = NORMAL_POOL[(f * 3 + i * 2) % NORMAL_POOL.length];
     }
 
-    const scale = isBoss ? hpMult * (kind === 'boss' ? 1.15 : 1.05) : hpMult;
+    const scale = isBoss ? hpMult * (kind === 'boss' ? 2.65 : 1.85) : hpMult;
+    const maxHp = Math.round(tpl.hpBase * scale);
+    const kbResist = isBoss
+      ? Math.max(tpl.kbResist ?? 0, kind === 'boss' ? 2 : 1)
+      : tpl.kbResist;
     enemySpawns.push({
       id: `te${i + 1}`,
       name: tpl.name,
@@ -366,18 +371,20 @@ export function buildTowerFloorStage(floor: number, allStages: StageDef[] = STAG
       y: slot.y,
       layerId: slot.layerId,
       facing: slot.facing ?? 'W',
-      maxHp: Math.round(tpl.hpBase * scale),
+      maxHp,
       maxPa: isBoss && kind === 'boss' ? 3 : 2,
       maxPm: tpl.maxPm,
       spd: tpl.spd + Math.min(4, Math.floor(f / 6)),
       jump: tpl.jump,
       flying: tpl.flying,
       isBoss,
-      atk: tpl.atkBase + offAdd + (isBoss ? 3 : 0),
-      matk: tpl.matkBase + offAdd + (isBoss ? 3 : 0),
-      def: tpl.defBase + defAdd + (isBoss ? 2 : 0),
-      mdef: tpl.mdefBase + defAdd + (isBoss ? 2 : 0),
-      ...(tpl.kbResist ? { kbResist: tpl.kbResist } : {}),
+      atk: tpl.atkBase + offAdd + (isBoss ? 5 : 0),
+      matk: tpl.matkBase + offAdd + (isBoss ? 5 : 0),
+      def: tpl.defBase + defAdd + (isBoss ? 4 : 0),
+      mdef: tpl.mdefBase + defAdd + (isBoss ? 4 : 0),
+      ...(kbResist ? { kbResist } : {}),
+      ...(isBoss ? { startShield: Math.round(maxHp * 0.18) } : {}),
+      ...(isBoss && kind === 'boss' ? { regenPerTurn: Math.round(maxHp * 0.025) } : {}),
       skills: [...tpl.skills],
     });
   }
@@ -437,7 +444,7 @@ export function computeTowerClearReward(
 }
 
 /**
- * Sets all heroes to the recommended Tower start level (Lv 10), Tier 2 classes,
+ * Sets all heroes to the recommended Tower start level (Lv 5), Tier 2 classes,
  * balanced RO attributes, upgraded skills, Rare/Epic equipment and Boss cards.
  */
 export function applyTowerRecommendedBuild(save: SaveData): void {

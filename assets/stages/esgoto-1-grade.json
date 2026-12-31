@@ -395,7 +395,7 @@
     {
       "id": "e1",
       "name": "Rato de Esgoto",
-      "lvl": 1,
+      "lvl": 2,
       "team": "enemy",
       "role": "Terrestre • Veloz",
       "emblem": "🐀",
@@ -404,15 +404,15 @@
       "x": 5,
       "y": 4,
       "facing": "W",
-      "maxHp": 35,
+      "maxHp": 56,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 11,
       "jump": 2,
       "flying": false,
-      "atk": 10,
-      "def": 2,
-      "mdef": 2,
+      "atk": 13,
+      "def": 4,
+      "mdef": 3,
       "skills": [
         "mordida_infecta"
       ]
@@ -420,7 +420,7 @@
     {
       "id": "e2",
       "name": "Rato de Esgoto",
-      "lvl": 1,
+      "lvl": 2,
       "team": "enemy",
       "role": "Terrestre • Veloz",
       "emblem": "🐀",
@@ -429,15 +429,15 @@
       "x": 8,
       "y": 3,
       "facing": "W",
-      "maxHp": 35,
+      "maxHp": 56,
       "maxPa": 2,
       "maxPm": 3,
       "spd": 10,
       "jump": 2,
       "flying": false,
-      "atk": 10,
-      "def": 2,
-      "mdef": 2,
+      "atk": 13,
+      "def": 4,
+      "mdef": 3,
       "skills": [
         "mordida_infecta"
       ]
@@ -445,7 +445,7 @@
     {
       "id": "e3",
       "name": "Lodo Tóxico",
-      "lvl": 1,
+      "lvl": 2,
       "team": "enemy",
       "role": "Terrestre • Ácido",
       "emblem": "🧪",
@@ -454,15 +454,15 @@
       "x": 4,
       "y": 1,
       "facing": "W",
-      "maxHp": 48,
+      "maxHp": 72,
       "maxPa": 2,
       "maxPm": 2,
       "spd": 8,
       "jump": 1,
       "flying": false,
-      "matk": 11,
-      "def": 3,
-      "mdef": 3,
+      "matk": 14,
+      "def": 5,
+      "mdef": 5,
       "skills": [
         "jato_acido",
         "mordida_infecta"

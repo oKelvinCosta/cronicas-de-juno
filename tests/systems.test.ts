@@ -88,7 +88,7 @@ function makeCleanArena(size = 10) {
   return st;
 }
 
-test('RO attributes start class-coherent, gain +3 statPoints per level, preview deltas and confirm/reset cleanly', () => {
+test('RO attributes start class-coherent, gain +6 statPoints per level, preview deltas and confirm/reset cleanly', () => {
   const save = createDefaultSave();
   const h1 = save.heroes.h1;
   const h2 = save.heroes.h2;
@@ -102,19 +102,19 @@ test('RO attributes start class-coherent, gain +3 statPoints per level, preview 
   assert.ok(h2.roStats.dex > h1.roStats.dex && h2.roStats.agi > h1.roStats.agi);
   assert.ok(h3.roStats.int > h1.roStats.int && h3.roStats.vit > h2.roStats.vit);
 
-  // Level up grants +3 statPoints and +1 skillPoints per level
-  const lvlRes = awardHeroXp(h1, 250); // Lv1->2 (100), Lv2->3 (140) => +2 levels
+  // Level up grants +6 statPoints and +2 skillPoints per level under 300/390 XP curve
+  const lvlRes = awardHeroXp(h1, 700); // Lv1->2 (300), Lv2->3 (390) => +2 levels
   assert.equal(lvlRes.levelsGained, 2);
   assert.equal(h1.level, 3);
-  assert.equal(h1.statPoints, 2 * 3);
-  assert.equal(h1.skillPoints, 2);
+  assert.equal(h1.statPoints, 2 * 6);
+  assert.equal(h1.skillPoints, 2 * 2);
 
   // Preview RO delta before confirming
   const draft = { ...h1.roStats, str: h1.roStats.str + 4, vit: h1.roStats.vit + 2 };
   const preview = previewRoStatsDelta('h1', h1, draft, undefined, save.ownedEquipment);
   assert.equal(preview.valid, true);
   assert.equal(preview.pointsCost, 6);
-  assert.equal(preview.remainingPoints, 0);
+  assert.equal(preview.remainingPoints, 6);
   assert.equal(preview.deltas.atk, 8);
   assert.equal(preview.deltas.maxHp, 4 + 2 * 3);
   assert.equal(preview.deltas.def, 2);
@@ -125,17 +125,19 @@ test('RO attributes start class-coherent, gain +3 statPoints per level, preview 
   assert.equal(previewRoStatsDelta('h1', h1, tooMuch).valid, false);
   assert.equal(applyRoStatsAllocation(save, 'h1', tooMuch).ok, false);
 
-  // Confirm allocation & reset refunds all spent points
+  // Confirm allocation & reset refunds all spent points (12 total at Lv 3)
   assert.equal(applyRoStatsAllocation(save, 'h1', draft).ok, true);
-  assert.equal(h1.statPoints, 0);
+  assert.equal(h1.statPoints, 6);
   assert.equal(h1.roStats.str, BASE_HERO_RO_STATS.h1.str + 4);
 
+  assert.equal(allocateRoStat(save, 'h1', 'vit', 6), true);
+  assert.equal(h1.statPoints, 0);
   assert.equal(allocateRoStat(save, 'h1', 'luk', 2), false);
   assert.equal(h1.statPoints, 0);
 
   assert.equal(resetHeroRoStats(save, 'h1'), true);
   assert.deepEqual(h1.roStats, BASE_HERO_RO_STATS.h1);
-  assert.equal(h1.statPoints, 6);
+  assert.equal(h1.statPoints, 12);
 
   // Also works cleanly with 3-arg signature computeHeroDerivedStats(heroId, prog, spawnBase)
   const d3 = computeHeroDerivedStats('h1', h1, STAGES[0].spawns[0]);
@@ -1062,15 +1064,15 @@ test('sandbox mode isolates save key, adjusts hero levels cleanly, grants gear a
     const sb = loadSave();
     assert.equal(sb.gold, 150, 'Sandbox starts fresh without touching campaign');
 
-    // Raise hero h1 to Lv 5 (+12 AP, +4 SP), evolve to Lanceiro, then raise to Lv 10
+    // Raise hero h1 to Lv 5 (+24 AP, +8 SP), evolve to Lanceiro, then raise to Lv 10 (+54 AP, +18 SP)
     assert.equal(setHeroLevel(sb, 'h1', 5), true);
     assert.equal(sb.heroes.h1.level, 5);
-    assert.equal(sb.heroes.h1.statPoints, 12);
-    assert.equal(sb.heroes.h1.skillPoints, 4);
-    assert.equal(evolveHeroClass(sb, 'h1', 'knight'), true);
-    assert.equal(setHeroLevel(sb, 'h1', 10), true);
     assert.equal(sb.heroes.h1.statPoints, 24);
     assert.equal(sb.heroes.h1.skillPoints, 8);
+    assert.equal(evolveHeroClass(sb, 'h1', 'knight'), true);
+    assert.equal(setHeroLevel(sb, 'h1', 10), true);
+    assert.equal(sb.heroes.h1.statPoints, 54);
+    assert.equal(sb.heroes.h1.skillPoints, 18);
 
     // Grant gear & unlock stages inside sandbox
     grantSandboxGear(sb);
@@ -1117,15 +1119,15 @@ test('SP respec refunds spent points and Shop/Blacksmith buys & upgrades safely'
   };
   try {
     const save = createDefaultSave();
-    setHeroLevel(save, 'h1', 4); // Marco 1 (Lv 3) => +2 SP
-    assert.equal(save.heroes.h1.skillPoints, 2);
+    setHeroLevel(save, 'h1', 4); // Lv 2, 3, 4 => +6 SP
+    assert.equal(save.heroes.h1.skillPoints, 6);
     assert.equal(upgradeHeroSkill(save, 'h1', 'estocada'), true); // Lv 1 -> 2
     assert.equal(upgradeHeroSkill(save, 'h1', 'impacto'), true); // Lv 1 -> 2
-    assert.equal(save.heroes.h1.skillPoints, 0);
+    assert.equal(save.heroes.h1.skillPoints, 4);
 
     // Respec refunds both spent points cleanly
     assert.equal(resetHeroSkills(save, 'h1'), true);
-    assert.equal(save.heroes.h1.skillPoints, 2);
+    assert.equal(save.heroes.h1.skillPoints, 6);
     assert.equal(save.heroes.h1.skills.estocada, 1);
     assert.equal(save.heroes.h1.skills.impacto, 1);
     assert.equal(resetHeroSkills(save, 'h1'), false, 'Nothing left to refund');
@@ -1288,13 +1290,15 @@ test('Torre de Ymir: unlock gate, Mini-Boss @ 3 / Boss @ 6, scaling, HP carryove
   assert.equal(save.bestTowerFloor, 4);
   assert.equal(recordTowerFloor(save, 2), false);
   assert.equal(save.bestTowerFloor, 4);
+  assert.ok((f3Leader.startShield ?? 0) > 0 && (f3Leader.kbResist ?? 0) >= 1, 'Tower Mini-Boss should have startShield & kbResist');
+  assert.ok((f6Leader.startShield ?? 0) > 0 && (f6Leader.regenPerTurn ?? 0) > 0 && (f6Leader.kbResist ?? 0) >= 2, 'Tower Boss should have startShield, regen & kbResist >= 2');
 
-  // Recommended Lv 10 build preset upgrades all 6 heroes cleanly
+  // Recommended Lv 5 build preset upgrades all 6 heroes cleanly
   const buildSave = createDefaultSave();
   applyTowerRecommendedBuild(buildSave);
   for (const hid of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']) {
     const hp = buildSave.heroes[hid];
-    assert.equal(hp.level, 10);
+    assert.equal(hp.level, 5);
     assert.ok(hp.classId && hp.classId !== 'swordsman' && hp.classId !== 'archer_novice' && hp.classId !== 'acolyte');
     assert.ok(hp.equippedCards.every(Boolean));
   }
@@ -1309,70 +1313,46 @@ test('Torre de Ymir: unlock gate, Mini-Boss @ 3 / Boss @ 6, scaling, HP carryove
   assert.equal(h1.hp, 77);
 });
 
-test('Milestones grant AP/SP only at Lv 3,5,7,9... and all equipment/cards have at most 3 attributes', () => {
+test('Squad management stays unlocked between battles, XP ~30%/stage, Milestones grant +6 AP/+2 SP from Lv 2 and equip caps <= 3 attrs', async () => {
+  const { xpForNextLevel } = await import('../src/core/progression.ts');
+  const { computeStageClearXp } = await import('../src/core/combat.ts');
   const save = createDefaultSave();
   const h1 = save.heroes.h1;
 
-  // Camp starts closed at Lv 1 (outside Sandbox / Camp Window)
-  assert.equal(isCampOpen(save), false);
-  assert.equal(canEditHeroBuild(save, 'h1').attrs, false);
-  assert.equal(canEditHeroBuild(save, 'h1').skills, false);
-  assert.equal(canEditHeroBuild(save, 'h1').gear, false);
-  assert.equal(anyHeroCanEditBuild(save), false);
-
-  // Paid camp deducts PAID_CAMP_COST (60) and unlocks editing even with 0 pending points
-  const startGold = save.gold;
-  const paidRes = openPaidCamp(save);
-  assert.equal(paidRes.ok, true);
-  assert.equal(paidRes.cost, PAID_CAMP_COST);
-  assert.equal(save.gold, startGold - PAID_CAMP_COST);
-  assert.equal(isCampOpen(save), true);
-  assert.equal(canEditHeroBuild(save, 'h1').attrs, true);
-  assert.equal(canEditHeroBuild(save, 'h1').skills, true);
-  assert.equal(canEditHeroBuild(save, 'h1').gear, true);
-  closeCamp(save);
-  assert.equal(isCampOpen(save), false);
-
-  // Lv 1 -> Lv 2 grants 0 AP / 0 SP (no nagging between milestones)
-  const r1 = awardHeroXp(h1, 100);
-  assert.equal(h1.level, 2);
-  assert.equal(r1.milestonesHit, 0);
-  assert.equal(h1.statPoints, 0);
-  assert.equal(h1.skillPoints, 0);
-  assert.equal(canEditHeroBuild(save, 'h1').gear, false);
-  assert.equal(anyHeroCanEditBuild(save), false);
-
-  // Lv 2 -> Lv 3 (Marco 1!) grants +6 AP / +2 SP
-  const r2 = awardHeroXp(h1, 140);
-  assert.equal(h1.level, 3);
-  assert.equal(r2.milestonesHit, 1);
-  assert.equal(h1.statPoints, 6);
-  assert.equal(h1.skillPoints, 2);
-
-  // Once Camp is open, editing stays unlocked even when statPoints & skillPoints hit 0
-  openCamp(save);
-  h1.statPoints = 0;
-  h1.skillPoints = 0;
+  // Squad, skills and equipment editing are freely unlocked between battles
   assert.equal(isCampOpen(save), true);
   assert.equal(canEditHeroBuild(save, 'h1').attrs, true);
   assert.equal(canEditHeroBuild(save, 'h1').skills, true);
   assert.equal(canEditHeroBuild(save, 'h1').gear, true);
   assert.equal(anyHeroCanEditBuild(save), true);
 
-  // Victory Camp trigger: clearing esgoto-1-grade (non-milestone Lv 1 -> 2) keeps campOpen false
+  // XP curve ~30% per stage (~1 level every 3 stages)
+  assert.equal(xpForNextLevel(1), 300);
+  assert.equal(xpForNextLevel(2), 390);
+  const stage1State = new TacticalEngine(STAGES[0], SKILLS, save).state;
+  const stage1Xp = computeStageClearXp(stage1State);
+  assert.ok(stage1Xp >= 75 && stage1Xp <= 115, `Stage 1 clear XP should be ~30% of 300, got ${stage1Xp}`);
+
+  // Lv 1 -> Lv 2 grants +6 AP / +2 SP
+  const r1 = awardHeroXp(h1, 300);
+  assert.equal(h1.level, 2);
+  assert.equal(r1.milestonesHit, 1);
+  assert.equal(h1.statPoints, 6);
+  assert.equal(h1.skillPoints, 2);
+
+  // Lv 2 -> Lv 3 grants +6 AP / +2 SP (total 12 AP / 4 SP) and unlocks Tier 2 evolution
+  const r2 = awardHeroXp(h1, 390);
+  assert.equal(h1.level, 3);
+  assert.equal(r2.milestonesHit, 1);
+  assert.equal(h1.statPoints, 12);
+  assert.equal(h1.skillPoints, 4);
+
+  // Victory on Stage 1 keeps camp unlocked cleanly
   const saveE1 = createDefaultSave();
   const engE1 = new TacticalEngine(STAGES[0], SKILLS, saveE1);
   engE1.state.units.filter((u) => u.team === 'enemy').forEach((u) => (u.alive = false));
   engE1.endTurn();
-  assert.equal(saveE1.campOpen, false, 'Non-milestone/non-outpost clear must keep Camp closed');
-
-  // Victory Camp trigger: clearing esgoto-3-comportas (Outpost 1) opens campOpen true
-  const saveE3 = createDefaultSave();
-  const esgoto3 = STAGES.find((s) => s.id === 'esgoto-3-comportas')!;
-  const engE3 = new TacticalEngine(esgoto3, SKILLS, saveE3);
-  engE3.state.units.filter((u) => u.team === 'enemy').forEach((u) => (u.alive = false));
-  engE3.endTurn();
-  assert.equal(saveE3.campOpen, true, 'Outpost unlock stage clear must open Camp');
+  assert.equal(isCampOpen(saveE1), true, 'Between-battle management must remain unlocked after stage clear');
 
   // Every equipment item has 1..3 distinct attributes total (baseStats + specialStats)
   for (const [id, eq] of Object.entries(EQUIPMENT)) {

@@ -20,7 +20,7 @@ export const RO_ATTR_META: Record<RoAttrKey, { key: RoAttrKey; label: string; sh
   vit: { key: 'vit', label: 'Vitalidade', short: 'VIT', desc: '+3 HP, +1 DEF por ponto, +1 DEFM a cada 2 pts' },
   int: { key: 'int', label: 'Inteligência', short: 'INT', desc: '+2 MATK, +1 DEFM, +1% Elem e +1% Cura por ponto' },
   dex: { key: 'dex', label: 'Destreza', short: 'DES', desc: '+2 ATK Distância, +0.5 ATK/Crítico, +Vel a cada 4 pts' },
-  luk: { key: 'luk', label: 'Sorte', short: 'SOR', desc: '+1% Crítico, +1% Fúria, +0.5% Esquiva, +1 ATK/MATK/Dist a cada 3 pts' },
+  luk: { key: 'luk', label: 'Sorte', short: 'SOR', desc: '+1% Crítico, +0.5% Fúria/Esquiva, +1 ATK/MATK/Dist a cada 3 pts' },
 };
 
 export const BASE_HERO_RO_STATS: Record<string, RoStats> = {
@@ -70,7 +70,7 @@ export function computeRoAttrContributions(roStats: RoStats): HeroStatBonuses {
     collisionBonusPct: str,
     elemDmgPct: int,
     healBonusPct: int,
-    furyGainPct: luk,
+    furyGainPct: Math.floor(luk / 2),
   };
 }
 

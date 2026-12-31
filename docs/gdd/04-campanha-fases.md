@@ -6,11 +6,11 @@
 ## Fases da Campanha
 | Fase | Nome / Tema | Status | Destaques / Objetivo |
 |---|---|---|---|
-| **Fase 1** | Penhasco das Harpias | `[FEITO]` | Manhã dourada, riacho com cachoeira, barris, introdução a elevação/KB/Ring-Out, **Harpia Rainha**. |
-| **Fase 2** | Ponte dos Ventos Quebrados | `[FEITO]` | Ventos nublados, platôs gêmeos + ponte estreita, foco em Ring-Out e barris. |
-| **Fase 3** | Altar do Céu Partido | `[FEITO]` | Pôr do sol, zigurate escalonado, dois Santuários Solares, guarda real + Matriarca Rainha. |
-| **Fase 4** | `[REVISAR]` preencher título/tema | `[FEITO]` | Adicionada no merge de `feat/rebalance-ui-audio-stages`. |
-| **Fase 5** | `[REVISAR]` preencher título/tema | `[FEITO]` | Adicionada no merge de `feat/rebalance-ui-audio-stages`. |
+| **Juno I (`cliff-of-harpies`)** | Penhasco das Harpias | `[FEITO]` | Manhã dourada, riacho com cachoeira, barris, elevação/KB/Ring-Out, **Harpia Rainha** (Mini-Boss Nv 8 + escudo inicial). |
+| **Juno II (`broken-wind-bridge`)** | Ponte dos Ventos | `[FEITO]` | Ventos nublados, gargalo guardado por **Sentinela Blindado**, Santuário contestado no centro (`4,3`), harpias avançadas + **Soberana Tempestade** (Mini-Boss Nv 9). |
+| **Juno III (`shattered-sky-altar`)** | Altar do Céu Partido | `[FEITO]` | Pôr do sol, zigurate escalonado, Santuário Solar, guarda real + **Matriarca Rainha** (Boss Nv 9, regen + escudo inicial). |
+| **Juno IV (`stage4-cidadela`)** | Cidadela das Nuvens | `[FEITO]` | Muralha em altitude com 3 **Golens de Pedra** Nv 8, **Magos das Nuvens** Nv 9 e **Arquimago das Nuvens** (Boss Nv 10). |
+| **Juno V (`stage5-santuario`)** | Santuário do Crepúsculo | `[FEITO]` | Disco solar final contra **Sentinela**, **Golem**, **Harpia Tempestade**, **Mago** e **Soberano do Crepúsculo** (Final Boss Nv 11). |
 
 ## Sistemas Relacionados
 - **Grafo de campanha / fluxograma:** `[FEITO]` (`src/core/campaignGraph.ts`, `src/ui/campaignFlowScreen.ts`).
