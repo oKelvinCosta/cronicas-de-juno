@@ -224,7 +224,7 @@ const MINIBOSS_POOL: EnemyTemplate[] = [
     spd: 14,
     jump: 2,
     maxPm: 3,
-    skills: ['detonacao_sucata', 'empurrao_cano'],
+    skills: ['detonacao_sucata', 'bomba_pressao', 'empurrao_cano'],
     hpBase: 300,
     atkBase: 30,
     matkBase: 22,

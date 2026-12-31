@@ -26,7 +26,7 @@
 |---|---|---|---|---|---|
 | **Rato do Esgoto** | `sewer-rat` • Terrestre / Fera | Esgoto F1–F6, ágil | `mordida_esgoto` | Inimigo inicial do tutorial nos aquedutos. | `[FEITO]` |
 | **Slime de Lodo** | `sludge-slime` • Terrestre / Lodo | Esgoto F1–F6 | `gosma_toxica` | Aplica pressão de área/lodo nos canais. | `[FEITO]` |
-| **Goblin do Esgoto** | `sewer-goblin` • Terrestre / Fera | Esgoto F2–F6 | `bomba_sucata` (Alc `1–2/3`, `CD 2t`, KB `30%`), `empurrao_cano` (`CD 2t`, KB `30%`) | Curto/médio alcance, reposiciona com chance reduzida. | `[FEITO]` |
+| **Goblin do Esgoto** | `sewer-goblin` • Terrestre / Fera | Esgoto F2–F6 | `bomba_sucata` (Alc `1–2/3`, `CD 2t`, sem KB), `empurrao_cano` (`CD 2t`, alvo único, KB `30%`) | Dano em área sem empurrão; apenas o chefe Goblin (`bomba_pressao`/`detonacao_sucata`) empurra em área. | `[FEITO]` |
 | **Rei dos Esgotos** | `rat-king` • Boss / Esgoto | Esgoto F6 (Boss) | `rugido_esgoto`, `bomba_sucata`, `mordida_infecta`, `terremoto_ymir` | Chefe do Ato I; sua derrota ativa *A Prova de Varek*. | `[FEITO]` |
 | **Harpia Vento** | `harpy-wind` • Voador / Vento | HP `82–96`, `2 PA`, `3–4 PM` | `garras`, `rajada_vento` (`CD 2t`, KB 30%) | Ágil, flanqueia e empurra (KB). | `[FEITO]` |
 | **Harpia Garra** | `harpy-claw` • Voador / Fera | HP `88–102`, `2 PA`, `3–4 PM` | `garras`, `rajada_vento` (`CD 2t`, KB 30%) | Agressiva, *Rasante* e debuff. | `[FEITO]` |

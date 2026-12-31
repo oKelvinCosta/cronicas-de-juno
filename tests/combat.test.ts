@@ -1503,6 +1503,10 @@ test('enemy knockback skills have cooldown 2 and respect ENEMY_KB_CHANCE', () =>
   assert.equal(resolveSkill(SKILLS.bomba_sucata, 1).maxRange, 2);
   assert.equal(resolveSkill(SKILLS.bomba_sucata, 2).maxRange, 3);
   assert.equal(resolveSkill(SKILLS.bomba_sucata, 1).cooldown, 2);
+  assert.equal(resolveSkill(SKILLS.bomba_sucata, 1).kb ?? 0, 0);
+  assert.equal(resolveSkill(SKILLS.bomba_sucata, 3).kb ?? 0, 0);
+  assert.equal(resolveSkill(SKILLS.bomba_pressao, 1).aoe, 'cross');
+  assert.equal(resolveSkill(SKILLS.bomba_pressao, 1).kb, 1);
   assert.equal(resolveSkill(SKILLS.rajada_vento, 1).cooldown, 2);
 
   const runKb = (roll: number): number => {
