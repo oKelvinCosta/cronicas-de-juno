@@ -1,70 +1,76 @@
 {
   "files": [
     {
-      "id": "esgoto-1-grade",
-      "name": "Grade de Entrada",
-      "fileName": "esgoto-1-grade.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
+      "id": "shattered-sky-altar",
+      "name": "Altar do Céu Partido",
+      "fileName": "shattered-sky-altar.json",
+      "updatedAt": "2027-01-01T00:26:25.970Z"
     },
     {
       "id": "esgoto-2-canal",
       "name": "Canal Submerso",
       "fileName": "esgoto-2-canal.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
-    },
-    {
-      "id": "esgoto-3-comportas",
-      "name": "Comportas de Bronze",
-      "fileName": "esgoto-3-comportas.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
-    },
-    {
-      "id": "esgoto-4-passarela",
-      "name": "Passarela das Sombras",
-      "fileName": "esgoto-4-passarela.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
-    },
-    {
-      "id": "esgoto-5-cisterna",
-      "name": "Cisterna dos Ratos",
-      "fileName": "esgoto-5-cisterna.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
-    },
-    {
-      "id": "esgoto-6-fosso-hidra",
-      "name": "Fosso do Rei dos Esgotos",
-      "fileName": "esgoto-6-fosso-hidra.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
-    },
-    {
-      "id": "cliff-of-harpies",
-      "name": "Penhasco das Harpias",
-      "fileName": "cliff-of-harpies.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
-    },
-    {
-      "id": "broken-wind-bridge",
-      "name": "Ponte dos Ventos",
-      "fileName": "broken-wind-bridge.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
-    },
-    {
-      "id": "shattered-sky-altar",
-      "name": "Altar do Céu Partido",
-      "fileName": "shattered-sky-altar.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
+      "updatedAt": "2027-01-01T00:26:25.970Z"
     },
     {
       "id": "stage4-cidadela",
       "name": "Cidadela das Nuvens",
       "fileName": "stage4-cidadela.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
+      "updatedAt": "2027-01-01T00:26:25.970Z"
+    },
+    {
+      "id": "esgoto-5-cisterna",
+      "name": "Cisterna dos Ratos",
+      "fileName": "esgoto-5-cisterna.json",
+      "updatedAt": "2027-01-01T00:26:25.970Z"
+    },
+    {
+      "id": "esgoto-3-comportas",
+      "name": "Comportas de Bronze",
+      "fileName": "esgoto-3-comportas.json",
+      "updatedAt": "2027-01-01T00:26:25.970Z"
+    },
+    {
+      "id": "fase-1-penhasco-das-harpias--2",
+      "name": "Fase 1: Penhasco das Harpias v2",
+      "fileName": "fase-1-penhasco-das-harpias--2.json",
+      "updatedAt": "2027-01-01T00:26:25.970Z"
+    },
+    {
+      "id": "esgoto-6-fosso-hidra",
+      "name": "Fosso do Rei dos Esgotos",
+      "fileName": "esgoto-6-fosso-hidra.json",
+      "updatedAt": "2027-01-01T00:26:25.970Z"
+    },
+    {
+      "id": "esgoto-1-grade",
+      "name": "Grade de Entrada",
+      "fileName": "esgoto-1-grade.json",
+      "updatedAt": "2027-01-01T00:26:25.970Z"
+    },
+    {
+      "id": "esgoto-4-passarela",
+      "name": "Passarela das Sombras",
+      "fileName": "esgoto-4-passarela.json",
+      "updatedAt": "2027-01-01T00:26:25.970Z"
+    },
+    {
+      "id": "cliff-of-harpies",
+      "name": "Penhasco das Harpias fixed v1",
+      "fileName": "cliff-of-harpies.json",
+      "updatedAt": "2027-01-01T00:58:57.022Z"
+    },
+    {
+      "id": "broken-wind-bridge",
+      "name": "Ponte dos Ventos",
+      "fileName": "broken-wind-bridge.json",
+      "updatedAt": "2027-01-01T00:26:25.970Z"
     },
     {
       "id": "stage5-santuario",
       "name": "Santuário do Crepúsculo",
       "fileName": "stage5-santuario.json",
-      "updatedAt": "2026-12-26T20:48:17.717Z"
+      "updatedAt": "2027-01-01T00:26:25.970Z"
     }
   ]
 }
