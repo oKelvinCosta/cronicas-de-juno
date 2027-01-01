@@ -48,6 +48,8 @@ import {
   loadProjectStages,
   saveStageToProject,
 } from '../core/stageStorage.ts';
+import { hasGitHubSyncConfigured } from '../core/githubSync.ts';
+import { openGitHubSyncModal } from './githubSyncModal.ts';
 import { STAGES } from '../data/stages.ts';
 import { ensureStageImage, loadAssetBank, type AssetBank } from '../render/assets.ts';
 import {
@@ -343,15 +345,23 @@ export async function mountStageEditor(
     if (diskAvailable) {
       b.className = 'disk-pill online';
       b.textContent = '● Projeto';
-      b.title = 'Conectado ao servidor local — "Salvar" grava diretamente em assets/stages/*.json';
+      b.title = 'Conectado ao servidor local — "Salvar" grava diretamente em assets/stages/*.json (clique para configurar GitHub)';
       if (mb) { mb.className = 'disk-pill online'; mb.textContent = '● Projeto'; }
+    } else if (hasGitHubSyncConfigured()) {
+      b.className = 'disk-pill github';
+      b.textContent = '● GitHub';
+      b.title = 'Conectado ao GitHub — "Salvar" faz commit direto em assets/stages/*.json (clique para configurar)';
+      if (mb) { mb.className = 'disk-pill github'; mb.textContent = '● GitHub'; }
     } else {
       b.className = 'disk-pill local';
       b.textContent = '● Local';
-      b.title = 'Modo navegador (localStorage). Rode "npm run dev" para gravar direto em assets/stages/*.json';
+      b.title = 'Modo navegador (localStorage). Clique para conectar ao GitHub e salvar fases online';
       if (mb) { mb.className = 'disk-pill local'; mb.textContent = '● Local'; }
     }
   }
+  const openGhModal = () => openGitHubSyncModal(() => updateDiskBadge(), toast);
+  el('diskBadge').addEventListener('click', openGhModal);
+  rootEl.querySelector<HTMLElement>('#mDiskBadge')?.addEventListener('click', openGhModal);
   updateDiskBadge();
 
   function resolveInitialStage(): { stage: StageDef; ref: string } {
@@ -1597,15 +1607,28 @@ export async function mountStageEditor(
       saveSelectedStageRef(currentStageRef);
       populateStagePicker();
       toast(`💾 Salvo em assets/stages/${res.fileName}!`);
+    } else if (res.savedTo === 'github') {
+      updateDiskBadge();
+      const idx = projectStages.findIndex((s) => s.id === stage.id);
+      if (idx >= 0) projectStages[idx] = cloneStage(stage);
+      else projectStages.push(cloneStage(stage));
+      currentStageRef = `project:${stage.id}`;
+      saveSelectedStageRef(currentStageRef);
+      populateStagePicker();
+      if (res.error) {
+        toast(`☁ Commit enviado (${res.fileName}), mas: ${res.error}`, true);
+      } else {
+        toast(`☁ Commit salvo no GitHub (${res.fileName})! O Pages atualiza em ~1 min.`);
+      }
     } else {
       currentStageRef = `custom:${stage.id}`;
       saveSelectedStageRef(currentStageRef);
       populateStagePicker();
-      toast('💾 Salvo no navegador (rode "npm run dev" para gravar em assets/stages/).');
+      toast('💾 Salvo no navegador (clique em "● Local" para conectar ao GitHub).');
     }
     autoSave();
     isDirty = false;
-    options?.onStageSaved?.(cloneStage(stage), res.savedTo === 'disk');
+    options?.onStageSaved?.(cloneStage(stage), res.savedTo === 'disk' || res.savedTo === 'github');
     return true;
   }
 

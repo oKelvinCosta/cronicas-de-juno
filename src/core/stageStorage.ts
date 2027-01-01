@@ -1,5 +1,10 @@
 import type { StageDef } from './types.ts';
 import { parseStageJson, upsertCustomStage } from './customStages.ts';
+import {
+  deleteStageFromGitHub,
+  hasGitHubSyncConfigured,
+  saveStageToGitHub,
+} from './githubSync.ts';
 
 export interface ProjectStagesResult {
   stages: StageDef[];
@@ -8,8 +13,9 @@ export interface ProjectStagesResult {
 
 export interface SaveProjectResult {
   ok: boolean;
-  savedTo: 'disk' | 'local';
+  savedTo: 'disk' | 'github' | 'local';
   fileName?: string;
+  commitUrl?: string;
   error?: string;
 }
 
@@ -103,6 +109,27 @@ export async function saveStageToProject(stage: StageDef): Promise<SaveProjectRe
     }
   }
 
+  // 2. If running on static host (GitHub Pages) with GitHub token configured, commit straight to repo
+  if (hasGitHubSyncConfigured()) {
+    const ghRes = await saveStageToGitHub(stage);
+    // Keep browser mirror fresh if possible
+    upsertCustomStage(stage);
+    if (ghRes.ok) {
+      return {
+        ok: true,
+        savedTo: 'github',
+        fileName: ghRes.fileName,
+        commitUrl: ghRes.commitUrl,
+        error: ghRes.error,
+      };
+    }
+    return {
+      ok: false,
+      savedTo: 'github',
+      error: ghRes.error ?? 'Falha ao salvar no GitHub.',
+    };
+  }
+
   const localRes = upsertCustomStage(stage);
   if (localRes.ok) {
     return { ok: true, savedTo: 'local' };
@@ -110,7 +137,9 @@ export async function saveStageToProject(stage: StageDef): Promise<SaveProjectRe
   return { ok: false, savedTo: 'local', error: localRes.error };
 }
 
-export async function deleteStageFromProject(id: string): Promise<{ ok: boolean; deletedFrom: 'disk' | 'local' }> {
+export async function deleteStageFromProject(
+  id: string
+): Promise<{ ok: boolean; deletedFrom: 'disk' | 'github' | 'local'; error?: string }> {
   if (isHttpContext()) {
     try {
       const res = await fetch(`/api/stages/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -120,6 +149,14 @@ export async function deleteStageFromProject(id: string): Promise<{ ok: boolean;
     } catch {
       // fallback
     }
+  }
+  if (hasGitHubSyncConfigured()) {
+    const ghRes = await deleteStageFromGitHub(id);
+    return {
+      ok: ghRes.ok,
+      deletedFrom: 'github',
+      error: ghRes.error,
+    };
   }
   return { ok: true, deletedFrom: 'local' };
 }
