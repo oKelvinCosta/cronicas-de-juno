@@ -243,9 +243,9 @@
       -1,
       0,
       0,
+      -1,
       0,
-      0,
-      0,
+      -1,
       -1,
       -1,
       -1,
@@ -406,6 +406,21 @@
     {
       "x": 3,
       "y": 11
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "layerId": "layer-0"
+    },
+    {
+      "x": 1,
+      "y": 8,
+      "layerId": "layer-0"
+    },
+    {
+      "x": 6,
+      "y": 13,
+      "layerId": "layer-0"
     }
   ],
   "spawns": [
@@ -433,29 +448,6 @@
       "y": 12
     },
     {
-      "id": "h2",
-      "name": "Arqueiro",
-      "lvl": 1,
-      "team": "hero",
-      "role": "Recruta • Arco",
-      "emblem": "🏹",
-      "emblemBg": "#15803d",
-      "sprite": "archer-novice",
-      "facing": "E",
-      "maxHp": 98,
-      "maxPa": 2,
-      "maxPm": 3,
-      "spd": 16,
-      "jump": 2,
-      "flying": false,
-      "skills": [
-        "flecha_alta"
-      ],
-      "passiveId": "olho_altitude",
-      "x": 6,
-      "y": 12
-    },
-    {
       "id": "h3",
       "name": "Noviça",
       "lvl": 1,
@@ -476,29 +468,6 @@
         "onda_solar"
       ],
       "x": 5,
-      "y": 12
-    },
-    {
-      "id": "h4",
-      "name": "Gatuno",
-      "lvl": 1,
-      "team": "hero",
-      "role": "Recruta • Sombras",
-      "emblem": "🗡",
-      "emblemBg": "#6d28d9",
-      "sprite": "thief",
-      "facing": "E",
-      "maxHp": 92,
-      "maxPa": 2,
-      "maxPm": 4,
-      "spd": 18,
-      "jump": 2,
-      "flying": false,
-      "skills": [
-        "golpe_sombra"
-      ],
-      "passiveId": "instinto_ladino",
-      "x": 8,
       "y": 12
     },
     {
@@ -888,10 +857,6 @@
           "x": 5,
           "y": 12
         },
-        "6,12": {
-          "x": 6,
-          "y": 12
-        },
         "7,12": {
           "x": 7,
           "y": 12,
@@ -900,10 +865,6 @@
             "axis": "y",
             "style": "wood"
           }
-        },
-        "8,12": {
-          "x": 8,
-          "y": 12
         },
         "6,13": {
           "x": 6,
