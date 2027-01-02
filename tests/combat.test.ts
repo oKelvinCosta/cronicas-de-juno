@@ -34,6 +34,7 @@ import {
 import {
   ENEMY_KB_CHANCE,
   KILL_BONUS_XP,
+  applyDamage,
   computeStageClearXp,
   createInitialState,
   executeSkill,
@@ -1816,6 +1817,107 @@ test('v1.9.4 difficulty rebalance: Boss tanks keep startShield on Turn 1, regen,
   const heroEvs = startActiveTurn(st, save);
   assert.ok(heroEvs.some((e) => e.type === 'heal' && e.amount === 8));
   assert.equal(st.fury, 0);
+});
+
+test('v1.9.8 Bastion & Draco rework: revenge on Bastion only, Earth Drake Lv 2+ Vínculo de Escama, Draco 100% FOR + flying skill bar', () => {
+  const save = createDefaultSave();
+  save.heroes.h6.level = 5;
+  evolveHeroClass(save, 'h6', 'bastion');
+  save.heroes.h6.skills.carapaca_draconica = 2;
+  save.heroes.h6.skills.invocar_draco_terra = 2;
+  save.heroes.h6.skills.rugido_guardiao = 1;
+  save.heroes.h6.equippedSkills = ['invocar_draco_terra', 'rugido_guardiao', 'carapaca_draconica'];
+
+  const stage = makeFlatStage(8, true);
+  const state = createInitialState(stage, save, [
+    { heroId: 'h6', x: 2, y: 2 },
+    { heroId: 'h1', x: 3, y: 2 },
+  ]);
+  const bastion = state.units.find((u) => u.id === 'h6')!;
+  const ally = state.units.find((u) => u.id === 'h1')!;
+  const foe = state.units.find((u) => u.team === 'enemy')!;
+  bastion.x = 2; bastion.y = 2; bastion.pa = 3;
+  ally.x = 3; ally.y = 2;
+  foe.x = 2; foe.y = 3;
+
+  // Lv 2 Earth Drake unlocks Vínculo de Escama
+  executeSkill(state, bastion, resolveSkill(SKILLS.invocar_draco_terra, 2), { x: 3, y: 3 });
+  const drake = state.units.find((u) => u.isSummon && u.ownerId === bastion.id)!;
+  assert.ok(drake, 'Earth Drake should be summoned');
+  assert.deepEqual(drake.skills, ['mordida_magma', 'vinculo_escama']);
+
+  // Direct hit on Earth Drake does NOT charge Bastion's revenge
+  const drakeEvs = executeSkill(state, foe, resolveSkill(SKILLS.estocada, 1), { x: drake.x, y: drake.y });
+  assert.ok(drakeEvs.length > 0);
+  assert.equal(bastion.revengeChargePct ?? 0, 0, 'Hits on the Drake must not charge Bastion revenge');
+
+  // Direct hit on Bastion DOES charge revenge
+  const baseDmg = calcSkillDamage(state, bastion, foe, resolveSkill(SKILLS.rugido_guardiao, 1)).dmg;
+  applyDamage(state, bastion, 20, '#ef4444', [], 'GOLPE', foe);
+  assert.equal(bastion.revengeChargePct, 15, 'Direct hit on Bastion charges +15% revenge');
+  const chargedDmg = calcSkillDamage(state, bastion, foe, resolveSkill(SKILLS.rugido_guardiao, 1)).dmg;
+  assert.ok(chargedDmg > baseDmg, 'Revenge charge must amplify Bastion next attack damage');
+
+  // Using Rugido do Guardião consumes revenge charge
+  bastion.pa = 3;
+  executeSkill(state, bastion, resolveSkill(SKILLS.rugido_guardiao, 1), { x: bastion.x, y: bastion.y });
+  assert.equal(bastion.revengeChargePct, 0, 'Revenge charge resets after hitting');
+
+  // Earth Drake Lv 2 Vínculo de Escama absorbs part of direct damage on guarded ally
+  drake.pa = 2;
+  executeSkill(state, drake, resolveSkill(SKILLS.vinculo_escama, 2), { x: ally.x, y: ally.y });
+  assert.equal(ally.guardByUnitId, drake.id);
+  assert.equal(ally.guardSharePct, 40);
+  const drakeHpBefore = drake.hp + drake.statuses.shield;
+  const allyHpBefore = ally.hp + ally.statuses.shield;
+  applyDamage(state, ally, 20, '#ef4444', [], 'GOLPE', foe);
+  assert.ok(drake.hp + drake.statuses.shield < drakeHpBefore, 'Guarding Drake absorbs redirected damage');
+  assert.equal(allyHpBefore - (ally.hp + ally.statuses.shield), 12, 'Guarded ally takes reduced damage (60%)');
+
+  // Draco rework: 100% STR (atk) scaling + exclusive flying skill bar
+  for (const sid of ['sopro_celeste', 'rasante_garras', 'rajada_asas', 'mergulho_garras', 'chama_altos_ceus']) {
+    assert.equal(SKILLS[sid].statType, 'atk', `${sid} must scale with STR (atk)`);
+  }
+  const dracoSave = createDefaultSave();
+  dracoSave.heroes.h6.level = 5;
+  evolveHeroClass(dracoSave, 'h6', 'draco');
+  dracoSave.heroes.h6.skills.forma_draco = 2;
+  dracoSave.heroes.h6.skills.sopro_celeste = 1;
+  dracoSave.heroes.h6.skills.rasante_garras = 1;
+  dracoSave.heroes.h6.equippedSkills = ['forma_draco', 'sopro_celeste', 'rasante_garras'];
+  const dracoState = createInitialState(makeFlatStage(8, true), dracoSave, [{ heroId: 'h6', x: 2, y: 2 }]);
+  const draco = dracoState.units.find((u) => u.id === 'h6')!;
+  draco.pa = 3;
+  executeSkill(dracoState, draco, resolveSkill(SKILLS.forma_draco, 2), { x: draco.x, y: draco.y });
+  assert.equal(draco.druidForm, 'draco');
+  assert.equal(draco.flying, true);
+  assert.equal(draco.immuneToRingout, true);
+  assert.deepEqual(draco.skills, ['rajada_asas', 'mergulho_garras', 'sopro_celeste', 'forma_draco']);
+  assert.equal(draco.skillLevels.rajada_asas, 2, 'Flying skills scale with forma_draco level');
+  assert.equal(draco.skillLevels.mergulho_garras, 2);
+
+  // Berserk risk-reward sustain: heals per enemy hit, net HP loss against a single enemy
+  const bSave = createDefaultSave();
+  bSave.heroes.h1.level = 5;
+  evolveHeroClass(bSave, 'h1', 'templar');
+  bSave.heroes.h1.skills.onda_colera = 1;
+  const bState = createInitialState(makeFlatStage(8, true), bSave);
+  const berserk = bState.units.find((u) => u.id === 'h1')!;
+  const foes = bState.units.filter((u) => u.team === 'enemy');
+  berserk.x = 3; berserk.y = 3; berserk.pa = 3;
+  berserk.hp = berserk.maxHp;
+  foes[0].x = 3; foes[0].y = 4;
+  for (let i = 1; i < foes.length; i++) { foes[i].x = 7; foes[i].y = 7; }
+  executeSkill(bState, berserk, resolveSkill(SKILLS.onda_colera, 1), { x: 3, y: 3 });
+  const hpAfter1 = berserk.hp;
+  assert.ok(hpAfter1 < berserk.maxHp, 'Hitting only 1 enemy must be a net HP loss (12% cost vs 4% heal)');
+
+  berserk.hp = berserk.maxHp; berserk.pa = 3; berserk.skillCooldowns = {};
+  foes[0].alive = true; foes[0].hp = 50; foes[0].x = 3; foes[0].y = 4;
+  if (foes[1]) { foes[1].alive = true; foes[1].hp = 50; foes[1].x = 4; foes[1].y = 3; }
+  if (foes[2]) { foes[2].alive = true; foes[2].hp = 50; foes[2].x = 2; foes[2].y = 3; }
+  executeSkill(bState, berserk, resolveSkill(SKILLS.onda_colera, 1), { x: 3, y: 3 });
+  assert.ok(berserk.hp > hpAfter1, 'Hitting multiple enemies heals more than hitting 1 enemy');
 });
 
 

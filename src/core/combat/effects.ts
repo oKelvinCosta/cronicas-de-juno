@@ -10,6 +10,7 @@ import type {
 import {
   DESTRUCTIBLE_PROPS,
   getCrossNeighbors,
+  getEquippedPassiveSpecs,
   getTileAt,
   getUnitAt,
   getUnitById,
@@ -122,6 +123,27 @@ export function applyDamage(
   let dmg = Math.max(0, Math.round(rawAmount));
   let absorbed = 0;
 
+  // Earth Drake Lv 2+ Vínculo de Escama: redirect a share of direct damage from guarded ally to the Drake
+  if (
+    dmg > 0 &&
+    tag !== 'QUEIMADURA' &&
+    tag !== 'GUARDA' &&
+    target.guardByUnitId &&
+    (target.guardTurns ?? 0) > 0 &&
+    (target.guardSharePct ?? 0) > 0
+  ) {
+    const guardian = getUnitById(state, target.guardByUnitId);
+    if (guardian && guardian.alive && !guardian.falling && guardian.id !== target.id && guardian.team === target.team) {
+      const share = Math.min(dmg, Math.max(1, Math.round((dmg * (target.guardSharePct ?? 0)) / 100)));
+      dmg -= share;
+      applyDamage(state, guardian, share, '#14b8a6', events, 'GUARDA', attacker, save);
+    } else {
+      target.guardByUnitId = undefined;
+      target.guardSharePct = undefined;
+      target.guardTurns = undefined;
+    }
+  }
+
   if (target.statuses.shield > 0) {
     absorbed = Math.min(target.statuses.shield, dmg);
     target.statuses.shield -= absorbed;
@@ -145,6 +167,38 @@ export function applyDamage(
 
   if (dmg > 0 && target.team === 'hero' && tag !== 'QUEIMADURA') {
     addFury(state, 2, events, 'dano', target);
+  }
+
+  // Bastion revenge charge: strictly direct hits received on Bastion itself (never on Earth Drake summon!)
+  if (
+    target.alive &&
+    !target.isSummon &&
+    dealtTotal > 0 &&
+    tag !== 'QUEIMADURA' &&
+    tag !== 'GUARDA' &&
+    attacker &&
+    attacker.team !== target.team
+  ) {
+    let maxRevenge = 0;
+    for (const { spec } of getEquippedPassiveSpecs(target)) {
+      if (spec.revengeMaxBonusPct && spec.revengeMaxBonusPct > maxRevenge) {
+        maxRevenge = spec.revengeMaxBonusPct;
+      }
+    }
+    if (maxRevenge > 0) {
+      const prev = Math.max(0, target.revengeChargePct ?? 0);
+      const next = Math.min(maxRevenge, prev + 15);
+      if (next > prev) {
+        target.revengeChargePct = next;
+        events.push({
+          type: 'status',
+          unitId: target.id,
+          status: 'pm',
+          label: `VINGANÇA +${next}%`,
+          at: { x: target.x, y: target.y, layerId: target.layerId },
+        });
+      }
+    }
   }
 
   if (target.hp <= 0) {

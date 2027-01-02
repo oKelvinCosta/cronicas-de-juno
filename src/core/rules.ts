@@ -782,7 +782,10 @@ export function calcSkillDamage(
   // Lancer war banner buff aura
   const bannerBonusPct = getAllyBannerDmgBonusPct(state, caster);
 
-  const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct + elemBonusPct + lowHpBonusPct + bannerBonusPct) / 100;
+  // Bastion revenge charge (accumulated from direct hits taken on Bastion itself, never on the Drake)
+  const revengeBonusPct = Math.max(0, caster.revengeChargePct ?? 0);
+
+  const mult = 1 + (elevModPct + facingModPct + flyingBonusPct + vulnPct + beastBonusPct + elemBonusPct + lowHpBonusPct + bannerBonusPct + revengeBonusPct) / 100;
 
   let totalDmgRed = 0;
   for (const { spec } of getEquippedPassiveSpecs(target)) {

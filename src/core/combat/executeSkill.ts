@@ -171,6 +171,16 @@ export function executeSkill(
       caster.sprite = toHuman ? 'draco' : 'draco-wing';
       caster.flying = !toHuman;
       caster.immuneToRingout = !toHuman;
+      if (!toHuman) {
+        caster.skills = ['rajada_asas', 'mergulho_garras', 'sopro_celeste', 'forma_draco'];
+        caster.skillLevels.rajada_asas = Math.max(caster.skillLevels.rajada_asas ?? 0, formLevel);
+        caster.skillLevels.mergulho_garras = Math.max(caster.skillLevels.mergulho_garras ?? 0, formLevel);
+        caster.skillLevels.sopro_celeste = Math.max(caster.skillLevels.sopro_celeste ?? 0, formLevel);
+      } else {
+        caster.skills = caster.baseSkills.length > 0
+          ? [...caster.baseSkills]
+          : ['forma_draco', 'sopro_celeste', 'rasante_garras'];
+      }
       events.push({
         type: 'transform',
         unitId: caster.id,
@@ -279,9 +289,9 @@ export function executeSkill(
       providesCover: true,
       kbResist: 1,
       aiRole: 'guardian',
-      skills: ['mordida_magma'],
+      skills: slv >= 2 ? ['mordida_magma', 'vinculo_escama'] : ['mordida_magma'],
       equippedPassives: [],
-      skillLevels: { mordida_magma: slv },
+      skillLevels: slv >= 2 ? { mordida_magma: slv, vinculo_escama: slv } : { mordida_magma: slv },
       atk: drakeAtk,
       matk: drakeAtk,
       rangedAtk: drakeAtk,
@@ -426,6 +436,18 @@ export function executeSkill(
         ally.pm += sk.grantPm;
         events.push({ type: 'status', unitId: ally.id, status: 'pm', label: `+${sk.grantPm} PM`, at: { x: ally.x, y: ally.y, layerId: ally.layerId } });
       }
+      if (sk.guardSharePct && ally.id !== caster.id) {
+        ally.guardByUnitId = caster.id;
+        ally.guardSharePct = sk.guardSharePct;
+        ally.guardTurns = sk.guardTurns ?? 2;
+        events.push({
+          type: 'status',
+          unitId: ally.id,
+          status: 'pm',
+          label: `VÍNCULO ${sk.guardSharePct}%`,
+          at: { x: ally.x, y: ally.y, layerId: ally.layerId },
+        });
+      }
     }
     if (acted) {
       if (!isUlt && caster.team === 'hero') addFury(state, 1, events, 'suporte', caster);
@@ -482,6 +504,7 @@ export function executeSkill(
   const effectiveKb = getEffectiveKnockback(caster, sk);
 
   let swapTargetUnit: Unit | null = null;
+  let enemiesHitCount = 0;
   const bowMissPct = getBowMissChancePct(state, caster, sk, resolvedTarget);
 
   for (const c of affected) {
@@ -518,6 +541,7 @@ export function executeSkill(
       }
 
       hitAny = true;
+      enemiesHitCount++;
       if (sk.swapWithTarget && !swapTargetUnit && c.x === resolvedTarget.x && c.y === resolvedTarget.y) {
         swapTargetUnit = target;
       }
@@ -592,10 +616,16 @@ export function executeSkill(
   }
 
   if (isUlt && sk.transformsTo === 'draco' && caster.druidForm !== 'draco') {
+    if (!caster.baseSkills) caster.baseSkills = [...caster.skills];
     caster.druidForm = 'draco';
     caster.sprite = 'draco-wing';
     caster.flying = true;
     caster.immuneToRingout = true;
+    const formLv = Math.max(1, caster.skillLevels.forma_draco ?? sk.level ?? 1);
+    caster.skills = ['rajada_asas', 'mergulho_garras', 'sopro_celeste', 'forma_draco'];
+    caster.skillLevels.rajada_asas = Math.max(caster.skillLevels.rajada_asas ?? 0, formLv);
+    caster.skillLevels.mergulho_garras = Math.max(caster.skillLevels.mergulho_garras ?? 0, formLv);
+    caster.skillLevels.sopro_celeste = Math.max(caster.skillLevels.sopro_celeste ?? 0, formLv);
     events.push({
       type: 'transform',
       unitId: caster.id,
@@ -629,6 +659,23 @@ export function executeSkill(
   }
 
   if (hitAny) {
+    if ((caster.revengeChargePct ?? 0) > 0) {
+      caster.revengeChargePct = 0;
+    }
+    if (sk.healPerHitMaxHpPct && enemiesHitCount > 0 && caster.alive) {
+      const pct = Math.min(sk.healPerHitCapPct ?? 99, sk.healPerHitMaxHpPct * enemiesHitCount);
+      const rawHeal = Math.max(1, Math.round((caster.maxHp * pct) / 100));
+      const amt = Math.min(rawHeal, caster.maxHp - caster.hp);
+      caster.hp = Math.min(caster.maxHp, caster.hp + rawHeal);
+      if (amt > 0) {
+        events.push({
+          type: 'heal',
+          unitId: caster.id,
+          amount: amt,
+          at: { x: caster.x, y: caster.y, layerId: caster.layerId },
+        });
+      }
+    }
     if (sk.grantPm && !ultGrantedPm) {
       caster.pm += sk.grantPm;
       events.push({

@@ -192,7 +192,12 @@ export interface SkillLevelSpec {
   lineLength?: number;       // length of piercing line when aoe === 'line'
   hpCostPct?: number;        // % of caster maxHp sacrificed (leaves at least 1 HP)
   hpCostFlat?: number;       // flat HP sacrificed (leaves at least 1 HP)
+  healPerHitMaxHpPct?: number; // % of caster maxHp healed per distinct enemy hit (risk-reward AoE sustain)
+  healPerHitCapPct?: number;   // optional max % of caster maxHp healed per cast
   lowHpMaxBonusPct?: number; // passive: max bonus % damage scaled by missing HP
+  revengeMaxBonusPct?: number; // Bastion passive: max bonus % dmg charged from direct hits taken on Bastion itself
+  guardSharePct?: number;    // Earth Drake Lv 2+ buff: % of direct dmg redirected from guarded ally to the Drake
+  guardTurns?: number;       // turns left for ally damage absorption link
   cleanseBurn?: boolean;
   appliesVulnerable?: number;
   appliesBurn?: number;
@@ -400,6 +405,8 @@ export interface ResolvedSkill {
   lineLength?: number;
   hpCostPct?: number;
   hpCostFlat?: number;
+  healPerHitMaxHpPct?: number;
+  healPerHitCapPct?: number;
   cleanseBurn?: boolean;
   appliesVulnerable?: number;
   appliesBurn?: number;
@@ -419,6 +426,8 @@ export interface ResolvedSkill {
   blockedByObstacles?: boolean;
   ignoreObstacles?: boolean;
   splitDamage?: boolean;
+  guardSharePct?: number;
+  guardTurns?: number;
   castLabel?: string;
   color: string;
   desc: string;
@@ -494,6 +503,10 @@ export interface Unit {
   isSummon?: boolean;        // Allied summoned unit (e.g. Earth Drake); does not block victory/defeat or receive XP
   ownerId?: string;
   providesCover?: boolean;   // Blocks telegraphed LOS (🛡 COBRIR) like a pillar/obstacle
+  revengeChargePct?: number; // Bonus % dmg charged from direct hits taken on Bastion itself (not the Drake)
+  guardByUnitId?: string;    // Earth Drake unit ID currently absorbing part of this ally's direct damage
+  guardSharePct?: number;    // % of direct damage redirected to guardByUnitId
+  guardTurns?: number;       // Remaining turns of ally damage absorption link
   element?: ElementType;
   isBoss?: boolean;
   aiRole?: HeroAIRole;

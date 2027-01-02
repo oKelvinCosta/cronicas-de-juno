@@ -665,6 +665,21 @@ export function startActiveTurn(state: GameState, save?: SaveData): CombatEvent[
   if (u.statuses.vulnerable > 0) {
     u.statuses.vulnerable--;
   }
+  if (u.guardByUnitId && (u.guardTurns ?? 0) > 0) {
+    const guardian = getUnitById(state, u.guardByUnitId);
+    if (!guardian || !guardian.alive || guardian.falling) {
+      u.guardByUnitId = undefined;
+      u.guardSharePct = undefined;
+      u.guardTurns = undefined;
+    } else {
+      u.guardTurns = (u.guardTurns ?? 1) - 1;
+      if (u.guardTurns <= 0) {
+        u.guardByUnitId = undefined;
+        u.guardSharePct = undefined;
+        u.guardTurns = undefined;
+      }
+    }
+  }
 
   // Sun Shrine proximity bonus (+8 HP)
   const uTile = getUnitTile(state, u);
